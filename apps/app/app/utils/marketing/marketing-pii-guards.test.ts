@@ -153,6 +153,25 @@ function isCheckablePathLiteral(arg: string): boolean {
  */
 const WRITE_CALL = /^\s*,\s*\{\s*method:\s*['"](?:PATCH|DELETE)['"]/
 
+/**
+ * The rest of the `fetchTenant(...)` call after its path, up to the closing
+ * parenthesis. A spread in it (`...{ method: 'GET' }`) could override the
+ * method the exemption above saw, so such a call is not exempt.
+ */
+function callRest(source: string, from: number) {
+	let depth = 0
+	let end = from
+	for (; end < source.length; end += 1) {
+		const char = source[end]
+		if (char === '(') depth += 1
+		else if (char === ')') {
+			if (depth === 0) break
+			depth -= 1
+		}
+	}
+	return source.slice(from, end)
+}
+
 /** Every forbidden path named anywhere in `source` (any string, any call). */
 function forbiddenPaths(source: string): string[] {
 	return FORBIDDEN_SERVER_PATHS.flatMap(({ label, pattern }) =>
@@ -161,7 +180,8 @@ function forbiddenPaths(source: string): string[] {
 				(match) =>
 					!(
 						label.startsWith('campaign detail') &&
-						WRITE_CALL.test(source.slice(match.index + match[0].length))
+						WRITE_CALL.test(source.slice(match.index + match[0].length)) &&
+						!callRest(source, match.index + match[0].length).includes('...')
 					),
 			)
 			.map((match) => `${label}: ${match[0]}`),
@@ -279,6 +299,12 @@ describe('marketing+ never reads guest contacts on the App server', () => {
 			'fetchTenant(`/operator/marketing/campaigns/${encodeURIComponent(id)}`)'
 		expect(violations(get)).toHaveLength(1)
 		expect(violations(bare)).toHaveLength(1)
+	})
+
+	it('does not exempt a write whose method a spread could override', () => {
+		const spread =
+			"fetchTenant('/operator/marketing/campaigns/c1', { method: 'PATCH', ...{ method: 'GET' } })"
+		expect(violations(spread)).toHaveLength(1)
 	})
 
 	it('catches a direct fetch with the token in server code', () => {

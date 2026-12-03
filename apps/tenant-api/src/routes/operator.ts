@@ -702,6 +702,17 @@ operatorRoutes.patch('/marketing/campaigns/:campaignId', async (c) => {
 			.get()
 		if (!current) return c.json({ error: 'not_found' }, 404)
 
+		// An email's text, HTML and blocks are one message: changing one without
+		// the others would send mismatched parts. Send all three (or null the
+		// design to make it plain text), or none.
+		if (current.channel === 'email') {
+			const parts = [body.content, body.contentHtml, body.contentBlocks]
+			const given = parts.filter((part) => part !== undefined).length
+			if (given !== 0 && given !== 3) {
+				return c.json({ error: 'message_parts_incomplete' }, 400)
+			}
+		}
+
 		// Judge the audience as it will be after the edit.
 		const stored =
 			typeof current.segmentationRules === 'string'

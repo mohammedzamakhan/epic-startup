@@ -315,4 +315,22 @@ describe('broadcast actions: edit, cancel, delete, duplicate', () => {
 		])
 		expect(body.campaign.audience).toBe('all')
 	})
+
+	it('refuses a partial email message update, so parts never disagree', async () => {
+		const id = await campaign({ contentHtml: '<p>old</p>' })
+		const res = await call('PATCH', `/campaigns/${id}`, {
+			content: 'New',
+			sendNow: true,
+		})
+		expect(res.status).toBe(400)
+		expect(await res.json()).toEqual({ error: 'message_parts_incomplete' })
+		expect((await row(id))?.status).toBe('Draft')
+		const ok = await call('PATCH', `/campaigns/${id}`, {
+			content: 'New',
+			contentHtml: null,
+			contentBlocks: null,
+		})
+		expect(ok.status).toBe(200)
+		expect((await row(id))?.contentHtml).toBeNull()
+	})
 })

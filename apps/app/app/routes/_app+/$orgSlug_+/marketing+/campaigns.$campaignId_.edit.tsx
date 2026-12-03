@@ -1,4 +1,4 @@
-import { i18n } from '@lingui/core'
+import { i18n, type MessageDescriptor } from '@lingui/core'
 import { msg, t } from '@lingui/macro'
 import { useLingui } from '@lingui/react'
 import { getDomainUrl } from '@repo/common'
@@ -88,14 +88,15 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 			content: campaign.content,
 		},
 		blocks: parseEmailBlocks(campaign.contentBlocks),
+		// A plain-text email has no designer blocks and is edited as text.
+		hasBlocks: campaign.contentBlocks !== null,
 	}
 }
 
-const ERRORS: Record<string, string> = {
-	campaign_already_sending:
-		'It is already sending, so it can no longer be changed.',
-	campaign_not_editable: 'This broadcast can no longer be edited.',
-	not_found: 'That broadcast no longer exists.',
+const ERRORS: Record<string, MessageDescriptor> = {
+	campaign_already_sending: msg`It is already sending, so it can no longer be changed.`,
+	campaign_not_editable: msg`This broadcast can no longer be edited.`,
+	not_found: msg`That broadcast no longer exists.`,
 }
 
 export async function action({ request, params }: ActionFunctionArgs) {
@@ -116,6 +117,12 @@ export async function action({ request, params }: ActionFunctionArgs) {
 	const intent = formData.get('intent')
 	const baseUrl = getDomainUrl(request)
 
+	// The primary button posts no intent; every other value must be known, so an
+	// unknown one can never turn into a send.
+	if (intent !== null && intent !== 'save' && intent !== 'email_preview') {
+		return { error: i18n._(msg`Something went wrong. Try again.`) }
+	}
+
 	if (intent === 'email_preview') {
 		const { html } = await previewEmail({
 			organizationId: orgId,
@@ -134,6 +141,13 @@ export async function action({ request, params }: ActionFunctionArgs) {
 	let contentHtml: string | undefined
 	let contentBlocks: string | undefined
 
+	// An email without designer blocks (written as plain text) is saved as plain
+	// text: its stored HTML and blocks are cleared together with the text, so
+	// the two representations never disagree.
+	let clearDesign = false
+	if (stored.channel === 'email' && typeof blocksRaw !== 'string') {
+		clearDesign = true
+	}
 	if (stored.channel === 'email' && typeof blocksRaw === 'string') {
 		const branding = await resolveEmailBrandingForOrg(orgId)
 		const blocks = resolveBlockImageUrls(
@@ -167,8 +181,8 @@ export async function action({ request, params }: ActionFunctionArgs) {
 				name,
 				subject: stored.channel === 'email' ? subject : undefined,
 				content,
-				contentHtml,
-				contentBlocks,
+				contentHtml: clearDesign ? null : contentHtml,
+				contentBlocks: clearDesign ? null : contentBlocks,
 				sendNow,
 			}),
 		},
@@ -177,7 +191,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
 		const body = (await res.json().catch(() => ({}))) as { error?: string }
 		const known = body.error ? ERRORS[body.error] : undefined
 		return {
-			error: known ? i18n._(known) : i18n._(t`Failed to save the broadcast`),
+			error: i18n._(known ?? msg`Failed to save the broadcast`),
 		}
 	}
 	return redirect(`/${orgSlug}/marketing/campaigns/${campaignId}`)
@@ -189,6 +203,7 @@ export default function EditCampaignRoute() {
 		orgSlug,
 		campaign,
 		blocks: storedBlocks,
+		hasBlocks,
 	} = useLoaderData<typeof loader>()
 	const actionData = useActionData<typeof action>()
 	const navigation = useNavigation()
@@ -236,18 +251,20 @@ export default function EditCampaignRoute() {
 						) : null
 					}
 					emailDesigner={
-						<>
-							<input
-								type="hidden"
-								name="blocks"
-								value={JSON.stringify(blocks)}
-							/>
-							<EmailBlockEditor
-								blocks={blocks}
-								onChange={setBlocks}
-								unsubscribeLinkPreview
-							/>
-						</>
+						hasBlocks ? (
+							<>
+								<input
+									type="hidden"
+									name="blocks"
+									value={JSON.stringify(blocks)}
+								/>
+								<EmailBlockEditor
+									blocks={blocks}
+									onChange={setBlocks}
+									unsubscribeLinkPreview
+								/>
+							</>
+						) : undefined
 					}
 				/>
 			</Form>
