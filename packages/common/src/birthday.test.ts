@@ -40,6 +40,25 @@ describe('birthday', () => {
 		expect(birthdayDue(input(12, 8)).due).toBe(false)
 	})
 
+	it('catches up a missed 31 December zero-day lead on 1 January', () => {
+		expect(
+			birthdayDue({
+				birthMonthDay: '12-31',
+				daysBefore: 0,
+				today: { year: 2028, month: 1, day: 1 },
+				hour: 8,
+			}),
+		).toEqual({ due: true, year: 2027 })
+	})
+
+	it('prefilters the day after a zero-day birthday too', () => {
+		// Local 11 March is still UTC 10 March in a far-west zone: 10 March is the
+		// birthday of a zero-day lead missed yesterday, one day before the UTC date.
+		expect(
+			candidateBirthMonthDays({ year: 2027, month: 3, day: 11 }, 0),
+		).toEqual(expect.arrayContaining(['03-09', '03-10', '03-11', '03-12']))
+	})
+
 	it('celebrates 29 February on 28 February in a non-leap year', () => {
 		expect(birthdayInYear('02-29', 2027)).toEqual({ month: 2, day: 28 })
 		expect(birthdayInYear('02-29', 2028)).toEqual({ month: 2, day: 29 })

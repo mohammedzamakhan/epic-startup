@@ -77,12 +77,18 @@ export function birthdayDue(input: {
 	today: { year: number; month: number; day: number }
 	hour: number
 }): { due: boolean; year: number } {
-	for (const year of [input.today.year, input.today.year + 1]) {
+	// Last year's birthday too: a zero-day lead missed on 31 December is caught
+	// up on 1 January, when that birthday belongs to the year just ended.
+	for (const year of [
+		input.today.year - 1,
+		input.today.year,
+		input.today.year + 1,
+	]) {
 		const occurrence = birthdayInYear(input.birthMonthDay, year)
 		const diff = daysBetween(input.today, { year, ...occurrence })
-		// A zero-day lead that was missed is caught up the day after: the birthday
-		// itself is then yesterday (diff -1).
-		if (diff < 0 && !(diff === -1 && input.daysBefore === 0)) continue
+		// Past birthdays are skipped, except the one a missed lead catches up on:
+		// with a zero-day lead that is yesterday's (diff -1).
+		if (diff < 0 && diff !== input.daysBefore - 1) continue
 		if (diff === input.daysBefore && input.hour >= BIRTHDAY_SEND_HOUR) {
 			return { due: true, year }
 		}
@@ -110,7 +116,6 @@ export function candidateBirthMonthDays(
 	// day of catch-up.
 	for (let offset = -1; offset <= 1; offset += 1) {
 		for (const lead of [daysBefore, daysBefore - 1]) {
-			if (lead < 0) continue
 			const date = new Date(
 				Date.UTC(utcDay.year, utcDay.month - 1, utcDay.day + offset + lead),
 			)
