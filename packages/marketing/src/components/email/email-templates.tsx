@@ -316,7 +316,8 @@ export function EmailTemplatesDialog({
 											type="button"
 											disabled={busy}
 											onClick={() => {
-												onApply(starter.blocks)
+												// Fresh block ids on every use, never the thumbnail's own blocks.
+												onApply(buildEmailTemplateBlocks(starter.id))
 												onOpenChange(false)
 											}}
 											className="border-border hover:bg-muted/50 focus-visible:ring-ring space-y-2 rounded-xl border p-2 text-start outline-none focus-visible:ring-2"

@@ -89,7 +89,7 @@ function isUniqueNameError(error: unknown) {
 
 /** Case-folded, Unicode-normalized key: "Été" and "été" are the same name. */
 function nameKey(name: string) {
-	return name.normalize('NFC').toLocaleLowerCase()
+	return name.normalize('NFC').toLowerCase()
 }
 
 async function takenNameKeys(organizationId: string, exceptId?: string) {
