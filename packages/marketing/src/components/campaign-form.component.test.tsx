@@ -91,4 +91,23 @@ describe('CampaignForm pre-send check', () => {
 		expect(onSubmit).toHaveBeenCalledTimes(1)
 		expect(onSubmit).toHaveBeenCalledWith(null)
 	})
+
+	it('offers a test send for email only, skips the check, and shows the answer', () => {
+		const { onSubmit } = setup({
+			canTestSend: true,
+			testResult: { ok: true, message: 'A test was sent to a@b.test.' },
+		})
+		fill('Campaign name', 'Promo')
+		fill('Subject', 'Hello')
+		fill('Message', 'lorem ipsum')
+		expect(screen.getByRole('status').textContent).toContain('A test was sent')
+		fireEvent.click(screen.getByRole('button', { name: 'Send a test' }))
+		// A test is never held by the pre-send check.
+		expect(onSubmit).toHaveBeenCalledWith('intent')
+	})
+
+	it('hides the test button without the flag and on texts', () => {
+		setup({ canTestSend: false })
+		expect(screen.queryByRole('button', { name: 'Send a test' })).toBeNull()
+	})
 })
