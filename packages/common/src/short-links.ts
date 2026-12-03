@@ -217,27 +217,107 @@ export function tagOwnSiteLinksInText(
 	})
 }
 
+/**
+ * Rewrites the quoted `href` of every `<a>` tag, in one linear pass over the
+ * HTML (a scanner, not a backtracking regex: the input is a stored email).
+ * `map` receives the raw attribute value and its quote and returns the new
+ * value, or null to leave the attribute as it is.
+ */
+function mapAnchorHrefs(
+	html: string,
+	map: (href: string, quote: string) => string | null,
+): string {
+	const lower = html.toLowerCase()
+	let out = ''
+	let pos = 0
+	for (;;) {
+		const open = lower.indexOf('<a', pos)
+		if (open < 0) break
+		const after = lower[open + 2]
+		// `<abbr>`, `<article>`: not an anchor.
+		if (after !== undefined && !/[\s>/]/.test(after)) {
+			out += html.slice(pos, open + 2)
+			pos = open + 2
+			continue
+		}
+		let end = open + 2
+		let quote: string | null = null
+		for (; end < html.length; end += 1) {
+			const char = html[end]!
+			if (quote) {
+				if (char === quote) quote = null
+			} else if (char === '"' || char === "'") quote = char
+			else if (char === '>') break
+		}
+		if (end >= html.length) break
+		out += html.slice(pos, open) + rewriteAnchorTag(html.slice(open, end), map)
+		pos = end
+	}
+	return out + html.slice(pos)
+}
+
+/** One `<a ...` tag (without its `>`): maps each quoted `href` value. */
+function rewriteAnchorTag(
+	tag: string,
+	map: (href: string, quote: string) => string | null,
+): string {
+	let out = ''
+	let pos = 2
+	out += tag.slice(0, pos)
+	while (pos < tag.length) {
+		const start = pos
+		while (pos < tag.length && /\s/.test(tag[pos]!)) pos += 1
+		const nameStart = pos
+		while (pos < tag.length && !/[\s=/>]/.test(tag[pos]!)) pos += 1
+		const name = tag.slice(nameStart, pos).toLowerCase()
+		let afterName = pos
+		while (afterName < tag.length && /\s/.test(tag[afterName]!)) afterName += 1
+		if (tag[afterName] !== '=') {
+			if (pos === nameStart) pos += 1 // a stray `/`
+			out += tag.slice(start, pos)
+			continue
+		}
+		let valueStart = afterName + 1
+		while (valueStart < tag.length && /\s/.test(tag[valueStart]!))
+			valueStart += 1
+		const quote = tag[valueStart]
+		if (quote !== '"' && quote !== "'") {
+			// An unquoted value runs to the next space.
+			let valueEnd = valueStart
+			while (valueEnd < tag.length && !/\s/.test(tag[valueEnd]!)) valueEnd += 1
+			out += tag.slice(start, valueEnd)
+			pos = valueEnd
+			continue
+		}
+		const close = tag.indexOf(quote, valueStart + 1)
+		if (close < 0) {
+			out += tag.slice(start)
+			break
+		}
+		const value = tag.slice(valueStart + 1, close)
+		const mapped = name === 'href' ? map(value, quote) : null
+		out +=
+			mapped === null
+				? tag.slice(start, close + 1)
+				: `${tag.slice(start, valueStart)}${quote}${mapped}${quote}`
+		pos = close + 1
+	}
+	return out
+}
+
 /** Adds the parameters to every own-site `href` of an HTML email. */
 export function tagOwnSiteLinksInHtml(
 	html: string,
 	siteOrigin: string,
 	params: Record<string, string | null | undefined>,
 ): string {
-	return html.replace(
-		// `\shref`, not `\bhref`: `data-href` must not be mistaken for it.
-		/(<a\b[^>]*?\shref\s*=\s*)(["'])(.*?)\2/gi,
-		(whole, before: string, quote: string, href: string) => {
-			// A browser reads character references in an attribute: decode them
-			// all (named and numeric) before judging or tagging the URL.
-			const decoded = decodeHtmlReferences(href)
-			if (!ownSitePath(decoded, siteOrigin)) return whole
-			const tagged = escapeHtmlAttribute(
-				withQueryParams(decoded, params),
-				quote,
-			)
-			return `${before}${quote}${tagged}${quote}`
-		},
-	)
+	return mapAnchorHrefs(html, (href, quote) => {
+		// A browser reads character references in an attribute: decode them all
+		// (named and numeric) before judging or tagging the URL.
+		const decoded = decodeHtmlReferences(href)
+		if (!ownSitePath(decoded, siteOrigin)) return null
+		return escapeHtmlAttribute(withQueryParams(decoded, params), quote)
+	})
 }
 
 const NAMED_REFERENCES: Record<string, string> = {

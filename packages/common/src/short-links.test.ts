@@ -196,6 +196,22 @@ describe('short link and HTML edge cases', () => {
 		expect(tagged).toMatch(/href="[^"]*shop\?utm_source=epic"/)
 	})
 
+	it('tags single-quoted hrefs, leaves other tags and foreign links alone', () => {
+		const html = `<abbr title="x">a</abbr><a class='b' href='${SITE}/menu'>x</a><a href="https://other.example/">y</a>`
+		const tagged = tagOwnSiteLinksInHtml(html, SITE, { utm_source: 'epic' })
+		expect(tagged).toContain(`<abbr title="x">a</abbr>`)
+		expect(tagged).toContain("href='")
+		expect(tagged).toContain('menu?utm_source=epic')
+		expect(tagged).toContain('<a href="https://other.example/">y</a>')
+	})
+
+	it('scans a long run of repeated attributes in linear time', () => {
+		const html = `<a${' href="="'.repeat(20_000)}>x</a>`
+		const started = Date.now()
+		tagOwnSiteLinksInHtml(html, SITE, { utm_source: 'epic' })
+		expect(Date.now() - started).toBeLessThan(1000)
+	})
+
 	it('decodes numeric character references in an href', () => {
 		const html = `<a href="${SITE}/menu?a=1&amp;#38;b=2">x</a>`
 		const tagged = tagOwnSiteLinksInHtml(html, SITE, { utm_source: 'epic' })
