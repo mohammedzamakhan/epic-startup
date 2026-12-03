@@ -88,6 +88,24 @@ const ERROR_STATUS = {
 
 export async function action({ request, params }: ActionFunctionArgs) {
 	const orgId = await orgIdOf(request, params.orgSlug)
+	const formData = await request.formData()
+	const intent = formData.get('intent')
+	const id = String(formData.get('id') ?? '')
+
+	// Previewing is read-only, so anyone who can open the page may do it.
+	if (intent === 'email_preview') {
+		await requireAnyUserWithOrganizationPermission(request, orgId, [
+			ORG_PERMISSIONS.READ_CAMPAIGN_ANY,
+			ORG_PERMISSIONS.READ_AUTOMATION_ANY,
+		])
+		return previewEmail({
+			organizationId: orgId,
+			blocks: formData.get('blocks'),
+			subject: '',
+			baseUrl: getDomainUrl(request),
+		})
+	}
+
 	const userId = await requireAnyUserWithOrganizationPermission(
 		request,
 		orgId,
@@ -96,18 +114,6 @@ export async function action({ request, params }: ActionFunctionArgs) {
 			ORG_PERMISSIONS.UPDATE_AUTOMATION_ANY,
 		],
 	)
-	const formData = await request.formData()
-	const intent = formData.get('intent')
-	const id = String(formData.get('id') ?? '')
-
-	if (intent === 'email_preview') {
-		return previewEmail({
-			organizationId: orgId,
-			blocks: formData.get('blocks'),
-			subject: '',
-			baseUrl: getDomainUrl(request),
-		})
-	}
 
 	const result =
 		intent === 'rename'
