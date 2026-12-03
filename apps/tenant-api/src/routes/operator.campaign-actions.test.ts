@@ -362,4 +362,19 @@ describe('broadcast actions: edit, cancel, delete, duplicate', () => {
 		})
 		expect(warned.status).toBe(200)
 	})
+
+	it('judges the stored message when send-now brings none', async () => {
+		const id = await campaign({ content: '  ', contentHtml: null })
+		const res = await call('PATCH', `/campaigns/${id}`, { sendNow: true })
+		expect(res.status).toBe(400)
+		expect(await res.json()).toEqual({
+			error: 'broadcast_blocked',
+			problems: ['empty_message'],
+		})
+		expect((await row(id))?.status).toBe('Draft')
+		const good = await campaign()
+		expect(
+			(await call('PATCH', `/campaigns/${good}`, { sendNow: true })).status,
+		).toBe(200)
+	})
 })

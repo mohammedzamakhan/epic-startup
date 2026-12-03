@@ -9,12 +9,12 @@ import { CampaignForm } from './campaign-form.tsx'
 i18n.loadAndActivate({ locale: 'en', messages: {} })
 
 function setup(props: Partial<Parameters<typeof CampaignForm>[0]> = {}) {
-	const posted = vi.fn()
+	const posted = vi.fn((_submitter?: string | null) => {})
 	// Like React Router's <Form>: a submit that was prevented is not posted.
 	const onSubmit = (event: React.FormEvent) => {
 		if (event.defaultPrevented) return
 		event.preventDefault()
-		posted()
+		posted((event.nativeEvent as SubmitEvent).submitter?.getAttribute('name'))
 	}
 	render(
 		<I18nProvider i18n={i18n}>
@@ -73,5 +73,22 @@ describe('CampaignForm pre-send check', () => {
 		fill('Message', 'lorem ipsum')
 		fireEvent.click(screen.getByRole('button', { name: 'Send now' }))
 		expect(onSubmit).toHaveBeenCalledTimes(1)
+	})
+
+	it('Send anyway posts the main button, not a save-draft button before it', async () => {
+		const { onSubmit } = setup({
+			secondaryAction: (
+				<button type="submit" name="intent" value="save">
+					Save draft
+				</button>
+			),
+		})
+		fill('Campaign name', 'Promo')
+		fill('Subject', 'Hello')
+		fill('Message', 'lorem ipsum')
+		fireEvent.click(screen.getByRole('button', { name: 'Send now' }))
+		fireEvent.click(await screen.findByRole('button', { name: 'Send anyway' }))
+		expect(onSubmit).toHaveBeenCalledTimes(1)
+		expect(onSubmit).toHaveBeenCalledWith(null)
 	})
 })

@@ -7,7 +7,7 @@ import {
 	checkBroadcast,
 	hasBlockingProblems,
 } from '@repo/common/broadcast-checks'
-import { emailBlocksSchema } from '@repo/common/email-blocks'
+import { emailBlocksSchema, parseEmailBlocks } from '@repo/common/email-blocks'
 import {
 	getOciMarketingMetrics,
 	isOciEngagementLoggingConfigured,
@@ -740,6 +740,10 @@ operatorRoutes.patch('/marketing/campaigns/:campaignId', async (c) => {
 			.select({
 				channel: marketingCampaigns.channel,
 				segmentationRules: marketingCampaigns.segmentationRules,
+				subject: marketingCampaigns.subject,
+				content: marketingCampaigns.content,
+				contentHtml: marketingCampaigns.contentHtml,
+				contentBlocks: marketingCampaigns.contentBlocks,
 			})
 			.from(marketingCampaigns)
 			.where(eq(marketingCampaigns.id, campaignId))
@@ -773,15 +777,21 @@ operatorRoutes.patch('/marketing/campaigns/:campaignId', async (c) => {
 
 		if (
 			body.sendNow &&
-			body.content !== undefined &&
 			(current.channel === 'email' || current.channel === 'sms')
 		) {
+			// Judge the message as it will go out: the edit over what is stored.
 			const blocked = blockingBroadcastProblems({
 				channel: current.channel,
-				subject: body.subject,
-				content: body.content,
-				contentHtml: body.contentHtml,
-				contentBlocks: body.contentBlocks,
+				subject: body.subject === undefined ? current.subject : body.subject,
+				content: body.content ?? current.content,
+				contentHtml:
+					body.contentHtml === undefined
+						? current.contentHtml
+						: body.contentHtml,
+				contentBlocks:
+					body.contentBlocks === undefined
+						? parseEmailBlocks(current.contentBlocks)
+						: body.contentBlocks,
 			})
 			if (blocked.length > 0) {
 				return c.json({ error: 'broadcast_blocked', problems: blocked }, 400)

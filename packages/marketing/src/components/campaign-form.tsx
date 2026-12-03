@@ -74,6 +74,7 @@ export function CampaignForm({
 
 	const rootRef = useRef<HTMLDivElement>(null)
 	const bypassRef = useRef(false)
+	const submitRef = useRef<HTMLButtonElement>(null)
 	const [problems, setProblems] = useState<BroadcastProblem[]>([])
 	const [checkedBlocks, setCheckedBlocks] = useState<EmailBlock[]>([])
 	const [checkOpen, setCheckOpen] = useState(false)
@@ -139,7 +140,9 @@ export function CampaignForm({
 				onSendAnyway={() => {
 					setCheckOpen(false)
 					bypassRef.current = true
-					rootRef.current?.closest('form')?.requestSubmit()
+					rootRef.current
+						?.closest('form')
+						?.requestSubmit(submitRef.current ?? undefined)
 				}}
 			/>
 			{error ? <p className="text-destructive text-sm">{error}</p> : null}
@@ -262,7 +265,12 @@ export function CampaignForm({
 				)}
 				<div className="flex items-center gap-2">
 					{secondaryAction}
-					<Button type="submit" disabled={isSubmitting} className="gap-2">
+					<Button
+						ref={submitRef}
+						type="submit"
+						disabled={isSubmitting}
+						className="gap-2"
+					>
 						{isSubmitting ? (
 							<>
 								<Icon name="loader" className="size-4 animate-spin" />
