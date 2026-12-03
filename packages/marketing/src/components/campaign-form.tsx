@@ -280,23 +280,14 @@ export function CampaignForm({
 					<span />
 				)}
 				<div className="flex items-center gap-2">
-					{secondaryAction}
-					{canTestSend && channel === 'email' ? (
-						<Button
-							type="submit"
-							name="intent"
-							value="test_send"
-							variant="outline"
-							disabled={isSubmitting}
-						>
-							{_(msg`Send a test`)}
-						</Button>
-					) : null}
+					{/* First in the DOM, so Enter submits it: a button that comes
+					    earlier is the one a browser presses for implicit submission.
+					    `order-last` keeps it on the right. */}
 					<Button
 						ref={submitRef}
 						type="submit"
 						disabled={isSubmitting}
-						className="gap-2"
+						className="order-last gap-2"
 					>
 						{isSubmitting ? (
 							<>
@@ -310,6 +301,18 @@ export function CampaignForm({
 							</>
 						)}
 					</Button>
+					{secondaryAction}
+					{canTestSend && channel === 'email' ? (
+						<Button
+							type="submit"
+							name="intent"
+							value="test_send"
+							variant="outline"
+							disabled={isSubmitting}
+						>
+							{_(msg`Send a test`)}
+						</Button>
+					) : null}
 				</div>
 			</div>
 		</div>

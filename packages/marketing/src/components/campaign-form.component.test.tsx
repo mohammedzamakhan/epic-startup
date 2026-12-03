@@ -110,4 +110,20 @@ describe('CampaignForm pre-send check', () => {
 		setup({ canTestSend: false })
 		expect(screen.queryByRole('button', { name: 'Send a test' })).toBeNull()
 	})
+
+	it('puts the main button first among the submit buttons, so Enter sends, not tests', () => {
+		setup({
+			canTestSend: true,
+			secondaryAction: (
+				<button type="submit" name="intent" value="save">
+					Save draft
+				</button>
+			),
+		})
+		const submits = screen
+			.getAllByRole('button')
+			.filter((button) => button.getAttribute('type') === 'submit')
+		expect(submits[0]!.getAttribute('name')).toBeNull()
+		expect(submits).toHaveLength(3)
+	})
 })
