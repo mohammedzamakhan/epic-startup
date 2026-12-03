@@ -108,6 +108,19 @@ describe('evaluateUpdate (#299)', () => {
 describe('appVersionPolicyInputSchema', () => {
 	const base = { app: 'operator', platform: 'ios' } as const
 
+	it('treats an empty string as no policy for that level', () => {
+		const parsed = appVersionPolicyInputSchema.safeParse({
+			...base,
+			minimumVersion: '',
+			recommendedVersion: '  ',
+		})
+		expect(parsed.success).toBe(true)
+		if (parsed.success) {
+			expect(parsed.data.minimumVersion).toBeNull()
+			expect(parsed.data.recommendedVersion).toBeNull()
+		}
+	})
+
 	it('accepts a policy and blank levels', () => {
 		expect(
 			appVersionPolicyInputSchema.safeParse({

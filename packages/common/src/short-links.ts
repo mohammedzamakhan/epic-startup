@@ -25,7 +25,7 @@ export const siteTargetPathSchema = z
 	.string()
 	.trim()
 	.max(200)
-	.regex(/^\/(?!\/)[A-Za-z0-9\-._~/%?=&]*$/, 'Use a path on your site')
+	.regex(/^\/(?!\/)[A-Za-z0-9\-._~/%?=&+,:]*$/, 'Use a path on your site')
 
 /** The query parameters the platform adds to a link a guest follows. */
 export const ATTRIBUTION_PARAMS = {
@@ -69,14 +69,28 @@ export function sanitizeAttributionValue(value: unknown): string | null {
 /** A UTM value built from a name: lower-case words joined by `-`, at most 60 characters. */
 export function utmSlug(value: string | null | undefined): string | null {
 	if (!value) return null
-	const slug = value
+	const dashed = value
 		.normalize('NFKD')
 		.toLowerCase()
 		.replace(/[^a-z0-9]+/g, '-')
-		.replace(/^-+|-+$/g, '')
-		.slice(0, 60)
-		.replace(/-+$/g, '')
+	const slug = trimDashes(trimDashes(dashed).slice(0, 60))
 	return slug.length > 0 ? slug : null
+}
+
+/** Strips leading and trailing `-` in one linear pass (no backtracking regex). */
+function trimDashes(value: string): string {
+	let start = 0
+	let end = value.length
+	while (start < end && value[start] === '-') start += 1
+	while (end > start && value[end - 1] === '-') end -= 1
+	return value.slice(start, end)
+}
+
+/** A sentence's closing punctuation is not part of a URL; strips it linearly. */
+function stripTrailingPunctuation(value: string): string {
+	let end = value.length
+	while (end > 0 && '.,;:!?'.includes(value[end - 1]!)) end -= 1
+	return value.slice(0, end)
 }
 
 export type ShortLinkParts = {
@@ -159,7 +173,7 @@ export function findOwnSiteLinks(
 	const found: Array<{ url: string; path: string }> = []
 	for (const match of text.matchAll(URL_IN_TEXT)) {
 		// A sentence's closing punctuation is not part of the URL.
-		const url = match[0].replace(/[.,;:!?]+$/, '')
+		const url = stripTrailingPunctuation(match[0])
 		const path = ownSitePath(url, siteOrigin)
 		if (path) found.push({ url, path })
 	}
@@ -192,8 +206,8 @@ export function tagOwnSiteLinksInText(
 	params: Record<string, string | null | undefined>,
 ): string {
 	return text.replace(URL_IN_TEXT, (raw) => {
-		const trailing = /[.,;:!?]+$/.exec(raw)?.[0] ?? ''
-		const url = trailing ? raw.slice(0, -trailing.length) : raw
+		const url = stripTrailingPunctuation(raw)
+		const trailing = raw.slice(url.length)
 		return ownSitePath(url, siteOrigin)
 			? `${withQueryParams(url, params)}${trailing}`
 			: raw

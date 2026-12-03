@@ -269,11 +269,29 @@ function scanXmlElements(
 	}
 }
 
+/**
+ * Drops phonetic runs (`<rPh>…</rPh>`, ruby text for East Asian names): they
+ * are annotations, not part of the cell's value.
+ */
+function stripPhoneticRuns(xml: string): string {
+	let out = ''
+	let pos = 0
+	for (;;) {
+		const open = xml.indexOf('<rPh', pos)
+		if (open < 0) break
+		const close = xml.indexOf('</rPh>', open)
+		if (close < 0) break
+		out += xml.slice(pos, open)
+		pos = close + '</rPh>'.length
+	}
+	return out + xml.slice(pos)
+}
+
 function parseSharedStrings(xml: string): string[] {
 	const strings: string[] = []
 	scanXmlElements(xml, 'si', (_attrs, inner) => {
 		let text = ''
-		scanXmlElements(inner, 't', (_tAttrs, tBody) => {
+		scanXmlElements(stripPhoneticRuns(inner), 't', (_tAttrs, tBody) => {
 			text += decodeXmlEntities(tBody)
 		})
 		strings.push(text)
@@ -318,7 +336,7 @@ function parseWorksheetXml(
 			let value = ''
 			if (cellType === 'inlineStr') {
 				const parts: string[] = []
-				scanXmlElements(body, 't', (_tAttrs, tBody) => {
+				scanXmlElements(stripPhoneticRuns(body), 't', (_tAttrs, tBody) => {
 					parts.push(decodeXmlEntities(tBody))
 				})
 				value = parts.join('')
@@ -329,7 +347,8 @@ function parseWorksheetXml(
 					return false
 				})
 				if (cellType === 's') {
-					const idx = Number(rawV)
+					// An empty `<v/>` is an empty cell, not shared string 0.
+					const idx = rawV.trim() === '' ? -1 : Number(rawV)
 					value =
 						Number.isInteger(idx) && idx >= 0 && idx < sharedStrings.length
 							? (sharedStrings[idx] ?? '')
@@ -366,6 +385,45 @@ export function isZipMagicBytes(bytes: Uint8Array): boolean {
  * Parses the first worksheet of an `.xlsx` file into a 2D array of trimmed
  * strings, compatible with `parseDelimited` output.
  */
+async function firstSheetEntryName(
+	bytes: Uint8Array,
+	entries: ReturnType<typeof parseCentralDirectory>,
+): Promise<string | null> {
+	const workbook = entries.get('xl/workbook.xml')
+	const rels = entries.get('xl/_rels/workbook.xml.rels')
+	if (!workbook || !rels) return null
+	try {
+		let relId: string | null = null
+		scanXmlElements(
+			await readZipEntryText(bytes, workbook, MAX_XLSX_XML_BYTES),
+			'sheet',
+			(attrs) => {
+				relId = parseXmlAttr(attrs, 'r:id')
+				return false
+			},
+		)
+		if (!relId) return null
+		let target: string | null = null
+		scanXmlElements(
+			await readZipEntryText(bytes, rels, MAX_XLSX_XML_BYTES),
+			'Relationship',
+			(attrs) => {
+				if (parseXmlAttr(attrs, 'Id') === relId) {
+					target = parseXmlAttr(attrs, 'Target')
+					return false
+				}
+			},
+		)
+		if (!target) return null
+		const name = (target as string).startsWith('/')
+			? (target as string).slice(1)
+			: `xl/${target as string}`
+		return entries.has(name) ? name : null
+	} catch {
+		return null
+	}
+}
+
 export async function parseXlsxToRows(bytes: Uint8Array): Promise<string[][]> {
 	if (!isZipMagicBytes(bytes)) {
 		throw new Error('File is not a valid XLSX archive')
@@ -375,7 +433,11 @@ export async function parseXlsxToRows(bytes: Uint8Array): Promise<string[][]> {
 		.filter((name) => /^xl\/worksheets\/sheet\d+\.xml$/i.test(name))
 		.sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
 
-	const sheetName = worksheetNames[0]
+	// The first tab is the first `<sheet>` of the workbook, which is not always
+	// the lowest sheet file name. Fall back to the file name order when the
+	// workbook part cannot be read.
+	const sheetName =
+		(await firstSheetEntryName(bytes, entries)) ?? worksheetNames[0]
 	if (!sheetName) {
 		throw new Error('XLSX archive does not contain a worksheet')
 	}

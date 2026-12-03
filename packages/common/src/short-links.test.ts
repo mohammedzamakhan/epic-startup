@@ -177,3 +177,18 @@ describe('values', () => {
 		expect(utmSlug('—')).toBeNull()
 	})
 })
+
+describe('same-site targets with ordinary query characters', () => {
+	it('accepts + , : in a query string', () => {
+		expect(
+			siteTargetPathSchema.safeParse('/events?when=10:30&tags=a,b+c').success,
+		).toBe(true)
+	})
+
+	it('handles very long runs of punctuation and dashes without stalling', () => {
+		const started = Date.now()
+		utmSlug(`${'-'.repeat(50_000)}x${'-'.repeat(50_000)}`)
+		findOwnSiteLinks(`${SITE}/a${'!'.repeat(50_000)}`, SITE)
+		expect(Date.now() - started).toBeLessThan(1000)
+	})
+})

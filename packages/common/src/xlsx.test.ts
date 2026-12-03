@@ -118,4 +118,52 @@ describe('parseXlsxToRows (#505, #506)', () => {
 		expect(rows).toEqual([])
 		expect(Date.now() - started).toBeLessThan(500)
 	})
+
+	const SHEET = (rows: string) =>
+		`<worksheet><sheetData>${rows}</sheetData></worksheet>`
+
+	it('keeps an empty shared-string cell empty and skips phonetic runs', async () => {
+		const bytes = buildStoredZip([
+			{
+				name: 'xl/sharedStrings.xml',
+				content:
+					'<sst><si><t>First</t></si><si><r><t>Tanaka</t></r><rPh sb="0" eb="3"><t>tanaka-ruby</t></rPh></si></sst>',
+			},
+			{
+				name: 'xl/worksheets/sheet1.xml',
+				content: SHEET(
+					'<row r="1"><c r="A1" t="s"><v></v></c><c r="B1" t="s"><v>1</v></c></row>',
+				),
+			},
+		])
+		expect(await parseXlsxToRows(bytes)).toEqual([['', 'Tanaka']])
+	})
+
+	it('reads the first tab of the workbook, not the lowest sheet file', async () => {
+		const bytes = buildStoredZip([
+			{
+				name: 'xl/workbook.xml',
+				content:
+					'<workbook xmlns:r="x"><sheets><sheet name="Menu" sheetId="2" r:id="rId2"/><sheet name="Other" sheetId="1" r:id="rId1"/></sheets></workbook>',
+			},
+			{
+				name: 'xl/_rels/workbook.xml.rels',
+				content:
+					'<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Target="worksheets/sheet2.xml"/></Relationships>',
+			},
+			{
+				name: 'xl/worksheets/sheet1.xml',
+				content: SHEET(
+					'<row r="1"><c r="A1" t="inlineStr"><is><t>wrong</t></is></c></row>',
+				),
+			},
+			{
+				name: 'xl/worksheets/sheet2.xml',
+				content: SHEET(
+					'<row r="1"><c r="A1" t="inlineStr"><is><t>right</t></is></c></row>',
+				),
+			},
+		])
+		expect(await parseXlsxToRows(bytes)).toEqual([['right']])
+	})
 })

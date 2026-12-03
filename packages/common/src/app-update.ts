@@ -8,6 +8,13 @@ import {
 	type UpdateState,
 } from './app-version.ts'
 
+/** Strips trailing `char`s in one linear pass (no backtracking regex). */
+function trimTrailing(value: string, char: string): string {
+	let end = value.length
+	while (end > 0 && value[end - 1] === char) end -= 1
+	return value.slice(0, end)
+}
+
 /**
  * The runtime side of "tell app users when an update is needed" (#299), shared
  * by the operator app and the customer app. Framework-free: each app wires it
@@ -50,7 +57,7 @@ export async function fetchAppVersionPolicy(options: {
 	const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? 5000)
 	try {
 		const response = await doFetch(
-			`${options.baseUrl.replace(/\/+$/, '')}/resources/app-version?${params}`,
+			`${trimTrailing(options.baseUrl, '/')}/resources/app-version?${params}`,
 			{ signal: controller.signal, headers: { Accept: 'application/json' } },
 		)
 		if (!response.ok) return null

@@ -60,12 +60,16 @@ export function isStoreUrl(value: string | null | undefined): boolean {
 	}
 }
 
-const optionalVersion = z
-	.string()
-	.trim()
-	.regex(VERSION_PATTERN, 'Use a version like 1.2.0')
-	.nullable()
-	.optional()
+/** A blank string means "no policy for this level", the same as null. */
+const optionalVersion = z.preprocess(
+	(value) => (typeof value === 'string' && value.trim() === '' ? null : value),
+	z
+		.string()
+		.trim()
+		.regex(VERSION_PATTERN, 'Use a version like 1.2.0')
+		.nullable()
+		.optional(),
+)
 
 /** What the public route (`GET /resources/app-version`) answers. No personal data. */
 export const appVersionResponseSchema = z.object({
