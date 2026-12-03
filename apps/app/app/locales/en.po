@@ -1717,7 +1717,7 @@ msgstr "A template can hold up to 30 tasks."
 msgid "A template with that name already exists."
 msgstr "A template with that name already exists."
 
-#: app/utils/marketing/campaign-test-send.server.ts:105
+#: app/utils/marketing/campaign-test-send.server.ts:117
 msgid "A test was sent to {address}."
 msgstr "A test was sent to {address}."
 
@@ -4290,7 +4290,7 @@ msgstr "Calls with an important tag always stay open."
 msgid "Calls your agent answers will appear here. Try a test call from your browser to see how it sounds."
 msgstr "Calls your agent answers will appear here. Try a test call from your browser to see how it sounds."
 
-#: ../../packages/marketing/src/components/campaign-form.tsx:199
+#: ../../packages/marketing/src/components/campaign-form.tsx:204
 msgid "Campaign name"
 msgstr ""
 
@@ -4315,7 +4315,7 @@ msgid "Can't text that number"
 msgstr "Can't text that number"
 
 #: ../../packages/marketing-workflow/src/workflow-toolbar.tsx:410
-#: ../../packages/marketing/src/components/campaign-form.tsx:277
+#: ../../packages/marketing/src/components/campaign-form.tsx:282
 #: ../../packages/marketing/src/components/email/add-email-block-dialog.tsx:132
 #: ../../packages/marketing/src/components/email/email-design-overlay.tsx:171
 #: app/components/chat/chat-compose-dialog.tsx:411
@@ -4766,7 +4766,7 @@ msgstr "Changes undone."
 msgid "Changing this URL will break existing links to the page."
 msgstr ""
 
-#: ../../packages/marketing/src/components/campaign-form.tsx:167
+#: ../../packages/marketing/src/components/campaign-form.tsx:172
 #: app/components/note/integration-controls.tsx:333
 msgid "Channel"
 msgstr ""
@@ -4843,7 +4843,7 @@ msgstr "Check nameservers"
 msgid "Check now"
 msgstr "Check now"
 
-#: ../../packages/marketing/src/components/campaign-form.tsx:216
+#: ../../packages/marketing/src/components/campaign-form.tsx:221
 msgid "Check out our new summer menu"
 msgstr ""
 
@@ -8370,7 +8370,7 @@ msgstr ""
 
 #: ../../packages/marketing-workflow/src/node-inspector.tsx:293
 #: ../../packages/marketing-workflow/src/node-inspector.tsx:377
-#: ../../packages/marketing/src/components/campaign-form.tsx:224
+#: ../../packages/marketing/src/components/campaign-form.tsx:229
 #: ../../packages/marketing/src/components/email/email-design-overlay.tsx:120
 #: ../../packages/marketing/src/components/email/email-design-overlay.tsx:144
 msgid "Email design"
@@ -12750,7 +12750,7 @@ msgid "Menuza support asked to confirm it's you"
 msgstr "Menuza support asked to confirm it's you"
 
 #: ../../packages/marketing/src/components/campaign-detail.tsx:103
-#: ../../packages/marketing/src/components/campaign-form.tsx:230
+#: ../../packages/marketing/src/components/campaign-form.tsx:235
 #: app/components/phone-agent/flow-editor/node-inspector.tsx:415
 #: app/routes/_app+/$orgSlug_+/mailbox.tsx:632
 #: app/routes/_app+/$orgSlug_+/marketing+/print.$designId.tsx:667
@@ -17084,7 +17084,7 @@ msgid "Private"
 msgstr ""
 
 #: ../../packages/marketing-workflow/src/node-palette.tsx:40
-#: ../../packages/marketing/src/components/campaign-form.tsx:187
+#: ../../packages/marketing/src/components/campaign-form.tsx:192
 msgid "Pro"
 msgstr ""
 
@@ -19748,7 +19748,7 @@ msgstr ""
 #~ msgid "Send a short call summary by text or email when something needs attention. Alerts include the caller's number."
 #~ msgstr "Send a short call summary by text or email when something needs attention. Alerts include the caller's number."
 
-#: ../../packages/marketing/src/components/campaign-form.tsx:292
+#: ../../packages/marketing/src/components/campaign-form.tsx:297
 msgid "Send a test"
 msgstr "Send a test"
 
@@ -21244,7 +21244,7 @@ msgstr "Sub-entities"
 msgid "Subdomain URL"
 msgstr ""
 
-#: ../../packages/marketing/src/components/campaign-form.tsx:211
+#: ../../packages/marketing/src/components/campaign-form.tsx:216
 #: app/components/website/link-inspector.tsx:477
 #: app/routes/_app+/$orgSlug_+/mailbox.tsx:619
 msgid "Subject"
@@ -21334,7 +21334,7 @@ msgstr ""
 msgid "Summary"
 msgstr "Summary"
 
-#: ../../packages/marketing/src/components/campaign-form.tsx:204
+#: ../../packages/marketing/src/components/campaign-form.tsx:209
 msgid "Summer promo"
 msgstr ""
 
@@ -21359,7 +21359,7 @@ msgstr "Support request"
 msgid "Support requests"
 msgstr "Support requests"
 
-#: ../../packages/marketing/src/components/campaign-form.tsx:237
+#: ../../packages/marketing/src/components/campaign-form.tsx:242
 msgid "supported"
 msgstr ""
 
@@ -22584,6 +22584,10 @@ msgstr "The latest version of the design is in. Approve the proof again to print
 #: app/components/phone-agent/phrase-fields.tsx:412
 msgid "The law requires this line, so it can't be changed."
 msgstr "The law requires this line, so it can't be changed."
+
+#: app/utils/marketing/campaign-test-send.server.ts:39
+msgid "The limit for test sends has been reached. Try again later."
+msgstr "The limit for test sends has been reached. Try again later."
 
 #: app/components/staff/schedule-link-section.tsx:127
 msgid "The link in their earlier emails stops working right away. They get a new one in the next schedule email."
@@ -25919,6 +25923,10 @@ msgstr "We could not charge your payment method for your subscription. Your plan
 msgid "We could not check how many staff records there are, so assume there are some."
 msgstr "We could not check how many staff records there are, so assume there are some."
 
+#: app/utils/marketing/campaign-test-send.server.ts:108
+msgid "We could not confirm the test was sent. Check your inbox before trying again."
+msgstr "We could not confirm the test was sent. Check your inbox before trying again."
+
 #: app/components/hiring/applicants-page.tsx:390
 msgid "We could not confirm your access to applicants. Reload the page to try again."
 msgstr "We could not confirm your access to applicants. Reload the page to try again."
@@ -26933,7 +26941,7 @@ msgstr "Write the policy they are acknowledging."
 msgid "Write the question."
 msgstr "Write the question."
 
-#: ../../packages/marketing/src/components/campaign-form.tsx:259
+#: ../../packages/marketing/src/components/campaign-form.tsx:264
 msgid "Write your email. Use {{name}} to personalize."
 msgstr ""
 
@@ -26949,7 +26957,7 @@ msgstr ""
 msgid "Write your reply…"
 msgstr "Write your reply…"
 
-#: ../../packages/marketing/src/components/campaign-form.tsx:248
+#: ../../packages/marketing/src/components/campaign-form.tsx:253
 msgid "Write your text message"
 msgstr "Write your text message"
 
@@ -27230,8 +27238,8 @@ msgid "You have reached today's limit. Try again tomorrow."
 msgstr "You have reached today's limit. Try again tomorrow."
 
 #: app/utils/marketing/campaign-test-send.server.ts:39
-msgid "You have sent too many tests this hour. Try again later."
-msgstr "You have sent too many tests this hour. Try again later."
+#~ msgid "You have sent too many tests this hour. Try again later."
+#~ msgstr "You have sent too many tests this hour. Try again later."
 
 #: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:355
 msgid "You have unsaved changes below. Turn the agent on there and save."

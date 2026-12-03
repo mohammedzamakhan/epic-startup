@@ -54,12 +54,27 @@ describe('sendTestBroadcast', () => {
 			message,
 		})
 		expect(limited.ok).toBe(false)
-		expect(limited.message).toMatch(/too many tests/)
+		expect(limited.message).toMatch(/limit for test sends/)
 		const failed = await sendTestBroadcast({
 			makeFetchTenant: respond(502, 'test_send_failed'),
 			userId: user.id,
 			message,
 		})
 		expect(failed.message).toMatch(/could not be sent/)
+	})
+
+	it('answers when the region cannot be reached, without retrying', async () => {
+		const { user } = await setupTestOrgWithUser()
+		const fetchTenant = vi.fn(async () => {
+			throw new TypeError('network down')
+		})
+		const result = await sendTestBroadcast({
+			makeFetchTenant: async () => fetchTenant,
+			userId: user.id,
+			message,
+		})
+		expect(result.ok).toBe(false)
+		expect(result.message).toMatch(/Check your inbox/)
+		expect(fetchTenant).toHaveBeenCalledTimes(1)
 	})
 })

@@ -1715,7 +1715,7 @@ msgstr "يمكن أن يحتوي القالب على 30 مهمة كحد أقصى
 msgid "A template with that name already exists."
 msgstr "يوجد قالب بهذا الاسم مسبقًا."
 
-#: app/utils/marketing/campaign-test-send.server.ts:105
+#: app/utils/marketing/campaign-test-send.server.ts:117
 msgid "A test was sent to {address}."
 msgstr "تم إرسال رسالة تجريبية إلى {address}."
 
@@ -4288,7 +4288,7 @@ msgstr "تبقى المكالمات ذات الوسم المهم مفتوحة د
 msgid "Calls your agent answers will appear here. Try a test call from your browser to see how it sounds."
 msgstr "ستظهر هنا المكالمات التي يرد عليها وكيلك. جرّب مكالمة تجريبية من متصفحك لتسمع كيف يبدو."
 
-#: ../../packages/marketing/src/components/campaign-form.tsx:199
+#: ../../packages/marketing/src/components/campaign-form.tsx:204
 msgid "Campaign name"
 msgstr "اسم الحملة"
 
@@ -4313,7 +4313,7 @@ msgid "Can't text that number"
 msgstr "تعذّر إرسال رسالة نصية إلى هذا الرقم"
 
 #: ../../packages/marketing-workflow/src/workflow-toolbar.tsx:410
-#: ../../packages/marketing/src/components/campaign-form.tsx:277
+#: ../../packages/marketing/src/components/campaign-form.tsx:282
 #: ../../packages/marketing/src/components/email/add-email-block-dialog.tsx:132
 #: ../../packages/marketing/src/components/email/email-design-overlay.tsx:171
 #: app/components/chat/chat-compose-dialog.tsx:411
@@ -4764,7 +4764,7 @@ msgstr "تم التراجع عن التغييرات."
 msgid "Changing this URL will break existing links to the page."
 msgstr "تغيير هذا الرابط سيؤدي إلى تعطيل الروابط الحالية لهذه الصفحة."
 
-#: ../../packages/marketing/src/components/campaign-form.tsx:167
+#: ../../packages/marketing/src/components/campaign-form.tsx:172
 #: app/components/note/integration-controls.tsx:333
 msgid "Channel"
 msgstr "القناة"
@@ -4841,7 +4841,7 @@ msgstr "فحص خوادم الأسماء"
 msgid "Check now"
 msgstr "افحص الآن"
 
-#: ../../packages/marketing/src/components/campaign-form.tsx:216
+#: ../../packages/marketing/src/components/campaign-form.tsx:221
 msgid "Check out our new summer menu"
 msgstr "اطّلع على قائمة الصيف الجديدة"
 
@@ -8368,7 +8368,7 @@ msgstr "محتوى نص البريد الإلكتروني مطلوب."
 
 #: ../../packages/marketing-workflow/src/node-inspector.tsx:293
 #: ../../packages/marketing-workflow/src/node-inspector.tsx:377
-#: ../../packages/marketing/src/components/campaign-form.tsx:224
+#: ../../packages/marketing/src/components/campaign-form.tsx:229
 #: ../../packages/marketing/src/components/email/email-design-overlay.tsx:120
 #: ../../packages/marketing/src/components/email/email-design-overlay.tsx:144
 msgid "Email design"
@@ -12748,7 +12748,7 @@ msgid "Menuza support asked to confirm it's you"
 msgstr "طلب دعم Menuza التأكد من أنك أنت"
 
 #: ../../packages/marketing/src/components/campaign-detail.tsx:103
-#: ../../packages/marketing/src/components/campaign-form.tsx:230
+#: ../../packages/marketing/src/components/campaign-form.tsx:235
 #: app/components/phone-agent/flow-editor/node-inspector.tsx:415
 #: app/routes/_app+/$orgSlug_+/mailbox.tsx:632
 #: app/routes/_app+/$orgSlug_+/marketing+/print.$designId.tsx:667
@@ -17082,7 +17082,7 @@ msgid "Private"
 msgstr "خاص"
 
 #: ../../packages/marketing-workflow/src/node-palette.tsx:40
-#: ../../packages/marketing/src/components/campaign-form.tsx:187
+#: ../../packages/marketing/src/components/campaign-form.tsx:192
 msgid "Pro"
 msgstr "احترافي"
 
@@ -19746,7 +19746,7 @@ msgstr "أرسل بريداً إلكترونياً أو رسالة نصية لم
 #~ msgid "Send a short call summary by text or email when something needs attention. Alerts include the caller's number."
 #~ msgstr "أرسل ملخصًا قصيرًا للمكالمة برسالة نصية أو بريد إلكتروني عندما يتطلب أمر ما الانتباه. تتضمن التنبيهات رقم المتصل."
 
-#: ../../packages/marketing/src/components/campaign-form.tsx:292
+#: ../../packages/marketing/src/components/campaign-form.tsx:297
 msgid "Send a test"
 msgstr "إرسال رسالة تجريبية"
 
@@ -21242,7 +21242,7 @@ msgstr "الكيانات الفرعية"
 msgid "Subdomain URL"
 msgstr "رابط النطاق الفرعي"
 
-#: ../../packages/marketing/src/components/campaign-form.tsx:211
+#: ../../packages/marketing/src/components/campaign-form.tsx:216
 #: app/components/website/link-inspector.tsx:477
 #: app/routes/_app+/$orgSlug_+/mailbox.tsx:619
 msgid "Subject"
@@ -21332,7 +21332,7 @@ msgstr "تلخيص هذه الملاحظة"
 msgid "Summary"
 msgstr "الملخص"
 
-#: ../../packages/marketing/src/components/campaign-form.tsx:204
+#: ../../packages/marketing/src/components/campaign-form.tsx:209
 msgid "Summer promo"
 msgstr "عرض الصيف"
 
@@ -21357,7 +21357,7 @@ msgstr "طلب دعم"
 msgid "Support requests"
 msgstr "طلبات الدعم"
 
-#: ../../packages/marketing/src/components/campaign-form.tsx:237
+#: ../../packages/marketing/src/components/campaign-form.tsx:242
 msgid "supported"
 msgstr "مدعوم"
 
@@ -22582,6 +22582,10 @@ msgstr "وصلت أحدث نسخة من التصميم. وافق على البر
 #: app/components/phone-agent/phrase-fields.tsx:412
 msgid "The law requires this line, so it can't be changed."
 msgstr "يفرض القانون هذه العبارة، لذا لا يمكن تغييرها."
+
+#: app/utils/marketing/campaign-test-send.server.ts:39
+msgid "The limit for test sends has been reached. Try again later."
+msgstr "تم الوصول إلى حد الإرسال التجريبي. حاول لاحقًا."
 
 #: app/components/staff/schedule-link-section.tsx:127
 msgid "The link in their earlier emails stops working right away. They get a new one in the next schedule email."
@@ -25917,6 +25921,10 @@ msgstr "تعذّر خصم اشتراكك من طريقة الدفع. تبقى خ
 msgid "We could not check how many staff records there are, so assume there are some."
 msgstr "تعذّر التحقق من عدد سجلات الموظفين، لذا افترض وجود بعضها."
 
+#: app/utils/marketing/campaign-test-send.server.ts:108
+msgid "We could not confirm the test was sent. Check your inbox before trying again."
+msgstr "تعذّر التأكد من إرسال الرسالة التجريبية. تحقق من بريدك قبل المحاولة مرة أخرى."
+
 #: app/components/hiring/applicants-page.tsx:390
 msgid "We could not confirm your access to applicants. Reload the page to try again."
 msgstr "تعذّر التأكد من صلاحية وصولك إلى المتقدّمين. أعد تحميل الصفحة للمحاولة مرة أخرى."
@@ -26931,7 +26939,7 @@ msgstr "اكتب السياسة التي سيقرّون بها."
 msgid "Write the question."
 msgstr "اكتب السؤال."
 
-#: ../../packages/marketing/src/components/campaign-form.tsx:259
+#: ../../packages/marketing/src/components/campaign-form.tsx:264
 msgid "Write your email. Use {{name}} to personalize."
 msgstr "اكتب بريدك الإلكتروني. استخدم {{name}} للتخصيص."
 
@@ -26947,7 +26955,7 @@ msgstr "اكتب محتوى ملاحظتك..."
 msgid "Write your reply…"
 msgstr "اكتب ردك…"
 
-#: ../../packages/marketing/src/components/campaign-form.tsx:248
+#: ../../packages/marketing/src/components/campaign-form.tsx:253
 msgid "Write your text message"
 msgstr "اكتب رسالتك النصية"
 
@@ -27228,8 +27236,8 @@ msgid "You have reached today's limit. Try again tomorrow."
 msgstr "لقد بلغت حد اليوم. حاول مجددًا غدًا."
 
 #: app/utils/marketing/campaign-test-send.server.ts:39
-msgid "You have sent too many tests this hour. Try again later."
-msgstr "أرسلت عددًا كبيرًا من الرسائل التجريبية هذه الساعة. حاول لاحقًا."
+#~ msgid "You have sent too many tests this hour. Try again later."
+#~ msgstr "أرسلت عددًا كبيرًا من الرسائل التجريبية هذه الساعة. حاول لاحقًا."
 
 #: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:355
 msgid "You have unsaved changes below. Turn the agent on there and save."

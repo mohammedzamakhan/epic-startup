@@ -138,6 +138,11 @@ export function CampaignForm({
 
 	return (
 		<div ref={rootRef} className="space-y-6">
+			{/* The first submit button in the form is the one Enter presses. It
+			    is this hidden one, which posts the main action (no intent), so the
+			    visible Save draft and Send a test buttons can keep their natural
+			    tab order. */}
+			<button type="submit" hidden tabIndex={-1} aria-hidden="true" />
 			<BroadcastCheckDialog
 				open={checkOpen}
 				onOpenChange={setCheckOpen}
@@ -280,14 +285,23 @@ export function CampaignForm({
 					<span />
 				)}
 				<div className="flex items-center gap-2">
-					{/* First in the DOM, so Enter submits it: a button that comes
-					    earlier is the one a browser presses for implicit submission.
-					    `order-last` keeps it on the right. */}
+					{secondaryAction}
+					{canTestSend && channel === 'email' ? (
+						<Button
+							type="submit"
+							name="intent"
+							value="test_send"
+							variant="outline"
+							disabled={isSubmitting}
+						>
+							{_(msg`Send a test`)}
+						</Button>
+					) : null}
 					<Button
 						ref={submitRef}
 						type="submit"
 						disabled={isSubmitting}
-						className="order-last gap-2"
+						className="gap-2"
 					>
 						{isSubmitting ? (
 							<>
@@ -301,18 +315,6 @@ export function CampaignForm({
 							</>
 						)}
 					</Button>
-					{secondaryAction}
-					{canTestSend && channel === 'email' ? (
-						<Button
-							type="submit"
-							name="intent"
-							value="test_send"
-							variant="outline"
-							disabled={isSubmitting}
-						>
-							{_(msg`Send a test`)}
-						</Button>
-					) : null}
 				</div>
 			</div>
 		</div>

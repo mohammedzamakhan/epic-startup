@@ -111,7 +111,7 @@ describe('CampaignForm pre-send check', () => {
 		expect(screen.queryByRole('button', { name: 'Send a test' })).toBeNull()
 	})
 
-	it('puts the main button first among the submit buttons, so Enter sends, not tests', () => {
+	it('a hidden unnamed submit comes first, so Enter sends, not tests or saves', () => {
 		setup({
 			canTestSend: true,
 			secondaryAction: (
@@ -120,10 +120,13 @@ describe('CampaignForm pre-send check', () => {
 				</button>
 			),
 		})
-		const submits = screen
-			.getAllByRole('button')
-			.filter((button) => button.getAttribute('type') === 'submit')
+		const submits = Array.from(
+			document.querySelectorAll<HTMLButtonElement>('button[type="submit"]'),
+		)
+		expect(submits[0]!.hidden).toBe(true)
 		expect(submits[0]!.getAttribute('name')).toBeNull()
-		expect(submits).toHaveLength(3)
+		// Visible buttons keep reading order: the main one is last.
+		const visible = submits.filter((button) => !button.hidden)
+		expect(visible.at(-1)!.textContent).toContain('Send now')
 	})
 })

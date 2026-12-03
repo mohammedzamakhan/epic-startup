@@ -36,7 +36,7 @@ function failure(code: unknown): string {
 	switch (code) {
 		case 'test_send_limited':
 			return i18n._(
-				msg`You have sent too many tests this hour. Try again later.`,
+				msg`The limit for test sends has been reached. Try again later.`,
 			)
 		case 'test_send_failed':
 			return i18n._(msg`The test could not be sent. Try again in a moment.`)
@@ -86,17 +86,29 @@ export async function sendTestBroadcast(input: {
 		}
 	}
 
-	const fetchTenant = await input.makeFetchTenant({ testEmail: user.email })
-	const res = await fetchTenant('/operator/marketing/test-send', {
-		method: 'POST',
-		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify({
-			channel: 'email',
-			subject: input.message.subject || null,
-			content: input.message.content,
-			contentHtml: input.message.contentHtml,
-		}),
-	})
+	let res: Response
+	try {
+		const fetchTenant = await input.makeFetchTenant({ testEmail: user.email })
+		res = await fetchTenant('/operator/marketing/test-send', {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({
+				channel: 'email',
+				subject: input.message.subject || null,
+				content: input.message.content,
+				contentHtml: input.message.contentHtml,
+			}),
+		})
+	} catch {
+		// Not retried: the region may have sent the email before the connection
+		// dropped, and a second one would be a duplicate.
+		return {
+			ok: false,
+			message: i18n._(
+				msg`We could not confirm the test was sent. Check your inbox before trying again.`,
+			),
+		}
+	}
 	if (!res.ok) {
 		const body = (await res.json().catch(() => ({}))) as { error?: unknown }
 		return { ok: false, message: failure(body.error) }
