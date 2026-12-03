@@ -80,12 +80,14 @@ export function birthdayDue(input: {
 	for (const year of [input.today.year, input.today.year + 1]) {
 		const occurrence = birthdayInYear(input.birthMonthDay, year)
 		const diff = daysBetween(input.today, { year, ...occurrence })
-		if (diff < 0) continue
+		// A zero-day lead that was missed is caught up the day after: the birthday
+		// itself is then yesterday (diff -1).
+		if (diff < 0 && !(diff === -1 && input.daysBefore === 0)) continue
 		if (diff === input.daysBefore && input.hour >= BIRTHDAY_SEND_HOUR) {
 			return { due: true, year }
 		}
 		// Missed yesterday (the tick was down): catch up today, at any hour.
-		if (diff === input.daysBefore - 1 && input.daysBefore >= 1) {
+		if (diff === input.daysBefore - 1) {
 			return { due: true, year }
 		}
 		return { due: false, year }

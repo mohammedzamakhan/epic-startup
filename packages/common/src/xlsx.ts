@@ -179,25 +179,26 @@ async function readZipEntryText(
 	return new TextDecoder('utf-8').decode(out)
 }
 
+const XML_NAMED_ENTITIES: Record<string, string> = {
+	lt: '<',
+	gt: '>',
+	quot: '"',
+	apos: "'",
+	amp: '&',
+}
+
+/** Decodes XML references in ONE pass: `&amp;#65;` stays the text `&#65;`. */
 function decodeXmlEntities(input: string): string {
-	return input
-		.replace(/&lt;/g, '<')
-		.replace(/&gt;/g, '>')
-		.replace(/&quot;/g, '"')
-		.replace(/&apos;/g, "'")
-		.replace(/&amp;/g, '&')
-		.replace(/&#(\d+);/g, (_m, dec: string) => {
-			const code = Number(dec)
+	return input.replace(
+		/&(?:#(\d+)|#[xX]([0-9a-fA-F]+)|(lt|gt|quot|apos|amp));/g,
+		(whole, dec?: string, hex?: string, name?: string) => {
+			if (name) return XML_NAMED_ENTITIES[name] ?? whole
+			const code = dec ? Number(dec) : Number.parseInt(hex ?? '', 16)
 			return Number.isFinite(code) && code > 0 && code <= 0x10ffff
 				? String.fromCodePoint(code)
 				: ''
-		})
-		.replace(/&#x([0-9a-f]+);/gi, (_m, hex: string) => {
-			const code = Number.parseInt(hex, 16)
-			return Number.isFinite(code) && code > 0 && code <= 0x10ffff
-				? String.fromCodePoint(code)
-				: ''
-		})
+		},
+	)
 }
 
 function findTagClose(xml: string, from: number): number {
@@ -311,8 +312,11 @@ function colRefToIndex(ref: string): number {
 }
 
 function parseXmlAttr(attrs: string, name: string): string | null {
-	const match = attrs.match(new RegExp(`(?:^|\\s)${name}\\s*=\\s*"([^"]*)"`))
-	return match?.[1] ?? null
+	// XML allows either quote as the delimiter; the closing one must match.
+	const match = attrs.match(
+		new RegExp(`(?:^|\\s)${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`),
+	)
+	return match?.[1] ?? match?.[2] ?? null
 }
 
 function parseWorksheetXml(
@@ -385,6 +389,23 @@ export function isZipMagicBytes(bytes: Uint8Array): boolean {
  * Parses the first worksheet of an `.xlsx` file into a 2D array of trimmed
  * strings, compatible with `parseDelimited` output.
  */
+/**
+ * Resolves a relationship target against the folder of its source part:
+ * `worksheets/s.xml`, `./worksheets/s.xml`, `../xl/worksheets/s.xml` and the
+ * root-relative `/xl/worksheets/s.xml` all name a ZIP entry.
+ */
+function resolvePartPath(baseDir: string, target: string): string {
+	const parts = target.startsWith('/')
+		? []
+		: baseDir.split('/').filter((part) => part !== '')
+	for (const segment of target.split('/')) {
+		if (segment === '' || segment === '.') continue
+		if (segment === '..') parts.pop()
+		else parts.push(segment)
+	}
+	return parts.join('/')
+}
+
 async function firstSheetEntryName(
 	bytes: Uint8Array,
 	entries: ReturnType<typeof parseCentralDirectory>,
@@ -415,9 +436,7 @@ async function firstSheetEntryName(
 			},
 		)
 		if (!target) return null
-		const name = (target as string).startsWith('/')
-			? (target as string).slice(1)
-			: `xl/${target as string}`
+		const name = resolvePartPath('xl/', target as string)
 		return entries.has(name) ? name : null
 	} catch {
 		return null

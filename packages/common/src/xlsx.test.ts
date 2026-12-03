@@ -139,6 +139,50 @@ describe('parseXlsxToRows (#505, #506)', () => {
 		expect(await parseXlsxToRows(bytes)).toEqual([['', 'Tanaka']])
 	})
 
+	it('decodes references once and accepts single-quoted attributes', async () => {
+		const bytes = buildStoredZip([
+			{
+				name: 'xl/sharedStrings.xml',
+				content: '<sst><si><t>Item</t></si><si><t>&amp;#65;</t></si></sst>',
+			},
+			{
+				name: 'xl/worksheets/sheet1.xml',
+				content: SHEET(
+					"<row r='1'><c r='C1' t='s'><v>0</v></c><c r='A1' t='s'><v>1</v></c></row>",
+				),
+			},
+		])
+		expect(await parseXlsxToRows(bytes)).toEqual([['&#65;', '', 'Item']])
+	})
+
+	it('resolves a ./ relationship target to the first tab', async () => {
+		const bytes = buildStoredZip([
+			{
+				name: 'xl/workbook.xml',
+				content:
+					'<workbook xmlns:r="x"><sheets><sheet name="A" r:id="rId9"/></sheets></workbook>',
+			},
+			{
+				name: 'xl/_rels/workbook.xml.rels',
+				content:
+					'<Relationships><Relationship Id="rId9" Target="./worksheets/sheet2.xml"/></Relationships>',
+			},
+			{
+				name: 'xl/worksheets/sheet1.xml',
+				content: SHEET(
+					'<row r="1"><c r="A1" t="inlineStr"><is><t>wrong</t></is></c></row>',
+				),
+			},
+			{
+				name: 'xl/worksheets/sheet2.xml',
+				content: SHEET(
+					'<row r="1"><c r="A1" t="inlineStr"><is><t>right</t></is></c></row>',
+				),
+			},
+		])
+		expect(await parseXlsxToRows(bytes)).toEqual([['right']])
+	})
+
 	it('reads the first tab of the workbook, not the lowest sheet file', async () => {
 		const bytes = buildStoredZip([
 			{

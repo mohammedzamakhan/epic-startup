@@ -28,6 +28,18 @@ describe('birthday', () => {
 		expect(toBirthMonthDay(2, 31)).toBeNull()
 	})
 
+	it('catches up a missed zero-day lead the day after', () => {
+		const input = (day: number, hour: number) => ({
+			birthMonthDay: '03-10',
+			daysBefore: 0,
+			today: { year: 2027, month: 3, day },
+			hour,
+		})
+		expect(birthdayDue(input(10, 10))).toEqual({ due: true, year: 2027 })
+		expect(birthdayDue(input(11, 8))).toEqual({ due: true, year: 2027 })
+		expect(birthdayDue(input(12, 8)).due).toBe(false)
+	})
+
 	it('celebrates 29 February on 28 February in a non-leap year', () => {
 		expect(birthdayInYear('02-29', 2027)).toEqual({ month: 2, day: 28 })
 		expect(birthdayInYear('02-29', 2028)).toEqual({ month: 2, day: 29 })

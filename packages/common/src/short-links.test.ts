@@ -178,6 +178,33 @@ describe('values', () => {
 	})
 })
 
+describe('short link and HTML edge cases', () => {
+	it('keeps the whole query after the first question mark', () => {
+		const location = shortLinkLocation({
+			targetPath: '/menu?q=why?now&x=1',
+			linkId: 'l1',
+		})!
+		const url = new URL(location, 'https://x.test')
+		expect(url.searchParams.get('q')).toBe('why?now')
+		expect(url.searchParams.get('x')).toBe('1')
+	})
+
+	it('tags href, never data-href', () => {
+		const html = `<a data-href="${SITE}/menu" href="${SITE}/shop">x</a>`
+		const tagged = tagOwnSiteLinksInHtml(html, SITE, { utm_source: 'epic' })
+		expect(tagged).toContain(`data-href="${SITE}/menu"`)
+		expect(tagged).toMatch(/href="[^"]*shop\?utm_source=epic"/)
+	})
+
+	it('decodes numeric character references in an href', () => {
+		const html = `<a href="${SITE}/menu?a=1&amp;#38;b=2">x</a>`
+		const tagged = tagOwnSiteLinksInHtml(html, SITE, { utm_source: 'epic' })
+		expect(tagged).toContain('a=1')
+		expect(tagged).toContain('b=2')
+		expect(tagged).toContain('utm_source=epic')
+	})
+})
+
 describe('same-site targets with ordinary query characters', () => {
 	it('accepts + , : in a query string', () => {
 		expect(

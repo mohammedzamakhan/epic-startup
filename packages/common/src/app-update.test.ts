@@ -55,6 +55,31 @@ describe('createUpdateController (#299)', () => {
 		expect(c.getSnapshot().state.kind).toBe('none')
 	})
 
+	it('a dismissed banner stays dismissed for an equivalent version spelling', async () => {
+		let current = policy({ recommendedVersion: '2.1' })
+		const { controller: c, clock } = controller('2.0.5', async () => current)
+		await c.check('start')
+		c.dismiss()
+		current = policy({ recommendedVersion: '2.1.0' })
+		clock.now += 11 * 60_000
+		await c.check('resume')
+		expect(c.getSnapshot().state.kind).toBe('none')
+	})
+
+	it('a fetch that throws at once does not stop later checks', async () => {
+		let calls = 0
+		const { controller: c, clock } = controller('2.0.5', () => {
+			calls += 1
+			if (calls === 1) throw new Error('boom')
+			return Promise.resolve(policy())
+		})
+		await c.check('start')
+		clock.now += 11 * 60_000
+		await c.check('resume')
+		expect(calls).toBe(2)
+		expect(c.getSnapshot().state.kind).toBe('available')
+	})
+
 	it('a dismissed banner returns when the recommended version moves on', async () => {
 		let current = policy()
 		const { controller: c, clock } = controller('2.0.5', async () => current)
@@ -178,7 +203,7 @@ describe('fetchAppVersionPolicy', () => {
 	it('asks the public route with the app, platform and build slug, and reads the answer', async () => {
 		const fetchImpl = vi.fn(async () => ({
 			ok: true,
-			json: async () => policy(),
+			json: async () => policy({ app: 'customer' }),
 		}))
 		const result = await fetchAppVersionPolicy({
 			baseUrl: 'https://app.test/',
@@ -191,6 +216,33 @@ describe('fetchAppVersionPolicy', () => {
 		expect(fetchImpl.mock.calls[0]![0]).toBe(
 			'https://app.test/resources/app-version?app=customer&platform=ios&slug=brand',
 		)
+	})
+
+	it('ignores a policy for another app or platform', async () => {
+		const fetchImpl = vi.fn(async () => ({
+			ok: true,
+			json: async () => policy({ app: 'customer' }),
+		}))
+		expect(
+			await fetchAppVersionPolicy({
+				baseUrl: 'https://app.test',
+				app: 'operator',
+				platform: 'ios',
+				fetchImpl,
+			}),
+		).toBeNull()
+		const other = vi.fn(async () => ({
+			ok: true,
+			json: async () => policy({ platform: 'android' }),
+		}))
+		expect(
+			await fetchAppVersionPolicy({
+				baseUrl: 'https://app.test',
+				app: 'operator',
+				platform: 'ios',
+				fetchImpl: other,
+			}),
+		).toBeNull()
 	})
 
 	it('is null when unreachable, not ok, malformed or too slow', async () => {

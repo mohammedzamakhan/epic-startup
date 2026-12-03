@@ -112,7 +112,10 @@ export type ShortLinkParts = {
 export function shortLinkLocation(parts: ShortLinkParts): string | null {
 	const parsed = siteTargetPathSchema.safeParse(parts.targetPath)
 	if (!parsed.success) return null
-	const [path = '/', query = ''] = parsed.data.split('?', 2)
+	// Everything after the FIRST `?` is the query, later `?`s included.
+	const cut = parsed.data.indexOf('?')
+	const path = cut < 0 ? parsed.data : parsed.data.slice(0, cut)
+	const query = cut < 0 ? '' : parsed.data.slice(cut + 1)
 	const params = new URLSearchParams(query)
 	const add = (key: string, value: string | null | undefined) => {
 		const clean = sanitizeAttributionValue(value)
@@ -221,13 +224,48 @@ export function tagOwnSiteLinksInHtml(
 	params: Record<string, string | null | undefined>,
 ): string {
 	return html.replace(
-		/(<a\b[^>]*?\bhref\s*=\s*)(["'])(.*?)\2/gi,
+		// `\shref`, not `\bhref`: `data-href` must not be mistaken for it.
+		/(<a\b[^>]*?\shref\s*=\s*)(["'])(.*?)\2/gi,
 		(whole, before: string, quote: string, href: string) => {
-			// `&amp;` in an attribute is `&` to a browser.
-			const decoded = href.replace(/&amp;/g, '&')
+			// A browser reads character references in an attribute: decode them
+			// all (named and numeric) before judging or tagging the URL.
+			const decoded = decodeHtmlReferences(href)
 			if (!ownSitePath(decoded, siteOrigin)) return whole
-			const tagged = withQueryParams(decoded, params).replace(/&/g, '&amp;')
+			const tagged = escapeHtmlAttribute(
+				withQueryParams(decoded, params),
+				quote,
+			)
 			return `${before}${quote}${tagged}${quote}`
 		},
 	)
+}
+
+const NAMED_REFERENCES: Record<string, string> = {
+	amp: '&',
+	lt: '<',
+	gt: '>',
+	quot: '"',
+	apos: "'",
+}
+
+/** Decodes HTML character references in one pass (no double decoding). */
+function decodeHtmlReferences(value: string): string {
+	return value.replace(
+		/&(?:#(\d{1,7})|#[xX]([0-9a-fA-F]{1,6})|(amp|lt|gt|quot|apos));/g,
+		(whole, dec?: string, hex?: string, name?: string) => {
+			if (name) return NAMED_REFERENCES[name] ?? whole
+			const code = dec ? Number(dec) : Number.parseInt(hex ?? '', 16)
+			return Number.isInteger(code) && code > 0 && code <= 0x10ffff
+				? String.fromCodePoint(code)
+				: whole
+		},
+	)
+}
+
+/** Escapes a value for an HTML attribute delimited by `quote`. */
+function escapeHtmlAttribute(value: string, quote: string): string {
+	const escaped = value.replace(/&/g, '&amp;').replace(/</g, '&lt;')
+	return quote === '"'
+		? escaped.replace(/"/g, '&quot;')
+		: escaped.replace(/'/g, '&#39;')
 }

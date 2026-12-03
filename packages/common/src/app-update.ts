@@ -3,6 +3,7 @@ import {
 	type AppVersionPlatform,
 	type AppVersionResponse,
 	appVersionResponseSchema,
+	compareVersions,
 	evaluateUpdate,
 	shouldRecheckVersion,
 	type UpdateState,
@@ -62,7 +63,13 @@ export async function fetchAppVersionPolicy(options: {
 		)
 		if (!response.ok) return null
 		const parsed = appVersionResponseSchema.safeParse(await response.json())
-		return parsed.success ? parsed.data : null
+		// A policy for another app or platform (a wrong base URL or a proxy) is
+		// never applied here.
+		return parsed.success &&
+			parsed.data.app === options.app &&
+			parsed.data.platform === options.platform
+			? parsed.data
+			: null
 	} catch {
 		return null
 	} finally {
@@ -129,7 +136,7 @@ export function createUpdateController(options: {
 		} else if (
 			evaluated.kind === 'available' &&
 			dismissedFor !== null &&
-			dismissedFor === evaluated.recommendedVersion
+			compareVersions(dismissedFor, evaluated.recommendedVersion) === 0
 		) {
 			state = { kind: 'none' }
 		}
@@ -170,7 +177,10 @@ export function createUpdateController(options: {
 			if (reason === 'resume' && !shouldRecheckVersion(lastCheckedAt, now())) {
 				return Promise.resolve()
 			}
-			inFlight = (async () => {
+			// The fetch starts at once. If it settles before the line below runs (it
+			// threw synchronously), `inFlight` must not keep the finished promise.
+			let settled = false
+			const run = (async () => {
 				try {
 					const fresh = await options.fetchPolicy()
 					// A failed check changes nothing: no new prompt, no new block, and
@@ -180,11 +190,15 @@ export function createUpdateController(options: {
 						lastCheckedAt = now()
 						publish()
 					}
+				} catch {
+					// A failed check changes nothing; the next resume retries.
 				} finally {
+					settled = true
 					inFlight = null
 				}
 			})()
-			return inFlight
+			inFlight = settled ? null : run
+			return run
 		},
 		dismiss() {
 			const current = compute().state
