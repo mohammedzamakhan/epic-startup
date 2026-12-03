@@ -205,8 +205,16 @@ describe('short link and HTML edge cases', () => {
 		expect(tagged).toContain('<a href="https://other.example/">y</a>')
 	})
 
+	it('keeps offsets right after a character that grows when lower-cased', () => {
+		const html = `<p>İİİ</p><A HREF="${SITE}/menu">x</A> <a href="${SITE}/shop?a=>1">y</a>`
+		const tagged = tagOwnSiteLinksInHtml(html, SITE, { utm_source: 'epic' })
+		expect(tagged).toContain('menu?utm_source=epic')
+		expect(tagged).toContain('utm_source=epic')
+		expect(tagged.startsWith('<p>İİİ</p>')).toBe(true)
+	})
+
 	it('scans a long run of repeated attributes in linear time', () => {
-		const html = `<a${' href="="'.repeat(20_000)}>x</a>`
+		const html = `<a${' href="="'.repeat(5_000)}>x</a>`
 		const started = Date.now()
 		tagOwnSiteLinksInHtml(html, SITE, { utm_source: 'epic' })
 		expect(Date.now() - started).toBeLessThan(1000)

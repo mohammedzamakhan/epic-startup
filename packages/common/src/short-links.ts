@@ -227,19 +227,17 @@ function mapAnchorHrefs(
 	html: string,
 	map: (href: string, quote: string) => string | null,
 ): string {
-	const lower = html.toLowerCase()
+	// Search the original text (lower-casing it can change its length, e.g.
+	// `İ`, and every index would then point at the wrong place). `<abbr>` and
+	// `<article>` are not anchors: the lookahead needs a space, `>` or `/`.
+	const anchor = /<a(?=[\s>/])/gi
 	let out = ''
 	let pos = 0
 	for (;;) {
-		const open = lower.indexOf('<a', pos)
-		if (open < 0) break
-		const after = lower[open + 2]
-		// `<abbr>`, `<article>`: not an anchor.
-		if (after !== undefined && !/[\s>/]/.test(after)) {
-			out += html.slice(pos, open + 2)
-			pos = open + 2
-			continue
-		}
+		anchor.lastIndex = pos
+		const found = anchor.exec(html)
+		if (!found) break
+		const open = found.index
 		let end = open + 2
 		let quote: string | null = null
 		for (; end < html.length; end += 1) {
