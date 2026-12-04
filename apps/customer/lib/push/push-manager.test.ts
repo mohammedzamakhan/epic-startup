@@ -198,7 +198,7 @@ describe('PushManager', () => {
 		expect(none.transport.recorded).toHaveLength(0)
 	})
 
-	it('sign-out waits for a registration in flight, so it cannot re-register afterwards', async () => {
+	it('a registration that started before sign-out does not register afterwards', async () => {
 		let release: () => void = () => {}
 		const gate = new Promise<void>((resolve) => (release = resolve))
 		const adapter = fakeAdapter({ permission: 'granted' })
@@ -219,8 +219,8 @@ describe('PushManager', () => {
 		const signingOut = manager.unregister()
 		release()
 		await Promise.all([syncing, signingOut])
-		const methods = transport.recorded.map((entry) => entry.request.method)
-		expect(methods.indexOf('DELETE')).toBeGreaterThan(methods.indexOf('POST'))
+		// The registration that started before sign-out gives up before it posts.
+		expect(transport.paths).not.toContain('/push/devices')
 		expect(devices.values.has('org_1')).toBe(false)
 	})
 })

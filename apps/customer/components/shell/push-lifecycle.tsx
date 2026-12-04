@@ -48,11 +48,12 @@ export function PushLifecycle() {
 		void adapter
 			.initialTap()
 			.then((data) => {
-				if (!data) return
+				// A replaced effect leaves the tap for its successor to read.
+				if (!data || !active) return
 				// The system keeps returning the last tap until told to stop, so it
 				// would replay on every later launch.
 				adapter.clearInitialTap()
-				if (active) open(data)
+				open(data)
 			})
 			.catch(() => {})
 		const unsubscribe = adapter.onTap(open)

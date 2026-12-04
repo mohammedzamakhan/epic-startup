@@ -39,8 +39,10 @@ export class PushManager {
 	readonly #adapter: () => NotificationsAdapter
 	readonly #language: () => string
 	readonly #platform: 'ios' | 'android'
-	/** A registration in flight: sign-out waits for it so it cannot re-register afterwards. */
-	#registering: Promise<boolean> | null = null
+	/** Registrations in flight: sign-out waits for them so none can re-register afterwards. */
+	readonly #registering = new Set<Promise<boolean>>()
+	/** Bumped by sign-out: a registration that started earlier gives up before it posts. */
+	#generation = 0
 
 	constructor(options: {
 		session: CustomerSession
@@ -76,13 +78,14 @@ export class PushManager {
 	 * Marketing stays off; it has its own switch.
 	 */
 	async enable(): Promise<EnableResult> {
+		const generation = this.#generation
 		const adapter = this.#adapter()
 		const permission =
 			(await adapter.permission()) === 'granted'
 				? 'granted'
 				: await adapter.requestPermission()
 		if (permission !== 'granted') return { kind: 'denied' }
-		if (!(await this.#register())) return { kind: 'no_token' }
+		if (!(await this.#register(generation))) return { kind: 'no_token' }
 		adapter.showWhileOpen()
 		const state = await this.#client.preferences()
 		return { kind: 'enabled', preferences: state ?? { marketing: false } }
@@ -98,11 +101,13 @@ export class PushManager {
 	 * Never asks the system and never throws.
 	 */
 	async sync(): Promise<void> {
+		const generation = this.#generation
 		try {
 			const adapter = this.#adapter()
 			if ((await adapter.permission()) !== 'granted') return
 			if (!(await this.#client.preferences())) return
-			await this.#register()
+			if (generation !== this.#generation) return
+			await this.#register(generation)
 			adapter.showWhileOpen()
 		} catch {
 			// Best effort: the next launch tries again.
@@ -117,7 +122,8 @@ export class PushManager {
 		const orgId = this.#orgId()
 		if (!orgId) return
 		// A registration still in flight would write the device back after the delete.
-		await this.#registering?.catch(() => false)
+		this.#generation += 1
+		await Promise.allSettled(this.#registering)
 		try {
 			const deviceId = await this.#devices.read(orgId)
 			if (deviceId) await this.#client.remove(deviceId)
@@ -130,19 +136,19 @@ export class PushManager {
 		}
 	}
 
-	#register(): Promise<boolean> {
-		const run = this.#registerNow().finally(() => {
-			if (this.#registering === run) this.#registering = null
+	#register(generation: number): Promise<boolean> {
+		const run = this.#registerNow(generation).finally(() => {
+			this.#registering.delete(run)
 		})
-		this.#registering = run
+		this.#registering.add(run)
 		return run
 	}
 
-	async #registerNow(): Promise<boolean> {
+	async #registerNow(generation: number): Promise<boolean> {
 		const orgId = this.#orgId()
 		if (!orgId) return false
 		const token = await this.#adapter().token()
-		if (!token) return false
+		if (!token || generation !== this.#generation) return false
 		const id = await this.#client.register({
 			token,
 			platform: this.#platform,
