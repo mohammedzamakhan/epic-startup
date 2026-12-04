@@ -67,8 +67,11 @@ async function removeStored(): Promise<boolean> {
 	const response = await jwtAuthApi.removePushDevice(deviceId)
 	// Keep the id on failure so the next removal can retry.
 	if (!response.success) return false
-	await SecureStore.deleteItemAsync(DEVICE_KEY)
-	await SecureStore.deleteItemAsync(TOKEN_KEY)
+	// A removal that finishes late must not wipe a newer session's registration.
+	if ((await SecureStore.getItemAsync(DEVICE_KEY)) === deviceId) {
+		await SecureStore.deleteItemAsync(DEVICE_KEY)
+		await SecureStore.deleteItemAsync(TOKEN_KEY)
+	}
 	return true
 }
 
@@ -77,7 +80,20 @@ async function removeStored(): Promise<boolean> {
  * registers it. Never throws: a phone that cannot get a token (a simulator, no
  * Google services) just stays unregistered.
  */
-export async function registerForPush(): Promise<PushRegistrationResult> {
+export function registerForPush(): Promise<PushRegistrationResult> {
+	const run = register()
+	inflight = run
+	const clear = () => {
+		if (inflight === run) inflight = null
+	}
+	void run.then(clear, clear)
+	return run
+}
+
+/** The registration in progress, so a removal can wait for it to settle. */
+let inflight: Promise<PushRegistrationResult> | null = null
+
+async function register(): Promise<PushRegistrationResult> {
 	const os = platform()
 	if (!os) return 'unavailable'
 	const startedAt = epoch
@@ -99,7 +115,11 @@ export async function registerForPush(): Promise<PushRegistrationResult> {
 		})
 		// Expo rotated the token: drop the old registration first.
 		const previous = await SecureStore.getItemAsync(TOKEN_KEY)
-		if (previous && previous !== token) await removeStored()
+		// If the old one cannot be removed, stop: overwriting the stored id would
+		// lose the only handle to it. The next launch retries.
+		if (previous && previous !== token && !(await removeStored())) {
+			return 'failed'
+		}
 
 		const response = await jwtAuthApi.registerPushDevice({
 			token,
@@ -111,7 +131,12 @@ export async function registerForPush(): Promise<PushRegistrationResult> {
 		if (!deviceId) return 'failed'
 		if (startedAt !== epoch) {
 			// Opted out or signed out while this was in flight.
-			await jwtAuthApi.removePushDevice(deviceId)
+			const removed = await jwtAuthApi.removePushDevice(deviceId)
+			if (!removed.success) {
+				// Keep the handle so a later removal can retry.
+				await SecureStore.setItemAsync(TOKEN_KEY, token)
+				await SecureStore.setItemAsync(DEVICE_KEY, deviceId)
+			}
 			return 'unavailable'
 		}
 		await SecureStore.setItemAsync(TOKEN_KEY, token)
@@ -130,6 +155,8 @@ export async function registerForPush(): Promise<PushRegistrationResult> {
 export async function unregisterPush(): Promise<boolean> {
 	epoch += 1
 	try {
+		// Let an in-flight registration settle first so nothing is left behind.
+		await inflight?.catch(() => undefined)
 		return await removeStored()
 	} catch (error) {
 		logFailure('removal', error)

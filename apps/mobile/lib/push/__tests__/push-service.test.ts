@@ -118,9 +118,10 @@ describe('registration races and rotation', () => {
 		)
 		const pending = registerForPush()
 		store.getItemAsync.mockResolvedValue(null)
-		await unregisterPush()
 		await new Promise((resolve) => setImmediate(resolve))
+		const removal = unregisterPush()
 		release({ success: true, data: { deviceId: 'late' } })
+		await removal
 		await expect(pending).resolves.toBe('unavailable')
 		expect(api.removePushDevice).toHaveBeenCalledWith('late')
 		expect(store.setItemAsync).not.toHaveBeenCalledWith(
@@ -140,6 +141,55 @@ describe('registration races and rotation', () => {
 		)
 		await registerForPush()
 		expect(api.removePushDevice).toHaveBeenCalledWith('old-id')
+	})
+})
+
+describe('removal edge cases', () => {
+	it('stops rotation when the old registration cannot be removed', async () => {
+		api.removePushDevice.mockResolvedValue({ success: false, status: 0 })
+		store.getItemAsync.mockImplementation(async (key: string) =>
+			key === 'push_registered_token'
+				? 'ExponentPushToken[oldoldoldold]'
+				: key === 'push_registered_device'
+					? 'old-id'
+					: null,
+		)
+		await expect(registerForPush()).resolves.toBe('failed')
+		expect(api.registerPushDevice).not.toHaveBeenCalled()
+		expect(store.setItemAsync).not.toHaveBeenCalled()
+	})
+
+	it('keeps a late removal from wiping a newer registration', async () => {
+		let release: (value: unknown) => void = () => {}
+		api.removePushDevice.mockReturnValue(
+			new Promise((resolve) => {
+				release = resolve
+			}),
+		)
+		store.getItemAsync.mockResolvedValueOnce('old-id')
+		const pending = unregisterPush()
+		await new Promise((resolve) => setImmediate(resolve))
+		store.getItemAsync.mockResolvedValue('new-id')
+		release({ success: true })
+		await pending
+		expect(store.deleteItemAsync).not.toHaveBeenCalled()
+	})
+
+	it('waits for an in-flight registration before removing', async () => {
+		api.removePushDevice.mockResolvedValue({ success: true })
+		let release: (value: unknown) => void = () => {}
+		api.registerPushDevice.mockReturnValue(
+			new Promise((resolve) => {
+				release = resolve
+			}),
+		)
+		const registering = registerForPush()
+		await new Promise((resolve) => setImmediate(resolve))
+		const removal = unregisterPush()
+		release({ success: true, data: { deviceId: 'late' } })
+		await registering
+		await removal
+		expect(api.removePushDevice).toHaveBeenCalledWith('late')
 	})
 })
 

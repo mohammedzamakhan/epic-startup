@@ -214,9 +214,12 @@ export function AuthProvider({ children }: AuthProviderProps) {
 			// Bounded so Sign Out never hangs on a slow network. The App moves a
 			// token to whoever registers it next, so a missed removal cannot leak.
 			await Promise.race([
-				unregisterPush().then(() => resetPushPreference()),
+				unregisterPush(),
 				new Promise((resolve) => setTimeout(resolve, 3000)),
 			])
+			// Local and instant, and kept out of the race above so a slow removal
+			// cannot reset the next member's preference.
+			await resetPushPreference()
 
 			// Call logout API with refresh token
 			if (tokens?.refreshToken) {
