@@ -12,12 +12,29 @@ import {
 	ORG_PERMISSIONS,
 	requireUserWithOrganizationPermission,
 } from '#app/utils/organization/permissions.server.ts'
-import { buildPageTransfer } from '#app/utils/website/page-transfer.server.ts'
+import {
+	buildPageTransfer,
+	PAGE_TRANSFER_MAX_PAGES,
+	PAGE_TRANSFER_MAX_SECTIONS,
+	serializePageTransfer,
+	type PageTransferError,
+} from '#app/utils/website/page-transfer.server.ts'
+
+const EXPORT_ERRORS: Record<PageTransferError, string> = {
+	invalid: 'There are no pages to export.',
+	too_many_pages: `This site has more than ${PAGE_TRANSFER_MAX_PAGES} pages, more than one export file can hold. Export fewer pages at a time with ?page=<pageId>.`,
+	too_many_sections: `A page has more than ${PAGE_TRANSFER_MAX_SECTIONS} sections, more than the export file can hold. Remove sections or split the page.`,
+	section_too_large:
+		'A section holds more data than the export file allows. Shorten its content and try again.',
+	too_large:
+		'The pages hold more data than one export file can hold. Export fewer pages at a time with ?page=<pageId>.',
+}
 
 /**
  * Downloads the sections of every page (or the pages named in `?page=`) as
  * portable JSON. Header and footer, form submissions and media files are not
- * included.
+ * included. A site too big for one file gets a plain-text reason instead of a
+ * file the importer would refuse.
  */
 export async function loader({ request, params }: LoaderFunctionArgs) {
 	await requireUserId(request)
@@ -65,7 +82,14 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 			sections: sections.filter((section) => section.pageId === page.id),
 		})),
 	)
-	return new Response(JSON.stringify(transfer, null, 2), {
+	const serialized = serializePageTransfer(transfer)
+	if (!serialized.ok) {
+		return new Response(EXPORT_ERRORS[serialized.error], {
+			status: 422,
+			headers: { 'content-type': 'text/plain; charset=utf-8' },
+		})
+	}
+	return new Response(serialized.json, {
 		headers: {
 			'content-type': 'application/json',
 			'content-disposition': `attachment; filename="${organization.slug}-pages.json"`,

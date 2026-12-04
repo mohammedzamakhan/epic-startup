@@ -1,20 +1,36 @@
 import { isReservedSiteLocaleSlug } from '@repo/common/site-locales'
 import { z } from 'zod'
+import { sanitizeWebsiteContent } from '#app/utils/content-sanitization.server.ts'
 import { BLOCK_TYPES, isLockedBlockType } from './block-types.ts'
 import { sanitizeEmbedSectionConfig } from './embeds.server.ts'
 
 /**
- * Portable page export and import. The file is untrusted on the way in: it is
- * parsed with Zod, capped, limited to known unlocked block types, stripped of
- * script-capable URLs, and every page lands as a draft.
+ * Portable page export and import. The site itself caps neither pages nor
+ * sections, so the caps below are the transfer format's own: export refuses
+ * (with a specific reason) anything the importer would refuse, and never
+ * leaves a page or section out. The file is untrusted on the way in: it is
+ * parsed with Zod, capped, limited to known unlocked block types, every
+ * section is reshaped to its block's default shape, URLs are limited to safe
+ * schemes and markup is stripped (body keeps a safe HTML subset).
  */
 export const PAGE_TRANSFER_FORMAT = 'epic-startup.pages'
 export const PAGE_TRANSFER_VERSION = 1
-export const PAGE_TRANSFER_MAX_BYTES = 1024 * 1024
-export const PAGE_TRANSFER_MAX_PAGES = 25
-export const PAGE_TRANSFER_MAX_SECTIONS = 60
-export const PAGE_TRANSFER_MAX_CONFIG_BYTES = 50_000
+export const PAGE_TRANSFER_MAX_BYTES = 5 * 1024 * 1024
+export const PAGE_TRANSFER_MAX_PAGES = 200
+export const PAGE_TRANSFER_MAX_SECTIONS = 200
+export const PAGE_TRANSFER_MAX_CONFIG_BYTES = 100_000
 const MAX_DEPTH = 8
+const MAX_ARRAY_ITEMS = 500
+
+export type PageTransferError =
+	| 'invalid'
+	| 'too_large'
+	| 'too_many_pages'
+	| 'too_many_sections'
+	| 'section_too_large'
+
+const encoder = new TextEncoder()
+const byteLength = (value: string) => encoder.encode(value).length
 
 const ExportedSectionSchema = z.object({
 	type: z.string().max(40),
@@ -24,13 +40,13 @@ const ExportedSectionSchema = z.object({
 const ExportedPageSchema = z.object({
 	title: z.string().max(200),
 	slug: z.string().max(200),
-	sections: z.array(ExportedSectionSchema).max(PAGE_TRANSFER_MAX_SECTIONS),
+	sections: z.array(ExportedSectionSchema),
 })
 
 export const PageTransferSchema = z.object({
 	format: z.literal(PAGE_TRANSFER_FORMAT),
 	version: z.literal(PAGE_TRANSFER_VERSION),
-	pages: z.array(ExportedPageSchema).min(1).max(PAGE_TRANSFER_MAX_PAGES),
+	pages: z.array(ExportedPageSchema).min(1),
 })
 
 export type PageTransfer = z.infer<typeof PageTransferSchema>
@@ -66,6 +82,37 @@ export function buildPageTransfer(
 	}
 }
 
+/**
+ * The limits the importer enforces, checked on the export side so a file the
+ * importer would refuse is never produced. Returns the serialized file.
+ */
+export function serializePageTransfer(
+	transfer: PageTransfer,
+): { ok: true; json: string } | { ok: false; error: PageTransferError } {
+	if (transfer.pages.length === 0) return { ok: false, error: 'invalid' }
+	if (transfer.pages.length > PAGE_TRANSFER_MAX_PAGES) {
+		return { ok: false, error: 'too_many_pages' }
+	}
+	for (const page of transfer.pages) {
+		if (page.sections.length > PAGE_TRANSFER_MAX_SECTIONS) {
+			return { ok: false, error: 'too_many_sections' }
+		}
+		for (const section of page.sections) {
+			if (
+				byteLength(JSON.stringify(section.config)) >
+				PAGE_TRANSFER_MAX_CONFIG_BYTES
+			) {
+				return { ok: false, error: 'section_too_large' }
+			}
+		}
+	}
+	const json = JSON.stringify(transfer, null, 2)
+	if (byteLength(json) > PAGE_TRANSFER_MAX_BYTES) {
+		return { ok: false, error: 'too_large' }
+	}
+	return { ok: true, json }
+}
+
 function parseObject(raw: string): Record<string, unknown> | null {
 	try {
 		const value = JSON.parse(raw) as unknown
@@ -77,24 +124,84 @@ function parseObject(raw: string): Record<string, unknown> | null {
 	}
 }
 
-const UNSAFE_URL = /^(javascript|vbscript|data:text\/html)/i
+/**
+ * A scheme is only unsafe with its colon. Browsers ignore control characters
+ * and spaces inside the scheme, so strip them first. Plain words such as
+ * "JavaScript tutorials" are untouched.
+ */
+const SCRIPT_SCHEME = /^(javascript|vbscript):/i
 
-/** Drops script-capable URLs and refuses structures that nest too deep. */
-export function scrubValue(value: unknown, depth = 0): unknown {
+export function hasScriptScheme(value: string) {
+	return SCRIPT_SCHEME.test(value.replace(/[\u0000- ]/g, ''))
+}
+
+const SAFE_URL_SCHEMES = new Set(['http', 'https', 'mailto', 'tel'])
+
+/** Absolute http(s), mailto, tel, or a relative address. Anything else is empty. */
+export function safeUrl(value: string): string {
+	const compact = value.replace(/[\u0000- ]/g, '')
+	const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(compact)
+	if (!scheme) return value
+	return SAFE_URL_SCHEMES.has(scheme[1]!.toLowerCase()) ? value : ''
+}
+
+const URL_KEY = /(url|href|src|link)$/i
+const TAG_LIKE = /<\/?[a-z!]/i
+
+function cleanText(key: string, value: string): string {
+	if (URL_KEY.test(key)) return safeUrl(value)
+	if (hasScriptScheme(value)) return ''
+	if (!TAG_LIKE.test(value)) return value
+	if (key === 'body') return sanitizeWebsiteContent(value, true)
+	// Plain-text fields keep their characters, only the markup goes.
+	return sanitizeWebsiteContent(value, false)
+		.replace(/&lt;/g, '<')
+		.replace(/&gt;/g, '>')
+		.replace(/&quot;/g, '"')
+		.replace(/&amp;/g, '&')
+}
+
+function typeOf(value: unknown) {
+	if (Array.isArray(value)) return 'array'
+	if (value === null) return 'null'
+	return typeof value
+}
+
+/**
+ * Reshapes `value` to the shape of `template` (a block's default config):
+ * a key present in the template keeps only a value of the same type, arrays
+ * stay arrays (their items reshaped to the template's first item when it has
+ * one), and strings are cleaned. Keys the template does not know are kept
+ * and cleaned, so a newer export still round-trips.
+ */
+export function shapeValue(
+	value: unknown,
+	template: unknown,
+	key: string,
+	depth = 0,
+): unknown {
 	if (depth > MAX_DEPTH) throw new Error('too_deep')
-	if (typeof value === 'string') {
-		// Browsers ignore control characters and spaces inside a URL scheme.
-		const compact = value.replace(/[\u0000- ]/g, '')
-		return UNSAFE_URL.test(compact) ? '' : value
-	}
+	if (typeof value === 'string') return cleanText(key, value)
 	if (Array.isArray(value)) {
-		return value.map((item) => scrubValue(item, depth + 1))
+		if (value.length > MAX_ARRAY_ITEMS) throw new Error('too_many_items')
+		const itemTemplate = Array.isArray(template) ? template[0] : undefined
+		return value.map((item) => shapeValue(item, itemTemplate, key, depth + 1))
 	}
 	if (value && typeof value === 'object') {
 		const out: Record<string, unknown> = {}
-		for (const [key, item] of Object.entries(value)) {
-			if (key === '__proto__' || key === 'constructor') continue
-			out[key] = scrubValue(item, depth + 1)
+		const shape =
+			template && typeof template === 'object' && !Array.isArray(template)
+				? (template as Record<string, unknown>)
+				: {}
+		for (const [childKey, child] of Object.entries(value)) {
+			if (childKey === '__proto__' || childKey === 'constructor') continue
+			if (
+				Object.prototype.hasOwnProperty.call(shape, childKey) &&
+				typeOf(child) !== typeOf(shape[childKey])
+			) {
+				continue
+			}
+			out[childKey] = shapeValue(child, shape[childKey], childKey, depth + 1)
 		}
 		return out
 	}
@@ -107,7 +214,8 @@ export function slugFromTitle(title: string) {
 			.toLowerCase()
 			.replace(/[^a-z0-9]+/g, '-')
 			.replace(/^-+|-+$/g, '')
-			.slice(0, 80) || 'page'
+			.slice(0, 80)
+			.replace(/-+$/, '') || 'page'
 	)
 }
 
@@ -124,13 +232,13 @@ export function uniqueSlug(wanted: string, taken: Set<string>) {
 
 export type PageTransferParse =
 	| { ok: true; pages: ImportablePage[] }
-	| { ok: false; error: 'too_large' | 'invalid' }
+	| { ok: false; error: PageTransferError }
 
 export function parsePageTransfer(
 	raw: string,
 	existingSlugs: Iterable<string>,
 ): PageTransferParse {
-	if (new TextEncoder().encode(raw).length > PAGE_TRANSFER_MAX_BYTES) {
+	if (byteLength(raw) > PAGE_TRANSFER_MAX_BYTES) {
 		return { ok: false, error: 'too_large' }
 	}
 	let json: unknown
@@ -141,10 +249,16 @@ export function parsePageTransfer(
 	}
 	const parsed = PageTransferSchema.safeParse(json)
 	if (!parsed.success) return { ok: false, error: 'invalid' }
+	if (parsed.data.pages.length > PAGE_TRANSFER_MAX_PAGES) {
+		return { ok: false, error: 'too_many_pages' }
+	}
 	const taken = new Set(existingSlugs)
 	const pages: ImportablePage[] = []
 	try {
 		for (const page of parsed.data.pages) {
+			if (page.sections.length > PAGE_TRANSFER_MAX_SECTIONS) {
+				return { ok: false, error: 'too_many_sections' }
+			}
 			const sections: ImportablePage['sections'] = []
 			let skipped = 0
 			for (const section of page.sections) {
@@ -155,10 +269,21 @@ export function parsePageTransfer(
 					skipped++
 					continue
 				}
-				let config = JSON.stringify(scrubValue(section.config))
-				if (config.length > PAGE_TRANSFER_MAX_CONFIG_BYTES) {
-					skipped++
-					continue
+				const template = (
+					BLOCK_TYPES as Record<string, { defaultConfig: unknown }>
+				)[section.type]!.defaultConfig
+				// Keys the file lacked (or had in the wrong shape) fall back to the
+				// block's defaults, so the editor never meets a missing array.
+				const shaped = shapeValue(section.config, template, '') as Record<
+					string,
+					unknown
+				>
+				let config = JSON.stringify({
+					...(template as Record<string, unknown>),
+					...shaped,
+				})
+				if (byteLength(config) > PAGE_TRANSFER_MAX_CONFIG_BYTES) {
+					return { ok: false, error: 'section_too_large' }
 				}
 				if (section.type === 'embed') {
 					const embed = sanitizeEmbedSectionConfig(config)
