@@ -302,6 +302,16 @@ const worker = {
 				{ status: 401, headers: { 'Cache-Control': 'private, no-store' } },
 			)
 		}
+		if (!orgId && /^\/reports\/csv\/[^/]+$/.test(url.pathname)) {
+			return new Response('Not found', {
+				status: 404,
+				headers: {
+					'Cache-Control': 'private, no-store',
+					'Referrer-Policy': 'no-referrer',
+					'X-Robots-Tag': 'noindex',
+				},
+			})
+		}
 		if (!orgId) {
 			return Response.json(
 				{ error: 'Could not resolve tenant organization for this request' },
@@ -316,7 +326,22 @@ const worker = {
 		}
 
 		const regionDenied = await assertOrgOnUsNode(orgId, env, request)
-		if (regionDenied) return regionDenied
+		if (regionDenied) {
+			// The public CSV link is unauthenticated until its token is checked:
+			// every refusal looks the same, so it cannot be used to learn which
+			// organization ids exist or where they live.
+			if (/^\/reports\/csv\/[^/]+$/.test(url.pathname)) {
+				return new Response('Not found', {
+					status: 404,
+					headers: {
+						'Cache-Control': 'private, no-store',
+						'Referrer-Policy': 'no-referrer',
+						'X-Robots-Tag': 'noindex',
+					},
+				})
+			}
+			return regionDenied
+		}
 
 		return forwardToOrg(request, env, orgId)
 	},

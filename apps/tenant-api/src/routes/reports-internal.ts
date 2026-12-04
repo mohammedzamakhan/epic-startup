@@ -115,6 +115,8 @@ const CSV_HEADERS = {
 
 reportsPublicRoutes.get('/csv/:orgId', async (c) => {
 	const notFound = () => c.body('Not found', 404, CSV_HEADERS)
+	const tryAgainLater = () =>
+		c.body('Try again later', 503, { ...CSV_HEADERS, 'Retry-After': '60' })
 	const params = csvParamsSchema.safeParse({ orgId: c.req.param('orgId') })
 	const token = c.req.query('t')
 	if (!params.success || !token) return notFound()
@@ -159,7 +161,11 @@ reportsPublicRoutes.get('/csv/:orgId', async (c) => {
 	if (check.status === 'revoked') return notFound()
 	try {
 		const rows = await buildCsvRows(payload.spec.req, check.grants)
-		if (!Array.isArray(rows)) return notFound()
+		// No access any more is as good as a revoked link; a failed run is not
+		// permanent, so say so and let the recipient try again.
+		if (!Array.isArray(rows)) {
+			return rows.error === 'no_access' ? notFound() : tryAgainLater()
+		}
 		return new Response(csvLines(rows), {
 			status: 200,
 			headers: {
@@ -169,6 +175,6 @@ reportsPublicRoutes.get('/csv/:orgId', async (c) => {
 			},
 		})
 	} catch {
-		return notFound()
+		return tryAgainLater()
 	}
 })

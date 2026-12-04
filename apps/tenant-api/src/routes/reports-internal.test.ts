@@ -488,6 +488,18 @@ describe('GET /reports/csv/:orgId', () => {
 		expect(unavailable.headers.get('retry-after')).toBe('60')
 	})
 
+	it('tells the recipient to try again, not 404, when the report run itself fails', async () => {
+		const { path: p, token } = await csvUrl()
+		const service = await import('../services/scheduled-report-service.ts')
+		const spy = vi
+			.spyOn(service, 'buildCsvRows')
+			.mockResolvedValueOnce({ error: 'failed' })
+		const res = await app.request(`${p}?t=${encodeURIComponent(token)}`)
+		expect(res.status).toBe(503)
+		expect(res.headers.get('retry-after')).toBe('60')
+		spy.mockRestore()
+	})
+
 	it("uses the recipient's grants of that moment: a demoted recipient gets no rows", async () => {
 		const { path: p, token } = await csvUrl()
 		linkCheck.answer = () => ({

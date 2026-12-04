@@ -33,6 +33,23 @@ describe('renderTableEmail', () => {
 		expect(out.text).not.toContain(`r${EMAIL_TABLE_MAX_ROWS}`)
 	})
 
+	it('only points at a CSV download when there is one', () => {
+		const rows = [
+			['n'],
+			...Array.from({ length: EMAIL_TABLE_MAX_ROWS + 5 }, (_, i) => [`r${i}`]),
+		]
+		const withCsv = renderTableEmail({
+			...base,
+			rows,
+			csvUrl: 'https://t.example.test/reports/csv/o?t=x',
+		})
+		expect(withCsv.text).toContain('Download the CSV for the rest')
+		const withoutCsv = renderTableEmail({ ...base, rows, csvUrl: null })
+		expect(withoutCsv.text).not.toContain('CSV')
+		expect(withoutCsv.html).not.toContain('CSV')
+		expect(withoutCsv.text).toContain('Open the report for the rest')
+	})
+
 	it('says so for an empty report and renders Arabic right to left', () => {
 		const out = renderTableEmail({ ...base, locale: 'ar', rows: [['n']] })
 		expect(out.html).toContain('dir="rtl"')

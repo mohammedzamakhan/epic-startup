@@ -18,8 +18,10 @@ const COPY = {
 		because: (org: string) =>
 			`You receive this because you are a member of ${org}.`,
 		csvNote: 'The CSV link works for 2 days.',
-		cut: (n: number) =>
-			`Showing the first ${n} rows. Download the CSV for the rest.`,
+		cut: (n: number, withCsv: boolean) =>
+			withCsv
+				? `Showing the first ${n} rows. Download the CSV for the rest.`
+				: `Showing the first ${n} rows. Open the report for the rest.`,
 		noData: 'No data for this period.',
 	},
 	ar: {
@@ -28,7 +30,10 @@ const COPY = {
 		unsubscribe: 'إلغاء الاشتراك في هذا البريد',
 		because: (org: string) => `تصلك هذه الرسالة لأنك عضو في ${org}.`,
 		csvNote: 'رابط ملف CSV يعمل لمدة يومين.',
-		cut: (n: number) => `يعرض أول ${n} صفًا. نزّل ملف CSV لبقية الصفوف.`,
+		cut: (n: number, withCsv: boolean) =>
+			withCsv
+				? `يعرض أول ${n} صفًا. نزّل ملف CSV لبقية الصفوف.`
+				: `يعرض أول ${n} صفًا. افتح التقرير لبقية الصفوف.`,
 		noData: 'لا توجد بيانات لهذه الفترة.',
 	},
 } as const
@@ -100,7 +105,7 @@ export function renderTableEmail(input: TableEmailInput): RenderedEmail {
 			: `<p>${escapeXml(copy.noData)}</p>`
 	const body = `<h1 style="font-size:20px;margin:0 0 4px;">${escapeXml(input.title)}</h1><p style="color:#6b6b6b;margin:0 0 16px;">${escapeXml(input.organizationName)}${input.subtitle ? ` · ${escapeXml(input.subtitle)}` : ''}</p>${table}${
 		cut
-			? `<p style="color:#6b6b6b;font-size:13px;">${escapeXml(copy.cut(max))}</p>`
+			? `<p style="color:#6b6b6b;font-size:13px;">${escapeXml(copy.cut(max, Boolean(input.csvUrl)))}</p>`
 			: ''
 	}${links(input.locale, input.reportUrl, input.csvUrl)}${footer(input.locale, input.organizationName, input.unsubscribeUrl)}`
 	const text = [
@@ -109,7 +114,7 @@ export function renderTableEmail(input: TableEmailInput): RenderedEmail {
 		...(header && data.length > 0
 			? [header.join(' | '), ...shown.map((row) => row.join(' | '))]
 			: [copy.noData]),
-		...(cut ? [copy.cut(max)] : []),
+		...(cut ? [copy.cut(max, Boolean(input.csvUrl))] : []),
 		'',
 		`${copy.openReport}: ${input.reportUrl}`,
 		...(input.csvUrl ? [`${copy.downloadCsv}: ${input.csvUrl}`] : []),
