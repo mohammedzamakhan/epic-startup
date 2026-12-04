@@ -1,0 +1,66 @@
+import { marketingTriggerEmissions, type TenantDatabase } from '@repo/tenant-db'
+import { and, eq, lt } from 'drizzle-orm'
+
+/** A claim older than this was left by a pass that died: it may be retaken. */
+export const EMISSION_CLAIM_STALE_MS = 10 * 60 * 1000
+/** Most guests one time-driven trigger starts per journey per pass. */
+export const TRIGGER_BATCH = 50
+
+export type Emission = { customerId: string; trigger: string; ref: string }
+
+/**
+ * Claims the right to start a time-driven trigger once for
+ * `(customer, trigger, ref)`. True only for the pass that holds the claim: a
+ * fired row, or a fresh claim by another pass, answers false; a stale claim is
+ * retaken with a compare-and-set so two passes cannot both take it.
+ */
+export async function claimEmission(
+	db: TenantDatabase,
+	emission: Emission,
+	now: number,
+): Promise<boolean> {
+	const inserted = await db
+		.insert(marketingTriggerEmissions)
+		.values({ ...emission, status: 'pending', claimedAt: now })
+		.onConflictDoNothing()
+		.returning({ id: marketingTriggerEmissions.id })
+	if (inserted.length > 0) return true
+	const retaken = await db
+		.update(marketingTriggerEmissions)
+		.set({ claimedAt: now })
+		.where(
+			and(
+				eq(marketingTriggerEmissions.customerId, emission.customerId),
+				eq(marketingTriggerEmissions.trigger, emission.trigger),
+				eq(marketingTriggerEmissions.ref, emission.ref),
+				eq(marketingTriggerEmissions.status, 'pending'),
+				lt(marketingTriggerEmissions.claimedAt, now - EMISSION_CLAIM_STALE_MS),
+			),
+		)
+		.returning({ id: marketingTriggerEmissions.id })
+	return retaken.length > 0
+}
+
+/** Promotes a claim to fired, or releases it so the next pass retries. */
+export async function settleEmission(
+	db: TenantDatabase,
+	emission: Emission,
+	fired: boolean,
+	now: number,
+): Promise<void> {
+	const where = and(
+		eq(marketingTriggerEmissions.customerId, emission.customerId),
+		eq(marketingTriggerEmissions.trigger, emission.trigger),
+		eq(marketingTriggerEmissions.ref, emission.ref),
+		eq(marketingTriggerEmissions.status, 'pending'),
+	)
+	if (fired) {
+		await db
+			.update(marketingTriggerEmissions)
+			.set({ status: 'fired', firedAt: now })
+			.where(where)
+			.run()
+		return
+	}
+	await db.delete(marketingTriggerEmissions).where(where).run()
+}
