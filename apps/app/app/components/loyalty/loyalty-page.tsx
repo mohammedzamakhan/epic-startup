@@ -3,6 +3,7 @@ import { useLingui } from '@lingui/react'
 import {
 	LOYALTY_ADJUSTMENT_REASONS,
 	LOYALTY_MAX_ADJUSTMENT,
+	LOYALTY_MAX_SPEND_PER_MINOR,
 	loyaltyProgramUpdateSchema,
 	type LoyaltyAdjustmentReason,
 	type LoyaltyEarnMethod,
@@ -250,6 +251,10 @@ export function LoyaltyPage(props: Props) {
 		const isVisit = earnMethod === 'visit'
 		const whole = (value: string) =>
 			value.trim() !== '' && Number.isSafeInteger(Number(value))
+		const inRange = (value: string, min: number) =>
+			whole(value) &&
+			Number(value) >= min &&
+			Number(value) <= LOYALTY_MAX_SPEND_PER_MINOR
 		// A visit rule does not use the spend fields, so a stale value there
 		// must not block the save: send neutral values instead.
 		const trimmedCurrency = currency.trim().toUpperCase()
@@ -259,14 +264,14 @@ export function LoyaltyPage(props: Props) {
 			earnMethod,
 			earnPoints: whole(earnPoints) ? Number(earnPoints) : Number.NaN,
 			earnPerMinor:
-				isVisit && !whole(earnPerMinor) ? 100 : Number(earnPerMinor),
+				isVisit && !inRange(earnPerMinor, 1) ? 100 : Number(earnPerMinor),
 			currency:
 				trimmedCurrency === '' ||
 				(isVisit && !/^[A-Z]{3}$/.test(trimmedCurrency))
 					? null
 					: trimmedCurrency,
 			minimumSpendMinor:
-				isVisit && !whole(minimumSpend) ? 0 : Number(minimumSpend),
+				isVisit && !inRange(minimumSpend, 0) ? 0 : Number(minimumSpend),
 			timeZone: timeZone.trim(),
 			welcomePoints: whole(welcomePoints) ? Number(welcomePoints) : Number.NaN,
 		})

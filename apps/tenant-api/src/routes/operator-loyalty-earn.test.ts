@@ -475,4 +475,32 @@ describe('loyalty earning rules and sources', () => {
 		expect(() => registerLoyaltyEarnSource(other)).toThrow(/already registered/)
 		registerLoyaltyEarnSource(other, { replace: true })
 	})
+
+	it('does not report a welcome for an earn that did not pay one, even in the same millisecond', async () => {
+		await program({ welcomePoints: 50 })
+		sale('o1')
+		sale('o2')
+		const db = await getTenantDb(ORG_A)
+		const first = await earnFromSource(db, {
+			source: 'shop_order',
+			sourceRef: 'o1',
+			now: 5,
+		})
+		const second = await earnFromSource(db, {
+			source: 'shop_order',
+			sourceRef: 'o2',
+			now: 5,
+		})
+		expect(first.ok && first.value).toMatchObject({ welcomePoints: 50 })
+		expect(second.ok && second.value).toMatchObject({ welcomePoints: 0 })
+		const again = await earnFromSource(db, {
+			source: 'shop_order',
+			sourceRef: 'o2',
+			now: 9,
+		})
+		expect(again.ok && again.value).toMatchObject({
+			replayed: true,
+			welcomePoints: 0,
+		})
+	})
 })

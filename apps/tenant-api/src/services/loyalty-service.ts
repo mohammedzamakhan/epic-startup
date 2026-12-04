@@ -486,6 +486,7 @@ export async function earnFromSource(
 						}
 						const welcome = await welcomeInTransaction(tx, program, {
 							customerId,
+							earnKey: key,
 							now: input.now,
 						})
 						const posted = await postToLedger(tx, {
@@ -531,21 +532,24 @@ function safeLocalDay(atMs: number, timeZone: string): string {
 
 async function replayedEarn(
 	db: Pick<TenantDatabase, 'select'>,
-	previous: Parameters<typeof toRow>[0] & { customerId: string },
+	previous: Parameters<typeof toRow>[0] & {
+		customerId: string
+		idempotencyKey: string
+	},
 ): Promise<EarnOutcome> {
 	const [account] = await db
 		.select({ balance: loyaltyAccounts.balance })
 		.from(loyaltyAccounts)
 		.where(eq(loyaltyAccounts.customerId, previous.customerId))
-	// The welcome bonus paid with this earn was written in the same
-	// transaction, so it carries the same timestamp.
+	// The welcome bonus paid with this earn was written in its transaction.
 	const [welcome] = await db
 		.select({ points: loyaltyLedger.points })
 		.from(loyaltyLedger)
 		.where(
 			and(
 				eq(loyaltyLedger.idempotencyKey, `welcome:${previous.customerId}`),
-				eq(loyaltyLedger.createdAt, previous.createdAt),
+				// The welcome row names the earn it was paid with.
+				eq(loyaltyLedger.sourceRef, previous.idempotencyKey),
 			),
 		)
 		.limit(1)
@@ -567,7 +571,7 @@ async function replayedEarn(
 async function welcomeInTransaction(
 	tx: Tx,
 	program: LoyaltyProgramView,
-	input: { customerId: string; now: number },
+	input: { customerId: string; earnKey: string; now: number },
 ): Promise<number> {
 	if (program.welcomePoints <= 0) return 0
 	const key = `welcome:${input.customerId}`
@@ -581,6 +585,8 @@ async function welcomeInTransaction(
 		customerId: input.customerId,
 		type: 'welcome',
 		points: program.welcomePoints,
+		// Links the bonus to the earn it was paid with (ids only).
+		sourceRef: input.earnKey,
 		idempotencyKey: key,
 		actor: SYSTEM_ACTOR,
 		now: input.now,

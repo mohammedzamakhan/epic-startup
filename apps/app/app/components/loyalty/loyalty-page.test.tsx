@@ -435,4 +435,20 @@ describe('LoyaltyPage', () => {
 		expect(document.activeElement).toBe(points)
 		expect(calls.some((c) => c.method === 'PUT')).toBe(false)
 	})
+
+	it('saves a visit rule even when hidden spend fields hold out-of-range values', async () => {
+		const calls = stub({
+			program: { earnMethod: 'visit', earnPerMinor: 0, minimumSpendMinor: -5 },
+		})
+		renderStaff(<LoyaltyPage {...props} />)
+		await screen.findByText('Ada Lovelace')
+		fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+		await waitFor(() =>
+			expect(calls.find((c) => c.method === 'PUT')?.body).toMatchObject({
+				earnMethod: 'visit',
+				earnPerMinor: 100,
+				minimumSpendMinor: 0,
+			}),
+		)
+	})
 })
