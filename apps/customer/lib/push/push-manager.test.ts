@@ -223,4 +223,29 @@ describe('PushManager', () => {
 		expect(transport.paths).not.toContain('/push/devices')
 		expect(devices.values.has('org_1')).toBe(false)
 	})
+
+	it('a sync that starts while sign-out is deleting the device does not register', async () => {
+		let release: () => void = () => {}
+		const gate = new Promise<void>((resolve) => (release = resolve))
+		const { manager, transport, devices } = await setup(
+			{
+				'/push/preferences': { json: { available: true, marketing: false } },
+				'POST /push/devices': { status: 201, json: { id: 'dev_8' } },
+				'DELETE /push/devices/dev_1': () => ({ status: 204, raw: '' }),
+			},
+			fakeAdapter({ permission: 'granted' }),
+		)
+		await devices.write('org_1', 'dev_1')
+		const original = devices.read.bind(devices)
+		devices.read = async (orgId) => {
+			await gate
+			return original(orgId)
+		}
+		const signingOut = manager.unregister()
+		await manager.sync()
+		release()
+		await signingOut
+		expect(transport.paths).not.toContain('/push/devices')
+		expect(devices.values.has('org_1')).toBe(false)
+	})
 })

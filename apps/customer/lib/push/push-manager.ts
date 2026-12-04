@@ -125,6 +125,7 @@ export class PushManager {
 		if (!orgId) return
 		// A registration still in flight would write the device back after the delete.
 		this.#generation += 1
+		this.#signingOut = true
 		await Promise.allSettled(this.#registering)
 		try {
 			const deviceId = await this.#devices.read(orgId)
