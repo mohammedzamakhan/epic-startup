@@ -11,6 +11,7 @@ import * as schema from './schema.ts'
 import {
 	customers,
 	loyaltyAccounts,
+	loyaltyErasureWindow,
 	loyaltyLedger,
 	loyaltyProgram,
 } from './schema.ts'
@@ -56,12 +57,13 @@ describe('loyalty schema', () => {
 		fs.rmSync(tempDir, { recursive: true, force: true })
 	})
 
-	it('creates the three loyalty tables', async () => {
+	it('creates the loyalty tables', async () => {
 		const tables = await db.all<{ name: string }>(
 			sql`SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'loyalty%' ORDER BY name`,
 		)
 		expect(tables.map((t) => t.name)).toEqual([
 			'loyalty_accounts',
+			'loyalty_erasure_window',
 			'loyalty_ledger',
 			'loyalty_program',
 		])
@@ -116,6 +118,45 @@ describe('loyalty schema', () => {
 		)
 	})
 
+	it('keeps the ledger append-only, except inside the erasure window', async () => {
+		await db.insert(loyaltyLedger).values({
+			customerId: 'c1',
+			type: 'adjustment',
+			points: 5,
+			balanceAfter: 5,
+			idempotencyKey: 'k1',
+			actor: 'u1',
+		})
+		await rejectsWith(
+			db.update(loyaltyLedger).set({ points: 9 }),
+			/append-only/,
+		)
+		await rejectsWith(db.delete(loyaltyLedger), /append-only/)
+		await db.insert(loyaltyErasureWindow).values({ id: 'erasing' })
+		await db.delete(loyaltyLedger)
+		expect(await db.select().from(loyaltyLedger)).toHaveLength(0)
+	})
+
+	it('refuses a negative balance_after or lifetime_earned', async () => {
+		await rejectsWith(
+			db
+				.insert(loyaltyAccounts)
+				.values({ customerId: 'c1', lifetimeEarned: -1 }),
+			/CHECK|constraint/i,
+		)
+		await rejectsWith(
+			db.insert(loyaltyLedger).values({
+				customerId: 'c1',
+				type: 'adjustment',
+				points: -5,
+				balanceAfter: -5,
+				idempotencyKey: 'k2',
+				actor: 'u1',
+			}),
+			/CHECK|constraint/i,
+		)
+	})
+
 	it('removes the account and ledger with the customer', async () => {
 		await db.insert(loyaltyAccounts).values({ customerId: 'c1', balance: 5 })
 		await db.insert(loyaltyLedger).values({
@@ -126,6 +167,7 @@ describe('loyalty schema', () => {
 			idempotencyKey: 'k1',
 			actor: 'u1',
 		})
+		await db.insert(loyaltyErasureWindow).values({ id: 'erasing' })
 		await db.delete(customers).where(eq(customers.id, 'c1'))
 		expect(await db.select().from(loyaltyAccounts)).toHaveLength(0)
 		expect(await db.select().from(loyaltyLedger)).toHaveLength(0)

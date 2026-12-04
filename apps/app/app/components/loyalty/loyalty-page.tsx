@@ -32,7 +32,7 @@ import {
 	TableRow,
 } from '@repo/ui/table'
 import { WorkspacePage } from '@repo/ui/workspace'
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
 import { EmptyState } from '#app/components/empty-state.tsx'
 import { SelectField, TextField } from '#app/components/staff/controls.tsx'
@@ -92,6 +92,9 @@ export function LoyaltyPage(props: Props) {
 	const [unitLabel, setUnitLabel] = useState<LoyaltyUnitLabel>('points')
 	const [programError, setProgramError] = useState<string | null>(null)
 	const [savingProgram, setSavingProgram] = useState(false)
+	// Until the saved program has loaded the form shows defaults, so it must
+	// not be savable (it would overwrite the real settings).
+	const [programLoaded, setProgramLoaded] = useState(false)
 
 	const [members, setMembers] = useState<MemberRow[]>([])
 	const [total, setTotal] = useState(0)
@@ -100,30 +103,33 @@ export function LoyaltyPage(props: Props) {
 	const [searchInput, setSearchInput] = useState('')
 	const [search, setSearch] = useState('')
 	const [loading, setLoading] = useState(true)
+	const [refreshing, setRefreshing] = useState(false)
+	const memberRequest = useRef(0)
 	const [listError, setListError] = useState(false)
 	const [adjusting, setAdjusting] = useState<MemberRow | null>(null)
 
-	useEffect(() => {
-		let cancelled = false
-		void (async () => {
-			try {
-				const res = await request('/program')
-				const parsed = programSchema.safeParse(await res.json())
-				if (cancelled) return
-				if (!res.ok || !parsed.success) throw new Error('program')
-				setStatus(parsed.data.program.status)
-				setUnitLabel(parsed.data.program.unitLabel)
-			} catch {
-				if (!cancelled) setProgramError(_(t`The program could not be loaded.`))
-			}
-		})()
-		return () => {
-			cancelled = true
+	const loadProgram = useCallback(async () => {
+		setProgramError(null)
+		try {
+			const res = await request('/program')
+			const parsed = programSchema.safeParse(await res.json())
+			if (!res.ok || !parsed.success) throw new Error('program')
+			setStatus(parsed.data.program.status)
+			setUnitLabel(parsed.data.program.unitLabel)
+			setProgramLoaded(true)
+		} catch {
+			setProgramError(_(t`The program could not be loaded.`))
 		}
 	}, [request, _])
 
+	useEffect(() => {
+		void loadProgram()
+	}, [loadProgram])
+
 	const loadMembers = useCallback(async () => {
-		setLoading(true)
+		// Only the newest request may update the screen.
+		const mine = ++memberRequest.current
+		setRefreshing(true)
 		setListError(false)
 		try {
 			const query = new URLSearchParams({ page: String(page) })
@@ -131,13 +137,17 @@ export function LoyaltyPage(props: Props) {
 			const res = await request(`/members?${query}`)
 			const parsed = membersSchema.safeParse(await res.json())
 			if (!res.ok || !parsed.success) throw new Error('members')
+			if (mine !== memberRequest.current) return
 			setMembers(parsed.data.members)
 			setTotal(parsed.data.total)
 			setLimit(parsed.data.limit)
 		} catch {
-			setListError(true)
+			if (mine === memberRequest.current) setListError(true)
 		} finally {
-			setLoading(false)
+			if (mine === memberRequest.current) {
+				setLoading(false)
+				setRefreshing(false)
+			}
 		}
 	}, [request, page, search])
 
@@ -186,7 +196,7 @@ export function LoyaltyPage(props: Props) {
 						className="sm:w-56"
 						label={<Trans>Program</Trans>}
 						value={status}
-						disabled={!canUpdate}
+						disabled={!canUpdate || !programLoaded}
 						onValueChange={(value) => setStatus(value as LoyaltyProgramStatus)}
 						options={[
 							{ value: 'paused', label: _(t`Paused`) },
@@ -197,7 +207,7 @@ export function LoyaltyPage(props: Props) {
 						className="sm:w-56"
 						label={<Trans>Name for the currency</Trans>}
 						value={unitLabel}
-						disabled={!canUpdate}
+						disabled={!canUpdate || !programLoaded}
 						onValueChange={(value) => setUnitLabel(value as LoyaltyUnitLabel)}
 						options={[
 							{ value: 'points', label: _(t`Points`) },
@@ -205,14 +215,21 @@ export function LoyaltyPage(props: Props) {
 						]}
 					/>
 					{canUpdate ? (
-						<Button type="submit" disabled={savingProgram}>
+						<Button type="submit" disabled={savingProgram || !programLoaded}>
 							<Trans>Save</Trans>
 						</Button>
 					) : null}
 				</form>
 				{programError ? (
 					<Alert variant="destructive" className="m-4 mt-0">
-						<AlertDescription>{programError}</AlertDescription>
+						<AlertDescription>
+							{programError}{' '}
+							{!programLoaded ? (
+								<Button variant="link" onClick={() => void loadProgram()}>
+									<Trans>Try again</Trans>
+								</Button>
+							) : null}
+						</AlertDescription>
 					</Alert>
 				) : null}
 			</Frame>
@@ -260,7 +277,7 @@ export function LoyaltyPage(props: Props) {
 					icons={['users', 'user', 'search']}
 				/>
 			) : (
-				<Frame className="w-full">
+				<Frame className="w-full" aria-busy={refreshing}>
 					<Table variant="card">
 						<TableHeader>
 							<TableRow>
@@ -381,17 +398,20 @@ function AdjustDialog({
 	)
 	const [error, setError] = useState<string | null>(null)
 	const [saving, setSaving] = useState(false)
+	const historyRequest = useRef(0)
 
 	const loadHistory = useCallback(async () => {
+		const mine = ++historyRequest.current
 		try {
 			const res = await request(`/members/${member.customerId}`)
 			const parsed = memberDetailSchema.safeParse(await res.json())
 			if (!res.ok || !parsed.success) throw new Error('history')
+			if (mine !== historyRequest.current) return
 			setHistory(parsed.data.member.history)
 			setBalance(parsed.data.member.balance)
 			setHistoryError(false)
 		} catch {
-			setHistoryError(true)
+			if (mine === historyRequest.current) setHistoryError(true)
 		}
 	}, [request, member.customerId])
 
@@ -401,8 +421,8 @@ function AdjustDialog({
 
 	const amount = Number(points)
 	const valid =
-		points.trim() !== '' &&
-		Number.isInteger(amount) &&
+		/^-?\d+$/.test(points.trim()) &&
+		Number.isSafeInteger(amount) &&
 		amount !== 0 &&
 		Math.abs(amount) <= LOYALTY_MAX_ADJUSTMENT
 
@@ -470,6 +490,7 @@ function AdjustDialog({
 							hint={<Trans>Use a minus sign to remove, for example -10.</Trans>}
 							inputMode="numeric"
 							value={points}
+							error={error}
 							onChange={(event) => setPoints(event.target.value)}
 						/>
 						<SelectField
@@ -483,11 +504,6 @@ function AdjustDialog({
 								label: _(REASON_LABELS[value]),
 							}))}
 						/>
-						{error ? (
-							<Alert variant="destructive" role="alert">
-								<AlertDescription>{error}</AlertDescription>
-							</Alert>
-						) : null}
 						<DialogFooter>
 							<Button type="button" variant="ghost" onClick={onClose}>
 								<Trans>Close</Trans>

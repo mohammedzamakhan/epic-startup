@@ -3044,6 +3044,7 @@ export const loyaltyAccounts = sqliteTable(
 	},
 	(table) => [
 		check('chk_loyalty_accounts_balance', sql`${table.balance} >= 0`),
+		check('chk_loyalty_accounts_lifetime', sql`${table.lifetimeEarned} >= 0`),
 		index('idx_loyalty_accounts_balance').on(table.balance),
 	],
 )
@@ -3072,6 +3073,7 @@ export const loyaltyLedger = sqliteTable(
 	},
 	(table) => [
 		check('chk_loyalty_ledger_points', sql`${table.points} <> 0`),
+		check('chk_loyalty_ledger_balance_after', sql`${table.balanceAfter} >= 0`),
 		check('chk_loyalty_ledger_type', sql`${table.type} IN ('adjustment')`),
 		uniqueIndex('uq_loyalty_ledger_idempotency').on(table.idempotencyKey),
 		index('idx_loyalty_ledger_customer').on(
@@ -3081,6 +3083,14 @@ export const loyaltyLedger = sqliteTable(
 		),
 	],
 )
+
+// Person erasure is the only way a ledger row is ever deleted. It inserts one
+// marker row here, deletes the person's ledger rows, and removes the marker, all
+// in one transaction; the `loyalty_ledger_no_delete` trigger lets a delete
+// through only while a marker exists. Nothing else writes this table.
+export const loyaltyErasureWindow = sqliteTable('loyalty_erasure_window', {
+	id: text('id').primaryKey(),
+})
 
 // ==========================================
 // 12. INFERRED TYPES

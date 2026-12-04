@@ -44,12 +44,21 @@ handled.
   the same customer, points and reason returns the first result (HTTP 200,
   `replayed: true`) and writes nothing. The same key with anything different is
   `409 idempotency_conflict`.
+- The ledger is append-only: triggers abort `UPDATE` and `DELETE`. Person
+  erasure is the one exception: it holds a marker row in
+  `loyalty_erasure_window` inside its transaction, which lets the delete pass.
+- A balance changes with one atomic `balance = balance + n` statement, so
+  overlapping adjustments add up. Two requests with the same key race safely:
+  the loser's transaction rolls back and re-reads the first result.
 - `lifetime_earned` only grows (positive adjustments); removals never reduce it.
 
 ## Access
 
-- Flag: `loyalty.enabled` (`@repo/common/loyalty`), checked where the browser
-  token is minted. A disabled organization gets a 404 and no token.
+- Flag: `loyalty.enabled` (`@repo/common/loyalty`), checked by the page loader.
+  A disabled organization gets a 404. The Customers page mints the same
+  `customers` token, so tenant-api also requires a `loyalty: true` claim that
+  only the loyalty loader signs; a plain customers token gets 401 on every
+  loyalty route.
 - Page: needs `read:settings:any` (the same as Customers); changing the program
   or a balance needs `update:settings:any`.
 - Token: the existing `customers` area token. tenant-api serves

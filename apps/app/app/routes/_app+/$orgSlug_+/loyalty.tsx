@@ -14,7 +14,9 @@ import { getOperatorTenantClient } from '#app/utils/tenant-api.server.ts'
  * Balances are customer data, so the page needs the same permission as the
  * Customers page (`read:settings:any`) and changes need
  * `update:settings:any`. The browser token is the `customers`-area one:
- * tenant-api accepts it on the customer and loyalty routes only.
+ * tenant-api accepts it on the customer routes, and on the loyalty routes
+ * only with the `loyalty` claim signed here (the Customers page mints the same
+ * area token without it, so the flag cannot be bypassed from there).
  */
 export async function loader({ request, params }: LoaderFunctionArgs) {
 	const orgSlug = params.orgSlug || ''
@@ -37,7 +39,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 	const { jwt, tenantApiUrl } = await getOperatorTenantClient(
 		request,
 		orgSlug,
-		{ area: 'customers', canUpdate },
+		{ area: 'customers', canUpdate, claims: { loyalty: true } },
 	)
 	// An area-bound token always carries a jwt; refuse rather than hand the
 	// browser a page that cannot authenticate.

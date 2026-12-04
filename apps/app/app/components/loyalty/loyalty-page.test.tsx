@@ -151,7 +151,17 @@ describe('LoyaltyPage', () => {
 		fireEvent.click(await screen.findByRole('button', { name: 'Adjust' }))
 		const input = await screen.findByLabelText(/Points to add or remove/)
 		const save = screen.getByRole('button', { name: 'Save change' })
-		for (const value of ['0', '1.5', 'abc', '100001', '']) {
+		for (const value of [
+			'0',
+			'1.5',
+			'abc',
+			'100001',
+			'',
+			'0x10',
+			'1e2',
+			'+5',
+			' ',
+		]) {
 			fireEvent.change(input, { target: { value } })
 			expect(save).toBeDisabled()
 		}
@@ -208,6 +218,74 @@ describe('LoyaltyPage', () => {
 		expect(
 			await screen.findByText('Customers could not be loaded.'),
 		).toBeTruthy()
+		expect(screen.getAllByRole('button', { name: 'Try again' })).toHaveLength(2)
+	})
+
+	it('does not let the form save defaults when the program failed to load', async () => {
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (input: RequestInfo | URL) => {
+				const url = String(input)
+				if (url.endsWith('/program')) return new Response('{}', { status: 500 })
+				return Response.json({ members: [], total: 0, page: 1, limit: 25 })
+			}),
+		)
+		renderStaff(<LoyaltyPage {...props} />)
+		expect(
+			await screen.findByText(/The program could not be loaded/),
+		).toBeTruthy()
+		expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
 		expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy()
+	})
+
+	it('keeps the newest search result when an older answer arrives late', async () => {
+		const row = (customerId: string, name: string) => ({
+			customerId,
+			name,
+			phone: null,
+			balance: 0,
+			lifetimeEarned: 0,
+		})
+		let releaseSlow: () => void = () => {}
+		const slow = new Promise<void>((resolve) => {
+			releaseSlow = resolve
+		})
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (input: RequestInfo | URL) => {
+				const url = String(input)
+				if (url.endsWith('/program')) {
+					return Response.json({
+						program: { status: 'active', unitLabel: 'points', updatedAt: 1 },
+					})
+				}
+				const members = (...rows: unknown[]) =>
+					Response.json({
+						members: rows,
+						total: rows.length,
+						page: 1,
+						limit: 25,
+					})
+				if (url.includes('search=slow')) {
+					await slow
+					return members(row('s', 'Slow Result'))
+				}
+				if (url.includes('search=fast')) return members(row('f', 'Fast Result'))
+				return members(row('a', 'Everyone'))
+			}),
+		)
+		renderStaff(<LoyaltyPage {...props} />)
+		await screen.findByText('Everyone')
+		const box = screen.getByLabelText('Search customers')
+		const submit = screen.getByRole('button', { name: 'Search' })
+		fireEvent.change(box, { target: { value: 'slow' } })
+		fireEvent.click(submit)
+		fireEvent.change(box, { target: { value: 'fast' } })
+		fireEvent.click(submit)
+		expect(await screen.findByText('Fast Result')).toBeTruthy()
+		releaseSlow()
+		await new Promise((resolve) => setTimeout(resolve, 20))
+		expect(screen.queryByText('Slow Result')).toBeNull()
+		expect(screen.getByText('Fast Result')).toBeTruthy()
 	})
 })

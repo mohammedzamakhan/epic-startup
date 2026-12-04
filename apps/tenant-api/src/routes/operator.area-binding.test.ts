@@ -238,21 +238,16 @@ describe('every /operator route refuses a token bound to another area', () => {
 		])
 	})
 
-	// Loyalty balances belong to a customer and the App mints this token for the
-	// same permissions (read and update settings), so loyalty is in this area.
+	// Loyalty routes also need the `loyalty` claim (see operator-loyalty.test.ts),
+	// so a plain customers token reaches none of them.
 	it('a customers token reaches only the customers routes', async () => {
 		const reached = await reachedRoutes(
 			await mint({ area: 'customers', canUpdate: true, canDelete: true }),
 		)
 		expect(reached).toEqual([
 			'GET /operator/customers',
-			'GET /operator/loyalty/members',
-			'GET /operator/loyalty/members/x',
-			'GET /operator/loyalty/program',
 			'PATCH /operator/customers/x',
 			'POST /operator/customers/x/erase',
-			'POST /operator/loyalty/members/x/adjust',
-			'PUT /operator/loyalty/program',
 		])
 	})
 

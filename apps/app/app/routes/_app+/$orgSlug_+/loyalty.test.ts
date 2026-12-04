@@ -76,7 +76,7 @@ describe('loyalty loader', () => {
 		expect(getOperatorTenantClient).toHaveBeenCalledWith(
 			expect.any(Request),
 			'acme',
-			{ area: 'customers', canUpdate: true },
+			{ area: 'customers', canUpdate: true, claims: { loyalty: true } },
 		)
 		expect(result.init?.headers).toMatchObject({
 			'Cache-Control': 'private, no-store',
@@ -88,7 +88,7 @@ describe('loyalty loader', () => {
 		expect(getOperatorTenantClient).toHaveBeenLastCalledWith(
 			expect.any(Request),
 			'acme',
-			{ area: 'customers', canUpdate: false },
+			{ area: 'customers', canUpdate: false, claims: { loyalty: true } },
 		)
 	})
 })

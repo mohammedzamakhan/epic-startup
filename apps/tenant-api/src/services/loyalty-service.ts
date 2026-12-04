@@ -17,7 +17,7 @@ import {
 	runTenantTransaction,
 	type TenantDatabase,
 } from '@repo/tenant-db'
-import { count, desc, eq, or, sql } from 'drizzle-orm'
+import { and, count, desc, eq, or, sql } from 'drizzle-orm'
 import { retryOnSqliteBusy } from '../lib/sqlite-retry.ts'
 
 /**
@@ -168,6 +168,41 @@ export async function adjustPoints(
 		now: number
 	},
 ): Promise<LoyaltyResult<AdjustResult>> {
+	// Two requests with the same key can both miss the lookup; the loser's
+	// ledger insert then hits the unique index and its transaction rolls back
+	// (account change included). Run it once more: it now finds the first row.
+	for (let attempt = 0; ; attempt++) {
+		try {
+			return await adjustOnce(db, input)
+		} catch (error) {
+			if (attempt >= 1 || !isIdempotencyRace(error)) throw error
+		}
+	}
+}
+
+function isIdempotencyRace(error: unknown): boolean {
+	for (
+		let e = error;
+		e instanceof Error;
+		e = (e as { cause?: unknown }).cause
+	) {
+		if (
+			/UNIQUE constraint failed: loyalty_ledger\.idempotency_key/i.test(
+				e.message,
+			)
+		) {
+			return true
+		}
+	}
+	return false
+}
+
+type AdjustInput = Parameters<typeof adjustPoints>[1]
+
+async function adjustOnce(
+	db: TenantDatabase,
+	input: AdjustInput,
+): Promise<LoyaltyResult<AdjustResult>> {
 	return retryOnSqliteBusy(() =>
 		runTenantTransaction(
 			db,
@@ -206,32 +241,37 @@ export async function adjustPoints(
 					.where(eq(customers.id, input.customerId))
 				if (!customer) return fail(404, 'customer_not_found')
 
-				const [account] = await tx
-					.select()
-					.from(loyaltyAccounts)
-					.where(eq(loyaltyAccounts.customerId, input.customerId))
-				const current = account?.balance ?? 0
-				const next = current + input.points
-				if (next < 0) return fail(409, 'insufficient_balance')
-				if (next > LOYALTY_MAX_BALANCE) return fail(409, 'balance_limit')
-
-				const added = input.points > 0 ? input.points : 0
+				// One atomic statement computes the new balance from the stored one,
+				// so overlapping adjustments add up instead of overwriting each
+				// other. The WHERE keeps it within zero and the limit; no row back
+				// means it was refused.
 				await tx
 					.insert(loyaltyAccounts)
-					.values({
-						customerId: input.customerId,
-						balance: next,
-						lifetimeEarned: added,
+					.values({ customerId: input.customerId, updatedAt: input.now })
+					.onConflictDoNothing()
+				const added = input.points > 0 ? input.points : 0
+				const [updated] = await tx
+					.update(loyaltyAccounts)
+					.set({
+						balance: sql`${loyaltyAccounts.balance} + ${input.points}`,
+						lifetimeEarned: sql`${loyaltyAccounts.lifetimeEarned} + ${added}`,
 						updatedAt: input.now,
 					})
-					.onConflictDoUpdate({
-						target: loyaltyAccounts.customerId,
-						set: {
-							balance: next,
-							lifetimeEarned: sql`${loyaltyAccounts.lifetimeEarned} + ${added}`,
-							updatedAt: input.now,
-						},
-					})
+					.where(
+						and(
+							eq(loyaltyAccounts.customerId, input.customerId),
+							sql`${loyaltyAccounts.balance} + ${input.points} >= 0`,
+							sql`${loyaltyAccounts.balance} + ${input.points} <= ${LOYALTY_MAX_BALANCE}`,
+						),
+					)
+					.returning({ balance: loyaltyAccounts.balance })
+				if (!updated) {
+					return fail(
+						409,
+						input.points < 0 ? 'insufficient_balance' : 'balance_limit',
+					)
+				}
+				const next = updated.balance
 				const [entry] = await tx
 					.insert(loyaltyLedger)
 					.values({

@@ -19,8 +19,11 @@ import { authenticateOperator, requireOperatorClaim } from './operator.ts'
  * changed by the browser with a `customers`-area operator token (the App mints
  * it after `read:settings:any`, and with `canUpdate` only for
  * `update:settings:any`). Balances are customer data, so these answers are
- * `private, no-store`. The loyalty flag is enforced where the token is minted;
- * a token cannot be had while it is off.
+ * `private, no-store`. The `customers` token is also minted by the Customers
+ * page whatever the flag says, so these routes additionally need the
+ * `loyalty: true` claim, which only the loyalty page loader signs after it
+ * has checked `loyalty.enabled`. A plain customers token gets 401, like a token
+ * of another area.
  */
 export const loyaltyOperatorRoutes = new Hono()
 
@@ -29,7 +32,11 @@ const ID = /^[A-Za-z0-9_-]{1,64}$/
 
 async function authenticate(c: Parameters<typeof authenticateOperator>[0]) {
 	try {
-		return await authenticateOperator(c, undefined, 'customers')
+		const auth = await authenticateOperator(c, undefined, 'customers')
+		if (auth.loyalty !== true) {
+			return c.json({ error: 'Unauthorized' }, 401, NO_STORE)
+		}
+		return auth
 	} catch (response) {
 		return response as Response
 	}

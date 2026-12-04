@@ -27,6 +27,7 @@ function mint(claims: Record<string, unknown> = {}, orgId = ORG_A) {
 		role: 'operator',
 		sub: 'user-1',
 		area: 'customers',
+		loyalty: true,
 		...claims,
 	})
 		.setProtectedHeader({ alg: 'HS256' })
@@ -133,6 +134,18 @@ describe('operator loyalty routes', () => {
 		}
 	})
 
+	it('refuses a plain customers token (flag claim missing) on every route', async () => {
+		const plain = await mint({ canUpdate: true, loyalty: undefined })
+		const falsy = await mint({ canUpdate: true, loyalty: false })
+		for (const token of [plain, falsy]) {
+			expect((await call('GET', '/program', token)).status).toBe(401)
+			expect((await call('PUT', '/program', token, {})).status).toBe(401)
+			expect((await call('GET', '/members', token)).status).toBe(401)
+			expect((await call('GET', '/members/c1', token)).status).toBe(401)
+			expect((await adjust('c1', 5, 'key-00001', token)).status).toBe(401)
+		}
+	})
+
 	it('lets a read-only token read but not change anything', async () => {
 		expect((await call('GET', '/program', reader)).status).toBe(200)
 		expect((await call('GET', '/members', reader)).status).toBe(200)
@@ -231,6 +244,33 @@ describe('operator loyalty routes', () => {
 		expect((await other.json()).error).toBe('idempotency_conflict')
 		const otherCustomer = await adjust('c3', 10, 'key-00001')
 		expect(otherCustomer.status).toBe(409)
+	})
+
+	it('adds up overlapping adjustments instead of overwriting them', async () => {
+		await activate()
+		const results = await Promise.all(
+			Array.from({ length: 12 }, (_, i) => adjust('c1', 5, `key-par-${i}`)),
+		)
+		expect(results.map((r) => r.status)).toEqual(Array(12).fill(201))
+		const db = await getTenantDb(ORG_A)
+		const [account] = await db.select().from(loyaltyAccounts)
+		expect(account).toMatchObject({ balance: 60, lifetimeEarned: 60 })
+		const rows = await db.select().from(loyaltyLedger)
+		expect(rows).toHaveLength(12)
+		expect(Math.max(...rows.map((r) => r.balanceAfter))).toBe(60)
+	})
+
+	it('answers two simultaneous requests with the same key as one change', async () => {
+		await activate()
+		const [a, b] = await Promise.all([
+			adjust('c1', 10, 'key-same-1'),
+			adjust('c1', 10, 'key-same-1'),
+		])
+		expect([a.status, b.status].sort()).toEqual([200, 201])
+		const db = await getTenantDb(ORG_A)
+		expect(await db.select().from(loyaltyLedger)).toHaveLength(1)
+		const [account] = await db.select().from(loyaltyAccounts)
+		expect(account?.balance).toBe(10)
 	})
 
 	it('rejects bad bodies and unknown customers', async () => {

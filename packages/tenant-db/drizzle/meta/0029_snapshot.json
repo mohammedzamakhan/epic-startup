@@ -1,7 +1,7 @@
 {
 	"version": "6",
 	"dialect": "sqlite",
-	"id": "12f954d4-1574-430b-8f70-258664550ba0",
+	"id": "fda8ab44-f48d-4c22-b4f0-8ece88548298",
 	"prevId": "44cad653-9b32-444e-b231-4c87e63ad962",
 	"tables": {
 		"customer_payment_methods": {
@@ -2202,8 +2202,29 @@
 				"chk_loyalty_accounts_balance": {
 					"name": "chk_loyalty_accounts_balance",
 					"value": "\"loyalty_accounts\".\"balance\" >= 0"
+				},
+				"chk_loyalty_accounts_lifetime": {
+					"name": "chk_loyalty_accounts_lifetime",
+					"value": "\"loyalty_accounts\".\"lifetime_earned\" >= 0"
 				}
 			}
+		},
+		"loyalty_erasure_window": {
+			"name": "loyalty_erasure_window",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "text",
+					"primaryKey": true,
+					"notNull": true,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {},
+			"compositePrimaryKeys": {},
+			"uniqueConstraints": {},
+			"checkConstraints": {}
 		},
 		"loyalty_ledger": {
 			"name": "loyalty_ledger",
@@ -2302,6 +2323,10 @@
 				"chk_loyalty_ledger_points": {
 					"name": "chk_loyalty_ledger_points",
 					"value": "\"loyalty_ledger\".\"points\" <> 0"
+				},
+				"chk_loyalty_ledger_balance_after": {
+					"name": "chk_loyalty_ledger_balance_after",
+					"value": "\"loyalty_ledger\".\"balance_after\" >= 0"
 				},
 				"chk_loyalty_ledger_type": {
 					"name": "chk_loyalty_ledger_type",
