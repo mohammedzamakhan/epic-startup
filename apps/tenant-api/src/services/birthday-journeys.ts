@@ -186,6 +186,7 @@ export async function runBirthdayJourneys(
 							.update(journeyRuns)
 							.set({ status: 'failed', updatedAt: new Date() })
 							.where(
+								// bounded: one journey is started per call, so one run
 								inArray(
 									journeyRuns.id,
 									failedRuns.map((run) => run.id),
