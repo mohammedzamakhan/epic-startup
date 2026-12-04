@@ -66,8 +66,12 @@ const HOUR_MS = 60 * 60 * 1000
  * goes out resets the count.
  */
 export const BROADCAST_MAX_FAILURES = 6
-/** How far back a re-send reads open data (30 days). */
-const RETARGET_SYNC_MAX_HOURS = 30 * 24
+/**
+ * How far back a re-send reads open data: 14 days, the longest span OCI Log
+ * Search accepts (the sync route caps its lookback the same way). Opens older
+ * than that were stored by the regular syncs, which run far more often.
+ */
+const RETARGET_SYNC_MAX_HOURS = 14 * 24
 /** Campaigns claimed per organization per tick. */
 const MAX_CAMPAIGNS_PER_TICK = 3
 

@@ -308,6 +308,29 @@ describe('broadcast dispatch', () => {
 		}
 	})
 
+	it('a re-send of an old broadcast asks for no more than 14 days of opens', async () => {
+		const db = await getTenantDb(orgId)
+		await emailCustomers(db, 1)
+		const original = await campaign(db, {
+			status: 'Completed',
+			createdAt: new Date(Date.now() - 40 * 24 * 3_600_000),
+		})
+		vi.mocked(isOciEngagementLoggingConfigured).mockReturnValue(true)
+		vi.mocked(fetchOciEngagementEvents).mockClear()
+		try {
+			const lease = broadcastLease(Date.now())
+			const id = await campaign(db, {
+				updatedAt: lease,
+				retargetOfCampaignId: original,
+			})
+			await dispatchBroadcast(orgId, id, lease)
+			const asked = vi.mocked(fetchOciEngagementEvents).mock.calls[0]![0]
+			expect(asked?.lookbackHours).toBe(14 * 24)
+		} finally {
+			vi.mocked(isOciEngagementLoggingConfigured).mockReturnValue(false)
+		}
+	})
+
 	it('a dispatcher that lost its lease stops before sending', async () => {
 		const db = await getTenantDb(orgId)
 		await emailCustomers(db, 2)
