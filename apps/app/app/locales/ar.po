@@ -8404,8 +8404,12 @@ msgid "Earned"
 msgstr "مكتسبة"
 
 #: app/components/loyalty/tiers-panel.tsx:403
-msgid "Earned {unitName} expire this many months after they were earned, oldest first. Customers with a device registered get a notice 30 and 7 days before. Turning expiry on gives {unitName} earned until now a full period from today. Expiry only runs while the program is on."
-msgstr "تنتهي صلاحية {unitName} المكتسبة بعد هذا العدد من الأشهر من كسبها، الأقدم أولاً. يتلقى العملاء الذين سجّلوا جهازًا إشعارًا قبل 30 يومًا و7 أيام. عند تفعيل انتهاء الصلاحية تحصل {unitName} المكتسبة حتى الآن على مدة كاملة تبدأ من اليوم. لا يعمل انتهاء الصلاحية إلا أثناء تشغيل البرنامج."
+#~ msgid "Earned {unitName} expire this many months after they were earned, oldest first. Customers with a device registered get a notice 30 and 7 days before. Turning expiry on gives {unitName} earned until now a full period from today. Expiry only runs while the program is on."
+#~ msgstr "تنتهي صلاحية {unitName} المكتسبة بعد هذا العدد من الأشهر من كسبها، الأقدم أولاً. يتلقى العملاء الذين سجّلوا جهازًا إشعارًا قبل 30 يومًا و7 أيام. عند تفعيل انتهاء الصلاحية تحصل {unitName} المكتسبة حتى الآن على مدة كاملة تبدأ من اليوم. لا يعمل انتهاء الصلاحية إلا أثناء تشغيل البرنامج."
+
+#: app/components/loyalty/tiers-panel.tsx:403
+msgid "Earned {unitName} expire this many months after they were earned, oldest first. Customers with a device registered get a notice 30 and 7 days before. Turning expiry on gives {unitName} earned until now a full period from today. Expiry only runs while the program is on. Shortening the period never expires points within 30 days of the change."
+msgstr "تنتهي صلاحية {unitName} المكتسبة بعد هذا العدد من الأشهر من كسبها، الأقدم أولاً. يتلقى العملاء الذين سجّلوا جهازًا إشعارًا قبل 30 يومًا و7 أيام. عند تفعيل انتهاء الصلاحية تحصل {unitName} المكتسبة حتى الآن على مدة كاملة تبدأ من اليوم. لا يعمل انتهاء الصلاحية إلا أثناء تشغيل البرنامج. تقصير المدة لا يُنهي صلاحية أي نقاط خلال 30 يومًا من التغيير."
 
 #: app/components/loyalty/loyalty-page.tsx:353
 msgid "Earning rule"
@@ -12157,7 +12161,7 @@ msgstr "اتركه فارغًا لأجر واحد."
 msgid "Leave empty if it never expires."
 msgstr "اتركه فارغًا إذا كانت لا تنتهي صلاحيتها."
 
-#: app/components/loyalty/tiers-panel.tsx:415
+#: app/components/loyalty/tiers-panel.tsx:416
 msgid "Leave empty so they never expire."
 msgstr "اتركه فارغًا كي لا تنتهي صلاحيتها أبدًا."
 
@@ -13437,7 +13441,7 @@ msgstr "شهريًا"
 msgid "Monthly"
 msgstr "شهري"
 
-#: app/components/loyalty/tiers-panel.tsx:414
+#: app/components/loyalty/tiers-panel.tsx:415
 msgid "Months until {unitName} expire"
 msgstr "عدد الأشهر حتى تنتهي صلاحية {unitName}"
 
@@ -19683,7 +19687,7 @@ msgstr "حفظ البيانات"
 msgid "Save draft"
 msgstr "حفظ المسودة"
 
-#: app/components/loyalty/tiers-panel.tsx:437
+#: app/components/loyalty/tiers-panel.tsx:438
 msgid "Save expiry"
 msgstr "حفظ انتهاء الصلاحية"
 
@@ -24966,8 +24970,8 @@ msgid "Tiers"
 msgstr "المستويات"
 
 #: app/components/loyalty/tiers-panel.tsx:246
-msgid "Tiers and expiry"
-msgstr "المستويات وانتهاء الصلاحية"
+#~ msgid "Tiers and expiry"
+#~ msgstr "المستويات وانتهاء الصلاحية"
 
 #: app/components/loyalty/tiers-panel.tsx:104
 msgid "Tiers could not be loaded."
@@ -25575,7 +25579,7 @@ msgstr "جرّب تعديل البحث أو الفلتر."
 #: app/components/loyalty/loyalty-page.tsx:511
 #: app/components/loyalty/rewards-panel.tsx:252
 #: app/components/loyalty/tiers-panel.tsx:376
-#: app/components/loyalty/tiers-panel.tsx:428
+#: app/components/loyalty/tiers-panel.tsx:429
 #: app/components/mailbox/calls-tab.tsx:289
 #: app/components/media-library/photo-studio-dialog.tsx:946
 #: app/components/my-schedule/my-schedule-page.tsx:197

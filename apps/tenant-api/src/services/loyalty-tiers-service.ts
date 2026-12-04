@@ -1,4 +1,5 @@
 import {
+	addCalendarMonths,
 	LOYALTY_MAX_TIERS,
 	tierStanding,
 	type LoyaltyTierStanding,
@@ -91,7 +92,8 @@ export async function readExpirySetting(db: Reader): Promise<ExpirySetting> {
 /**
  * Saves the expiry period. Turning it on from off stamps `expiryEnabledAt`, so
  * points earned before that moment get a full period from it. Changing the
- * length while on keeps the stamp. The previous state is read inside the
+ * length while on keeps the stamp, except that shortening it moves the stamp
+ * so nothing lapses within 30 days of the change. The previous state is read inside the
  * transaction attempt.
  */
 export async function saveExpiry(
@@ -103,8 +105,21 @@ export async function saveExpiry(
 	return retryOnSqliteBusy(() =>
 		runTenantTransaction(db, async (tx) => {
 			const before = await readExpirySetting(tx)
+			// Shortening the period must not expire points at once: re-stamp so no
+			// lot lapses before the longest notice window (30 days) from now.
+			const lowered =
+				months !== null && before.months !== null && months < before.months
 			const enabledAt =
-				months === null ? null : before.months === null ? now : before.enabledAt
+				months === null
+					? null
+					: before.months === null
+						? now
+						: lowered
+							? Math.max(
+									before.enabledAt ?? 0,
+									addCalendarMonths(now + 30 * 24 * 60 * 60 * 1000, -months),
+								)
+							: before.enabledAt
 			await tx
 				.insert(loyaltyProgram)
 				.values({

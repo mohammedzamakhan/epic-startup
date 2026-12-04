@@ -10,6 +10,7 @@ import {
 	loyaltyAccounts,
 	loyaltyExpiryNotices,
 	loyaltyLedger,
+	loyaltyProgram,
 	provisionTenantDb,
 } from '@repo/tenant-db'
 import { eq } from 'drizzle-orm'
@@ -286,6 +287,70 @@ describe('points expiry tick', () => {
 		const later = await runLoyaltyTickForOrg(ORG, { now: now + 61 * 60_000 })
 		expect(later.expiredPoints).toBe(0)
 		expect(await expireRows()).toHaveLength(1)
+	})
+
+	it('shortening the period does not expire points at once', async () => {
+		await give(sam, 10, at(2026, 1, 1))
+		await saveExpiry(await db(), 24, 'op', at(2025, 1, 1))
+		const now = at(2026, 7, 2)
+		await saveExpiry(await db(), 3, 'op', now)
+		// Everything is older than 3 months, but nothing lapses within 30 days.
+		const run = await runLoyaltyExpiry(await db(), { now })
+		expect(run.expiredPoints).toBe(0)
+		expect(await balance(sam)).toBe(10)
+		const soon = await runLoyaltyExpiry(await db(), {
+			now: now + 29 * 86_400_000,
+		})
+		expect(soon.expiredPoints).toBe(0)
+		const later = await runLoyaltyExpiry(await db(), {
+			now: now + 31 * 86_400_000,
+		})
+		expect(later.expiredPoints).toBe(10)
+		// Lengthening never moves the stamp.
+		await saveExpiry(await db(), 6, 'op', now)
+		await saveExpiry(await db(), 12, 'op', now + 1)
+		const [row] = await (await db()).select().from(loyaltyProgram)
+		expect(row?.expiryEnabledAt).toBeLessThan(now + 31 * 86_400_000)
+	})
+
+	it('the notice count is what lapses on the date shown, and the newest device sets the language', async () => {
+		await give(sam, 4, at(2026, 1, 15))
+		await give(sam, 6, at(2026, 1, 20))
+		await saveExpiry(await db(), 6, 'op', at(2025, 1, 1))
+		await registerDevice(sam, 'en')
+		const tenant = await db()
+		await tenant.insert(customerPushDevices).values({
+			customerId: sam,
+			pushToken: 'ExponentPushToken[newer-abcdefgh]',
+			platform: 'ios',
+			locale: 'ar',
+			lastSeenAt: new Date(Date.now() + 60_000),
+		})
+		await runLoyaltyExpiry(tenant, { now: at(2026, 7, 10) })
+		const message = provider.sent[0]!
+		expect(message.title).toBe('ستنتهي صلاحية نقاطك قريبًا')
+		// Only the 4 points of the 15 July lot lapse that day.
+		expect(message.body).toContain('4')
+		expect(message.body).not.toContain('10')
+	})
+
+	it('continues a large pass from a cursor and only throttles a finished sweep', async () => {
+		await give(sam, 10, at(2026, 1, 1))
+		await give(alex, 7, at(2026, 1, 1))
+		await saveExpiry(await db(), 6, 'op', at(2025, 1, 1))
+		const now = at(2026, 7, 2)
+		const first = await runLoyaltyTickForOrg(ORG, { now, limit: 1 })
+		expect(first.customers).toBe(1)
+		expect(first.next).not.toBeNull()
+		// No hour of waiting: the very next tick resumes after the cursor.
+		const second = await runLoyaltyTickForOrg(ORG, {
+			now: now + 1000,
+			limit: 1,
+		})
+		expect(second.customers).toBe(1)
+		expect(await balance(sam)).toBe(0)
+		expect(await balance(alex)).toBe(0)
+		expect(await expireRows()).toHaveLength(2)
 	})
 
 	it('never throws from the tick', async () => {

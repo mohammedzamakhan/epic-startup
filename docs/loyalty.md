@@ -179,7 +179,9 @@ points older than that many calendar months expire, oldest first.
 - **Switching on.** Turning expiry on from off stamps `expiry_enabled_at`;
   points earned before that moment count from it, so nothing expires at once and
   existing balances get a full period. Changing the length while on keeps the
-  stamp. Turning it off clears it.
+  stamp. Turning it off clears it. Shortening the period while on also moves the
+  stamp (to 30 days from now minus the new period), so a shorter period never
+  expires points within 30 days of the change, leaving time for the notices.
 - **The tick.** `runLoyaltyTickForOrg` (`loyalty-expiry-service.ts`) runs from
   the regional tick, the same hourly cron fan-out and Node interval as the staff
   tick and birthday journeys, at most once an hour per organization. It does
@@ -197,16 +199,18 @@ points older than that many calendar months expire, oldest first.
   uses up the oldest lots, a re-run finds nothing due anyway). It does not count
   in `lifetime_earned`. A balance is never taken below zero.
 - **Advance notice.** After expiring what is due, the tick tells a customer
-  whose points lapse within 30 days, and again within 7 days, through the
-  existing customer push (`sendCustomerPush`, kind `service`, path
-  `/profile/rewards`). The text is a title and one line with a count and a date,
-  in Arabic when the customer's device locale is Arabic, English otherwise: no
-  name, phone or customer id, and nothing is sent to the control plane (there is
-  no cross-plane event). `loyalty_expiry_notices` claims each notice
+  whose points lapse within 30 days, and again within 7 days (the count is what
+  lapses on the date shown, the earliest lot date), through the existing
+  customer push (`sendCustomerPush`, kind `service`, path `/profile/rewards`).
+  The text is a title and one line with a count and a date, in Arabic when the
+  customer's most recently seen device is Arabic, English otherwise: no name,
+  phone or customer id, and nothing is sent to the control plane (there is no
+  cross-plane event). `loyalty_expiry_notices` claims each notice
   (`<stage>d:<expiresAt>`) before sending, so a replay never sends it twice; a
   notice that could not be delivered (no registered device, pushes switched off)
-  is released and tried again next tick. Customers without the customer app get
-  no notice, but the wallet always shows what expires and when.
+  is not claimed at all (a customer with no device is skipped before any write).
+  Customers without the customer app get no notice, but the wallet always shows
+  what expires and when.
 - **Wallet.** `GET /loyalty/wallet` carries
   `expiry: {months, nextExpiryAt, nextExpiryPoints, expiringWithin30d}` (null
   when expiry is off), computed with the same function.

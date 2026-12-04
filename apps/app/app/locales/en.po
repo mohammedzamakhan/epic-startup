@@ -8406,8 +8406,12 @@ msgid "Earned"
 msgstr "Earned"
 
 #: app/components/loyalty/tiers-panel.tsx:403
-msgid "Earned {unitName} expire this many months after they were earned, oldest first. Customers with a device registered get a notice 30 and 7 days before. Turning expiry on gives {unitName} earned until now a full period from today. Expiry only runs while the program is on."
-msgstr "Earned {unitName} expire this many months after they were earned, oldest first. Customers with a device registered get a notice 30 and 7 days before. Turning expiry on gives {unitName} earned until now a full period from today. Expiry only runs while the program is on."
+#~ msgid "Earned {unitName} expire this many months after they were earned, oldest first. Customers with a device registered get a notice 30 and 7 days before. Turning expiry on gives {unitName} earned until now a full period from today. Expiry only runs while the program is on."
+#~ msgstr "Earned {unitName} expire this many months after they were earned, oldest first. Customers with a device registered get a notice 30 and 7 days before. Turning expiry on gives {unitName} earned until now a full period from today. Expiry only runs while the program is on."
+
+#: app/components/loyalty/tiers-panel.tsx:403
+msgid "Earned {unitName} expire this many months after they were earned, oldest first. Customers with a device registered get a notice 30 and 7 days before. Turning expiry on gives {unitName} earned until now a full period from today. Expiry only runs while the program is on. Shortening the period never expires points within 30 days of the change."
+msgstr "Earned {unitName} expire this many months after they were earned, oldest first. Customers with a device registered get a notice 30 and 7 days before. Turning expiry on gives {unitName} earned until now a full period from today. Expiry only runs while the program is on. Shortening the period never expires points within 30 days of the change."
 
 #: app/components/loyalty/loyalty-page.tsx:353
 msgid "Earning rule"
@@ -12159,7 +12163,7 @@ msgstr "Leave empty for one rate."
 msgid "Leave empty if it never expires."
 msgstr "Leave empty if it never expires."
 
-#: app/components/loyalty/tiers-panel.tsx:415
+#: app/components/loyalty/tiers-panel.tsx:416
 msgid "Leave empty so they never expire."
 msgstr "Leave empty so they never expire."
 
@@ -13439,7 +13443,7 @@ msgstr "monthly"
 msgid "Monthly"
 msgstr ""
 
-#: app/components/loyalty/tiers-panel.tsx:414
+#: app/components/loyalty/tiers-panel.tsx:415
 msgid "Months until {unitName} expire"
 msgstr "Months until {unitName} expire"
 
@@ -19685,7 +19689,7 @@ msgstr "Save details"
 msgid "Save draft"
 msgstr ""
 
-#: app/components/loyalty/tiers-panel.tsx:437
+#: app/components/loyalty/tiers-panel.tsx:438
 msgid "Save expiry"
 msgstr "Save expiry"
 
@@ -24968,8 +24972,8 @@ msgid "Tiers"
 msgstr "Tiers"
 
 #: app/components/loyalty/tiers-panel.tsx:246
-msgid "Tiers and expiry"
-msgstr "Tiers and expiry"
+#~ msgid "Tiers and expiry"
+#~ msgstr "Tiers and expiry"
 
 #: app/components/loyalty/tiers-panel.tsx:104
 msgid "Tiers could not be loaded."
@@ -25577,7 +25581,7 @@ msgstr ""
 #: app/components/loyalty/loyalty-page.tsx:511
 #: app/components/loyalty/rewards-panel.tsx:252
 #: app/components/loyalty/tiers-panel.tsx:376
-#: app/components/loyalty/tiers-panel.tsx:428
+#: app/components/loyalty/tiers-panel.tsx:429
 #: app/components/mailbox/calls-tab.tsx:289
 #: app/components/media-library/photo-studio-dialog.tsx:946
 #: app/components/my-schedule/my-schedule-page.tsx:197

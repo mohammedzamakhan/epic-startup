@@ -14,7 +14,7 @@ import {
 	runTenantTransaction,
 	type TenantDatabase,
 } from '@repo/tenant-db'
-import { and, asc, eq, gt, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gt, sql } from 'drizzle-orm'
 import { isLoyaltyEnabled } from '../lib/loyalty-flag.ts'
 import { retryOnSqliteBusy } from '../lib/sqlite-retry.ts'
 import { sendCustomerPush } from './customer-push.ts'
@@ -47,6 +47,8 @@ import { readExpirySetting } from './loyalty-tiers-service.ts'
  */
 
 const PAGE = 200
+/** Customers one pass handles; a larger organization continues next tick from a cursor. */
+const MAX_CUSTOMERS_PER_RUN = 500
 /**
  * The candidate query only has to find a superset of the customers with lots
  * near their date; `computeExpiry` decides. Month arithmetic clamps the day
@@ -64,7 +66,8 @@ export type ExpiryRun = {
 	notices: number
 }
 
-const EMPTY: ExpiryRun = {
+const EMPTY: ExpiryRun & { next: null } = {
+	next: null,
 	customers: 0,
 	expiredPoints: 0,
 	expiredCustomers: 0,
@@ -244,6 +247,15 @@ async function sendExpiryNotice(
 	},
 ): Promise<boolean> {
 	const noticeKey = `${input.stage}d:${input.expiresAt}`
+	// Newest device first: its locale is the one the customer uses now. With no
+	// device there is nothing to send, so skip before claiming (no write churn).
+	const [device] = await db
+		.select({ locale: customerPushDevices.locale })
+		.from(customerPushDevices)
+		.where(eq(customerPushDevices.customerId, input.customerId))
+		.orderBy(desc(customerPushDevices.lastSeenAt))
+		.limit(1)
+	if (!device) return false
 	const claimed = await db
 		.insert(loyaltyExpiryNotices)
 		.values({
@@ -264,13 +276,7 @@ async function sendExpiryNotice(
 				),
 			)
 	try {
-		const [device] = await db
-			.select({ locale: customerPushDevices.locale })
-			.from(customerPushDevices)
-			.where(eq(customerPushDevices.customerId, input.customerId))
-			.orderBy(asc(customerPushDevices.lastSeenAt))
-			.limit(1)
-		const locale = device?.locale ?? 'en'
+		const locale = device.locale
 		const text = locale.toLowerCase().startsWith('ar')
 			? NOTICE_TEXT.ar
 			: NOTICE_TEXT.en
@@ -302,8 +308,8 @@ async function sendExpiryNotice(
  */
 export async function runLoyaltyExpiry(
 	db: TenantDatabase,
-	options: { now?: number } = {},
-): Promise<ExpiryRun> {
+	options: { now?: number; after?: string; limit?: number } = {},
+): Promise<ExpiryRun & { next: string | null }> {
 	const now = options.now ?? Date.now()
 	const program = await readProgram(db)
 	const setting = await readExpirySetting(db)
@@ -321,8 +327,9 @@ export async function runLoyaltyExpiry(
 		now + (LOYALTY_EXPIRY_NOTICE_DAYS[0] + PREFILTER_SLACK_DAYS) * DAY_MS,
 		-months,
 	)
-	const run: ExpiryRun = { ...EMPTY }
-	let after = ''
+	const limit = options.limit ?? MAX_CUSTOMERS_PER_RUN
+	const run: ExpiryRun & { next: string | null } = { ...EMPTY, next: null }
+	let after = options.after ?? ''
 	for (;;) {
 		const page = await db
 			.select({ customerId: loyaltyAccounts.customerId })
@@ -335,7 +342,7 @@ export async function runLoyaltyExpiry(
 				),
 			)
 			.orderBy(asc(loyaltyAccounts.customerId))
-			.limit(PAGE)
+			.limit(Math.min(PAGE, limit - run.customers))
 		if (page.length === 0) break
 		for (const { customerId } of page) {
 			run.customers += 1
@@ -359,7 +366,8 @@ export async function runLoyaltyExpiry(
 				customerId,
 				stage,
 				expiresAt: left.nextExpiryAt,
-				points: stage === 7 ? left.expiringWithin7d : left.expiringWithin30d,
+				// The count is what lapses on the date shown (the earliest lot date).
+				points: left.nextExpiryPoints,
 				unitLabel: program.unitLabel,
 				timeZone: program.timeZone,
 				now,
@@ -367,7 +375,10 @@ export async function runLoyaltyExpiry(
 			if (sent) run.notices += 1
 		}
 		after = page[page.length - 1]!.customerId
-		if (page.length < PAGE) break
+		if (run.customers >= limit) {
+			run.next = after
+			break
+		}
 	}
 	return run
 }
@@ -375,9 +386,11 @@ export async function runLoyaltyExpiry(
 /** At most one pass an hour per organization, even when the tick runs every 5 minutes. */
 const MIN_INTERVAL_MS = 55 * 60 * 1000
 const lastRun = new Map<string, number>()
+const cursors = new Map<string, string>()
 
 export function resetLoyaltyTickThrottle() {
 	lastRun.clear()
+	cursors.clear()
 }
 
 /**
@@ -387,8 +400,13 @@ export function resetLoyaltyTickThrottle() {
  */
 export async function runLoyaltyTickForOrg(
 	orgId: string,
-	options: { db?: TenantDatabase; now?: number; throttle?: boolean } = {},
-): Promise<ExpiryRun> {
+	options: {
+		db?: TenantDatabase
+		now?: number
+		throttle?: boolean
+		limit?: number
+	} = {},
+): Promise<ExpiryRun & { next: string | null }> {
 	try {
 		const now = options.now ?? Date.now()
 		if (options.throttle !== false) {
@@ -396,9 +414,20 @@ export async function runLoyaltyTickForOrg(
 			if (last !== undefined && now - last < MIN_INTERVAL_MS) return EMPTY
 		}
 		if ((await isLoyaltyEnabled(orgId, now)) !== true) return EMPTY
-		if (options.throttle !== false) lastRun.set(orgId, now)
 		const db = options.db ?? (await getTenantDb(orgId))
-		return await runLoyaltyExpiry(db, { now })
+		const result = await runLoyaltyExpiry(db, {
+			now,
+			after: cursors.get(orgId),
+			limit: options.limit,
+		})
+		// A pass cut short by the cap continues next tick (no hour of waiting);
+		// only a finished sweep starts the hourly throttle.
+		if (result.next) cursors.set(orgId, result.next)
+		else {
+			cursors.delete(orgId)
+			if (options.throttle !== false) lastRun.set(orgId, now)
+		}
+		return result
 	} catch (error) {
 		console.error(
 			'Loyalty tick failed',

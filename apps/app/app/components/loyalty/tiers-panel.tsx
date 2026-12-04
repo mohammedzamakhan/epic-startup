@@ -243,7 +243,7 @@ export function TiersPanel({
 	const minMonths = LOYALTY_EXPIRY_MIN_MONTHS
 	const maxMonths = LOYALTY_EXPIRY_MAX_MONTHS
 	return (
-		<Frame className="w-full" aria-label={_(t`Tiers and expiry`)}>
+		<Frame className="w-full">
 			<div className="flex flex-col gap-6 p-4">
 				<form
 					className="flex flex-col gap-4"
@@ -405,7 +405,8 @@ export function TiersPanel({
 							oldest first. Customers with a device registered get a notice 30
 							and 7 days before. Turning expiry on gives {unitName} earned until
 							now a full period from today. Expiry only runs while the program
-							is on.
+							is on. Shortening the period never expires points within 30 days
+							of the change.
 						</Trans>
 					</p>
 					<TextField
