@@ -5,6 +5,7 @@ import {
 	ReportSchedule,
 	ReportScheduleRecipient,
 	SavedReport,
+	User,
 	UserOrganization,
 } from '@repo/database'
 import { createReportDefinition } from '@repo/reports'
@@ -259,6 +260,38 @@ describe('runDueReportSchedules', () => {
 		)
 		const summary = await runDueReportSchedules(deps())
 		expect(summary.sent).toBe(1)
+	})
+
+	it('cuts long names to the contract length', async () => {
+		const { user, organization } = await seed()
+		await db
+			.update(Organization)
+			.set({ name: 'N'.repeat(200) })
+			.where(eq(Organization.id, organization.id))
+		post.mockResolvedValue(ok([{ userId: user.id, status: 'sent' }]))
+		const summary = await runDueReportSchedules(deps())
+		expect(summary.sent).toBeGreaterThanOrEqual(1)
+		const body = post.mock.calls.find(
+			([call]) => call.body.orgId === organization.id,
+		)![0].body
+		expect(body.organizationName).toHaveLength(120)
+	})
+
+	it('skips an address the region would refuse instead of failing the batch', async () => {
+		const { user, organization } = await seed()
+		await db
+			.update(User)
+			.set({ email: 'not-an-email' })
+			.where(eq(User.id, user.id))
+		await runDueReportSchedules(deps())
+		expect(
+			post.mock.calls.some(([call]) => call.body.orgId === organization.id),
+		).toBe(false)
+		const [row] = await db
+			.select()
+			.from(ReportScheduleRecipient)
+			.where(eq(ReportScheduleRecipient.userId, user.id))
+		expect(row!.lastStatus).toBe('skipped_invalid_recipient')
 	})
 
 	it('skips the built-in daily summary, which has no sender', async () => {

@@ -23,6 +23,8 @@ import {
 	type ReportDefinition,
 } from '@repo/reports'
 import {
+	reportSendRecipientSchema,
+	reportSendRequestSchema,
 	reportSendResponseSchema,
 	type ReportGrants,
 	type ReportLinkCheckResponse,
@@ -328,7 +330,8 @@ async function runOneSchedule(input: {
 			statuses.set(row.userId, 'skipped_no_access')
 			continue
 		}
-		recipients.push({
+		// One address the region would refuse must not fail the whole batch.
+		const recipient = reportSendRecipientSchema.safeParse({
 			userId: row.userId,
 			email: row.email,
 			grants: { subjects: grants.subjects, scopeIds: grants.scopeIds },
@@ -338,29 +341,42 @@ async function runOneSchedule(input: {
 				userId: row.userId,
 			}),
 		})
+		if (!recipient.success) {
+			statuses.set(row.userId, 'skipped_invalid_recipient')
+			continue
+		}
+		recipients.push(recipient.data)
 	}
 	if (recipients.length === 0) {
 		await recordStatuses(schedule.id, statuses)
 		return { kind: 'skipped' }
 	}
 	const base = readLiveEnv('BASE_URL').replace(/\/$/u, '')
+	// Check the body against the region's contract before sending, so a bad
+	// value is a clear local failure and not a 4xx that reads like an outage.
+	// Free-text names are cut to the contract's length.
+	const body = reportSendRequestSchema.safeParse({
+		orgId: org.id,
+		scheduleId: schedule.id,
+		runKey,
+		now: runInstant(runKey, schedule.hour, schedule.timeZone).toISOString(),
+		timeZone: schedule.timeZone,
+		locale: schedule.locale,
+		organizationName: org.name.slice(0, 120),
+		reportUrl: `${base}/${org.slug}/reports/${schedule.savedReportId}`,
+		report: { kind: 'saved', title: report.title.slice(0, 120), definition },
+		recipients,
+	})
+	if (!body.success) {
+		await recordStatuses(schedule.id, statuses)
+		return { kind: 'failed', reason: 'invalid_request' }
+	}
 	let response: Response
 	try {
 		response = await post({
 			dataRegion: org.dataRegion,
 			path: 'send',
-			body: {
-				orgId: org.id,
-				scheduleId: schedule.id,
-				runKey,
-				now: runInstant(runKey, schedule.hour, schedule.timeZone).toISOString(),
-				timeZone: schedule.timeZone,
-				locale: schedule.locale,
-				organizationName: org.name,
-				reportUrl: `${base}/${org.slug}/reports/${schedule.savedReportId}`,
-				report: { kind: 'saved', title: report.title, definition },
-				recipients,
-			},
+			body: body.data,
 		})
 	} catch {
 		return { kind: 'failed', reason: 'region_unreachable' }
