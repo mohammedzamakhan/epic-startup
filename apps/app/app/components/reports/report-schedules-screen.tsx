@@ -137,6 +137,16 @@ export function ReportSchedulesScreen({
 		fetcher.data.ok === false
 			? fetcher.data
 			: null
+	// A pause, resume or delete refused after the page loaded (for example the
+	// caller lost the right): kept apart from the dialog's own save result.
+	const rowFailed =
+		!awaitingSave &&
+		form === null &&
+		fetcher.state === 'idle' &&
+		fetcher.data &&
+		fetcher.data.ok === false
+			? fetcher.data
+			: null
 	const saved =
 		awaitingSave && fetcher.state === 'idle' && fetcher.data?.ok === true
 	useEffect(() => {
@@ -268,6 +278,15 @@ export function ReportSchedulesScreen({
 				/>
 			) : (
 				<Frame>
+					{rowFailed ? (
+						<p
+							role="alert"
+							className="text-destructive px-4 py-2 text-sm"
+							data-testid="schedule-row-error"
+						>
+							{errorText(rowFailed.error)}
+						</p>
+					) : null}
 					<Table variant="card" data-testid="schedules-table">
 						<TableHeader>
 							<TableRow>
@@ -294,7 +313,7 @@ export function ReportSchedulesScreen({
 						<TableBody>
 							{schedules.map((s) => (
 								<TableRow key={s.id} data-testid={`schedule-row-${s.id}`}>
-									<TableCell className="font-medium">
+									<TableCell className="font-medium wrap-anywhere whitespace-normal">
 										{s.builtIn ? t`Daily summary` : (s.title ?? t`Report`)}
 									</TableCell>
 									<TableCell className="text-sm">{when(s)}</TableCell>
@@ -409,7 +428,10 @@ export function ReportSchedulesScreen({
 				open={form !== null}
 				onOpenChange={(open) => !open && closeForm()}
 			>
-				<DialogContent data-testid="schedule-dialog">
+				<DialogContent
+					className="max-h-dvh overflow-y-auto"
+					data-testid="schedule-dialog"
+				>
 					{form ? (
 						<>
 							<DialogHeader>

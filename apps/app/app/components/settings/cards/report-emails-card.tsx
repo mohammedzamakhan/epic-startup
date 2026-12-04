@@ -59,7 +59,10 @@ export function ReportEmailsCard({
 						key={row.scheduleId}
 						className="flex items-center justify-between gap-3 text-sm"
 					>
-						<span>
+						<span
+							id={`report-email-title-${row.scheduleId}`}
+							className="min-w-0 flex-1 wrap-anywhere"
+						>
 							{row.builtIn ? t`Daily summary` : (row.title ?? t`Report`)}{' '}
 							<span className="text-muted-foreground">
 								({cadence(row.cadence)})
@@ -74,7 +77,7 @@ export function ReportEmailsCard({
 									subscribed: next,
 								})
 							}
-							aria-label={t`Receive this report by email`}
+							aria-labelledby={`report-email-title-${row.scheduleId}`}
 							data-testid={`report-email-${row.scheduleId}`}
 						/>
 					</label>
