@@ -144,6 +144,46 @@ describe('api/push/devices', () => {
 		expect(list.data.devices).toHaveLength(10)
 	})
 
+	it('removes by query string and requires exactly one identifier', async () => {
+		const { auth } = await signIn()
+		const t = token()
+		await call(action, req('POST', auth, { token: t, platform: 'ios' }))
+		const bad = await call(
+			action,
+			req('DELETE', auth, { token: t, deviceId: 'x' }),
+		)
+		expect(bad.status).toBe(400)
+		const url = `http://localhost:3000/api/push/devices?token=${encodeURIComponent(t)}`
+		const res = await call(
+			action,
+			new Request(url, { method: 'DELETE', headers: { Authorization: auth } }),
+		)
+		expect((await res.json()).data.removed).toBe(1)
+	})
+
+	it('refuses an oversized body and normalizes the locale', async () => {
+		const { auth } = await signIn()
+		const big = await call(
+			action,
+			req('POST', auth, {
+				token: token(),
+				platform: 'ios',
+				deviceName: 'x'.repeat(9000),
+			}),
+		)
+		expect(big.status).toBe(400)
+		const t = token()
+		await call(
+			action,
+			req('POST', auth, { token: t, platform: 'ios', locale: 'ar-SA' }),
+		)
+		const [row] = await db
+			.select()
+			.from(OperatorPushDevice)
+			.where(eq(OperatorPushDevice.token, t))
+		expect(row?.locale).toBe('ar')
+	})
+
 	it('answers 405 for other methods', async () => {
 		const { auth } = await signIn()
 		expect((await call(action, req('PUT', auth, {}))).status).toBe(405)

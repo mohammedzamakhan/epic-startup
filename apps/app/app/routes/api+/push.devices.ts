@@ -1,3 +1,5 @@
+import { AuditAction, auditService } from '@repo/audit'
+import { expoPushTokenSchema } from '@repo/common/push'
 import { type ActionFunctionArgs, type LoaderFunctionArgs } from 'react-router'
 import { z } from 'zod'
 import { isAuthenticationError, requireAuth } from '#app/utils/jwt.server.ts'
@@ -17,7 +19,7 @@ import { checkRateLimit } from '#app/utils/rate-limit.server.ts'
  *        phone for the signed-in member (re-registering is safe; the token is
  *        unique, so signing in as someone else on the phone moves it).
  * GET    lists the member's own devices.
- * DELETE `{ deviceId }` or `{ token }` removes one (sign out, or Devices).
+ * DELETE `{ deviceId }` or `{ token }` (JSON body or query string) removes one.
  */
 
 function failure(status: number, error: string, message: string) {
@@ -49,12 +51,28 @@ async function authenticate(request: Request): Promise<string | Response> {
 	)
 }
 
+const MAX_BODY_BYTES = 4096
+
 const removeSchema = z
-	.object({
-		deviceId: z.string().min(1).max(64).optional(),
-		token: z.string().min(1).max(300).optional(),
+	.strictObject({
+		deviceId: z.string().trim().min(1).max(64).optional(),
+		token: expoPushTokenSchema.optional(),
 	})
-	.refine((value) => value.deviceId || value.token)
+	.refine((value) => Boolean(value.deviceId) !== Boolean(value.token), {
+		error: 'Give exactly one of deviceId or token',
+	})
+
+async function readJson(request: Request): Promise<unknown> {
+	const length = Number(request.headers.get('content-length') ?? 0)
+	if (length > MAX_BODY_BYTES) return null
+	const text = await request.text().catch(() => '')
+	if (text.length > MAX_BODY_BYTES) return null
+	try {
+		return JSON.parse(text)
+	} catch {
+		return null
+	}
+}
 
 export async function loader({ request }: LoaderFunctionArgs) {
 	const userId = await authenticate(request)
@@ -75,14 +93,34 @@ export async function loader({ request }: LoaderFunctionArgs) {
 export async function action({ request }: ActionFunctionArgs) {
 	const userId = await authenticate(request)
 	if (typeof userId !== 'string') return userId
-	const body: unknown = await request.json().catch(() => null)
+	// DELETE bodies get dropped by some proxies, so DELETE also takes the
+	// device from the query string.
+	const url = new URL(request.url)
+	const body: unknown =
+		request.method === 'DELETE' && url.searchParams.size > 0
+			? Object.fromEntries(url.searchParams)
+			: await readJson(request)
 
 	if (request.method === 'POST') {
 		const parsed = registerOperatorDeviceSchema.safeParse(body)
 		if (!parsed.success) {
 			return failure(400, 'validation_error', 'Invalid request')
 		}
-		const { id } = await registerOperatorDevice(userId, parsed.data)
+		const { id, movedFromUserId } = await registerOperatorDevice(
+			userId,
+			parsed.data,
+		)
+		if (movedFromUserId) {
+			// Ids only, never the token.
+			void auditService.logAuth(
+				AuditAction.OPERATOR_PUSH_DEVICE_MOVED,
+				userId,
+				'An operator push device was registered by another member',
+				{ deviceId: id, previousUserId: movedFromUserId },
+				request,
+				true,
+			)
+		}
 		return Response.json({ success: true, data: { deviceId: id } })
 	}
 	if (request.method === 'DELETE') {

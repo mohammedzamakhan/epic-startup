@@ -22,7 +22,13 @@ export type OperatorPushTicket =
 	| { messageId: string; status: 'ok'; ticketId: string }
 	/** The service says this token is no good: the device should be deleted. */
 	| { messageId: string; status: 'invalid_token' }
-	| { messageId: string; status: 'error'; code: string }
+	| {
+			messageId: string
+			status: 'error'
+			code: string
+			/** True for a 429/5xx or a network failure: the sender may retry later. */
+			retryable: boolean
+	  }
 
 export interface OperatorPushProvider {
 	readonly name: string
@@ -78,15 +84,31 @@ export class ExpoOperatorPushProvider implements OperatorPushProvider {
 					redirect: 'manual',
 					signal: AbortSignal.timeout(TIMEOUT_MS),
 				})
-				if (!response.ok) throw new Error(`expo_${response.status}`)
-				tickets =
-					((await response.json()) as { data?: typeof tickets }).data ?? []
+				if (!response.ok) {
+					const retryable = response.status === 429 || response.status >= 500
+					for (const message of batch) {
+						out.push({
+							messageId: message.messageId,
+							status: 'error',
+							code: `http_${response.status}`,
+							retryable,
+						})
+					}
+					continue
+				}
+				const json: unknown = await response.json()
+				const data = (json as { data?: unknown } | null)?.data
+				if (!Array.isArray(data) || data.length !== batch.length) {
+					throw new Error('unexpected_response')
+				}
+				tickets = data as typeof tickets
 			} catch {
 				for (const message of batch) {
 					out.push({
 						messageId: message.messageId,
 						status: 'error',
 						code: 'provider_unreachable',
+						retryable: true,
 					})
 				}
 				continue
@@ -105,7 +127,8 @@ export class ExpoOperatorPushProvider implements OperatorPushProvider {
 					out.push({
 						messageId: message.messageId,
 						status: 'error',
-						code: 'provider_error',
+						code: ticket?.details?.error ?? 'provider_error',
+						retryable: ticket?.details?.error === 'MessageRateExceeded',
 					})
 				}
 			})
@@ -137,6 +160,7 @@ export class MockOperatorPushProvider implements OperatorPushProvider {
 }
 
 let override: OperatorPushProvider | null = null
+let expo: ExpoOperatorPushProvider | null = null
 
 /** Tests (and a future wiring point) install a provider here. */
 export function setOperatorPushProvider(provider: OperatorPushProvider | null) {
@@ -145,12 +169,17 @@ export function setOperatorPushProvider(provider: OperatorPushProvider | null) {
 
 export function getOperatorPushProvider(): OperatorPushProvider {
 	if (override) return override
-	const mocks = String(process.env.MOCKS ?? '').toLowerCase() === 'true'
+	// The mock never runs in production, whatever MOCKS says: it would swallow
+	// every push.
+	const mocks =
+		String(process.env.MOCKS ?? '').toLowerCase() === 'true' &&
+		process.env.NODE_ENV !== 'production'
 	if (mocks) {
 		override = new MockOperatorPushProvider()
 		return override
 	}
-	return new ExpoOperatorPushProvider({
+	expo ??= new ExpoOperatorPushProvider({
 		accessToken: process.env.EXPO_ACCESS_TOKEN || undefined,
 	})
+	return expo
 }
