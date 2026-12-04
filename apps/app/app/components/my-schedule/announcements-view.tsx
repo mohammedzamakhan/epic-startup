@@ -2,7 +2,7 @@ import { Trans, t } from '@lingui/macro'
 import { useLingui } from '@lingui/react'
 import { Alert, AlertDescription, AlertTitle } from '@repo/ui/alert'
 import { Button } from '@repo/ui/button'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
 	type MyAnnouncement,
 	type MyScheduleApi,
@@ -28,25 +28,25 @@ export function AnnouncementsView({
 	const { _ } = useLingui()
 	const [busy, setBusy] = useState<string | null>(null)
 	const [error, setError] = useState<string | null>(null)
-	const [done, setDone] = useState(false)
+	const [message, setMessage] = useState('')
+	const statusRef = useRef<HTMLParagraphElement>(null)
+	// Focus the confirmation once it is on screen: the button that had focus is
+	// gone by then.
+	useEffect(() => {
+		if (message) statusRef.current?.focus()
+	}, [message])
 	const unread = announcements.filter((item) => item.readAt === null)
-	if (unread.length === 0 && !error) {
-		// The card that had focus is gone: say what happened.
-		return done ? (
-			<p role="status" className="text-muted-foreground text-sm">
-				<Trans>Marked as read.</Trans>
-			</p>
-		) : null
-	}
 	const shownUntil = (ms: number) =>
 		new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(ms)
 
 	async function gotIt(id: string) {
 		setBusy(id)
 		setError(null)
+		setMessage('')
 		try {
 			await api.readAnnouncement(id)
-			setDone(true)
+			// The button that had focus goes away: announce, and keep focus here.
+			setMessage(_(t`Marked as read.`))
 			onChanged()
 		} catch (failure) {
 			setError(describeMyScheduleError(failure, _))
@@ -92,6 +92,14 @@ export function AnnouncementsView({
 					</Alert>
 				)
 			})}
+			<p
+				ref={statusRef}
+				role="status"
+				tabIndex={-1}
+				className="text-muted-foreground text-sm outline-none empty:hidden"
+			>
+				{message}
+			</p>
 			{error ? (
 				<p role="alert" className="text-destructive text-sm">
 					{error}

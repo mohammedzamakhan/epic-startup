@@ -12709,7 +12709,7 @@ msgstr "تحديد كمقروء"
 msgid "Mark unread"
 msgstr "تحديد كغير مقروء"
 
-#: app/components/my-schedule/announcements-view.tsx:37
+#: app/components/my-schedule/announcements-view.tsx:49
 msgid "Marked as read."
 msgstr "تم وضع علامة مقروء."
 

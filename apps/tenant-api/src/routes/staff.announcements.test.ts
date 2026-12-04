@@ -26,6 +26,7 @@ import {
 	type TestOrg,
 } from '../../tests/staff-harness.ts'
 import { resetRateLimits } from '../lib/rate-limit.ts'
+import { hasScope } from '../lib/scope-context.ts'
 import { kioskDeps } from './kiosk.ts'
 import { scheduleLinkDeps } from './schedule-link.ts'
 import { ensureScheduleLink } from '../services/schedule-link-service.ts'
@@ -48,6 +49,7 @@ vi.mock('../lib/scope-context.ts', () => ({
 		},
 		dataRegion: 'us',
 	})),
+	hasScope: vi.fn(async (_org: string, scope: string) => facts.has(scope)),
 	resetScopeContextCache: vi.fn(),
 }))
 vi.mock('../lib/origin.ts', async (importOriginal) => ({
@@ -249,6 +251,12 @@ describe('announcements to staff', () => {
 			}
 			const db = await h.db(ORG_A)
 			expect(await db.select().from(staffAnnouncements)).toHaveLength(0)
+		})
+
+		it('does not refuse a workplace when the scope lookup itself fails', async () => {
+			vi.mocked(hasScope).mockResolvedValueOnce(null)
+			const made = await create({ audience: 'scope', audienceId: LOC_1 })
+			expect(made.status).toBe(201)
 		})
 
 		it('caps how many announcements are live at once', async () => {

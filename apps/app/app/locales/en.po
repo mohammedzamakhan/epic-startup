@@ -12711,7 +12711,7 @@ msgstr "Mark read"
 msgid "Mark unread"
 msgstr "Mark unread"
 
-#: app/components/my-schedule/announcements-view.tsx:37
+#: app/components/my-schedule/announcements-view.tsx:49
 msgid "Marked as read."
 msgstr "Marked as read."
 

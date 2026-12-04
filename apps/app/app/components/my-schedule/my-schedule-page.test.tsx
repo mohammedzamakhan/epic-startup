@@ -647,8 +647,11 @@ describe('announcements', () => {
 			).toEqual({ announcementId: 'a1' }),
 		)
 		await waitFor(() =>
-			expect(screen.queryByTestId('my-announcements')).toBeNull(),
+			expect(screen.queryByRole('button', { name: 'Got it' })).toBeNull(),
 		)
+		// The confirmation is announced and takes the focus the button had.
+		const status = await screen.findByText('Marked as read.')
+		expect(status).toHaveFocus()
 	})
 
 	it('shows nothing for announcements already read', async () => {
@@ -662,6 +665,6 @@ describe('announcements', () => {
 		)
 		open()
 		expect(await screen.findByRole('heading', { name: 'Hi Ana' })).toBeTruthy()
-		expect(screen.queryByTestId('my-announcements')).toBeNull()
+		expect(screen.queryByRole('button', { name: 'Got it' })).toBeNull()
 	})
 })

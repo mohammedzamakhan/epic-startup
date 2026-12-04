@@ -21,7 +21,7 @@ import {
 	runTenantTransaction,
 } from '@repo/tenant-db'
 import { inJsonList } from '../lib/chunked-in.ts'
-import { getScopeFacts } from '../lib/scope-context.ts'
+import { hasScope } from '../lib/scope-context.ts'
 import { type ScopeAccess, type StaffAuth } from '../lib/staff-auth.ts'
 import { retryOnSqliteBusy } from '../lib/sqlite-retry.ts'
 import {
@@ -320,7 +320,8 @@ export async function createAnnouncement(
 	// A workplace that does not exist would make a notice that reaches nobody.
 	if (
 		input.audience === 'scope' &&
-		!(await getScopeFacts(ctx.auth.orgId, input.audienceId!, ctx.now))
+		// Only a definite "no": `null` means the lookup itself failed.
+		(await hasScope(ctx.auth.orgId, input.audienceId!, ctx.now)) === false
 	) {
 		return fail(422, 'unknown_scope')
 	}
