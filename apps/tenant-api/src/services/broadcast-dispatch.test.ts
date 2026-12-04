@@ -7,6 +7,7 @@ import { Hono } from 'hono'
 import { SignJWT } from 'jose'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { brand } from '@repo/config/brand'
+import { isOciEngagementLoggingConfigured } from '@repo/email'
 import { sendSms } from '@repo/sms'
 import {
 	customers,
@@ -38,6 +39,7 @@ import {
 vi.mock('@repo/email', () => ({
 	getOciMarketingMetrics: vi.fn().mockResolvedValue(null),
 	isOciEngagementLoggingConfigured: vi.fn().mockReturnValue(false),
+	fetchOciEngagementEvents: vi.fn().mockResolvedValue([]),
 }))
 vi.mock('@repo/sms', () => ({
 	sendSms: vi.fn().mockResolvedValue({ success: true }),
@@ -235,6 +237,50 @@ describe('broadcast dispatch', () => {
 		expect(result.claimed).toBe(0)
 		expect(emailedTo()).toEqual([])
 		expect((await getCampaign(db, id))?.status).toBe('Processing')
+	})
+
+	it('a re-send reaches only those who did not open, and fails without open data', async () => {
+		const db = await getTenantDb(orgId)
+		const [opened, quiet] = await emailCustomers(db, 2)
+		const original = await campaign(db, { status: 'Completed' })
+		await db.insert(marketingMessages).values([
+			{
+				campaignId: original,
+				customerId: opened!.id,
+				channel: 'email',
+				status: 'Sent',
+				openedAt: new Date(),
+			},
+			{
+				campaignId: original,
+				customerId: quiet!.id,
+				channel: 'email',
+				status: 'Sent',
+			},
+		])
+
+		// No engagement logging: "not opened" cannot be known, so nothing is sent.
+		const off = broadcastLease(Date.now())
+		const failedId = await campaign(db, {
+			updatedAt: off,
+			retargetOfCampaignId: await campaign(db, { status: 'Completed' }),
+		})
+		expect(await dispatchBroadcast(orgId, failedId, off)).toBe('failed')
+		expect((await getCampaign(db, failedId))?.status).toBe('Failed')
+		expect(emailedTo()).toEqual([])
+
+		vi.mocked(isOciEngagementLoggingConfigured).mockReturnValue(true)
+		try {
+			const lease = broadcastLease(Date.now() + 5_000)
+			const id = await campaign(db, {
+				updatedAt: lease,
+				retargetOfCampaignId: original,
+			})
+			expect(await dispatchBroadcast(orgId, id, lease)).toBe('completed')
+			expect(emailedTo()).toEqual([quiet!.email])
+		} finally {
+			vi.mocked(isOciEngagementLoggingConfigured).mockReturnValue(false)
+		}
 	})
 
 	it('a dispatcher that lost its lease stops before sending', async () => {

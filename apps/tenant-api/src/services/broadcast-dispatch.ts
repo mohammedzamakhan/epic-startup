@@ -11,6 +11,7 @@ import {
 	or,
 	sql,
 } from 'drizzle-orm'
+import { isOciEngagementLoggingConfigured } from '@repo/email'
 import { withUnsubscribeFooter } from '@repo/common/email-unsubscribe'
 import { sendSms } from '@repo/sms'
 import {
@@ -30,6 +31,7 @@ import {
 } from '../lib/email-consent.ts'
 import { getBroadcastHourlyCap } from '../lib/rate-limit.ts'
 import { sendTenantEmail } from '../lib/tenant-email.ts'
+import { ensureEmailEngagementSynced } from './email-engagement-sync.ts'
 import { BROADCAST_TOPIC, loadBroadcastAudience } from './marketing-audience.ts'
 
 /**
@@ -206,7 +208,30 @@ export async function dispatchBroadcast(
 			return 'failed'
 		}
 
-		const targets = await loadBroadcastAudience(db, { channel, audience })
+		const retargetOf = campaign.retargetOfCampaignId ?? undefined
+		if (retargetOf) {
+			// "Not opened" is only true with fresh open data. Without engagement
+			// logging nobody has an open on record, so the re-send would reach
+			// everyone: fail it instead. A sync that errors is retried.
+			if (!isOciEngagementLoggingConfigured()) {
+				console.error('Re-send failed: email engagement logging is off', {
+					orgId,
+					campaignId,
+				})
+				await finish(db, campaignId, currentLease, 'Failed')
+				return 'failed'
+			}
+			try {
+				await ensureEmailEngagementSynced(orgId, { force: true })
+			} catch {
+				return 'retry'
+			}
+		}
+		const targets = await loadBroadcastAudience(db, {
+			channel,
+			audience,
+			retargetOf,
+		})
 		const alreadyMessaged = new Set(
 			(
 				await db
@@ -252,6 +277,7 @@ export async function dispatchBroadcast(
 				channel,
 				audience,
 				customerIds: batchIds,
+				retargetOf,
 			})
 			const chunk = fresh.slice(0, room)
 			const capReached = fresh.length > room
