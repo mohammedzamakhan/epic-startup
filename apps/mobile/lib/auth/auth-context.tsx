@@ -219,7 +219,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
 			])
 			// Local and instant, and kept out of the race above so a slow removal
 			// cannot reset the next member's preference.
-			await resetPushPreference()
+			await resetPushPreference().catch(() => undefined)
 
 			// Call logout API with refresh token
 			if (tokens?.refreshToken) {

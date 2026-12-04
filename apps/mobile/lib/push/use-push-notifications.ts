@@ -44,8 +44,13 @@ export function usePushNotifications(isAuthenticated: boolean) {
 	useEffect(() => {
 		if (!isAuthenticated || !navigationReady) return
 		let disposed = false
-		const subscription =
-			Notifications.addNotificationResponseReceivedListener(openNotification)
+		const subscription = Notifications.addNotificationResponseReceivedListener(
+			(response) => {
+				openNotification(response)
+				// Else the launch lookup replays this tap after the next sign-in.
+				Notifications.clearLastNotificationResponse()
+			},
+		)
 		void Notifications.getLastNotificationResponseAsync().then((response) => {
 			if (!response || disposed) return
 			openNotification(response)

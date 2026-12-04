@@ -72,7 +72,14 @@ export default function SettingsScreen() {
 		setPushBusy(true)
 		try {
 			if (!next) {
-				await unregisterPush()
+				if (!(await unregisterPush())) {
+					// Still registered: keep the switch on so the member can retry.
+					Alert.alert(
+						t`Notifications are still on`,
+						t`Could not turn off notifications. Check your connection and try again.`,
+					)
+					return
+				}
 				await setPushPreference(false)
 				setPushOn(false)
 				return
