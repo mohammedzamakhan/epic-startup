@@ -180,8 +180,9 @@ points older than that many calendar months expire, oldest first.
   points earned before that moment count from it, so nothing expires at once and
   existing balances get a full period. Changing the length while on keeps the
   stamp. Turning it off clears it. Shortening the period while on also moves the
-  stamp (to 30 days from now minus the new period), so a shorter period never
-  expires points within 30 days of the change, leaving time for the notices.
+  stamp (to 30 days from now minus the new period, stepped forward where
+  month-end clamping would land it early), so a shorter period never expires
+  points within 30 days of the change, leaving time for the notices.
 - **The tick.** `runLoyaltyTickForOrg` (`loyalty-expiry-service.ts`) runs from
   the regional tick, the same hourly cron fan-out and Node interval as the staff
   tick and birthday journeys, at most once an hour per organization. It does
@@ -214,11 +215,14 @@ points older than that many calendar months expire, oldest first.
 - **Wallet.** `GET /loyalty/wallet` carries
   `expiry: {months, nextExpiryAt, nextExpiryPoints, expiringWithin30d}` (null
   when expiry is off), computed with the same function.
-- **Known limits.** One tick scans every customer with an old enough credit each
-  run (no cursor kept between runs), which is fine for the sizes this template
-  targets and throttled to once an hour. Notice dates use the program's time
-  zone. A refund reversal does not exist yet, so a clawback is a manual
-  adjustment that takes the oldest lots.
+- **Large organizations.** A pass handles at most 500 customers and stores a
+  cursor (`loyalty_program.expiry_cursor`), so the next tick continues after it,
+  also after a restart. The hourly throttle starts only when a sweep finishes;
+  saving the expiry setting starts a new sweep.
+- **Known limits.** Notice dates use the program's time zone. A refund reversal
+  does not exist yet, so a clawback is a manual adjustment that takes the oldest
+  lots. A customer with no registered device is skipped before any write (no
+  notice is claimed), and the newest device sets the notice language.
 
 ## Rewards and redemption
 
