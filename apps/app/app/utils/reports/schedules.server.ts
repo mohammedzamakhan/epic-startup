@@ -6,6 +6,7 @@ import {
 	db,
 	eq,
 	inArray,
+	notInArray,
 	ReportSchedule,
 	ReportScheduleRecipient,
 	SavedReport,
@@ -105,6 +106,9 @@ async function validateReport(input: {
 		input.organizationId,
 	)
 	const catalog = getCatalog('organization')
+	if (!catalog.subjects.some((subject) => subject.id === definition.subject)) {
+		return { ok: false, error: 'report_not_found' }
+	}
 	if (!definitionAllowed(catalog, definition, grants)) {
 		return { ok: false, error: 'report_not_found' }
 	}
@@ -207,13 +211,16 @@ export async function createReportSchedule(input: {
 			.insert(ReportScheduleRecipient)
 			.values(recipients.data.map((userId) => ({ scheduleId: id, userId }))),
 	])
-	// Overlapping creates can both pass the count above; the loser of the race
-	// takes its own schedule back.
-	const [after] = await db
-		.select({ n: count() })
+	// Overlapping creates can both pass the count above. The first N schedules
+	// in a fixed order keep their place and the rest take themselves back, so
+	// exactly the free slots are used and no create loses to a tie.
+	const kept = await db
+		.select({ id: ReportSchedule.id })
 		.from(ReportSchedule)
 		.where(eq(ReportSchedule.organizationId, input.organizationId))
-	if (Number(after?.n ?? 0) > REPORT_SCHEDULE_LIMITS.schedulesPerOrganization) {
+		.orderBy(asc(ReportSchedule.createdAt), asc(ReportSchedule.id))
+		.limit(REPORT_SCHEDULE_LIMITS.schedulesPerOrganization)
+	if (!kept.some((row) => row.id === id)) {
 		await db.delete(ReportSchedule).where(eq(ReportSchedule.id, id))
 		return { ok: false, error: 'too_many_schedules' }
 	}
@@ -274,15 +281,10 @@ export async function updateReportSchedule(input: {
 		savedReportId: existing.savedReportId,
 	})
 	if (!report.ok) return report
-	const current = await db
-		.select({ userId: ReportScheduleRecipient.userId })
-		.from(ReportScheduleRecipient)
-		.where(eq(ReportScheduleRecipient.scheduleId, existing.id))
-	const keep = new Set(recipients.data)
-	const stale = current.map((r) => r.userId).filter((id) => !keep.has(id))
-	const have = new Set(current.map((r) => r.userId))
-	const added = recipients.data.filter((id) => !have.has(id))
 	// One atomic batch: timing and recipients change together or not at all.
+	// Recipients are replaced against the rows at write time (delete those not
+	// submitted, keep the ones already there), so overlapping edits cannot add
+	// up to more than one submitted set.
 	const statements = [
 		db
 			.update(ReportSchedule)
@@ -296,32 +298,33 @@ export async function updateReportSchedule(input: {
 				retryCount: 0,
 				nextAttemptAt: null,
 				lastError: null,
-				...(existing.pausedReason === 'failures'
-					? { pausedAt: null, pausedReason: null }
-					: {}),
 			})
 			.where(eq(ReportSchedule.id, existing.id)),
-		...(stale.length > 0
-			? [
-					db
-						.delete(ReportScheduleRecipient)
-						.where(
-							and(
-								eq(ReportScheduleRecipient.scheduleId, existing.id),
-								inArray(ReportScheduleRecipient.userId, stale),
-							),
-						),
-				]
-			: []),
-		...(added.length > 0
-			? [
-					db
-						.insert(ReportScheduleRecipient)
-						.values(
-							added.map((userId) => ({ scheduleId: existing.id, userId })),
-						),
-				]
-			: []),
+		// Wake a schedule paused by failures, judged on the stored reason so a
+		// manual pause that landed meanwhile stays.
+		db
+			.update(ReportSchedule)
+			.set({ pausedAt: null, pausedReason: null })
+			.where(
+				and(
+					eq(ReportSchedule.id, existing.id),
+					eq(ReportSchedule.pausedReason, 'failures'),
+				),
+			),
+		db
+			.delete(ReportScheduleRecipient)
+			.where(
+				and(
+					eq(ReportScheduleRecipient.scheduleId, existing.id),
+					notInArray(ReportScheduleRecipient.userId, recipients.data),
+				),
+			),
+		db
+			.insert(ReportScheduleRecipient)
+			.values(
+				recipients.data.map((userId) => ({ scheduleId: existing.id, userId })),
+			)
+			.onConflictDoNothing(),
 	]
 	await db.batch(statements as unknown as Parameters<typeof db.batch>[0])
 	return { ok: true, data: { id: existing.id } }

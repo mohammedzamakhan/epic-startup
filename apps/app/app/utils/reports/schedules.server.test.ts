@@ -305,15 +305,18 @@ describe('managing a schedule', () => {
 			scheduleId,
 			paused: true,
 		})
-		await updateReportSchedule({
+		const [before] = await listReportSchedules(organization.id)
+		const edited = await updateReportSchedule({
 			organizationId: organization.id,
 			userId: user.id,
 			request,
 			scheduleId,
-			schedule: input({ recipientUserIds: [user.id] }),
+			schedule: input({ hour: 19, recipientUserIds: [user.id] }),
 		})
+		expect(edited.ok).toBe(true)
 		let [row] = await listReportSchedules(organization.id)
-		expect(row).toMatchObject({ pausedReason: 'manual' })
+		expect(row).toMatchObject({ hour: 19, pausedReason: 'manual' })
+		expect(row!.pausedAt).toEqual(before!.pausedAt)
 		await setReportSchedulePaused({
 			organizationId: organization.id,
 			userId: user.id,
