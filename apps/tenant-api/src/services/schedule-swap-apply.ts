@@ -98,6 +98,17 @@ export async function publishRequestChanges(
 			)),
 		)
 	}
+	// A swap across workplaces checks each scope's shifts against the person's
+	// whole day or week, so the same breach can come back once per scope.
+	const seen = new Set<string>()
+	const unique = breaches.filter((breach) => {
+		const key = `${breach.staffId}:${breach.shiftId}:${breach.kind}:${breach.date}`
+		if (seen.has(key)) return false
+		seen.add(key)
+		return true
+	})
+	breaches.length = 0
+	breaches.push(...unique)
 	if (breaches.length > 0 && input.capReason === undefined) {
 		return fail(409, 'hour_caps_exceeded', {
 			breaches: breaches.slice(0, MAX_BREACHES_LISTED),

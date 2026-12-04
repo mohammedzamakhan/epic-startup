@@ -287,6 +287,20 @@ describe('hour caps', () => {
 			expect((await publish({})).status).toBe(200)
 		})
 
+		it('still counts the unchanged published shifts of a leaver', async () => {
+			const staffId = await overCapWeek()
+			expect((await publish({ capReason: 'Sick call' })).status).toBe(200)
+			await (
+				await h.db(ORG_A)
+			)
+				.update(staffMembers)
+				.set({ status: 'terminated' })
+				.where(eq(staffMembers.id, staffId))
+			const again = await publish({ notifyMode: 'everyone' })
+			expect(again.status).toBe(409)
+			expect(again.body.error).toBe('hour_caps_exceeded')
+		})
+
 		it('a week under the caps publishes as before', async () => {
 			await capScope()
 			const { staffId } = await s.staff()

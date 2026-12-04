@@ -184,10 +184,17 @@ export async function publishWeek(
 		const capBreaches = await hourCapBreachesFor(
 			{ ...ctx, db: tx },
 			frame,
-			// A leaver's draft becomes an open shift, so its hours never go live.
+			// A leaver's new draft or edit becomes an open shift, so those hours never
+			// go live. An unchanged published shift stays assigned and still counts.
 			rows
+				.filter((row) => {
+					const pending =
+						row.status === 'draft' ||
+						(row.draftPatch !== null && Object.keys(row.draftPatch).length > 0)
+					return !(pending && leaver(effectiveShift(row).staffId))
+				})
 				.map(effectiveShift)
-				.filter((shift) => isLive(shift) && !leaver(shift.staffId)),
+				.filter((shift) => isLive(shift)),
 		)
 		if (capBreaches.length > 0 && input.capReason === undefined) {
 			return fail(409, 'hour_caps_exceeded', {
