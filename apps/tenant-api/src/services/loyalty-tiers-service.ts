@@ -75,6 +75,39 @@ export async function replaceTiers(
 	return listTiers(db)
 }
 
+/**
+ * The stamp that keeps every lot from lapsing before 30 days from `now` under
+ * `months`. Month arithmetic clamps the day (31 May minus 3 months is 28
+ * February, plus 3 months is 28 May), so step forward until it holds.
+ */
+export function graceStamp(months: number, now: number): number {
+	const target = now + 30 * 24 * 60 * 60 * 1000
+	let stamp = addCalendarMonths(target, -months)
+	while (addCalendarMonths(stamp, months) < target) stamp += 24 * 60 * 60 * 1000
+	return stamp
+}
+
+export async function readExpiryCursor(
+	db: Reader,
+): Promise<string | undefined> {
+	const [row] = await db
+		.select({ cursor: loyaltyProgram.expiryCursor })
+		.from(loyaltyProgram)
+		.where(eq(loyaltyProgram.id, 'default'))
+		.limit(1)
+	return row?.cursor ?? undefined
+}
+
+export async function writeExpiryCursor(
+	db: TenantDatabase,
+	cursor: string | null,
+) {
+	await db
+		.update(loyaltyProgram)
+		.set({ expiryCursor: cursor })
+		.where(eq(loyaltyProgram.id, 'default'))
+}
+
 export type ExpirySetting = { months: number | null; enabledAt: number | null }
 
 export async function readExpirySetting(db: Reader): Promise<ExpirySetting> {
@@ -115,10 +148,7 @@ export async function saveExpiry(
 					: before.months === null
 						? now
 						: lowered
-							? Math.max(
-									before.enabledAt ?? 0,
-									addCalendarMonths(now + 30 * 24 * 60 * 60 * 1000, -months),
-								)
+							? Math.max(before.enabledAt ?? 0, graceStamp(months, now))
 							: before.enabledAt
 			await tx
 				.insert(loyaltyProgram)
@@ -134,6 +164,8 @@ export async function saveExpiry(
 					set: {
 						expiryMonths: months,
 						expiryEnabledAt: enabledAt,
+						// A changed setting starts a new sweep.
+						expiryCursor: null,
 						updatedAt: now,
 						updatedBy: actor,
 					},

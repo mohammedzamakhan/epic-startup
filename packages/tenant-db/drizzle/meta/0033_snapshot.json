@@ -1,7 +1,7 @@
 {
 	"version": "6",
 	"dialect": "sqlite",
-	"id": "7a7d84e1-ad4b-4ac0-ab76-a83b85399665",
+	"id": "be92bf79-79a9-4240-be8c-bc6c4e880b69",
 	"prevId": "138a263a-c194-4d24-aabf-6f1b2a69d5c4",
 	"tables": {
 		"customer_payment_methods": {
@@ -2630,6 +2630,13 @@
 				"expiry_enabled_at": {
 					"name": "expiry_enabled_at",
 					"type": "integer",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"expiry_cursor": {
+					"name": "expiry_cursor",
+					"type": "text",
 					"primaryKey": false,
 					"notNull": false,
 					"autoincrement": false

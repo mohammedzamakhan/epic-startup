@@ -3112,6 +3112,9 @@ export const loyaltyProgram = sqliteTable(
 		// When expiry was last turned on: points earned before it count from
 		// this moment, so switching it on never expires anything at once.
 		expiryEnabledAt: integer('expiry_enabled_at'),
+		// Where the last capped expiry pass stopped (a customer id); null when the
+		// sweep is complete. Kept here so a restart resumes instead of starting over.
+		expiryCursor: text('expiry_cursor'),
 		updatedAt: integer('updated_at').notNull().default(nowMs),
 		// Control-plane user id of the operator who last changed it.
 		updatedBy: text('updated_by'),

@@ -60,6 +60,7 @@ CREATE TABLE `__new_loyalty_program` (
 	`welcome_points` integer DEFAULT 0 NOT NULL,
 	`expiry_months` integer,
 	`expiry_enabled_at` integer,
+	`expiry_cursor` text,
 	`updated_at` integer DEFAULT (cast(strftime('%s', 'now') as integer) * 1000) NOT NULL,
 	`updated_by` text,
 	CONSTRAINT "chk_loyalty_program_earn_method" CHECK("__new_loyalty_program"."earn_method" IN ('spend', 'visit')),

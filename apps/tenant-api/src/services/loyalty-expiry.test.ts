@@ -23,7 +23,8 @@ import {
 	runLoyaltyTickForOrg,
 } from './loyalty-expiry-service.ts'
 import { adjustPoints, saveProgram } from './loyalty-service.ts'
-import { saveExpiry } from './loyalty-tiers-service.ts'
+import { graceStamp, saveExpiry } from './loyalty-tiers-service.ts'
+import { addCalendarMonths } from '@repo/common/loyalty'
 import { erasePerson } from './person-erasure-service.ts'
 
 const ORG = 'clw9x0a12000008l00test51'
@@ -351,6 +352,46 @@ describe('points expiry tick', () => {
 		expect(await balance(sam)).toBe(0)
 		expect(await balance(alex)).toBe(0)
 		expect(await expireRows()).toHaveLength(2)
+	})
+
+	it('resumes a capped sweep after a restart (the cursor is stored, not in memory)', async () => {
+		await give(sam, 10, at(2026, 1, 1))
+		await give(alex, 7, at(2026, 1, 1))
+		await saveExpiry(await db(), 6, 'op', at(2025, 1, 1))
+		const now = at(2026, 7, 2)
+		await runLoyaltyTickForOrg(ORG, { now, limit: 1 })
+		const [row] = await (await db()).select().from(loyaltyProgram)
+		expect(row?.expiryCursor).toBeTruthy()
+		resetLoyaltyTickThrottle() // a new process
+		const second = await runLoyaltyTickForOrg(ORG, {
+			now: now + 1000,
+			limit: 1,
+		})
+		expect(second.customers).toBe(1)
+		expect(await balance(sam)).toBe(0)
+		expect(await balance(alex)).toBe(0)
+		// A pass that stops exactly at the cap finds nothing more next time.
+		const third = await runLoyaltyTickForOrg(ORG, { now: now + 2000, limit: 1 })
+		expect(third.customers).toBe(0)
+		const [after] = await (await db()).select().from(loyaltyProgram)
+		expect(after?.expiryCursor).toBeNull()
+	})
+
+	it('the shortened-period grace holds even when month arithmetic clamps the day', async () => {
+		for (const [y, m, d] of [
+			[2026, 5, 1],
+			[2026, 12, 1],
+			[2027, 3, 2],
+			[2026, 7, 2],
+		] as const) {
+			for (const months of [3, 4, 6, 12]) {
+				const now = at(y, m, d)
+				const stamp = graceStamp(months, now)
+				expect(addCalendarMonths(stamp, months)).toBeGreaterThanOrEqual(
+					now + 30 * 86_400_000,
+				)
+			}
+		}
 	})
 
 	it('never throws from the tick', async () => {

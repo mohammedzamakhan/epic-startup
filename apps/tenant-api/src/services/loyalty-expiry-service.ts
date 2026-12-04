@@ -24,7 +24,11 @@ import {
 	Refusal,
 	withRaceRetry,
 } from './loyalty-service.ts'
-import { readExpirySetting } from './loyalty-tiers-service.ts'
+import {
+	readExpiryCursor,
+	readExpirySetting,
+	writeExpiryCursor,
+} from './loyalty-tiers-service.ts'
 
 /**
  * Points expiry (slice 5), run from the regional tick (the same hourly
@@ -47,7 +51,7 @@ import { readExpirySetting } from './loyalty-tiers-service.ts'
  */
 
 const PAGE = 200
-/** Customers one pass handles; a larger organization continues next tick from a cursor. */
+/** Customers one pass handles; a larger organization continues next tick from a stored cursor. */
 const MAX_CUSTOMERS_PER_RUN = 500
 /**
  * The candidate query only has to find a superset of the customers with lots
@@ -386,11 +390,9 @@ export async function runLoyaltyExpiry(
 /** At most one pass an hour per organization, even when the tick runs every 5 minutes. */
 const MIN_INTERVAL_MS = 55 * 60 * 1000
 const lastRun = new Map<string, number>()
-const cursors = new Map<string, string>()
 
 export function resetLoyaltyTickThrottle() {
 	lastRun.clear()
-	cursors.clear()
 }
 
 /**
@@ -417,16 +419,14 @@ export async function runLoyaltyTickForOrg(
 		const db = options.db ?? (await getTenantDb(orgId))
 		const result = await runLoyaltyExpiry(db, {
 			now,
-			after: cursors.get(orgId),
+			after: await readExpiryCursor(db),
 			limit: options.limit,
 		})
 		// A pass cut short by the cap continues next tick (no hour of waiting);
 		// only a finished sweep starts the hourly throttle.
-		if (result.next) cursors.set(orgId, result.next)
-		else {
-			cursors.delete(orgId)
-			if (options.throttle !== false) lastRun.set(orgId, now)
-		}
+		// The cursor is stored with the program, so a restart resumes the sweep.
+		await writeExpiryCursor(db, result.next)
+		if (!result.next && options.throttle !== false) lastRun.set(orgId, now)
 		return result
 	} catch (error) {
 		console.error(
