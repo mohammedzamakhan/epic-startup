@@ -13,9 +13,25 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { runBirthdayJourneys } from './birthday-journeys.ts'
 import { evaluateAndSpawnTriggers } from './journey-service.ts'
+import {
+	claimEmission,
+	EMISSION_CLAIM_STALE_MS,
+	settleEmission,
+} from './trigger-emissions.ts'
+
+const STARTED = {
+	success: true,
+	spawnedCount: 1,
+	runs: [{ journeyId: 'j', runId: 'r', workflowInstanceId: 'wf-1' }],
+}
+const NOT_ACCEPTED = {
+	success: true,
+	spawnedCount: 1,
+	runs: [{ journeyId: 'j', runId: 'r' }],
+}
 
 vi.mock('./journey-service.ts', () => ({
-	evaluateAndSpawnTriggers: vi.fn().mockResolvedValue({ success: true }),
+	evaluateAndSpawnTriggers: vi.fn(),
 }))
 
 const ORG = 'clw9x0a12000008l00bday03'
@@ -29,9 +45,8 @@ describe('birthday journeys', () => {
 
 	beforeEach(async () => {
 		vi.mocked(evaluateAndSpawnTriggers).mockClear()
-		vi.mocked(evaluateAndSpawnTriggers).mockResolvedValue({
-			success: true,
-		} as never)
+		vi.mocked(evaluateAndSpawnTriggers).mockReset()
+		vi.mocked(evaluateAndSpawnTriggers).mockResolvedValue(STARTED as never)
 		dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tenant-api-bday-'))
 		process.env.TENANT_DB_DIR = dir
 		await provisionTenantDb(ORG)
@@ -138,5 +153,61 @@ describe('birthday journeys', () => {
 		expect(await runBirthdayJourneys(ORG, { now: TEN_AM })).toEqual({
 			started: 1,
 		})
+	})
+
+	it('keeps the claim when the worker did not accept the run, and retries once it is stale', async () => {
+		await guest('03-10', '+15550000001')
+		vi.mocked(evaluateAndSpawnTriggers).mockResolvedValueOnce(
+			NOT_ACCEPTED as never,
+		)
+		expect(await runBirthdayJourneys(ORG, { now: TEN_AM })).toEqual({
+			started: 0,
+		})
+		const [row] = await db.select().from(marketingTriggerEmissions).all()
+		expect(row?.status).toBe('pending')
+		// Too soon: another pass does not retake a fresh claim.
+		expect(await runBirthdayJourneys(ORG, { now: TEN_AM + 1000 })).toEqual({
+			started: 0,
+		})
+		// Stale: retaken, and this time the worker accepts it.
+		expect(
+			await runBirthdayJourneys(ORG, {
+				now: TEN_AM + EMISSION_CLAIM_STALE_MS + 1000,
+			}),
+		).toEqual({ started: 1 })
+	})
+
+	it('finds a due guest behind a crowd of guests who are not due', async () => {
+		// 03-11 is in the prefilter but not due on 3 March: more of them than a
+		// single window holds.
+		await db.insert(customers).values(
+			Array.from({ length: 1100 }, (_, i) => ({
+				name: 'Crowd',
+				phone: `+1556${String(i).padStart(7, '0')}`,
+				birthMonthDay: '03-11',
+			})),
+		)
+		await guest('03-10', '+15550000001')
+		expect(await runBirthdayJourneys(ORG, { now: TEN_AM })).toEqual({
+			started: 1,
+		})
+	})
+
+	it('a pass whose claim went stale cannot settle the claim another pass retook', async () => {
+		const id = await guest('03-10', '+15550000001')
+		const emission = { customerId: id, trigger: 'birthday_coming_up', ref: 'r' }
+		const t0 = 1_000_000
+		expect(await claimEmission(db, emission, t0)).toBe(true)
+		const later = t0 + EMISSION_CLAIM_STALE_MS + 1
+		expect(await claimEmission(db, emission, later)).toBe(true)
+		// The first pass wakes up and tries to release then fire: both no-ops.
+		await settleEmission(db, emission, false, t0)
+		await settleEmission(db, emission, true, t0)
+		const [row] = await db.select().from(marketingTriggerEmissions).all()
+		expect(row).toMatchObject({ status: 'pending', claimedAt: later })
+		await settleEmission(db, emission, true, later)
+		expect(
+			(await db.select().from(marketingTriggerEmissions).all())[0]?.status,
+		).toBe('fired')
 	})
 })

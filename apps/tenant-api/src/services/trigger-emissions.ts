@@ -41,7 +41,12 @@ export async function claimEmission(
 	return retaken.length > 0
 }
 
-/** Promotes a claim to fired, or releases it so the next pass retries. */
+/**
+ * Promotes a claim to fired, or releases it so the next pass retries. `now`
+ * must be the value the claim was taken with: a pass whose claim went stale and
+ * was retaken by another pass matches nothing here, so it cannot fire or
+ * release the new holder's claim.
+ */
 export async function settleEmission(
 	db: TenantDatabase,
 	emission: Emission,
@@ -53,6 +58,7 @@ export async function settleEmission(
 		eq(marketingTriggerEmissions.trigger, emission.trigger),
 		eq(marketingTriggerEmissions.ref, emission.ref),
 		eq(marketingTriggerEmissions.status, 'pending'),
+		eq(marketingTriggerEmissions.claimedAt, now),
 	)
 	if (fired) {
 		await db

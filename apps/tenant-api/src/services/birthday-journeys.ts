@@ -10,7 +10,7 @@ import {
 	marketingJourneys,
 	type TenantDatabase,
 } from '@repo/tenant-db'
-import { and, eq, inArray } from 'drizzle-orm'
+import { and, asc, eq, gt, inArray } from 'drizzle-orm'
 import { evaluateAndSpawnTriggers } from './journey-service.ts'
 import {
 	claimEmission,
@@ -31,6 +31,8 @@ import {
  * The birthday itself never leaves this module: not in the run context, not in
  * the log. Only the year and ids do.
  */
+
+const BIRTHDAY_PAGE_SIZE = 500
 
 type BirthdayJourney = {
 	id: string
@@ -97,60 +99,78 @@ export async function runBirthdayJourneys(
 			day: utc.getUTCDate(),
 		}
 		for (const journey of journeys) {
-			const candidates = await db
-				.select({
-					id: customers.id,
-					birthMonthDay: customers.birthMonthDay,
-				})
-				.from(customers)
-				.where(
-					// bounded: at most 8 month-day values (`candidateBirthMonthDays`)
-					inArray(
-						customers.birthMonthDay,
-						candidateBirthMonthDays(utcDay, journey.daysBefore),
-					),
-				)
-				.limit(TRIGGER_BATCH * 10)
-				.all()
+			const zone = journey.timeZone ?? 'UTC'
+			const local = localParts(now, zone)
+			const monthDays = candidateBirthMonthDays(utcDay, journey.daysBefore)
 			let startedHere = 0
-			for (const guest of candidates) {
-				if (startedHere >= TRIGGER_BATCH) break
-				if (!guest.birthMonthDay) continue
-				const zone = journey.timeZone ?? 'UTC'
-				const local = localParts(now, zone)
-				const decision = birthdayDue({
-					birthMonthDay: guest.birthMonthDay,
-					daysBefore: journey.daysBefore,
-					today: { year: local.year, month: local.month, day: local.day },
-					hour: local.hour,
-				})
-				if (!decision.due) continue
-				const emission = {
-					customerId: guest.id,
-					trigger: 'birthday_coming_up',
-					ref: `${decision.year}:${journey.id}`,
-				}
-				if (!(await claimEmission(db, emission, now))) continue
-				try {
-					await evaluateAndSpawnTriggers(
-						orgId,
-						'birthday_coming_up',
-						guest.id,
-						undefined,
-						{ birthdayYear: decision.year },
-						{ journeyId: journey.id },
-					)
-				} catch (error) {
-					console.error('Birthday journey could not start', {
-						orgId,
-						error: error instanceof Error ? error.name : 'unknown',
+			let after = ''
+			// Page by id so guests who are not due, or already started, can never
+			// fill a window and hide a guest who is due.
+			while (startedHere < TRIGGER_BATCH) {
+				const page = await db
+					.select({
+						id: customers.id,
+						birthMonthDay: customers.birthMonthDay,
 					})
-					await settleEmission(db, emission, false, now).catch(() => {})
-					continue
+					.from(customers)
+					.where(
+						and(
+							// bounded: at most 8 month-day values (`candidateBirthMonthDays`)
+							inArray(customers.birthMonthDay, monthDays),
+							gt(customers.id, after),
+						),
+					)
+					.orderBy(asc(customers.id))
+					.limit(BIRTHDAY_PAGE_SIZE)
+					.all()
+				if (page.length === 0) break
+				after = page[page.length - 1]!.id
+				for (const guest of page) {
+					if (startedHere >= TRIGGER_BATCH) break
+					if (!guest.birthMonthDay) continue
+					const decision = birthdayDue({
+						birthMonthDay: guest.birthMonthDay,
+						daysBefore: journey.daysBefore,
+						today: { year: local.year, month: local.month, day: local.day },
+						hour: local.hour,
+					})
+					if (!decision.due) continue
+					const emission = {
+						customerId: guest.id,
+						trigger: 'birthday_coming_up',
+						ref: `${decision.year}:${journey.id}`,
+					}
+					if (!(await claimEmission(db, emission, now))) continue
+					let confirmed = false
+					try {
+						const result = await evaluateAndSpawnTriggers(
+							orgId,
+							'birthday_coming_up',
+							guest.id,
+							undefined,
+							{ birthdayYear: decision.year },
+							{ journeyId: journey.id },
+						)
+						confirmed = result.runs.some((run) =>
+							Boolean(run.workflowInstanceId),
+						)
+					} catch (error) {
+						console.error('Birthday journey could not start', {
+							orgId,
+							error: error instanceof Error ? error.name : 'unknown',
+						})
+						await settleEmission(db, emission, false, now).catch(() => {})
+						continue
+					}
+					// The workflow worker did not accept the run (down, or an error):
+					// leave the claim pending. It is retaken once stale, so the guest
+					// is retried a few minutes later instead of losing the year.
+					if (!confirmed) continue
+					await settleEmission(db, emission, true, now)
+					startedHere += 1
+					started += 1
 				}
-				await settleEmission(db, emission, true, now)
-				startedHere += 1
-				started += 1
+				if (page.length < BIRTHDAY_PAGE_SIZE) break
 			}
 		}
 	} catch (error) {
