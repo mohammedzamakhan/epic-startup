@@ -701,6 +701,9 @@ export function MemberRewards({
 				<form className="flex flex-col gap-2" onSubmit={redeem}>
 					<SelectField
 						label={<Trans>Redeem a reward</Trans>}
+						// The key belongs to the request in flight: no switching until
+						// its answer is in.
+						disabled={saving}
 						value={rewardId}
 						placeholder={_(t`Choose a reward`)}
 						error={error}

@@ -187,6 +187,8 @@ Spending points is three steps, each one transaction:
 - **Screens.** The approval queue pages ("Show more") and reloads when a
   customer window changes a hold; the customer window always lists a customer's
   held redemptions, however old.
+- **Holds per customer** are limited to 50 (`409 too_many_holds`), so the
+  customer window can always list every one.
 - **No timers.** A held redemption never expires on its own, because a timeout
   is not proof that the reward was not handed over. Operators decide them.
 - Redemption rows hold ids, the reward name and points, never free text from a

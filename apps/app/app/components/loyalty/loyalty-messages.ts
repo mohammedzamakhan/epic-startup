@@ -29,6 +29,7 @@ export const ERROR_MESSAGES = {
 	reward_limit: msg`The catalog is full. Archived rewards still count toward the limit.`,
 	redemption_not_found: msg`That redemption no longer exists.`,
 	redemption_decided: msg`This redemption was already decided. Reload to see its state.`,
+	too_many_holds: msg`This customer has too many redemptions on hold. Confirm or cancel some first.`,
 } as const satisfies Record<LoyaltyErrorCode, unknown>
 
 export const TYPE_LABELS = {

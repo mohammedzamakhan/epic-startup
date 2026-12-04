@@ -1,4 +1,5 @@
 import {
+	LOYALTY_MAX_HELD_PER_CUSTOMER,
 	LOYALTY_MAX_REWARDS,
 	type LoyaltyRedemptionInitiator,
 	type LoyaltyRedemptionView,
@@ -245,6 +246,20 @@ export async function redeemReward(
 							.from(customers)
 							.where(eq(customers.id, input.customerId))
 						if (!customer) return fail(404, 'customer_not_found')
+
+						// Bounded, so the customer window can always list every hold.
+						const [held] = await tx
+							.select({ value: count() })
+							.from(loyaltyRedemptions)
+							.where(
+								and(
+									eq(loyaltyRedemptions.customerId, input.customerId),
+									eq(loyaltyRedemptions.state, 'held'),
+								),
+							)
+						if ((held?.value ?? 0) >= LOYALTY_MAX_HELD_PER_CUSTOMER) {
+							return fail(409, 'too_many_holds')
+						}
 
 						const [created] = await tx
 							.insert(loyaltyRedemptions)

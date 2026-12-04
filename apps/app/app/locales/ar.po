@@ -2670,7 +2670,7 @@ msgstr "تعديل"
 msgid "Adjust your search query to show more."
 msgstr "اضبط استعلام البحث لعرض المزيد."
 
-#: app/components/loyalty/loyalty-messages.ts:35
+#: app/components/loyalty/loyalty-messages.ts:36
 msgid "Adjustment"
 msgstr "تعديل"
 
@@ -4635,7 +4635,7 @@ msgstr "إلغاء الإجازة"
 
 #: ../../packages/marketing/src/i18n/campaign-labels.ts:11
 #: app/components/hiring/applicant-labels.ts:42
-#: app/components/loyalty/loyalty-messages.ts:45
+#: app/components/loyalty/loyalty-messages.ts:46
 #: app/components/my-schedule/status-badge.tsx:17
 #: app/components/print/print-order-labels.ts:20
 #: app/components/staff/schedule/time-off-page.tsx:315
@@ -5212,7 +5212,7 @@ msgstr "اختر طلبًا لقراءة المحادثة."
 msgid "Choose a restaurant first, then contact support."
 msgstr "اختر مطعمًا أولًا ثم تواصل مع الدعم."
 
-#: app/components/loyalty/rewards-panel.tsx:705
+#: app/components/loyalty/rewards-panel.tsx:708
 msgid "Choose a reward"
 msgstr "اختر مكافأة"
 
@@ -6030,7 +6030,7 @@ msgstr "يستغرق التأكيد وقتًا أطول من المعتاد. ح�
 msgid "confirmed"
 msgstr "مؤكّد"
 
-#: app/components/loyalty/loyalty-messages.ts:44
+#: app/components/loyalty/loyalty-messages.ts:45
 msgid "Confirmed"
 msgstr "تم التأكيد"
 
@@ -8375,7 +8375,7 @@ msgstr "حضور مبكر"
 msgid "Early out"
 msgstr "انصراف مبكر"
 
-#: app/components/loyalty/loyalty-messages.ts:36
+#: app/components/loyalty/loyalty-messages.ts:37
 msgid "Earned"
 msgstr "مكتسبة"
 
@@ -10505,7 +10505,7 @@ msgstr "البطاقة الصحية"
 msgid "Height in pixels"
 msgstr "الارتفاع بالبكسل"
 
-#: app/components/loyalty/loyalty-messages.ts:43
+#: app/components/loyalty/loyalty-messages.ts:44
 msgid "Held"
 msgstr "محجوزة"
 
@@ -10728,7 +10728,7 @@ msgstr "الزيارات"
 msgid "Hold message"
 msgstr "رسالة الانتظار"
 
-#: app/components/loyalty/rewards-panel.tsx:732
+#: app/components/loyalty/rewards-panel.tsx:735
 msgid "Hold the points"
 msgstr "احجز النقاط"
 
@@ -14531,7 +14531,7 @@ msgstr "بلا أجر ساعي"
 msgid "No records yet."
 msgstr "لا توجد سجلات بعد."
 
-#: app/components/loyalty/rewards-panel.tsx:739
+#: app/components/loyalty/rewards-panel.tsx:742
 msgid "No redemptions yet."
 msgstr "لا توجد عمليات استبدال بعد."
 
@@ -14877,7 +14877,7 @@ msgstr "غير مؤهل"
 msgid "Not eligible for rehire."
 msgstr "غير مؤهل لإعادة التوظيف."
 
-#: app/components/loyalty/rewards-panel.tsx:711
+#: app/components/loyalty/rewards-panel.tsx:714
 msgid "Not enough {unitName} for this reward."
 msgstr "لا يوجد رصيد كافٍ من {unitName} لهذه المكافأة."
 
@@ -19209,11 +19209,11 @@ msgstr "جاري الإلغاء..."
 msgid "Reward"
 msgstr "المكافأة"
 
-#: app/components/loyalty/loyalty-messages.ts:38
+#: app/components/loyalty/loyalty-messages.ts:39
 msgid "Reward (held)"
 msgstr "مكافأة (محجوزة)"
 
-#: app/components/loyalty/loyalty-messages.ts:39
+#: app/components/loyalty/loyalty-messages.ts:40
 msgid "Reward cancelled"
 msgstr "تم إلغاء المكافأة"
 
@@ -23616,7 +23616,7 @@ msgstr "تعذّر تحميل البرنامج."
 msgid "The program could not be saved. Try again."
 msgstr "تعذّر حفظ البرنامج. حاول مرة أخرى."
 
-#: app/components/loyalty/rewards-panel.tsx:709
+#: app/components/loyalty/rewards-panel.tsx:712
 msgid "The program is paused, so points cannot be held."
 msgstr "البرنامج متوقف مؤقتاً، لذا لا يمكن حجز النقاط."
 
@@ -24267,6 +24267,10 @@ msgstr "هذا العميل"
 #: app/components/loyalty/loyalty-page.tsx:735
 msgid "This customer already received the welcome bonus."
 msgstr "حصل هذا العميل على مكافأة الترحيب بالفعل."
+
+#: app/components/loyalty/loyalty-messages.ts:32
+msgid "This customer has too many redemptions on hold. Confirm or cancel some first."
+msgstr "لدى هذا العميل عدد كبير جداً من عمليات الاستبدال المحجوزة. أكّد بعضها أو ألغِه أولاً."
 
 #: app/components/loyalty/loyalty-messages.ts:21
 msgid "This customer no longer exists."
@@ -27370,7 +27374,7 @@ msgstr "مرحباً بعودتك"
 msgid "Welcome back, {firstName}"
 msgstr "أهلًا بعودتك، {firstName}"
 
-#: app/components/loyalty/loyalty-messages.ts:37
+#: app/components/loyalty/loyalty-messages.ts:38
 #: app/components/loyalty/loyalty-page.tsx:436
 msgid "Welcome bonus"
 msgstr "مكافأة الترحيب"

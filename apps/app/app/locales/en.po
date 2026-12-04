@@ -2672,7 +2672,7 @@ msgstr "Adjust"
 msgid "Adjust your search query to show more."
 msgstr ""
 
-#: app/components/loyalty/loyalty-messages.ts:35
+#: app/components/loyalty/loyalty-messages.ts:36
 msgid "Adjustment"
 msgstr "Adjustment"
 
@@ -4637,7 +4637,7 @@ msgstr "Cancel time off"
 
 #: ../../packages/marketing/src/i18n/campaign-labels.ts:11
 #: app/components/hiring/applicant-labels.ts:42
-#: app/components/loyalty/loyalty-messages.ts:45
+#: app/components/loyalty/loyalty-messages.ts:46
 #: app/components/my-schedule/status-badge.tsx:17
 #: app/components/print/print-order-labels.ts:20
 #: app/components/staff/schedule/time-off-page.tsx:315
@@ -5214,7 +5214,7 @@ msgstr "Choose a request to read the thread."
 msgid "Choose a restaurant first, then contact support."
 msgstr "Choose a restaurant first, then contact support."
 
-#: app/components/loyalty/rewards-panel.tsx:705
+#: app/components/loyalty/rewards-panel.tsx:708
 msgid "Choose a reward"
 msgstr "Choose a reward"
 
@@ -6032,7 +6032,7 @@ msgstr "Confirmation is taking longer than usual. Refresh in a minute."
 msgid "confirmed"
 msgstr "confirmed"
 
-#: app/components/loyalty/loyalty-messages.ts:44
+#: app/components/loyalty/loyalty-messages.ts:45
 msgid "Confirmed"
 msgstr "Confirmed"
 
@@ -8377,7 +8377,7 @@ msgstr "Early in"
 msgid "Early out"
 msgstr "Early out"
 
-#: app/components/loyalty/loyalty-messages.ts:36
+#: app/components/loyalty/loyalty-messages.ts:37
 msgid "Earned"
 msgstr "Earned"
 
@@ -10507,7 +10507,7 @@ msgstr "Health card"
 msgid "Height in pixels"
 msgstr "Height in pixels"
 
-#: app/components/loyalty/loyalty-messages.ts:43
+#: app/components/loyalty/loyalty-messages.ts:44
 msgid "Held"
 msgstr "Held"
 
@@ -10730,7 +10730,7 @@ msgstr "Hits"
 msgid "Hold message"
 msgstr "Hold message"
 
-#: app/components/loyalty/rewards-panel.tsx:732
+#: app/components/loyalty/rewards-panel.tsx:735
 msgid "Hold the points"
 msgstr "Hold the points"
 
@@ -14533,7 +14533,7 @@ msgstr "No rate"
 msgid "No records yet."
 msgstr "No records yet."
 
-#: app/components/loyalty/rewards-panel.tsx:739
+#: app/components/loyalty/rewards-panel.tsx:742
 msgid "No redemptions yet."
 msgstr "No redemptions yet."
 
@@ -14879,7 +14879,7 @@ msgstr "Not eligible"
 msgid "Not eligible for rehire."
 msgstr "Not eligible for rehire."
 
-#: app/components/loyalty/rewards-panel.tsx:711
+#: app/components/loyalty/rewards-panel.tsx:714
 msgid "Not enough {unitName} for this reward."
 msgstr "Not enough {unitName} for this reward."
 
@@ -19211,11 +19211,11 @@ msgstr ""
 msgid "Reward"
 msgstr "Reward"
 
-#: app/components/loyalty/loyalty-messages.ts:38
+#: app/components/loyalty/loyalty-messages.ts:39
 msgid "Reward (held)"
 msgstr "Reward (held)"
 
-#: app/components/loyalty/loyalty-messages.ts:39
+#: app/components/loyalty/loyalty-messages.ts:40
 msgid "Reward cancelled"
 msgstr "Reward cancelled"
 
@@ -23618,7 +23618,7 @@ msgstr "The program could not be loaded."
 msgid "The program could not be saved. Try again."
 msgstr "The program could not be saved. Try again."
 
-#: app/components/loyalty/rewards-panel.tsx:709
+#: app/components/loyalty/rewards-panel.tsx:712
 msgid "The program is paused, so points cannot be held."
 msgstr "The program is paused, so points cannot be held."
 
@@ -24269,6 +24269,10 @@ msgstr "this customer"
 #: app/components/loyalty/loyalty-page.tsx:735
 msgid "This customer already received the welcome bonus."
 msgstr "This customer already received the welcome bonus."
+
+#: app/components/loyalty/loyalty-messages.ts:32
+msgid "This customer has too many redemptions on hold. Confirm or cancel some first."
+msgstr "This customer has too many redemptions on hold. Confirm or cancel some first."
 
 #: app/components/loyalty/loyalty-messages.ts:21
 msgid "This customer no longer exists."
@@ -27372,7 +27376,7 @@ msgstr ""
 msgid "Welcome back, {firstName}"
 msgstr "Welcome back, {firstName}"
 
-#: app/components/loyalty/loyalty-messages.ts:37
+#: app/components/loyalty/loyalty-messages.ts:38
 #: app/components/loyalty/loyalty-page.tsx:436
 msgid "Welcome bonus"
 msgstr "Welcome bonus"

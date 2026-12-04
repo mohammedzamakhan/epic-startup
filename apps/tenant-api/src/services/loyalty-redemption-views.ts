@@ -1,4 +1,7 @@
-import type { LoyaltyRedemptionView } from '@repo/common/loyalty'
+import {
+	LOYALTY_MAX_HELD_PER_CUSTOMER,
+	type LoyaltyRedemptionView,
+} from '@repo/common/loyalty'
 import {
 	customers,
 	loyaltyRedemptions,
@@ -76,7 +79,11 @@ export async function readMemberRedemptionViews(
 ): Promise<LoyaltyRedemptionView[]> {
 	const [recent, held] = await Promise.all([
 		readRedemptionViews(db, { customerId, limit }),
-		readRedemptionViews(db, { customerId, state: 'held', limit: 200 }),
+		readRedemptionViews(db, {
+			customerId,
+			state: 'held',
+			limit: LOYALTY_MAX_HELD_PER_CUSTOMER,
+		}),
 	])
 	const seen = new Set(recent.map((row) => row.id))
 	return [...recent, ...held.filter((row) => !seen.has(row.id))].sort(

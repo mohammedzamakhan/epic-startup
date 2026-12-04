@@ -40,6 +40,8 @@ export const LOYALTY_REDEMPTION_INITIATORS = ['operator', 'member'] as const
 /** Most rewards a program may hold (archived ones included). */
 export const LOYALTY_MAX_REWARDS = 200
 export const LOYALTY_REDEMPTIONS_PAGE_SIZE = 25
+/** Most redemptions one customer may have on hold at once. */
+export const LOYALTY_MAX_HELD_PER_CUSTOMER = 50
 /** Largest points one rule step or welcome bonus may give. */
 export const LOYALTY_MAX_RULE_POINTS = 100_000
 /** Largest spend unit a spend rule may use (1,000,000.00 in major units). */
@@ -276,6 +278,7 @@ export const LOYALTY_ERROR_CODES = [
 	'reward_limit',
 	'redemption_not_found',
 	'redemption_decided',
+	'too_many_holds',
 ] as const
 export type LoyaltyErrorCode = (typeof LOYALTY_ERROR_CODES)[number]
 

@@ -12,7 +12,7 @@ import {
 	loyaltyRewards,
 	provisionTenantDb,
 } from '@repo/tenant-db'
-import { asc, eq } from 'drizzle-orm'
+import { asc, eq, like } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { SignJWT } from 'jose'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -601,12 +601,29 @@ describe('operator loyalty rewards and redemptions', () => {
 				createdAt: Date.now() + 1000 + i,
 			})),
 		)
+		// Decide the bulk rows so only the first one is still held.
+		await db
+			.update(loyaltyRedemptions)
+			.set({ state: 'cancelled', decidedBy: 'user-1', decidedAt: 1 })
+			.where(like(loyaltyRedemptions.idempotencyKey, 'bulk-%'))
 		const member = (await (
 			await call('GET', '/members/c1', reader)
 		).json()) as any
 		expect(
 			member.member.redemptions.some((r: any) => r.id === first.redemption.id),
 		).toBe(true)
+	})
+
+	it('limits the redemptions one customer may hold at once', async () => {
+		const id = await rewardId({ pointsCost: 1 })
+		await give('c1', 100, 'give-00001')
+		for (let n = 0; n < 50; n++) {
+			const key = `redeem-${String(n).padStart(4, '0')}`
+			expect((await redeem('c1', id, key)).status).toBe(201)
+		}
+		const res = await redeem('c1', id, 'redeem-9999')
+		expect(res.status).toBe(409)
+		expect(((await res.json()) as any).error).toBe('too_many_holds')
 	})
 
 	it('erases a customer redemptions with the customer', async () => {
