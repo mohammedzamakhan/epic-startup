@@ -88,6 +88,7 @@ import {
 import { HOME_PAGE_SLUG } from '#app/utils/website/home-page.ts'
 import { ensureSiteChrome } from '#app/utils/website/locked-chrome.server.ts'
 import {
+	type ImportablePage,
 	PAGE_TRANSFER_MAX_BYTES,
 	parsePageTransfer,
 } from '#app/utils/website/page-transfer.server.ts'
@@ -108,11 +109,17 @@ const deletePageIntent = 'delete-page'
 const importPagesIntent = 'import-pages'
 const MULTIPART_OVERHEAD_BYTES = 64 * 1024
 
-function isUniqueConstraintError(error: unknown) {
+/** A slug taken by a concurrent create, or a write lock held by one. */
+function isImportConflictError(error: unknown) {
 	let current: unknown = error
 	for (let depth = 0; current && depth < 4; depth++) {
 		const message = current instanceof Error ? current.message : String(current)
-		if (/UNIQUE constraint failed|SQLITE_CONSTRAINT/i.test(message)) return true
+		if (
+			/UNIQUE constraint failed|SQLITE_CONSTRAINT|SQLITE_BUSY|database is locked/i.test(
+				message,
+			)
+		)
+			return true
 		current = current instanceof Error ? current.cause : null
 	}
 	return false
@@ -364,26 +371,36 @@ export async function action({ request, params, context }: ActionFunctionArgs) {
 		}
 		const text = await file.text()
 		await ensureSiteChrome(organization.id)
-		// Position, slugs and every insert share one transaction: the whole file
-		// lands or none of it does, and two imports cannot read the same last
-		// position.
+		// The file is parsed and sanitized before the transaction opens, so the
+		// write lock is held only for the reads and inserts. A slug taken in the
+		// meantime surfaces as a unique-constraint error below.
+		const existing = await db
+			.select({ slug: WebsitePage.slug })
+			.from(WebsitePage)
+			.where(eq(WebsitePage.organizationId, organization.id))
+		const parsed = parsePageTransfer(
+			text,
+			existing.map((row) => row.slug),
+		)
+		if (!parsed.ok) {
+			return Response.json(
+				{ status: 'error' as const, error: parsed.error },
+				{ status: 400 },
+			)
+		}
+		// Position and every insert share one transaction: the whole file lands
+		// or none of it does, and two imports cannot read the same last position.
 		let result: Awaited<ReturnType<typeof runImport>>
 		try {
-			result = await db.transaction(async (tx) => runImport(tx, text))
+			result = await db.transaction(async (tx) => runImport(tx, parsed.pages))
 		} catch (error) {
-			if (isUniqueConstraintError(error)) {
+			if (isImportConflictError(error)) {
 				return Response.json(
 					{ status: 'error' as const, error: 'conflict' },
 					{ status: 409 },
 				)
 			}
 			throw error
-		}
-		if (!result.ok) {
-			return Response.json(
-				{ status: 'error' as const, error: result.error },
-				{ status: 400 },
-			)
 		}
 		await logWebsiteActivity({
 			action: AuditAction.WEBSITE_PAGES_IMPORTED,
@@ -405,17 +422,8 @@ export async function action({ request, params, context }: ActionFunctionArgs) {
 
 		async function runImport(
 			tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
-			raw: string,
+			pages: ImportablePage[],
 		) {
-			const existing = await tx
-				.select({ slug: WebsitePage.slug })
-				.from(WebsitePage)
-				.where(eq(WebsitePage.organizationId, organization.id))
-			const parsed = parsePageTransfer(
-				raw,
-				existing.map((row) => row.slug),
-			)
-			if (!parsed.ok) return parsed
 			const [last] = await tx
 				.select({ position: WebsitePage.position })
 				.from(WebsitePage)
@@ -425,7 +433,7 @@ export async function action({ request, params, context }: ActionFunctionArgs) {
 			let position = last?.position ?? 0
 			let skipped = 0
 			const pageIds: string[] = []
-			for (const page of parsed.pages) {
+			for (const page of pages) {
 				position += 1
 				skipped += page.skippedSections
 				const [created] = await tx
@@ -454,8 +462,7 @@ export async function action({ request, params, context }: ActionFunctionArgs) {
 				}
 			}
 			return {
-				ok: true as const,
-				imported: parsed.pages.length,
+				imported: pages.length,
 				skipped,
 				pageIds,
 			}

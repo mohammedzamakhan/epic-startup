@@ -211,6 +211,16 @@ describe('page transfer', () => {
 		expect(config.body).not.toContain('javascript')
 	})
 
+	it('never restores raw markup that the sanitizer escaped', () => {
+		const config = importSection('content', {
+			title: '<textarea><img src=x onerror=alert(1)></textarea>',
+			subtitle: 'Fish &amp; chips <b>now</b>',
+		}) as Record<string, string>
+		expect(config.title).not.toContain('<')
+		expect(config.subtitle).not.toContain('<')
+		expect(config.subtitle).toContain('Fish & chips')
+	})
+
 	it('reshapes wrong-typed values to the block shape', () => {
 		const gallery = importSection('gallery', {
 			images: 42,

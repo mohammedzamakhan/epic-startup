@@ -153,12 +153,10 @@ function cleanText(key: string, value: string): string {
 	if (hasScriptScheme(value)) return ''
 	if (!TAG_LIKE.test(value)) return value
 	if (key === 'body') return sanitizeWebsiteContent(value, true)
-	// Plain-text fields keep their characters, only the markup goes.
-	return sanitizeWebsiteContent(value, false)
-		.replace(/&lt;/g, '<')
-		.replace(/&gt;/g, '>')
-		.replace(/&quot;/g, '"')
-		.replace(/&amp;/g, '&')
+	// Plain-text fields lose their markup. Only ampersands are restored: the
+	// sanitizer escapes `<` and `>`, and they stay escaped so no raw markup can
+	// come back (not even from tags it discarded with a wrapper element).
+	return sanitizeWebsiteContent(value, false).replace(/&amp;/g, '&')
 }
 
 function typeOf(value: unknown) {
