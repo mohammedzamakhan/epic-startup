@@ -7,10 +7,11 @@ import { isValidTimeZone, localParts } from '@repo/staffing'
 import {
 	customers,
 	getTenantDb,
+	journeyRuns,
 	marketingJourneys,
 	type TenantDatabase,
 } from '@repo/tenant-db'
-import { and, asc, eq, gt, inArray } from 'drizzle-orm'
+import { and, asc, eq, gt, inArray, isNotNull } from 'drizzle-orm'
 import { evaluateAndSpawnTriggers } from './journey-service.ts'
 import {
 	claimEmission,
@@ -141,18 +142,18 @@ export async function runBirthdayJourneys(
 						ref: `${decision.year}:${journey.id}`,
 					}
 					if (!(await claimEmission(db, emission, now))) continue
-					let confirmed = false
+					// Every claimed guest counts toward this pass's batch, so a down
+					// worker cannot make one pass claim the whole window.
+					startedHere += 1
+					let result: Awaited<ReturnType<typeof evaluateAndSpawnTriggers>>
 					try {
-						const result = await evaluateAndSpawnTriggers(
+						result = await evaluateAndSpawnTriggers(
 							orgId,
 							'birthday_coming_up',
 							guest.id,
 							undefined,
 							{ birthdayYear: decision.year },
 							{ journeyId: journey.id },
-						)
-						confirmed = result.runs.some((run) =>
-							Boolean(run.workflowInstanceId),
 						)
 					} catch (error) {
 						console.error('Birthday journey could not start', {
@@ -162,12 +163,38 @@ export async function runBirthdayJourneys(
 						await settleEmission(db, emission, false, now).catch(() => {})
 						continue
 					}
-					// The workflow worker did not accept the run (down, or an error):
-					// leave the claim pending. It is retaken once stale, so the guest
-					// is retried a few minutes later instead of losing the year.
-					if (!confirmed) continue
+					// A dispatch the worker refused leaves an error on its run row. Close
+					// those runs as failed (so none hangs as `running`) and leave the
+					// claim pending: it is retaken once stale, a few times at most.
+					const runIds = result.runs.map((run) => run.runId)
+					const failedRuns =
+						runIds.length === 0
+							? []
+							: await db
+									.select({ id: journeyRuns.id })
+									.from(journeyRuns)
+									.where(
+										and(
+											// bounded: the runs this call just created
+											inArray(journeyRuns.id, runIds),
+											isNotNull(journeyRuns.errorMessage),
+										),
+									)
+									.all()
+					if (failedRuns.length > 0) {
+						await db
+							.update(journeyRuns)
+							.set({ status: 'failed', updatedAt: new Date() })
+							.where(
+								inArray(
+									journeyRuns.id,
+									failedRuns.map((run) => run.id),
+								),
+							)
+							.run()
+						continue
+					}
 					await settleEmission(db, emission, true, now)
-					startedHere += 1
 					started += 1
 				}
 				if (page.length < BIRTHDAY_PAGE_SIZE) break

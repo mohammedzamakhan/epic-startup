@@ -1,7 +1,7 @@
 {
 	"version": "6",
 	"dialect": "sqlite",
-	"id": "7d14e890-e504-4d85-becd-6efe625d7a9c",
+	"id": "88e6a69b-e240-40d3-8356-fd5a35d23745",
 	"prevId": "e1af8f7e-6df4-4a5a-83b9-b9aebc256e5f",
 	"tables": {
 		"customer_payment_methods": {
@@ -2662,6 +2662,14 @@
 					"primaryKey": false,
 					"notNull": true,
 					"autoincrement": false
+				},
+				"attempts": {
+					"name": "attempts",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false,
+					"default": 1
 				},
 				"fired_at": {
 					"name": "fired_at",

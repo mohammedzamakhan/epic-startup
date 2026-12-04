@@ -4,6 +4,7 @@ import path from 'node:path'
 import {
 	customers,
 	destroyTenantDb,
+	journeyRuns,
 	getTenantDb,
 	marketingJourneys,
 	marketingTriggerEmissions,
@@ -16,6 +17,8 @@ import { evaluateAndSpawnTriggers } from './journey-service.ts'
 import {
 	claimEmission,
 	EMISSION_CLAIM_STALE_MS,
+	EMISSION_MAX_ATTEMPTS,
+	TRIGGER_BATCH,
 	settleEmission,
 } from './trigger-emissions.ts'
 
@@ -23,11 +26,6 @@ const STARTED = {
 	success: true,
 	spawnedCount: 1,
 	runs: [{ journeyId: 'j', runId: 'r', workflowInstanceId: 'wf-1' }],
-}
-const NOT_ACCEPTED = {
-	success: true,
-	spawnedCount: 1,
-	runs: [{ journeyId: 'j', runId: 'r' }],
 }
 
 vi.mock('./journey-service.ts', () => ({
@@ -155,26 +153,98 @@ describe('birthday journeys', () => {
 		})
 	})
 
-	it('keeps the claim when the worker did not accept the run, and retries once it is stale', async () => {
+	// What evaluateAndSpawnTriggers leaves behind when the worker refuses: a run
+	// row carrying an error message.
+	function refuseOnce() {
+		vi.mocked(evaluateAndSpawnTriggers).mockImplementationOnce((async (
+			_orgId: string,
+			_trigger: string,
+			customerId: string,
+		) => {
+			const [run] = await db
+				.insert(journeyRuns)
+				.values({
+					journeyId,
+					customerId,
+					triggerEvent: 'birthday_coming_up',
+					status: 'running',
+					errorMessage: 'Workflow worker returned status 503',
+				})
+				.returning()
+			return {
+				success: true,
+				spawnedCount: 1,
+				runs: [{ journeyId, runId: run!.id }],
+			}
+		}) as never)
+	}
+
+	it('closes the refused run and keeps the claim, then retries once it is stale', async () => {
 		await guest('03-10', '+15550000001')
-		vi.mocked(evaluateAndSpawnTriggers).mockResolvedValueOnce(
-			NOT_ACCEPTED as never,
-		)
+		refuseOnce()
 		expect(await runBirthdayJourneys(ORG, { now: TEN_AM })).toEqual({
 			started: 0,
 		})
 		const [row] = await db.select().from(marketingTriggerEmissions).all()
 		expect(row?.status).toBe('pending')
-		// Too soon: another pass does not retake a fresh claim.
+		// The refused run does not hang as `running`.
+		const [run] = await db.select().from(journeyRuns).all()
+		expect(run?.status).toBe('failed')
+		// Too soon: a fresh claim is not retaken.
 		expect(await runBirthdayJourneys(ORG, { now: TEN_AM + 1000 })).toEqual({
 			started: 0,
 		})
+		expect(evaluateAndSpawnTriggers).toHaveBeenCalledTimes(1)
 		// Stale: retaken, and this time the worker accepts it.
 		expect(
 			await runBirthdayJourneys(ORG, {
 				now: TEN_AM + EMISSION_CLAIM_STALE_MS + 1000,
 			}),
 		).toEqual({ started: 1 })
+	})
+
+	it('gives up after a few refused attempts', async () => {
+		const id = await guest('03-10', '+15550000001')
+		const emission = { customerId: id, trigger: 'birthday_coming_up', ref: 'r' }
+		let at = 1_000_000
+		for (let i = 0; i < EMISSION_MAX_ATTEMPTS; i += 1) {
+			expect(await claimEmission(db, emission, at)).toBe(true)
+			at += EMISSION_CLAIM_STALE_MS + 1
+		}
+		expect(await claimEmission(db, emission, at)).toBe(false)
+	})
+
+	it('a refusing worker cannot make one pass claim the whole window', async () => {
+		await db.insert(customers).values(
+			Array.from({ length: TRIGGER_BATCH * 3 }, (_, i) => ({
+				name: 'Due',
+				phone: `+1557${String(i).padStart(7, '0')}`,
+				birthMonthDay: '03-10',
+			})),
+		)
+		vi.mocked(evaluateAndSpawnTriggers).mockImplementation((async (
+			_orgId: string,
+			_trigger: string,
+			customerId: string,
+		) => {
+			const [run] = await db
+				.insert(journeyRuns)
+				.values({
+					journeyId,
+					customerId,
+					triggerEvent: 'birthday_coming_up',
+					status: 'running',
+					errorMessage: 'down',
+				})
+				.returning()
+			return {
+				success: true,
+				spawnedCount: 1,
+				runs: [{ journeyId, runId: run!.id }],
+			}
+		}) as never)
+		await runBirthdayJourneys(ORG, { now: TEN_AM })
+		expect(evaluateAndSpawnTriggers).toHaveBeenCalledTimes(TRIGGER_BATCH)
 	})
 
 	it('finds a due guest behind a crowd of guests who are not due', async () => {

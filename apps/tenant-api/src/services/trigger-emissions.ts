@@ -1,8 +1,10 @@
 import { marketingTriggerEmissions, type TenantDatabase } from '@repo/tenant-db'
-import { and, eq, lt } from 'drizzle-orm'
+import { and, eq, lt, sql } from 'drizzle-orm'
 
 /** A claim older than this was left by a pass that died: it may be retaken. */
 export const EMISSION_CLAIM_STALE_MS = 10 * 60 * 1000
+/** A claim is retaken at most this many times in all: then it is given up. */
+export const EMISSION_MAX_ATTEMPTS = 5
 /** Most guests one time-driven trigger starts per journey per pass. */
 export const TRIGGER_BATCH = 50
 
@@ -27,13 +29,17 @@ export async function claimEmission(
 	if (inserted.length > 0) return true
 	const retaken = await db
 		.update(marketingTriggerEmissions)
-		.set({ claimedAt: now })
+		.set({
+			claimedAt: now,
+			attempts: sql`${marketingTriggerEmissions.attempts} + 1`,
+		})
 		.where(
 			and(
 				eq(marketingTriggerEmissions.customerId, emission.customerId),
 				eq(marketingTriggerEmissions.trigger, emission.trigger),
 				eq(marketingTriggerEmissions.ref, emission.ref),
 				eq(marketingTriggerEmissions.status, 'pending'),
+				lt(marketingTriggerEmissions.attempts, EMISSION_MAX_ATTEMPTS),
 				lt(marketingTriggerEmissions.claimedAt, now - EMISSION_CLAIM_STALE_MS),
 			),
 		)

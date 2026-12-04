@@ -5,6 +5,7 @@ CREATE TABLE `marketing_trigger_emissions` (
 	`ref` text NOT NULL,
 	`status` text DEFAULT 'pending' NOT NULL,
 	`claimed_at` integer NOT NULL,
+	`attempts` integer DEFAULT 1 NOT NULL,
 	`fired_at` integer,
 	FOREIGN KEY (`customer_id`) REFERENCES `customers`(`id`) ON UPDATE no action ON DELETE cascade
 );

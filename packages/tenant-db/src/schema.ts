@@ -3003,6 +3003,8 @@ export const marketingTriggerEmissions = sqliteTable(
 			.notNull()
 			.default('pending'),
 		claimedAt: integer('claimed_at').notNull(),
+		// How many passes took the claim (a stale claim is retaken, up to a cap).
+		attempts: integer('attempts').notNull().default(1),
 		firedAt: integer('fired_at'),
 	},
 	(table) => [
