@@ -1,5 +1,6 @@
 import {
 	and,
+	asc,
 	db,
 	eq,
 	inArray,
@@ -133,7 +134,7 @@ export async function pushNotification(
 			.where(eq(OperatorPushDevice.userId, input.userId))
 		if (devices.length === 0) return { sent: 0 }
 
-		const url = input.url && input.url.startsWith('/') ? input.url : null
+		const url = input.url && /^\/(?![/\\])/.test(input.url) ? input.url : null
 		const messages: OperatorPushMessage[] = devices.map((device) => {
 			const copy = kind.copy[device.locale === 'ar' ? 'ar' : 'en']
 			return {
@@ -195,14 +196,6 @@ const RECEIPT_BATCH = 1000
  * or are past Expo's retention.
  */
 export async function readPushReceipts(now = new Date()) {
-	await db
-		.delete(OperatorPushDelivery)
-		.where(
-			lt(
-				OperatorPushDelivery.createdAt,
-				new Date(now.getTime() - RECEIPT_MAX_AGE_MS),
-			),
-		)
 	const due = await db
 		.select({
 			id: OperatorPushDelivery.id,
@@ -216,8 +209,23 @@ export async function readPushReceipts(now = new Date()) {
 				new Date(now.getTime() - RECEIPT_MIN_AGE_MS),
 			),
 		)
+		.orderBy(asc(OperatorPushDelivery.createdAt))
 		.limit(RECEIPT_BATCH)
-	if (due.length === 0) return { checked: 0, devicesRemoved: 0 }
+	// Forget tickets past Expo's retention only after reading the oldest ones
+	// first, so a backlog cannot age out unread stale-token receipts.
+	const ageOut = () =>
+		db
+			.delete(OperatorPushDelivery)
+			.where(
+				lt(
+					OperatorPushDelivery.createdAt,
+					new Date(now.getTime() - RECEIPT_MAX_AGE_MS),
+				),
+			)
+	if (due.length === 0) {
+		await ageOut()
+		return { checked: 0, devicesRemoved: 0 }
+	}
 
 	const receipts = await getOperatorPushProvider().receipts(
 		due.map((row) => row.ticketId),
@@ -242,5 +250,6 @@ export async function readPushReceipts(now = new Date()) {
 			.delete(OperatorPushDelivery)
 			.where(inArray(OperatorPushDelivery.id, read))
 	}
+	await ageOut()
 	return { checked: read.length, devicesRemoved: staleDevices.size }
 }
