@@ -105,19 +105,27 @@ export function LoyaltyPage(props: Props) {
 	const [loading, setLoading] = useState(true)
 	const [refreshing, setRefreshing] = useState(false)
 	const memberRequest = useRef(0)
+	const membersLoaded = useRef(false)
 	const [listError, setListError] = useState(false)
 	const [adjusting, setAdjusting] = useState<MemberRow | null>(null)
 
+	const programRequest = useRef(0)
 	const loadProgram = useCallback(async () => {
+		// Only the newest request may update the form.
+		const mine = ++programRequest.current
 		setProgramError(null)
 		try {
 			const res = await request('/program')
 			const parsed = programSchema.safeParse(await res.json())
 			if (!res.ok || !parsed.success) throw new Error('program')
+			if (mine !== programRequest.current) return
 			setStatus(parsed.data.program.status)
 			setUnitLabel(parsed.data.program.unitLabel)
 			setProgramLoaded(true)
 		} catch {
+			if (mine !== programRequest.current) return
+			// Fail closed: with no known saved program the form must not save.
+			setProgramLoaded(false)
 			setProgramError(_(t`The program could not be loaded.`))
 		}
 	}, [request, _])
@@ -129,6 +137,9 @@ export function LoyaltyPage(props: Props) {
 	const loadMembers = useCallback(async () => {
 		// Only the newest request may update the screen.
 		const mine = ++memberRequest.current
+		// Before the first successful load (or after a failure) there are no
+		// rows to keep on screen, so show the skeleton, not "No customers".
+		if (!membersLoaded.current) setLoading(true)
 		setRefreshing(true)
 		setListError(false)
 		try {
@@ -138,11 +149,15 @@ export function LoyaltyPage(props: Props) {
 			const parsed = membersSchema.safeParse(await res.json())
 			if (!res.ok || !parsed.success) throw new Error('members')
 			if (mine !== memberRequest.current) return
+			membersLoaded.current = true
 			setMembers(parsed.data.members)
 			setTotal(parsed.data.total)
 			setLimit(parsed.data.limit)
 		} catch {
-			if (mine === memberRequest.current) setListError(true)
+			if (mine === memberRequest.current) {
+				membersLoaded.current = false
+				setListError(true)
+			}
 		} finally {
 			if (mine === memberRequest.current) {
 				setLoading(false)

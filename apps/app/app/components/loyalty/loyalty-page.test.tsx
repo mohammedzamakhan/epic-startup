@@ -288,4 +288,31 @@ describe('LoyaltyPage', () => {
 		expect(screen.queryByText('Slow Result')).toBeNull()
 		expect(screen.getByText('Fast Result')).toBeTruthy()
 	})
+
+	it('does not flash the empty state while retrying a failed list', async () => {
+		let fail = true
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (input: RequestInfo | URL) => {
+				const url = String(input)
+				if (url.endsWith('/program')) {
+					return Response.json({
+						program: { status: 'active', unitLabel: 'points', updatedAt: 1 },
+					})
+				}
+				if (fail) return new Response('{}', { status: 500 })
+				await new Promise((resolve) => setTimeout(resolve, 30))
+				return Response.json({ members: [], total: 0, page: 1, limit: 25 })
+			}),
+		)
+		renderStaff(<LoyaltyPage {...props} />)
+		await screen.findByText('Customers could not be loaded.')
+		fail = false
+		fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+		await waitFor(() =>
+			expect(screen.queryByText('Customers could not be loaded.')).toBeNull(),
+		)
+		expect(screen.queryByText('No customers found')).toBeNull()
+		expect(await screen.findByText('No customers found')).toBeTruthy()
+	})
 })

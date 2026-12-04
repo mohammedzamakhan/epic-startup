@@ -199,7 +199,25 @@ function isIdempotencyRace(error: unknown): boolean {
 
 type AdjustInput = Parameters<typeof adjustPoints>[1]
 
+class Refusal extends Error {
+	constructor(readonly failure: Failure) {
+		super(failure.code)
+	}
+}
+
 async function adjustOnce(
+	db: TenantDatabase,
+	input: AdjustInput,
+): Promise<LoyaltyResult<AdjustResult>> {
+	try {
+		return await adjustInTransaction(db, input)
+	} catch (error) {
+		if (error instanceof Refusal) return error.failure
+		throw error
+	}
+}
+
+async function adjustInTransaction(
 	db: TenantDatabase,
 	input: AdjustInput,
 ): Promise<LoyaltyResult<AdjustResult>> {
@@ -266,9 +284,13 @@ async function adjustOnce(
 					)
 					.returning({ balance: loyaltyAccounts.balance })
 				if (!updated) {
-					return fail(
-						409,
-						input.points < 0 ? 'insufficient_balance' : 'balance_limit',
+					// Thrown, not returned, so the transaction rolls back and a refused
+					// change leaves no empty account row behind.
+					throw new Refusal(
+						fail(
+							409,
+							input.points < 0 ? 'insufficient_balance' : 'balance_limit',
+						),
 					)
 				}
 				const next = updated.balance

@@ -217,6 +217,15 @@ describe('operator loyalty routes', () => {
 		expect(account?.balance).toBe(10)
 	})
 
+	it('leaves no account row behind when a change is refused', async () => {
+		await activate()
+		const res = await adjust('c3', -5, 'key-00001')
+		expect(res.status).toBe(409)
+		const db = await getTenantDb(ORG_A)
+		expect(await db.select().from(loyaltyAccounts)).toHaveLength(0)
+		expect(await db.select().from(loyaltyLedger)).toHaveLength(0)
+	})
+
 	it('refuses a balance above the limit', async () => {
 		await activate()
 		let n = 0
