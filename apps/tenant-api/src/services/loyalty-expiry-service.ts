@@ -422,24 +422,26 @@ export async function runLoyaltyTickForOrg(
 		// One pass per organization at a time in this process.
 		if (running.has(orgId)) return EMPTY
 		running.add(orgId)
-		let startedAt: string | undefined
-		let result: Awaited<ReturnType<typeof runLoyaltyExpiry>>
 		try {
-			startedAt = await readExpiryCursor(db)
-			result = await runLoyaltyExpiry(db, {
+			const startedAt = await readExpiryCursor(db)
+			const result = await runLoyaltyExpiry(db, {
 				now,
 				after: startedAt,
 				limit: options.limit,
 			})
+			// A pass cut short by the cap continues next tick (no hour of waiting);
+			// only a finished sweep that also won the cursor write starts the
+			// hourly throttle. The cursor is stored with the program, so a restart
+			// resumes the sweep. Still inside the guard: nothing else can run
+			// between the pass and its bookkeeping.
+			const won = await writeExpiryCursor(db, result.next, startedAt)
+			if (won && !result.next && options.throttle !== false) {
+				lastRun.set(orgId, now)
+			}
+			return result
 		} finally {
 			running.delete(orgId)
 		}
-		// A pass cut short by the cap continues next tick (no hour of waiting);
-		// only a finished sweep starts the hourly throttle.
-		// The cursor is stored with the program, so a restart resumes the sweep.
-		await writeExpiryCursor(db, result.next, startedAt)
-		if (!result.next && options.throttle !== false) lastRun.set(orgId, now)
-		return result
 	} catch (error) {
 		console.error(
 			'Loyalty tick failed',

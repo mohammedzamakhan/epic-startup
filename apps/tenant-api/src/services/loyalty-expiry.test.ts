@@ -215,7 +215,14 @@ describe('points expiry tick', () => {
 			body: expect.stringContaining('10 points expire on'),
 			data: { kind: 'service', url: '/profile/rewards' },
 		})
-		expect(JSON.stringify(provider.sent[0])).not.toMatch(/Sam|Private|555/)
+		// The device token (a random id) is the address; the text carries no personal data.
+		expect(
+			JSON.stringify([
+				provider.sent[0]?.title,
+				provider.sent[0]?.body,
+				provider.sent[0]?.data,
+			]),
+		).not.toMatch(/Sam|Private|\+1555/)
 
 		// Replays and later ticks in the same stage send nothing more.
 		await runLoyaltyExpiry(await db(), { now: d30 })

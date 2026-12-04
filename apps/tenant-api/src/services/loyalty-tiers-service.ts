@@ -106,8 +106,8 @@ export async function writeExpiryCursor(
 	db: TenantDatabase,
 	cursor: string | null,
 	expected: string | undefined,
-) {
-	await db
+): Promise<boolean> {
+	const updated = await db
 		.update(loyaltyProgram)
 		.set({ expiryCursor: cursor })
 		.where(
@@ -116,6 +116,8 @@ export async function writeExpiryCursor(
 				sql`${loyaltyProgram.expiryCursor} IS ${expected ?? null}`,
 			),
 		)
+		.returning({ id: loyaltyProgram.id })
+	return updated.length > 0
 }
 
 export type ExpirySetting = { months: number | null; enabledAt: number | null }
