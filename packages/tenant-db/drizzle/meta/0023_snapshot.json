@@ -1,7 +1,7 @@
 {
 	"version": "6",
 	"dialect": "sqlite",
-	"id": "a27c4390-2e2a-4145-bebb-ca35ec258456",
+	"id": "e3f89afa-5b97-45b3-995e-69ece49a7ba6",
 	"prevId": "eddaac71-8fed-4f9d-80a7-3d57cffe50c4",
 	"tables": {
 		"customer_payment_methods": {
@@ -2283,7 +2283,8 @@
 				"marketing_campaigns_retarget_of_uidx": {
 					"name": "marketing_campaigns_retarget_of_uidx",
 					"columns": ["retarget_of_campaign_id"],
-					"isUnique": true
+					"isUnique": true,
+					"where": "\"marketing_campaigns\".\"status\" NOT IN ('Failed', 'Cancelled')"
 				}
 			},
 			"foreignKeys": {},

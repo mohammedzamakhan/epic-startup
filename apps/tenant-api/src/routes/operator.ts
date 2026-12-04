@@ -1,4 +1,4 @@
-import { count, desc, eq, inArray } from 'drizzle-orm'
+import { and, count, desc, eq, inArray, notInArray } from 'drizzle-orm'
 import { Hono, type Context } from 'hono'
 import { jwtVerify } from 'jose'
 import { randomUUID } from 'node:crypto'
@@ -526,7 +526,12 @@ operatorRoutes.get('/marketing/campaigns/:campaignId', async (c) => {
 		const [retargetRow] = await db
 			.select({ id: marketingCampaigns.id })
 			.from(marketingCampaigns)
-			.where(eq(marketingCampaigns.retargetOfCampaignId, campaignId))
+			.where(
+				and(
+					eq(marketingCampaigns.retargetOfCampaignId, campaignId),
+					notInArray(marketingCampaigns.status, ['Failed', 'Cancelled']),
+				),
+			)
 			.limit(1)
 
 		const segmentationRules = campaign.segmentationRules as
@@ -977,7 +982,17 @@ operatorRoutes.post('/marketing/campaigns/:campaignId/retarget', async (c) => {
 	}
 	const denied = requireOperatorClaim(c, auth, 'canUpdate')
 	if (denied) return denied
-	const parsed = retargetSchema.safeParse(await c.req.json().catch(() => ({})))
+	// No body is fine; a body that is not valid JSON is not.
+	const raw = await c.req.text()
+	let json: unknown = {}
+	if (raw.trim() !== '') {
+		try {
+			json = JSON.parse(raw)
+		} catch {
+			return c.json({ error: 'Invalid request body' }, 400)
+		}
+	}
+	const parsed = retargetSchema.safeParse(json)
 	if (!parsed.success) return c.json({ error: 'Invalid request body' }, 400)
 	if (!isOciEngagementLoggingConfigured()) {
 		return c.json({ error: 'retarget_no_open_data' }, 409)

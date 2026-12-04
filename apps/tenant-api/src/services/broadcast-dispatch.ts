@@ -31,7 +31,7 @@ import {
 } from '../lib/email-consent.ts'
 import { getBroadcastHourlyCap } from '../lib/rate-limit.ts'
 import { sendTenantEmail } from '../lib/tenant-email.ts'
-import { ensureEmailEngagementSynced } from './email-engagement-sync.ts'
+import { syncEmailEngagementForOrg } from './email-engagement-sync.ts'
 import { BROADCAST_TOPIC, loadBroadcastAudience } from './marketing-audience.ts'
 
 /**
@@ -66,6 +66,8 @@ const HOUR_MS = 60 * 60 * 1000
  * goes out resets the count.
  */
 export const BROADCAST_MAX_FAILURES = 6
+/** How far back a re-send reads open data (30 days). */
+const RETARGET_SYNC_MAX_HOURS = 30 * 24
 /** Campaigns claimed per organization per tick. */
 const MAX_CAMPAIGNS_PER_TICK = 3
 
@@ -212,7 +214,7 @@ export async function dispatchBroadcast(
 		if (retargetOf) {
 			// "Not opened" is only true with fresh open data. Without engagement
 			// logging nobody has an open on record, so the re-send would reach
-			// everyone: fail it instead. A sync that errors is retried.
+			// everyone: fail it instead.
 			if (!isOciEngagementLoggingConfigured()) {
 				console.error('Re-send failed: email engagement logging is off', {
 					orgId,
@@ -221,11 +223,22 @@ export async function dispatchBroadcast(
 				await finish(db, campaignId, currentLease, 'Failed')
 				return 'failed'
 			}
-			try {
-				await ensureEmailEngagementSynced(orgId, { force: true })
-			} catch {
-				return 'retry'
-			}
+			// Read the opens since the original went out, not just the last day.
+			// A sync that throws is an unexpected error like any other here: it
+			// counts toward BROADCAST_MAX_FAILURES, so it cannot retry forever.
+			const original = await db
+				.select({ createdAt: marketingCampaigns.createdAt })
+				.from(marketingCampaigns)
+				.where(eq(marketingCampaigns.id, retargetOf))
+				.get()
+			const sinceMs = clock() - (original?.createdAt?.getTime() ?? clock())
+			await syncEmailEngagementForOrg(orgId, {
+				force: true,
+				lookbackHours: Math.min(
+					RETARGET_SYNC_MAX_HOURS,
+					Math.ceil(sinceMs / 3_600_000) + 24,
+				),
+			})
 		}
 		const targets = await loadBroadcastAudience(db, {
 			channel,

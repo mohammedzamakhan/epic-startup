@@ -432,6 +432,15 @@ describe('broadcast actions: edit, cancel, delete, duplicate', () => {
 				ok: false,
 				error: 'already_retargeted',
 			})
+			// A re-send that failed (or was cancelled) frees the slot for another.
+			await db
+				.update(marketingCampaigns)
+				.set({ status: 'Failed' })
+				.where(eq(marketingCampaigns.id, first.value.campaignId))
+			const again = await retargetCampaign(db, old)
+			expect(again.ok).toBe(true)
+			if (again.ok)
+				expect(again.value.campaignId).not.toBe(first.value.campaignId)
 			expect(await retargetCampaign(db, randomUUID())).toEqual({
 				ok: false,
 				error: 'not_found',
@@ -483,6 +492,18 @@ describe('broadcast actions: edit, cancel, delete, duplicate', () => {
 			const res = await call('POST', `/campaigns/${id}/retarget`, {})
 			expect(res.status).toBe(409)
 			expect(await res.json()).toEqual({ error: 'retarget_no_open_data' })
+			const malformed = await app.request(
+				`/operator/marketing/campaigns/${id}/retarget`,
+				{
+					method: 'POST',
+					headers: {
+						Authorization: `Bearer ${await mint()}`,
+						'Content-Type': 'application/json',
+					},
+					body: '{"subject":',
+				},
+			)
+			expect(malformed.status).toBe(400)
 			const denied = await call(
 				'POST',
 				`/campaigns/${id}/retarget`,

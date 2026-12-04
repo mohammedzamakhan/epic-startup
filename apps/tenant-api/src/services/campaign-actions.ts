@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { and, eq, inArray } from 'drizzle-orm'
+import { and, eq, inArray, notInArray } from 'drizzle-orm'
 import { RETARGET_MIN_AGE_MS } from '@repo/common/broadcast-checks'
 import { marketingCampaigns, type TenantDatabase } from '@repo/tenant-db'
 import { broadcastLease } from './broadcast-dispatch.ts'
@@ -160,7 +160,12 @@ export async function retargetCampaign(
 	const existing = await db
 		.select({ id: marketingCampaigns.id })
 		.from(marketingCampaigns)
-		.where(eq(marketingCampaigns.retargetOfCampaignId, id))
+		.where(
+			and(
+				eq(marketingCampaigns.retargetOfCampaignId, id),
+				notInArray(marketingCampaigns.status, ['Failed', 'Cancelled']),
+			),
+		)
 		.get()
 	if (existing) return fail('already_retargeted')
 

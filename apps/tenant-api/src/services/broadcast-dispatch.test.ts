@@ -7,7 +7,10 @@ import { Hono } from 'hono'
 import { SignJWT } from 'jose'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { brand } from '@repo/config/brand'
-import { isOciEngagementLoggingConfigured } from '@repo/email'
+import {
+	fetchOciEngagementEvents,
+	isOciEngagementLoggingConfigured,
+} from '@repo/email'
 import { sendSms } from '@repo/sms'
 import {
 	customers,
@@ -280,6 +283,28 @@ describe('broadcast dispatch', () => {
 			expect(emailedTo()).toEqual([quiet!.email])
 		} finally {
 			vi.mocked(isOciEngagementLoggingConfigured).mockReturnValue(false)
+		}
+	})
+
+	it('a re-send whose open-data sync keeps failing counts toward the failure cap', async () => {
+		const db = await getTenantDb(orgId)
+		await emailCustomers(db, 1)
+		const original = await campaign(db, { status: 'Completed' })
+		vi.mocked(isOciEngagementLoggingConfigured).mockReturnValue(true)
+		vi.mocked(fetchOciEngagementEvents).mockRejectedValue(new Error('down'))
+		try {
+			const lease = broadcastLease(Date.now())
+			const id = await campaign(db, {
+				updatedAt: lease,
+				retargetOfCampaignId: original,
+				dispatchFailures: BROADCAST_MAX_FAILURES - 1,
+			})
+			expect(await dispatchBroadcast(orgId, id, lease)).toBe('failed')
+			expect((await getCampaign(db, id))?.status).toBe('Failed')
+			expect(emailedTo()).toEqual([])
+		} finally {
+			vi.mocked(isOciEngagementLoggingConfigured).mockReturnValue(false)
+			vi.mocked(fetchOciEngagementEvents).mockResolvedValue([])
 		}
 	})
 

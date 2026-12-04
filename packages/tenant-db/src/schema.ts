@@ -436,9 +436,11 @@ export const marketingCampaigns = sqliteTable(
 		),
 	},
 	(table) => [
-		uniqueIndex('marketing_campaigns_retarget_of_uidx').on(
-			table.retargetOfCampaignId,
-		),
+		// One live re-send per broadcast. A Failed or Cancelled one frees the
+		// slot, so a failed attempt does not use up the only re-send.
+		uniqueIndex('marketing_campaigns_retarget_of_uidx')
+			.on(table.retargetOfCampaignId)
+			.where(sql`${table.status} NOT IN ('Failed', 'Cancelled')`),
 	],
 )
 
