@@ -57,54 +57,59 @@ export function AnnouncementsView({
 		}
 	}
 
+	// The live region stays mounted (and out of the layout) so it is announced
+	// and can take focus after the last card is gone; the section itself only
+	// exists while there is something to show.
+	const status = (
+		<p ref={statusRef} role="status" tabIndex={-1} className="sr-only">
+			{message}
+		</p>
+	)
+	if (unread.length === 0 && !error) return status
+
 	return (
-		<section
-			className="flex flex-col gap-2"
-			aria-label={_(t`Announcements`)}
-			data-testid="my-announcements"
-		>
-			{unread.map((item) => {
-				const until = shownUntil(item.expiresAt)
-				return (
-					<Alert key={item.id} role="status">
-						<AlertTitle className="wrap-anywhere">{item.title}</AlertTitle>
-						<AlertDescription>
-							<div className="flex flex-col gap-3">
-								<p className="text-sm wrap-anywhere whitespace-pre-wrap">
-									{item.body}
-								</p>
-								<div className="flex flex-wrap items-center justify-between gap-2">
-									<span className="text-muted-foreground text-xs">
-										<Trans>
-											Shown until <bdi>{until}</bdi>
-										</Trans>
-									</span>
-									<Button
-										type="button"
-										disabled={busy === item.id}
-										onClick={() => void gotIt(item.id)}
-									>
-										<Trans>Got it</Trans>
-									</Button>
-								</div>
-							</div>
-						</AlertDescription>
-					</Alert>
-				)
-			})}
-			<p
-				ref={statusRef}
-				role="status"
-				tabIndex={-1}
-				className="text-muted-foreground text-sm outline-none empty:hidden"
+		<>
+			{status}
+			<section
+				className="flex flex-col gap-2"
+				aria-label={_(t`Announcements`)}
+				data-testid="my-announcements"
 			>
-				{message}
-			</p>
-			{error ? (
-				<p role="alert" className="text-destructive text-sm">
-					{error}
-				</p>
-			) : null}
-		</section>
+				{unread.map((item) => {
+					const until = shownUntil(item.expiresAt)
+					return (
+						<Alert key={item.id} role="status">
+							<AlertTitle className="wrap-anywhere">{item.title}</AlertTitle>
+							<AlertDescription>
+								<div className="flex flex-col gap-3">
+									<p className="text-sm wrap-anywhere whitespace-pre-wrap">
+										{item.body}
+									</p>
+									<div className="flex flex-wrap items-center justify-between gap-2">
+										<span className="text-muted-foreground text-xs">
+											<Trans>
+												Shown until <bdi>{until}</bdi>
+											</Trans>
+										</span>
+										<Button
+											type="button"
+											disabled={busy === item.id}
+											onClick={() => void gotIt(item.id)}
+										>
+											<Trans>Got it</Trans>
+										</Button>
+									</div>
+								</div>
+							</AlertDescription>
+						</Alert>
+					)
+				})}
+				{error ? (
+					<p role="alert" className="text-destructive text-sm">
+						{error}
+					</p>
+				) : null}
+			</section>
+		</>
 	)
 }

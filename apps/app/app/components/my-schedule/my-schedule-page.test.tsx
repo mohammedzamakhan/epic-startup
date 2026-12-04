@@ -666,5 +666,7 @@ describe('announcements', () => {
 		open()
 		expect(await screen.findByRole('heading', { name: 'Hi Ana' })).toBeTruthy()
 		expect(screen.queryByRole('button', { name: 'Got it' })).toBeNull()
+		// No empty region is left in the page.
+		expect(screen.queryByTestId('my-announcements')).toBeNull()
 	})
 })
