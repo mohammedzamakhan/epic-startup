@@ -1,3 +1,4 @@
+import { createId } from '@paralleldrive/cuid2'
 import {
 	and,
 	asc,
@@ -186,9 +187,11 @@ export async function createReportSchedule(input: {
 	) {
 		return { ok: false, error: 'too_many_schedules' }
 	}
-	const [created] = await db
-		.insert(ReportSchedule)
-		.values({
+	// One atomic batch: the schedule never exists without its recipients.
+	const id = createId()
+	await db.batch([
+		db.insert(ReportSchedule).values({
+			id,
 			organizationId: input.organizationId,
 			savedReportId: input.schedule.savedReportId,
 			builtIn:
@@ -199,14 +202,22 @@ export async function createReportSchedule(input: {
 			timeZone: timing.data.timeZone,
 			locale: input.schedule.locale,
 			createdById: input.userId,
-		})
-		.returning({ id: ReportSchedule.id })
-	await db
-		.insert(ReportScheduleRecipient)
-		.values(
-			recipients.data.map((userId) => ({ scheduleId: created!.id, userId })),
-		)
-	return { ok: true, data: { id: created!.id } }
+		}),
+		db
+			.insert(ReportScheduleRecipient)
+			.values(recipients.data.map((userId) => ({ scheduleId: id, userId }))),
+	])
+	// Overlapping creates can both pass the count above; the loser of the race
+	// takes its own schedule back.
+	const [after] = await db
+		.select({ n: count() })
+		.from(ReportSchedule)
+		.where(eq(ReportSchedule.organizationId, input.organizationId))
+	if (Number(after?.n ?? 0) > REPORT_SCHEDULE_LIMITS.schedulesPerOrganization) {
+		await db.delete(ReportSchedule).where(eq(ReportSchedule.id, id))
+		return { ok: false, error: 'too_many_schedules' }
+	}
+	return { ok: true, data: { id: id } }
 }
 
 /** The schedule in this organization, or an error when absent or not the caller's to change. */
@@ -263,46 +274,56 @@ export async function updateReportSchedule(input: {
 		savedReportId: existing.savedReportId,
 	})
 	if (!report.ok) return report
-	await db
-		.update(ReportSchedule)
-		.set({
-			cadence: timing.data.cadence,
-			weekday: timing.data.weekday,
-			hour: timing.data.hour,
-			timeZone: timing.data.timeZone,
-			locale: input.schedule.locale,
-			failureDays: 0,
-			retryCount: 0,
-			nextAttemptAt: null,
-			lastError: null,
-			...(existing.pausedReason === 'failures'
-				? { pausedAt: null, pausedReason: null }
-				: {}),
-		})
-		.where(eq(ReportSchedule.id, existing.id))
 	const current = await db
 		.select({ userId: ReportScheduleRecipient.userId })
 		.from(ReportScheduleRecipient)
 		.where(eq(ReportScheduleRecipient.scheduleId, existing.id))
 	const keep = new Set(recipients.data)
 	const stale = current.map((r) => r.userId).filter((id) => !keep.has(id))
-	if (stale.length > 0) {
-		await db
-			.delete(ReportScheduleRecipient)
-			.where(
-				and(
-					eq(ReportScheduleRecipient.scheduleId, existing.id),
-					inArray(ReportScheduleRecipient.userId, stale),
-				),
-			)
-	}
 	const have = new Set(current.map((r) => r.userId))
 	const added = recipients.data.filter((id) => !have.has(id))
-	if (added.length > 0) {
-		await db
-			.insert(ReportScheduleRecipient)
-			.values(added.map((userId) => ({ scheduleId: existing.id, userId })))
-	}
+	// One atomic batch: timing and recipients change together or not at all.
+	const statements = [
+		db
+			.update(ReportSchedule)
+			.set({
+				cadence: timing.data.cadence,
+				weekday: timing.data.weekday,
+				hour: timing.data.hour,
+				timeZone: timing.data.timeZone,
+				locale: input.schedule.locale,
+				failureDays: 0,
+				retryCount: 0,
+				nextAttemptAt: null,
+				lastError: null,
+				...(existing.pausedReason === 'failures'
+					? { pausedAt: null, pausedReason: null }
+					: {}),
+			})
+			.where(eq(ReportSchedule.id, existing.id)),
+		...(stale.length > 0
+			? [
+					db
+						.delete(ReportScheduleRecipient)
+						.where(
+							and(
+								eq(ReportScheduleRecipient.scheduleId, existing.id),
+								inArray(ReportScheduleRecipient.userId, stale),
+							),
+						),
+				]
+			: []),
+		...(added.length > 0
+			? [
+					db
+						.insert(ReportScheduleRecipient)
+						.values(
+							added.map((userId) => ({ scheduleId: existing.id, userId })),
+						),
+				]
+			: []),
+	]
+	await db.batch(statements as unknown as Parameters<typeof db.batch>[0])
 	return { ok: true, data: { id: existing.id } }
 }
 
