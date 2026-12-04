@@ -119,9 +119,8 @@ describe('registration races and rotation', () => {
 		const pending = registerForPush()
 		store.getItemAsync.mockResolvedValue(null)
 		await new Promise((resolve) => setImmediate(resolve))
-		const removal = unregisterPush()
+		await unregisterPush()
 		release({ success: true, data: { deviceId: 'late' } })
-		await removal
 		await expect(pending).resolves.toBe('unavailable')
 		expect(api.removePushDevice).toHaveBeenCalledWith('late')
 		expect(store.setItemAsync).not.toHaveBeenCalledWith(
@@ -173,23 +172,6 @@ describe('removal edge cases', () => {
 		release({ success: true })
 		await pending
 		expect(store.deleteItemAsync).not.toHaveBeenCalled()
-	})
-
-	it('waits for an in-flight registration before removing', async () => {
-		api.removePushDevice.mockResolvedValue({ success: true })
-		let release: (value: unknown) => void = () => {}
-		api.registerPushDevice.mockReturnValue(
-			new Promise((resolve) => {
-				release = resolve
-			}),
-		)
-		const registering = registerForPush()
-		await new Promise((resolve) => setImmediate(resolve))
-		const removal = unregisterPush()
-		release({ success: true, data: { deviceId: 'late' } })
-		await registering
-		await removal
-		expect(api.removePushDevice).toHaveBeenCalledWith('late')
 	})
 })
 

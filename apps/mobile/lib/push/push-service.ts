@@ -80,20 +80,7 @@ async function removeStored(): Promise<boolean> {
  * registers it. Never throws: a phone that cannot get a token (a simulator, no
  * Google services) just stays unregistered.
  */
-export function registerForPush(): Promise<PushRegistrationResult> {
-	const run = register()
-	inflight = run
-	const clear = () => {
-		if (inflight === run) inflight = null
-	}
-	void run.then(clear, clear)
-	return run
-}
-
-/** The registration in progress, so a removal can wait for it to settle. */
-let inflight: Promise<PushRegistrationResult> | null = null
-
-async function register(): Promise<PushRegistrationResult> {
+export async function registerForPush(): Promise<PushRegistrationResult> {
 	const os = platform()
 	if (!os) return 'unavailable'
 	const startedAt = epoch
@@ -132,8 +119,8 @@ async function register(): Promise<PushRegistrationResult> {
 		if (startedAt !== epoch) {
 			// Opted out or signed out while this was in flight.
 			const removed = await jwtAuthApi.removePushDevice(deviceId)
-			if (!removed.success) {
-				// Keep the handle so a later removal can retry.
+			// Keep the handle for a retry, but never over a newer registration's.
+			if (!removed.success && !(await SecureStore.getItemAsync(DEVICE_KEY))) {
 				await SecureStore.setItemAsync(TOKEN_KEY, token)
 				await SecureStore.setItemAsync(DEVICE_KEY, deviceId)
 			}
@@ -155,8 +142,8 @@ async function register(): Promise<PushRegistrationResult> {
 export async function unregisterPush(): Promise<boolean> {
 	epoch += 1
 	try {
-		// Let an in-flight registration settle first so nothing is left behind.
-		await inflight?.catch(() => undefined)
+		// No waiting for an in-flight registration: it sees the bumped epoch and
+		// takes its own device down, so this removal only handles what is stored.
 		return await removeStored()
 	} catch (error) {
 		logFailure('removal', error)
