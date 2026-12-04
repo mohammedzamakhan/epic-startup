@@ -1,10 +1,23 @@
 import { Ionicons } from '@expo/vector-icons'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { router } from 'expo-router'
-import React from 'react'
-import { View, Text, ScrollView, TouchableOpacity, Alert } from 'react-native'
+import React, { useEffect, useState } from 'react'
+import {
+	View,
+	Text,
+	ScrollView,
+	TouchableOpacity,
+	Alert,
+	Switch,
+} from 'react-native'
 import { Screen, Card, Divider } from '../../../components/ui'
 import { useAuth } from '../../../lib/auth/hooks/use-auth'
+import {
+	isPushEnabled,
+	registerForPush,
+	setPushPreference,
+	unregisterPush,
+} from '../../../lib/push/push-service'
 
 interface SettingsItemProps {
 	icon: keyof typeof Ionicons.glyphMap
@@ -46,6 +59,29 @@ function SettingsItem({
 export default function SettingsScreen() {
 	const { t } = useLingui()
 	const { user, logout } = useAuth()
+
+	const [pushOn, setPushOn] = useState(false)
+	useEffect(() => {
+		void isPushEnabled().then(setPushOn)
+	}, [])
+
+	const togglePush = async (next: boolean) => {
+		setPushOn(next)
+		await setPushPreference(next)
+		if (!next) {
+			await unregisterPush()
+			return
+		}
+		const result = await registerForPush()
+		if (result === 'denied') {
+			setPushOn(false)
+			await setPushPreference(false)
+			Alert.alert(
+				t`Notifications are off`,
+				t`Allow notifications for this app in your phone settings, then try again.`,
+			)
+		}
+	}
 
 	const handleLogout = () => {
 		Alert.alert(t`Sign Out`, t`Are you sure you want to sign out?`, [
@@ -120,6 +156,18 @@ export default function SettingsScreen() {
 						</Text>
 					</View>
 					<View className="px-4">
+						<View className="flex-row items-center py-3">
+							<Ionicons name="notifications-outline" size={22} color="#888" />
+							<Text className="text-foreground ml-3 flex-1 text-base">
+								<Trans>Push notifications</Trans>
+							</Text>
+							<Switch
+								value={pushOn}
+								onValueChange={(next) => void togglePush(next)}
+								accessibilityLabel={t`Push notifications`}
+							/>
+						</View>
+						<Divider />
 						<SettingsItem
 							icon="information-circle-outline"
 							label={t`About`}
