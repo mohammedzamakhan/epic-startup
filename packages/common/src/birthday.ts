@@ -63,6 +63,41 @@ export function daysBetween(
 
 export const BIRTHDAY_SEND_HOUR = 10
 export const DEFAULT_BIRTHDAY_DAYS_BEFORE = 7
+export const MAX_BIRTHDAY_DAYS_BEFORE = 60
+
+export type BirthdayTriggerConfigResult =
+	| { ok: true; config: Record<string, unknown> }
+	| { ok: false; error: 'invalid_days_before' | 'invalid_time_zone' }
+
+/**
+ * Validates the settings of a `birthday_coming_up` journey trigger: whole
+ * `daysBefore` in 0-60 and an IANA `timeZone`. Other keys are kept as they
+ * are. A refusal names the field only, never the value. No guest birthday is
+ * ever part of a trigger config.
+ */
+export function validateBirthdayTriggerConfig(
+	config: Record<string, unknown>,
+	isValidTimeZone: (zone: string) => boolean,
+): BirthdayTriggerConfigResult {
+	const next = { ...config }
+	if (next.daysBefore !== undefined) {
+		const days = next.daysBefore
+		if (
+			typeof days !== 'number' ||
+			!Number.isInteger(days) ||
+			days < 0 ||
+			days > MAX_BIRTHDAY_DAYS_BEFORE
+		) {
+			return { ok: false, error: 'invalid_days_before' }
+		}
+	}
+	if (next.timeZone !== undefined) {
+		if (typeof next.timeZone !== 'string' || !isValidTimeZone(next.timeZone)) {
+			return { ok: false, error: 'invalid_time_zone' }
+		}
+	}
+	return { ok: true, config: next }
+}
 
 /**
  * Whether a guest's birthday journey is due, from their local date and hour.

@@ -795,6 +795,46 @@ describe('Journey Service & Regional Message Dispatching', () => {
 			],
 		}
 
+		it('validates and round-trips birthday trigger settings', async () => {
+			const base = {
+				name: 'Birthday',
+				triggerType: 'birthday_coming_up' as const,
+				nodes: validGraph.nodes,
+				edges: validGraph.edges,
+			}
+			for (const triggerConfig of [
+				{ daysBefore: 61 },
+				{ daysBefore: -1 },
+				{ daysBefore: 2.5 },
+				{ timeZone: 'Mars/Base' },
+			]) {
+				const bad = await createJourney(orgId, { ...base, triggerConfig })
+				expect(bad.success).toBe(false)
+				expect(bad.statusCode).toBe(400)
+				expect(JSON.stringify(bad)).not.toContain('Mars')
+			}
+			const created = await createJourney(orgId, {
+				...base,
+				triggerConfig: { daysBefore: 14, timeZone: 'Asia/Riyadh' },
+			})
+			expect(created.success).toBe(true)
+			const id = created.journeyId!
+			const bad = await updateJourney(orgId, id, {
+				triggerConfig: { daysBefore: 100 },
+			})
+			expect(bad.success).toBe(false)
+			expect(bad.statusCode).toBe(400)
+			const ok = await updateJourney(orgId, id, {
+				triggerConfig: { daysBefore: 0, timeZone: 'UTC' },
+			})
+			expect(ok.success).toBe(true)
+			const got = await getJourneyDefinition(orgId, id)
+			expect(got.journey?.triggerConfig).toEqual({
+				daysBefore: 0,
+				timeZone: 'UTC',
+			})
+		})
+
 		it('creates, retrieves, updates, and deletes journey drafts', async () => {
 			// 1. Create journey
 			const createRes = await createJourney(orgId, {

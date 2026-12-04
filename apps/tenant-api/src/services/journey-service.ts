@@ -22,7 +22,9 @@ import {
 	runTenantTransaction,
 } from '@repo/tenant-db'
 import { withUnsubscribeFooter } from '@repo/common/email-unsubscribe'
+import { validateBirthdayTriggerConfig } from '@repo/common/birthday'
 import { sendSms } from '@repo/sms'
+import { isValidTimeZone } from '@repo/staffing'
 import {
 	consentBaseUrl,
 	listUnsubscribeHeaders,
@@ -1534,10 +1536,36 @@ export async function listJourneys(orgId: string) {
 }
 
 /**
+ * Refuses an invalid `birthday_coming_up` trigger config (days outside 0-60,
+ * unknown time zone). The message names the field, never the value.
+ */
+function triggerConfigError(
+	triggerType: string | undefined,
+	triggerConfig: Record<string, unknown> | undefined,
+): string | null {
+	if (triggerType !== 'birthday_coming_up' || !triggerConfig) return null
+	const result = validateBirthdayTriggerConfig(triggerConfig, isValidTimeZone)
+	if (result.ok) return null
+	return result.error === 'invalid_days_before'
+		? 'Days before the birthday must be a whole number from 0 to 60'
+		: 'Time zone must be a valid IANA time zone'
+}
+
+/**
  * Creates a new marketing journey draft for an organization.
  */
 export async function createJourney(orgId: string, input: CreateJourneyInput) {
 	const db = await getTenantDb(orgId)
+
+	const configError = triggerConfigError(input.triggerType, input.triggerConfig)
+	if (configError) {
+		return {
+			success: false,
+			error: configError,
+			issues: [configError],
+			statusCode: 400,
+		}
+	}
 
 	const nodes = input.nodes || []
 	const edges = input.edges || []
@@ -1640,6 +1668,19 @@ export async function updateJourney(
 					statusCode: 400,
 				}
 			}
+		}
+	}
+
+	const configError = triggerConfigError(
+		input.triggerType ?? existing.triggerType,
+		input.triggerConfig,
+	)
+	if (configError) {
+		return {
+			success: false,
+			error: configError,
+			issues: [configError],
+			statusCode: 400,
 		}
 	}
 
