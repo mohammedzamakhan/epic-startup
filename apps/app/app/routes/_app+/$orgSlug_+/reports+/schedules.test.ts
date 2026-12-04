@@ -11,7 +11,8 @@ import { action as preferencesAction } from './email-preferences.ts'
 import { action, loader } from './schedules.tsx'
 
 async function call(
-	fn: typeof action,
+	// Both the schedules and the email-preferences actions go through here.
+	fn: (args: never) => unknown,
 	orgSlug: string,
 	cookie: string,
 	body: unknown,
