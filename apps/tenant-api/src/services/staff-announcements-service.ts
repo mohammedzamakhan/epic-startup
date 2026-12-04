@@ -292,8 +292,15 @@ export async function getAnnouncement(
 				Number(a.readAt !== null) - Number(b.readAt !== null) ||
 				a.firstName.localeCompare(b.firstName),
 		)
+	const view = await toView(ctx.db, row, ctx.now)
+	// The header counts come from the same rows as the list, so a "Got it" that
+	// lands between the two reads cannot make them disagree.
 	return ok({
-		announcement: await toView(ctx.db, row, ctx.now),
+		announcement: {
+			...view,
+			recipients: people.length,
+			read: people.filter((person) => person.readAt !== null).length,
+		},
 		recipients: people,
 	})
 }
@@ -434,7 +441,12 @@ export type AnnouncementReader = {
 
 /** Position ids and scope ids that decide which announcements are a person's. */
 async function audienceOf(db: StaffDb, staffId: string) {
-	const [jobs, scopes] = await Promise.all([
+	const [member, jobs, scopes] = await Promise.all([
+		db
+			.select({ status: staffMembers.status })
+			.from(staffMembers)
+			.where(eq(staffMembers.id, staffId))
+			.limit(1),
 		db
 			.select({ positionId: staffJobs.positionId })
 			.from(staffJobs)
@@ -452,6 +464,8 @@ async function audienceOf(db: StaffDb, staffId: string) {
 			),
 	])
 	return {
+		// Counts and receipts are for active staff only (see `toViews`).
+		active: member[0]?.status === 'active',
 		positionIds: new Set(jobs.map((job) => job.positionId)),
 		scopeIds: new Set(scopes.map((scope) => scope.scopeId)),
 	}
@@ -459,8 +473,13 @@ async function audienceOf(db: StaffDb, staffId: string) {
 
 function isForPerson(
 	row: StaffAnnouncement,
-	audience: { positionIds: Set<string>; scopeIds: Set<string> },
+	audience: {
+		active: boolean
+		positionIds: Set<string>
+		scopeIds: Set<string>
+	},
 ): boolean {
+	if (!audience.active) return false
 	if (row.audience === 'everyone') return true
 	if (row.audienceId === null) return false
 	return row.audience === 'position'

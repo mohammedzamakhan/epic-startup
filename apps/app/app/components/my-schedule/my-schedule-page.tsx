@@ -181,6 +181,23 @@ export function MySchedulePage({ urls }: { urls: TenantApiUrls }) {
 				) : null}
 			</header>
 
+			{api && announcements.error && !announcements.data ? (
+				<div
+					role="alert"
+					className="flex flex-wrap items-center justify-between gap-2 text-sm"
+				>
+					<span>
+						<Trans>We could not load your announcements.</Trans>
+					</span>
+					<Button
+						type="button"
+						variant="outline"
+						onClick={announcements.reload}
+					>
+						<Trans>Try again</Trans>
+					</Button>
+				</div>
+			) : null}
 			{api && announcements.data ? (
 				<AnnouncementsView
 					api={api}

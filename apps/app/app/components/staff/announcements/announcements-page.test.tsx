@@ -245,6 +245,43 @@ describe('announcements for managers', () => {
 		expect(within(dialog).getByRole('button', { name: 'Send' })).toBeDisabled()
 	})
 
+	it('says so, with a retry, when an announcement cannot be loaded', async () => {
+		stub()
+		const original = globalThis.fetch
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+				if (String(input).includes('/announcements/a1')) {
+					return Response.json({ error: 'not_found' }, { status: 404 })
+				}
+				return original(input, init)
+			}),
+		)
+		page()
+		fireEvent.click(await screen.findByText('New menu tomorrow'))
+		const dialog = await screen.findByRole('dialog')
+		expect(
+			await within(dialog).findByText('We could not load this announcement.'),
+		).toBeTruthy()
+		expect(
+			within(dialog).getByRole('button', { name: 'Try again' }),
+		).toBeTruthy()
+	})
+
+	it('shows an access failure instead of the empty state when no token can be minted', async () => {
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async () =>
+				Response.json({ error: 'staffing_off' }, { status: 403 }),
+			),
+		)
+		page()
+		expect(
+			await screen.findByText(/You cannot open announcements right now/),
+		).toBeTruthy()
+		expect(screen.queryByText('No announcements')).toBeNull()
+	})
+
 	it('offers no way to write without the roster grant', async () => {
 		stub({ grants: ['read:staff:any'] })
 		page()

@@ -35,7 +35,21 @@ export function AnnouncementsView({
 	useEffect(() => {
 		if (message) statusRef.current?.focus()
 	}, [message])
-	const unread = announcements.filter((item) => item.readAt === null)
+	// A card disappears when its notice expires while the page is open.
+	const [now, setNow] = useState(() => Date.now())
+	const unread = announcements.filter(
+		(item) => item.readAt === null && item.expiresAt > now,
+	)
+	useEffect(() => {
+		const next = announcements
+			.filter((item) => item.readAt === null && item.expiresAt > now)
+			.map((item) => item.expiresAt)
+		if (next.length === 0) return
+		// Timers longer than ~24 days overflow; check again at least daily.
+		const wait = Math.min(Math.min(...next) - Date.now() + 50, 86_400_000)
+		const timer = setTimeout(() => setNow(Date.now()), Math.max(wait, 50))
+		return () => clearTimeout(timer)
+	}, [announcements, now])
 	const shownUntil = (ms: number) =>
 		new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(ms)
 

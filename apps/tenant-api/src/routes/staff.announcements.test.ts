@@ -408,6 +408,21 @@ describe('announcements to staff', () => {
 	})
 
 	describe('what a person sees', () => {
+		it('shows nothing to a person who is not active, matching the counts', async () => {
+			const ana = await s.staff({ scopeIds: [LOC_1] })
+			await create()
+			await (
+				await h.db(ORG_A)
+			)
+				.update(staffMembers)
+				.set({ status: 'on_leave' })
+				.where(eq(staffMembers.id, ana.staffId))
+			const token = await linkFor(ana.staffId)
+			const mine = await linkCall('GET', '/me/announcements', token)
+			expect(mine.status).toBe(200)
+			expect(mine.body.announcements).toEqual([])
+		})
+
 		it('shows only live announcements meant for them, and records Got it once', async () => {
 			const ana = await s.staff({ scopeIds: [LOC_1] })
 			const ben = await s.staff({ scopeIds: [LOC_2] })

@@ -60,7 +60,7 @@ type Props = {
  */
 export function AnnouncementsPage({ orgSlug, scopes }: Props) {
 	const { _, i18n } = useLingui()
-	const { client, ready, can } = useStaffClient('staff')
+	const { client, ready, can, unavailable } = useStaffClient('staff')
 	const canWrite = can(P.UPDATE_STAFF)
 	const [showOld, setShowOld] = useState(false)
 	const list = useStaffQuery(
@@ -130,7 +130,16 @@ export function AnnouncementsPage({ orgSlug, scopes }: Props) {
 				/>
 				<Trans>Show expired and taken down</Trans>
 			</label>
-			{list.loading ? (
+			{unavailable ? (
+				<Alert variant="destructive">
+					<AlertDescription>
+						<Trans>
+							You cannot open announcements right now. Reload the page or sign
+							in again.
+						</Trans>
+					</AlertDescription>
+				</Alert>
+			) : list.loading || !ready ? (
 				<Skeleton className="h-40 w-full" />
 			) : list.error ? (
 				<Alert variant="destructive">
@@ -199,6 +208,7 @@ export function AnnouncementsPage({ orgSlug, scopes }: Props) {
 				onSaved={list.reload}
 			/>
 			<DetailDialog
+				key={openId ?? 'none'}
 				id={openId}
 				onClose={() => setOpenId(null)}
 				client={client}
@@ -388,7 +398,9 @@ function DetailDialog({
 		id ? `/announcements/${encodeURIComponent(id)}` : null,
 		announcementDetailSchema,
 	)
-	const detail = query.data
+	// Never act on data that belongs to another announcement.
+	const detail =
+		query.data && query.data.announcement.id === id ? query.data : null
 	const time = (ms: number) =>
 		new Intl.DateTimeFormat(i18n.locale, {
 			dateStyle: 'medium',
@@ -481,6 +493,22 @@ function DetailDialog({
 									<Trans>Take it down</Trans>
 								</Button>
 							) : null}
+							<Button type="button" onClick={onClose}>
+								<Trans>Done</Trans>
+							</Button>
+						</DialogFooter>
+					</>
+				) : query.error ? (
+					<>
+						<Alert variant="destructive">
+							<AlertDescription>
+								<Trans>We could not load this announcement.</Trans>
+							</AlertDescription>
+						</Alert>
+						<DialogFooter>
+							<Button type="button" variant="outline" onClick={query.reload}>
+								<Trans>Try again</Trans>
+							</Button>
 							<Button type="button" onClick={onClose}>
 								<Trans>Done</Trans>
 							</Button>

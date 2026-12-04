@@ -654,6 +654,44 @@ describe('announcements', () => {
 		expect(status).toHaveFocus()
 	})
 
+	it('says so and offers a retry when announcements cannot be loaded', async () => {
+		let fail = true
+		const calls = stub((call) => {
+			if (call.path !== '/schedule-link/me/announcements') return undefined
+			return fail
+				? Response.json({ error: 'boom' }, { status: 500 })
+				: Response.json({ serverNow: NOW, announcements: [announcement()] })
+		})
+		open()
+		expect(
+			await screen.findByText('We could not load your announcements.'),
+		).toBeTruthy()
+		fail = false
+		fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+		expect(await screen.findByText('Fire drill Friday')).toBeTruthy()
+		expect(
+			calls.filter((c) => c.path === '/schedule-link/me/announcements'),
+		).toHaveLength(2)
+	})
+
+	it('hides a card when its notice expires while the page is open', async () => {
+		stub((call) =>
+			call.path === '/schedule-link/me/announcements'
+				? Response.json({
+						serverNow: NOW,
+						announcements: [announcement({ expiresAt: NOW + 1000 })],
+					})
+				: undefined,
+		)
+		open()
+		expect(await screen.findByText('Fire drill Friday')).toBeTruthy()
+		vi.setSystemTime(NOW + 2000)
+		await waitFor(
+			() => expect(screen.queryByText('Fire drill Friday')).toBeNull(),
+			{ timeout: 4000 },
+		)
+	})
+
 	it('shows nothing for announcements already read', async () => {
 		stub((call) =>
 			call.path === '/schedule-link/me/announcements'

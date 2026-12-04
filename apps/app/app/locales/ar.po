@@ -1009,8 +1009,8 @@ msgstr "{queued, plural, one {تتم إعادة الإرسال إلى شخص و�
 msgid "{rating} out of 5"
 msgstr "{rating} من 5"
 
-#: app/components/staff/announcements/announcements-page.tsx:180
-#: app/components/staff/announcements/announcements-page.tsx:438
+#: app/components/staff/announcements/announcements-page.tsx:189
+#: app/components/staff/announcements/announcements-page.tsx:450
 msgid "{read} of {total} have read it"
 msgstr "{read} من {total} قرأوه"
 
@@ -3043,17 +3043,17 @@ msgstr "التحليلات والتتبع"
 msgid "Announcement actions"
 msgstr "إجراءات الإعلان"
 
-#: app/components/staff/announcements/announcements-page.tsx:276
+#: app/components/staff/announcements/announcements-page.tsx:286
 msgid "Announcement sent."
 msgstr "تم إرسال الإعلان."
 
-#: app/components/staff/announcements/announcements-page.tsx:414
+#: app/components/staff/announcements/announcements-page.tsx:426
 msgid "Announcement taken down."
 msgstr "تم سحب الإعلان."
 
 #: app/components/app-sidebar.tsx:466
 #: app/components/command-menu.tsx:149
-#: app/components/my-schedule/announcements-view.tsx:63
+#: app/components/my-schedule/announcements-view.tsx:89
 #: app/components/staff/announcements/announcements-page.tsx:100
 #: app/components/workspace-breadcrumb.tsx:59
 #: app/routes/_app+/$orgSlug_+/staff+/team.tsx:343
@@ -4423,7 +4423,7 @@ msgstr "تعذّر إرسال رسالة نصية إلى هذا الرقم"
 #: app/components/social/post-composer.tsx:440
 #: app/components/staff/access-tab.tsx:259
 #: app/components/staff/access-tab.tsx:396
-#: app/components/staff/announcements/announcements-page.tsx:354
+#: app/components/staff/announcements/announcements-page.tsx:364
 #: app/components/staff/kiosk-manager.tsx:371
 #: app/components/staff/kiosk-manager.tsx:610
 #: app/components/staff/kiosk-manager.tsx:907
@@ -7871,7 +7871,8 @@ msgstr "عدم إعادة المحاولة"
 #: app/components/note/share-note-button.tsx:365
 #: app/components/phone-agent/call-request-card.tsx:41
 #: app/components/settings/backup-codes-display.tsx:108
-#: app/components/staff/announcements/announcements-page.tsx:485
+#: app/components/staff/announcements/announcements-page.tsx:497
+#: app/components/staff/announcements/announcements-page.tsx:513
 #: app/components/staff/kiosk-manager.tsx:722
 #: app/components/staff/onboarding/task-row.tsx:272
 #: app/components/staff/pin-panel.tsx:96
@@ -9120,7 +9121,7 @@ msgid "Every week"
 msgstr "كل أسبوع"
 
 #: app/components/staff/announcements/announcements-page.tsx:84
-#: app/components/staff/announcements/announcements-page.tsx:316
+#: app/components/staff/announcements/announcements-page.tsx:326
 #: app/components/staff/timeclock-today.tsx:122
 #: app/routes/_app+/$orgSlug_+/settings+/chat.tsx:139
 msgid "Everyone"
@@ -10139,7 +10140,7 @@ msgstr "التحقق من الموقع لدى Google"
 msgid "Google Tag Manager ID"
 msgstr "معرّف Google Tag Manager"
 
-#: app/components/my-schedule/announcements-view.tsx:87
+#: app/components/my-schedule/announcements-view.tsx:113
 msgid "Got it"
 msgstr "فهمت"
 
@@ -12709,7 +12710,7 @@ msgstr "تحديد كمقروء"
 msgid "Mark unread"
 msgstr "تحديد كغير مقروء"
 
-#: app/components/my-schedule/announcements-view.tsx:49
+#: app/components/my-schedule/announcements-view.tsx:63
 msgid "Marked as read."
 msgstr "تم وضع علامة مقروء."
 
@@ -12889,7 +12890,7 @@ msgstr "طلب دعم Menuza التأكد من أنك أنت"
 #: ../../packages/marketing/src/components/campaign-detail.tsx:103
 #: ../../packages/marketing/src/components/campaign-form.tsx:241
 #: app/components/phone-agent/flow-editor/node-inspector.tsx:415
-#: app/components/staff/announcements/announcements-page.tsx:302
+#: app/components/staff/announcements/announcements-page.tsx:312
 #: app/routes/_app+/$orgSlug_+/mailbox.tsx:632
 #: app/routes/_app+/$orgSlug_+/marketing+/print.$designId.tsx:667
 #: app/routes/_app+/$orgSlug_+/website+/popups.$popupId.tsx:525
@@ -13234,7 +13235,7 @@ msgid "My dashboards"
 msgstr "لوحات التحكم الخاصة بي"
 
 #: app/components/my-schedule/my-schedule-page.tsx:169
-#: app/components/my-schedule/my-schedule-page.tsx:257
+#: app/components/my-schedule/my-schedule-page.tsx:274
 msgid "My schedule"
 msgstr "جدولي"
 
@@ -13418,7 +13419,7 @@ msgstr "جديد"
 
 #: app/components/settings/cards/organization/announcement-sheet.tsx:330
 #: app/components/staff/announcements/announcements-page.tsx:119
-#: app/components/staff/announcements/announcements-page.tsx:286
+#: app/components/staff/announcements/announcements-page.tsx:296
 msgid "New announcement"
 msgstr "إعلان جديد"
 
@@ -13682,7 +13683,7 @@ msgstr "لم تُخصص أي أرقام للوكيل لنشاطك التجاري
 msgid "No ALIAS or CNAME at the root? Use {type} records:"
 msgstr "لا يوجد ALIAS أو CNAME في الجذر؟ استخدم سجلات {type}:"
 
-#: app/components/staff/announcements/announcements-page.tsx:143
+#: app/components/staff/announcements/announcements-page.tsx:152
 msgid "No announcements"
 msgstr "لا توجد إعلانات"
 
@@ -14671,7 +14672,7 @@ msgstr "غير مستخدم في أي ملاحظات أو تعليقات أو ص
 msgid "Not Verified (False)"
 msgstr "غير موثّق (خاطئ)"
 
-#: app/components/staff/announcements/announcements-page.tsx:455
+#: app/components/staff/announcements/announcements-page.tsx:467
 #: app/components/staff/timesheets/timesheets-page.tsx:932
 msgid "Not yet"
 msgstr "ليس الآن"
@@ -15151,11 +15152,11 @@ msgstr "إحدى هذه الوظائف لم تعد موجودة. أعد التح
 msgid "One person per line: name, then phone or email. A header row with Name, Phone and Email also works."
 msgstr "شخص واحد في كل سطر: الاسم ثم الهاتف أو البريد الإلكتروني. كما يمكن استخدام صف عناوين يضم الاسم والهاتف والبريد الإلكتروني."
 
-#: app/components/staff/announcements/announcements-page.tsx:317
+#: app/components/staff/announcements/announcements-page.tsx:327
 msgid "One position"
 msgstr "وظيفة واحدة"
 
-#: app/components/staff/announcements/announcements-page.tsx:319
+#: app/components/staff/announcements/announcements-page.tsx:329
 msgid "One workplace"
 msgstr "مكان عمل واحد"
 
@@ -16723,7 +16724,7 @@ msgstr "أتمّ طلباً"
 msgid "Plain"
 msgstr "عادي"
 
-#: app/components/staff/announcements/announcements-page.tsx:289
+#: app/components/staff/announcements/announcements-page.tsx:299
 msgid "Plain text only. Do not put customer details in it. It stops showing on the date you choose."
 msgstr "نص عادي فقط. لا تضع فيه بيانات العملاء. يتوقف ظهوره في التاريخ الذي تختاره."
 
@@ -16970,7 +16971,7 @@ msgstr "لا تظهر النوافذ المنبثقة أبداً في صفحات
 #: app/components/hiring/hire-dialog.tsx:226
 #: app/components/hiring/job-editor.tsx:600
 #: app/components/hiring/job-summary.tsx:40
-#: app/components/staff/announcements/announcements-page.tsx:325
+#: app/components/staff/announcements/announcements-page.tsx:335
 #: app/components/staff/positions-tab.tsx:530
 #: app/components/staff/schedule/shift-editor-sheet.tsx:457
 #: app/components/staff/timesheets/card-fields.tsx:241
@@ -18511,7 +18512,7 @@ msgstr "طلب إجازة"
 msgid "Requesting your authorization"
 msgstr "جاري طلب التفويض"
 
-#: app/components/my-schedule/my-schedule-page.tsx:209
+#: app/components/my-schedule/my-schedule-page.tsx:226
 #: app/components/phone-agent/call-detail-sheet.tsx:501
 #: app/routes/_app+/$orgSlug_+/phone-agent+/calls.tsx:417
 msgid "Requests"
@@ -19416,7 +19417,7 @@ msgstr "فحص هذا النطاق"
 #: app/components/app-sidebar.tsx:412
 #: app/components/command-menu.tsx:135
 #: app/components/hiring/interview-dialog.tsx:287
-#: app/components/my-schedule/my-schedule-page.tsx:203
+#: app/components/my-schedule/my-schedule-page.tsx:220
 #: app/components/social/post-composer.tsx:428
 #: app/components/workspace-breadcrumb.tsx:33
 #: app/routes/_app+/$orgSlug_+/staff+/schedule.tsx:38
@@ -19984,7 +19985,7 @@ msgstr "بيع النشاط"
 #: app/components/help/help-dialog.tsx:246
 #: app/components/home-prompt.tsx:373
 #: app/components/my-schedule/availability-sheet.tsx:203
-#: app/components/staff/announcements/announcements-page.tsx:361
+#: app/components/staff/announcements/announcements-page.tsx:371
 #: app/components/website/domain/connect-card.tsx:784
 msgid "Send"
 msgstr "إرسال"
@@ -20137,7 +20138,7 @@ msgstr "جارٍ الإرسال..."
 #: app/components/my-schedule/shift-change-sheet.tsx:264
 #: app/components/my-schedule/time-off-sheet.tsx:230
 #: app/components/staff/access-tab.tsx:412
-#: app/components/staff/announcements/announcements-page.tsx:361
+#: app/components/staff/announcements/announcements-page.tsx:371
 msgid "Sending…"
 msgstr "جارٍ الإرسال…"
 
@@ -20713,7 +20714,7 @@ msgstr "يُعرض مرة واحدة فقط."
 msgid "Shown to recipients who have no value for this field."
 msgstr "يُعرض للمستلمين الذين لا يملكون قيمة لهذا الحقل."
 
-#: app/components/my-schedule/announcements-view.tsx:78
+#: app/components/my-schedule/announcements-view.tsx:104
 msgid "Shown until <0>{until}</0>"
 msgstr "يُعرض حتى <0>{until}</0>"
 
@@ -21465,7 +21466,7 @@ msgstr "توقف عن الرد"
 msgid "Stops people from starting long before their shift."
 msgstr "يمنع الموظفين من البدء قبل ورديتهم بوقت طويل."
 
-#: app/components/staff/announcements/announcements-page.tsx:340
+#: app/components/staff/announcements/announcements-page.tsx:350
 msgid "Stops showing after"
 msgstr "يتوقف الظهور بعد"
 
@@ -21776,7 +21777,7 @@ msgstr "تلقي رسالة"
 msgid "Take a voicemail"
 msgstr "تلقي بريد صوتي"
 
-#: app/components/staff/announcements/announcements-page.tsx:481
+#: app/components/staff/announcements/announcements-page.tsx:493
 msgid "Take it down"
 msgstr "سحب الإعلان"
 
@@ -23871,7 +23872,7 @@ msgstr "تتداخل مع بطاقة دوام أخرى للشخص نفسه."
 msgid "This page already has a test running."
 msgstr "هذه الصفحة بها تجربة جارية بالفعل."
 
-#: app/components/my-schedule/my-schedule-page.tsx:253
+#: app/components/my-schedule/my-schedule-page.tsx:270
 msgid "This page is only for you. Do not share the link from your email."
 msgstr "هذه الصفحة لك وحدك. لا تشارك الرابط الذي وصلك في بريدك."
 
@@ -24272,7 +24273,7 @@ msgstr "تم حذف بطاقة الدوام."
 msgid "Time card for {name} saved."
 msgstr "تم حفظ بطاقة دوام {name}."
 
-#: app/components/my-schedule/my-schedule-page.tsx:206
+#: app/components/my-schedule/my-schedule-page.tsx:223
 #: app/components/staff/timesheets/timesheet-table.tsx:197
 msgid "Time cards"
 msgstr "بطاقات الدوام"
@@ -24416,7 +24417,7 @@ msgid "Tips on online orders that count toward sales, by business day. How a poo
 msgstr "البقشيش على الطلبات عبر الإنترنت المحتسبة ضمن المبيعات، حسب يوم العمل. تُحدَّد طريقة توزيع الصندوق بين الأشخاص في صفحة العمالة."
 
 #: app/components/phone-agent/training-rules-section.tsx:516
-#: app/components/staff/announcements/announcements-page.tsx:296
+#: app/components/staff/announcements/announcements-page.tsx:306
 #: app/routes/_app+/$orgSlug_+/website+/pages.$pageId.tsx:3926
 #: app/routes/_app+/$orgSlug_+/website+/pages.$pageId.tsx:4236
 #: app/routes/_app+/$orgSlug_+/website+/pages.$pageId.tsx:4757
@@ -24826,9 +24827,11 @@ msgstr "جرّب تعديل البحث أو الفلتر."
 #: app/components/hiring/candidate-sheet.tsx:113
 #: app/components/mailbox/calls-tab.tsx:289
 #: app/components/media-library/photo-studio-dialog.tsx:946
+#: app/components/my-schedule/my-schedule-page.tsx:197
 #: app/components/phone-agent/call-detail-sheet.tsx:367
 #: app/components/phone-agent/call-recording-player.tsx:154
 #: app/components/phone-agent/voice-picker.tsx:456
+#: app/components/staff/announcements/announcements-page.tsx:510
 #: app/components/staff/kiosk-manager.tsx:214
 #: app/components/staff/labor-policy-editor.tsx:245
 #: app/components/staff/labor/labor-page.tsx:363
@@ -25272,11 +25275,11 @@ msgstr "ألغى الاشتراك"
 msgid "Until"
 msgstr "حتى"
 
-#: app/components/staff/announcements/announcements-page.tsx:431
+#: app/components/staff/announcements/announcements-page.tsx:443
 msgid "Until {expires}"
 msgstr "حتى {expires}"
 
-#: app/components/staff/announcements/announcements-page.tsx:184
+#: app/components/staff/announcements/announcements-page.tsx:193
 msgid "Until {until}"
 msgstr "حتى {until}"
 
@@ -26377,7 +26380,7 @@ msgstr "تعذّر العثور على المنطقة الزمنية لمكان 
 msgid "We could not get a price right now. Try again in a minute."
 msgstr "تعذّر الحصول على سعر الآن. حاول مجددًا بعد دقيقة."
 
-#: app/components/staff/announcements/announcements-page.tsx:138
+#: app/components/staff/announcements/announcements-page.tsx:147
 msgid "We could not load announcements. Try again."
 msgstr "تعذر تحميل الإعلانات. حاول مرة أخرى."
 
@@ -26401,6 +26404,10 @@ msgstr "تعذّر تحميل الشهر. حاول مرة أخرى."
 msgid "We could not load the team. Try again."
 msgstr "تعذّر تحميل الفريق. حاول مرة أخرى."
 
+#: app/components/staff/announcements/announcements-page.tsx:505
+msgid "We could not load this announcement."
+msgstr "تعذر تحميل هذا الإعلان."
+
 #: app/components/staff/schedule/schedule-page.tsx:401
 msgid "We could not load this week. Check your connection and try again."
 msgstr "تعذّر تحميل هذا الأسبوع. تحقق من اتصالك وحاول مرة أخرى."
@@ -26408,6 +26415,10 @@ msgstr "تعذّر تحميل هذا الأسبوع. تحقق من اتصالك 
 #: app/components/staff/schedule/time-off-page.tsx:239
 msgid "We could not load time off. Try again."
 msgstr "تعذّر تحميل الإجازات. حاول مرة أخرى."
+
+#: app/components/my-schedule/my-schedule-page.tsx:190
+msgid "We could not load your announcements."
+msgstr "تعذر تحميل إعلاناتك."
 
 #: app/components/hiring/hire-dialog.tsx:249
 msgid "We could not load your positions. Close this and try again."
@@ -27069,7 +27080,7 @@ msgstr "من غيره يمكنه تولي هذه الوردية"
 msgid "Who gets told when the clock and the schedule disagree. Checked every few minutes while people are clocked in, and at least once an hour."
 msgstr "من يُبلَّغ عندما تختلف ساعة الدوام عن الجدول. يجري الفحص كل بضع دقائق أثناء وجود أشخاص على رأس العمل، ومرة واحدة على الأقل كل ساعة."
 
-#: app/components/staff/announcements/announcements-page.tsx:309
+#: app/components/staff/announcements/announcements-page.tsx:319
 msgid "Who is it for?"
 msgstr "لمن هو؟"
 
@@ -27225,7 +27236,7 @@ msgid "Working…"
 msgstr "جارٍ العمل…"
 
 #: app/components/hiring/hire-dialog.tsx:196
-#: app/components/staff/announcements/announcements-page.tsx:333
+#: app/components/staff/announcements/announcements-page.tsx:343
 #: app/components/staff/kiosk-manager.tsx:582
 #: app/components/staff/labor/labor-page.tsx:280
 #: app/components/staff/positions-tab.tsx:517
@@ -27291,7 +27302,7 @@ msgstr "اكتبها بالطريقة التي تشرحها بها لموظف ج
 msgid "Write once, then publish now, schedule it, or keep it as a draft."
 msgstr "اكتب مرة واحدة، ثم انشر الآن أو جدول النشر أو احتفظ به كمسودة."
 
-#: app/components/staff/announcements/announcements-page.tsx:145
+#: app/components/staff/announcements/announcements-page.tsx:154
 msgid "Write one to tell everyone, a position or a workplace something, and see who read it."
 msgstr "اكتب إعلانًا لتخبر الجميع أو وظيفة أو مكان عمل بشيء، وشاهد من قرأه."
 
@@ -27532,6 +27543,10 @@ msgstr "يمكنك عرض مسار المكالمة هذا، لكن ليست ل�
 #: app/components/kiosk/kiosk-screens.tsx:415
 msgid "You cannot clock in or out on this tablet right now. Ask a manager."
 msgstr "لا يمكنك تسجيل الحضور أو الانصراف على هذا الجهاز الآن. اسأل مديرًا."
+
+#: app/components/staff/announcements/announcements-page.tsx:136
+msgid "You cannot open announcements right now. Reload the page or sign in again."
+msgstr "لا يمكنك فتح الإعلانات الآن. أعد تحميل الصفحة أو سجّل الدخول مرة أخرى."
 
 #: app/components/staff/labor-policy-editor.tsx:283
 msgid "You changed some rules and have not saved them. Switching now throws those changes away."
