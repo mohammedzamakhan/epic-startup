@@ -437,7 +437,10 @@ export function ReportSchedulesScreen({
 				open={form !== null}
 				onOpenChange={(open) => !open && closeForm()}
 			>
-				<DialogContent data-testid="schedule-dialog">
+				<DialogContent
+					className="max-h-dvh overflow-x-hidden overflow-y-auto"
+					data-testid="schedule-dialog"
+				>
 					{form ? (
 						<>
 							<DialogHeader>
@@ -451,7 +454,7 @@ export function ReportSchedulesScreen({
 									</Trans>
 								</DialogDescription>
 							</DialogHeader>
-							<div className="flex max-h-96 flex-col gap-4 overflow-y-auto">
+							<div className="flex flex-col gap-4">
 								<SelectField
 									label={t`Report`}
 									options={reportOptions}
@@ -588,6 +591,7 @@ export function ReportSchedulesScreen({
 								{failed ? (
 									<p
 										role="alert"
+										ref={(node) => node?.scrollIntoView?.({ block: 'nearest' })}
 										className="text-destructive text-sm"
 										data-testid="schedule-error"
 									>
