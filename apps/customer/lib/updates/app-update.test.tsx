@@ -1,6 +1,6 @@
-import { act } from 'react-test-renderer'
 import { AppState, Linking } from 'react-native'
-import { render } from '../../test/render'
+import { act } from 'react-test-renderer'
+import { render as mountElement } from '../../test/render'
 import { createAppUpdate } from './app-update'
 
 const policy = {
@@ -38,7 +38,8 @@ async function mount(version: string, slug?: string | null) {
 		current.value = app.useAppUpdate()
 		return null
 	}
-	render(<Probe />)
+	mountElement(<Probe />)
+	// eslint-disable-next-line testing-library/no-unnecessary-act -- flushes the policy fetch, not a Testing Library call
 	await act(async () => {
 		for (let i = 0; i < 5; i += 1) await Promise.resolve()
 	})
