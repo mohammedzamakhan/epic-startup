@@ -2674,8 +2674,8 @@ msgstr "إعدادات متقدمة"
 msgid "Affects pay"
 msgstr "يؤثر على الأجور"
 
-#: app/components/staff/labor-core-rules.tsx:414
-#: app/components/staff/labor-core-rules.tsx:418
+#: app/components/staff/labor-core-rules.tsx:415
+#: app/components/staff/labor-core-rules.tsx:419
 #: app/components/staff/labor-policy-editor.tsx:1289
 #: app/components/staff/labor-policy-editor.tsx:1314
 msgid "After"
@@ -3543,8 +3543,8 @@ msgstr "تعليمات المساعد"
 msgid "at {time} ({zone})"
 msgstr "الساعة {time} ({zone})"
 
-#: app/components/staff/labor-core-rules.tsx:459
-#: app/components/staff/labor-core-rules.tsx:474
+#: app/components/staff/labor-core-rules.tsx:460
+#: app/components/staff/labor-core-rules.tsx:498
 msgid "At most"
 msgstr "بحد أقصى"
 
@@ -6962,7 +6962,7 @@ msgstr "عنوان URL مخصص"
 msgid "Custom voice"
 msgstr "صوت مخصص"
 
-#: app/components/staff/labor-core-rules.tsx:103
+#: app/components/staff/labor-core-rules.tsx:104
 msgid "Custom: what you have now"
 msgstr "مخصص: ما لديك الآن"
 
@@ -7252,16 +7252,16 @@ msgstr "جارٍ الرفض…"
 msgid "Dedicated"
 msgstr "مخصص"
 
-#: app/components/staff/labor-core-rules.tsx:347
-#: app/components/staff/labor-core-rules.tsx:351
+#: app/components/staff/labor-core-rules.tsx:348
+#: app/components/staff/labor-core-rules.tsx:352
 msgid "Deduct"
 msgstr "خصم"
 
-#: app/components/staff/labor-core-rules.tsx:326
+#: app/components/staff/labor-core-rules.tsx:327
 msgid "Deduct an unpaid break"
 msgstr "خصم استراحة غير مدفوعة"
 
-#: app/components/staff/labor-core-rules.tsx:327
+#: app/components/staff/labor-core-rules.tsx:328
 msgid "Deduct an unpaid break when none was recorded"
 msgstr "خصم استراحة غير مدفوعة عند عدم تسجيل أي استراحة"
 
@@ -9733,11 +9733,11 @@ msgstr "علّم الوردية للمراجعة عند عدم أخذ هذه ا�
 msgid "Flag applicants who answer differently. You still decide who to talk to."
 msgstr "يتم تمييز المتقدمين الذين يجيبون بشكل مختلف. وتبقى أنت من يقرر مع من تتحدث."
 
-#: app/components/staff/labor-core-rules.tsx:300
+#: app/components/staff/labor-core-rules.tsx:301
 msgid "Flag long shifts for review"
 msgstr "تمييز الورديات الطويلة للمراجعة"
 
-#: app/components/staff/labor-core-rules.tsx:312
+#: app/components/staff/labor-core-rules.tsx:313
 msgid "Flag shifts longer than"
 msgstr "تعليم الورديات الأطول من"
 
@@ -9799,7 +9799,7 @@ msgstr "لوردية لم تُسجَّل أبدًا أو تسجيل مفقود. 
 msgid "For our hours, press 1. To speak with our team, press 2."
 msgstr "لمعرفة ساعات العمل، اضغط 1. للتحدث مع فريقنا، اضغط 2."
 
-#: app/components/staff/labor-core-rules.tsx:368
+#: app/components/staff/labor-core-rules.tsx:369
 msgid "For shifts longer than"
 msgstr "للورديات الأطول من"
 
@@ -10608,7 +10608,7 @@ msgstr "ساعة"
 msgid "Hour limits"
 msgstr "حدود الساعات"
 
-#: app/components/staff/labor-core-rules.tsx:436
+#: app/components/staff/labor-core-rules.tsx:437
 msgid "Hour limits for the schedule"
 msgstr "حدود الساعات للجدول"
 
@@ -10628,8 +10628,8 @@ msgid "Hourly rate"
 msgstr "الأجر بالساعة"
 
 #: ../../packages/marketing-workflow/src/workflow-labels.ts:296
-#: app/components/staff/labor-core-rules.tsx:309
-#: app/components/staff/labor-core-rules.tsx:365
+#: app/components/staff/labor-core-rules.tsx:310
+#: app/components/staff/labor-core-rules.tsx:366
 #: app/components/staff/labor-policy-editor.tsx:760
 #: app/components/staff/labor-policy-editor.tsx:841
 #: app/components/staff/labor-policy-fields.tsx:261
@@ -10664,12 +10664,12 @@ msgstr "الساعات حسب الموظف"
 msgid "Hours changed by <0>{delta}</0>"
 msgstr "تغيّرت الساعات بمقدار <0>{delta}</0>"
 
-#: app/components/staff/labor-core-rules.tsx:460
+#: app/components/staff/labor-core-rules.tsx:461
 msgid "hours in a day"
 msgstr "ساعات في اليوم"
 
-#: app/components/staff/labor-core-rules.tsx:415
-#: app/components/staff/labor-core-rules.tsx:475
+#: app/components/staff/labor-core-rules.tsx:416
+#: app/components/staff/labor-core-rules.tsx:499
 msgid "hours in a week"
 msgstr "ساعات في الأسبوع"
 
@@ -10739,7 +10739,7 @@ msgstr "عدد مرات تسجيل الحضور في الوقت المحدد ل�
 msgid "How people sign in"
 msgstr "طريقة تسجيل الدخول"
 
-#: app/components/staff/labor-core-rules.tsx:99
+#: app/components/staff/labor-core-rules.tsx:100
 msgid "How strict do you want to be?"
 msgstr "ما مدى الصرامة التي تريدها؟"
 
@@ -12440,11 +12440,11 @@ msgstr "وردية طويلة"
 msgid "Long text"
 msgstr "نص طويل"
 
-#: app/components/staff/labor-core-rules.tsx:302
+#: app/components/staff/labor-core-rules.tsx:303
 msgid "Longer shifts are marked for review. They are not cut off."
 msgstr "تُعلَّم الورديات الأطول للمراجعة ولا يتم قطعها."
 
-#: app/components/staff/labor-core-rules.tsx:308
+#: app/components/staff/labor-core-rules.tsx:309
 msgid "Longer than"
 msgstr "أطول من"
 
@@ -13063,7 +13063,7 @@ msgid "Minimal"
 msgstr "بسيط"
 
 #: ../../packages/marketing-workflow/src/workflow-labels.ts:295
-#: app/components/staff/labor-core-rules.tsx:348
+#: app/components/staff/labor-core-rules.tsx:349
 #: app/components/staff/labor-policy-fields.tsx:194
 msgid "minutes"
 msgstr "دقائق"
@@ -13220,12 +13220,12 @@ msgid "More team actions"
 msgstr "مزيد من إجراءات الفريق"
 
 #: app/components/staff/hour-limits-section.tsx:129
-#: app/components/staff/labor-core-rules.tsx:463
+#: app/components/staff/labor-core-rules.tsx:486
 msgid "Most hours in a day"
 msgstr "أقصى عدد ساعات في اليوم"
 
 #: app/components/staff/hour-limits-section.tsx:141
-#: app/components/staff/labor-core-rules.tsx:478
+#: app/components/staff/labor-core-rules.tsx:524
 msgid "Most hours in a week"
 msgstr "أقصى عدد ساعات في الأسبوع"
 
@@ -14037,6 +14037,11 @@ msgstr "لم يتم العثور على مشكلات"
 #: app/routes/_app+/$orgSlug_+/staff+/hiring._index.tsx:117
 msgid "No jobs yet"
 msgstr "لا توجد وظائف بعد"
+
+#: app/components/staff/labor-core-rules.tsx:466
+#: app/components/staff/labor-core-rules.tsx:504
+msgid "No limit"
+msgstr "بلا حد"
 
 #: app/components/staff/schedule-link-section.tsx:94
 msgid "No link is active. They get one in the next schedule email, as long as they have an email address."
@@ -15139,7 +15144,7 @@ msgstr "في إجازة"
 msgid "On scroll"
 msgstr "عند التمرير"
 
-#: app/components/staff/labor-core-rules.tsx:364
+#: app/components/staff/labor-core-rules.tsx:365
 msgid "On shifts longer than"
 msgstr "في الورديات الأطول من"
 
@@ -15373,7 +15378,7 @@ msgstr "لا يمكن تغيير تنبيهات الفريق إلا لمن يم�
 msgid "Only people who may see its QR codes can download this print."
 msgstr "لا يمكن تنزيل هذه المطبوعة إلا لمن يحق له رؤية رموز QR فيها."
 
-#: app/components/staff/labor-core-rules.tsx:81
+#: app/components/staff/labor-core-rules.tsx:82
 msgid "Only scheduled people clock in. Missing breaks are taken off."
 msgstr "يسجّل الحضور المجدولون فقط. تُخصم الاستراحات غير المسجلة."
 
@@ -15417,7 +15422,7 @@ msgstr "يمكن لمن أنشأ الجدولة أو لمسؤول فقط تغي�
 msgid "Only what you type here and your business name are used. Nothing is saved until you save."
 msgstr "يُستخدم فقط ما تكتبه هنا واسم نشاطك التجاري. لا يُحفظ شيء حتى تحفظ."
 
-#: app/components/staff/labor-core-rules.tsx:340
+#: app/components/staff/labor-core-rules.tsx:341
 msgid "Only where nobody pressed Start break. Each deduction is marked on the time card."
 msgstr "فقط حيث لم يضغط أحد على بدء الاستراحة. يُوضَّح كل خصم على بطاقة الدوام."
 
@@ -16309,8 +16314,8 @@ msgstr "تم حفظ فترة الرواتب."
 msgid "Pay period settings"
 msgstr "إعدادات فترة الرواتب"
 
-#: app/components/staff/labor-core-rules.tsx:399
-#: app/components/staff/labor-core-rules.tsx:403
+#: app/components/staff/labor-core-rules.tsx:400
+#: app/components/staff/labor-core-rules.tsx:404
 #: app/components/staff/labor-policy-editor.tsx:1290
 #: app/components/staff/labor-policy-editor.tsx:1315
 msgid "Pay rate"
@@ -16732,7 +16737,7 @@ msgstr "اختر حقلاً لإضافته إلى نموذجك."
 msgid "Pick a layout, then customize the blocks."
 msgstr "اختر تخطيطًا ثم خصّص الكتل."
 
-#: app/components/staff/labor-core-rules.tsx:107
+#: app/components/staff/labor-core-rules.tsx:108
 msgid "Pick a starting point, then adjust anything below."
 msgstr "اختر نقطة بداية، ثم عدّل أي شيء أدناه."
 
@@ -17882,7 +17887,7 @@ msgstr "اقتراح جدول"
 msgid "recommended"
 msgstr "موصى به"
 
-#: app/components/staff/labor-core-rules.tsx:128
+#: app/components/staff/labor-core-rules.tsx:129
 msgid "Recommended"
 msgstr "موصى به"
 
@@ -18117,7 +18122,7 @@ msgstr "رفض"
 msgid "Relationship"
 msgstr "صلة القرابة"
 
-#: app/components/staff/labor-core-rules.tsx:88
+#: app/components/staff/labor-core-rules.tsx:89
 msgid "Relaxed"
 msgstr "مرن"
 
@@ -18170,7 +18175,7 @@ msgstr "ذكّرني لاحقًا"
 msgid "Remind people before their shift"
 msgstr "تذكير الأشخاص قبل ورديتهم"
 
-#: app/components/staff/labor-core-rules.tsx:72
+#: app/components/staff/labor-core-rules.tsx:73
 msgid "Reminders, not hard blocks. No overtime until you turn it on."
 msgstr "تذكيرات وليست قيودًا صارمة. لا ساعات إضافية حتى تفعّلها."
 
@@ -20357,6 +20362,11 @@ msgstr "معرف الجلسة"
 msgid "Sessions"
 msgstr "الجلسات"
 
+#: app/components/staff/labor-core-rules.tsx:481
+#: app/components/staff/labor-core-rules.tsx:519
+msgid "Set a limit"
+msgstr "تحديد حد"
+
 #: app/components/phone-agent/flow-editor/flow-canvas.tsx:650
 msgid "Set a staff phone number in Call handling"
 msgstr "اضبط رقم هاتف الفريق في التعامل مع المكالمات"
@@ -21311,7 +21321,7 @@ msgstr "عضو عادي في المؤسسة مع إمكانية الوصول إ�
 msgid "Standard platform roles. Click any role to review its active permissions."
 msgstr "أدوار المنصة القياسية. انقر أي دور لمراجعة صلاحياته الفعّالة."
 
-#: app/components/staff/labor-core-rules.tsx:70
+#: app/components/staff/labor-core-rules.tsx:71
 msgid "Standard starter"
 msgstr "بداية قياسية"
 
@@ -21448,7 +21458,7 @@ msgstr "قوالب جاهزة"
 msgid "Starting date"
 msgstr "تاريخ البدء"
 
-#: app/components/staff/labor-core-rules.tsx:115
+#: app/components/staff/labor-core-rules.tsx:116
 #: app/components/website/create-form-dialog.tsx:97
 msgid "Starting point"
 msgstr "نقطة البداية"
@@ -21598,7 +21608,7 @@ msgstr "ترحيل التخزين"
 msgid "Street address"
 msgstr "عنوان الشارع"
 
-#: app/components/staff/labor-core-rules.tsx:79
+#: app/components/staff/labor-core-rules.tsx:80
 msgid "Strict"
 msgstr "صارم"
 
@@ -21851,7 +21861,7 @@ msgstr "ساعات الدوام على الأجهزة اللوحية متوقف�
 msgid "Tablets"
 msgstr "الأجهزة اللوحية"
 
-#: app/components/staff/labor-core-rules.tsx:285
+#: app/components/staff/labor-core-rules.tsx:286
 msgid "Tablets accept clock-ins"
 msgstr "الأجهزة اللوحية تقبل تسجيل الحضور"
 
@@ -23248,7 +23258,7 @@ msgstr "يقارن الجدول الطلبات التي تصلك عادة كل �
 msgid "The schedule is not available right now"
 msgstr "الجدول غير متاح الآن"
 
-#: app/components/staff/labor-core-rules.tsx:449
+#: app/components/staff/labor-core-rules.tsx:450
 msgid "The schedule warns when a shift takes someone over a limit, and publishing lists every one. You can still publish if you say why. Each person can have their own limit on their profile."
 msgstr "ينبّه الجدول عندما تجعل وردية شخصًا يتجاوز الحد، ويعرض النشر كل حالة. يمكنك النشر مع ذلك إذا ذكرت السبب. يمكن لكل شخص أن يكون له حد خاص به في ملفه."
 
@@ -24395,7 +24405,7 @@ msgstr "معرّف بكسل TikTok"
 msgid "Time"
 msgstr "الوقت"
 
-#: app/components/staff/labor-core-rules.tsx:392
+#: app/components/staff/labor-core-rules.tsx:393
 msgid "Time and a half is 1.5. Hours past the weekly limit are paid at this rate. Estimates, not payroll."
 msgstr "الأجر ونصف يعني 1.5. تُدفع الساعات التي تتجاوز الحد الأسبوعي بهذا المعدل. تقديرات وليست كشف رواتب."
 
@@ -24518,7 +24528,7 @@ msgstr "الأوقات بتوقيت {timeZone}."
 msgid "Times are in the workplace's time zone, {timeZone}."
 msgstr "الأوقات بالمنطقة الزمنية لمكان العمل، {timeZone}."
 
-#: app/components/staff/labor-core-rules.tsx:400
+#: app/components/staff/labor-core-rules.tsx:401
 msgid "times the normal rate"
 msgstr "أضعاف المعدل العادي"
 
@@ -24741,7 +24751,7 @@ msgstr "إجمالي الملاحظات"
 msgid "Total notes, the daily average and the trend."
 msgstr "إجمالي الملاحظات والمتوسط اليومي والاتجاه."
 
-#: app/components/staff/labor-core-rules.tsx:286
+#: app/components/staff/labor-core-rules.tsx:287
 msgid "Track time at this workplace"
 msgstr "تتبّع الوقت في مكان العمل هذا"
 
@@ -24934,7 +24944,7 @@ msgstr "جارٍ تشغيل اختبار للعميل \"{customerId}\"..."
 msgid "True"
 msgstr "صحيح"
 
-#: app/components/staff/labor-core-rules.tsx:90
+#: app/components/staff/labor-core-rules.tsx:91
 msgid "Trust your team. Few alerts and no automatic deductions."
 msgstr "ثق بفريقك. تنبيهات قليلة ولا خصومات تلقائية."
 
@@ -25106,7 +25116,7 @@ msgstr "تشغيل صوت الوكيل"
 msgid "Turn on the agent"
 msgstr "شغّل الوكيل"
 
-#: app/components/staff/labor-core-rules.tsx:292
+#: app/components/staff/labor-core-rules.tsx:293
 msgid "Turn this off and tablets here will not accept punches."
 msgstr "عند إيقافه لن تقبل الأجهزة اللوحية هنا أي بصمات."
 
@@ -26366,7 +26376,7 @@ msgstr "تلاشٍ دافئ"
 msgid "Warn managers about overtime"
 msgstr "تنبيه المديرين بشأن العمل الإضافي"
 
-#: app/components/staff/labor-core-rules.tsx:435
+#: app/components/staff/labor-core-rules.tsx:436
 msgid "Warn when someone is scheduled too many hours"
 msgstr "التنبيه عند جدولة شخص لساعات كثيرة"
 
@@ -26847,8 +26857,8 @@ msgstr "أسبوعيًا"
 msgid "Weekly newsletter"
 msgstr "النشرة الأسبوعية"
 
-#: app/components/staff/labor-core-rules.tsx:383
 #: app/components/staff/labor-core-rules.tsx:384
+#: app/components/staff/labor-core-rules.tsx:385
 msgid "Weekly overtime"
 msgstr "العمل الإضافي الأسبوعي"
 

@@ -199,7 +199,12 @@ export type DetectInput = {
 	/** Checks to leave out, for callers that only need the cheap ones. */
 	skip?: ReadonlySet<ScheduleConflictCode>
 	/** The scope's hour caps and the person's own limits; absent is no check. */
-	hourCaps?: { caps: HourCaps; person: PersonHourLimits }
+	hourCaps?: {
+		caps: HourCaps
+		person: PersonHourLimits
+		/** Report any breach in a day or week holding one of these shifts. */
+		touching?: ReadonlySet<string>
+	}
 }
 
 export function detectPersonConflicts(input: DetectInput): ScheduleConflict[] {
@@ -350,7 +355,8 @@ export function detectPersonConflicts(input: DetectInput): ScheduleConflict[] {
 			timeZone: sorted[0]!.timeZone,
 			weekStartsOn: rules.weekStartsOn,
 			workdayStartMinute: rules.workdayStartMinute,
-			only: input.only,
+			only: input.hourCaps.touching ? undefined : input.only,
+			touching: input.hourCaps.touching,
 		})
 		for (const breach of breaches) {
 			const code =

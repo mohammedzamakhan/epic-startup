@@ -6,6 +6,7 @@ import {
 	shifts,
 	staffAuditLog,
 	staffHourLimits,
+	staffMembers,
 } from '@repo/tenant-db'
 import {
 	at,
@@ -275,6 +276,17 @@ describe('hour caps', () => {
 			expect((await publish({ capReason: '   ' })).status).toBe(400)
 		})
 
+		it('ignores the hours of a leaver, whose draft becomes an open shift', async () => {
+			const staffId = await overCapWeek()
+			await (
+				await h.db(ORG_A)
+			)
+				.update(staffMembers)
+				.set({ status: 'terminated' })
+				.where(eq(staffMembers.id, staffId))
+			expect((await publish({})).status).toBe(200)
+		})
+
 		it('a week under the caps publishes as before', async () => {
 			await capScope()
 			const { staffId } = await s.staff()
@@ -390,6 +402,50 @@ describe('hour caps', () => {
 			expect(entry!.changes).toMatchObject({
 				capBreaches: 1,
 				capReason: 'Nobody else is free',
+			})
+		})
+
+		it('catches a cap crossed by the other, later shift of the new holder', async () => {
+			await capScope()
+			const ana = await s.staff({ firstName: 'Ana' })
+			const ben = await s.staff({ firstName: 'Ben' })
+			// The covered shift starts before Ben's own, so Ben's own shift is the
+			// one that crosses the 8 hour cap.
+			const anaShift = await s.shift({
+				staffId: ana.staffId,
+				date: DAY,
+				start: '06:00',
+				end: '10:00',
+			})
+			await s.shift({
+				staffId: ben.staffId,
+				date: DAY,
+				start: '12:00',
+				end: '20:00',
+			})
+			expect(
+				(
+					await s.send('POST', '/publish', {
+						scopeId: LOC_1,
+						weekStart: WEEK,
+						notifyMode: 'nobody',
+						capReason: 'setup',
+					})
+				).status,
+			).toBe(200)
+			const created = await s.send('POST', '/requests', {
+				kind: 'cover',
+				shiftId: anaShift.id,
+				requesterStaffId: ana.staffId,
+				targetStaffId: ben.staffId,
+			})
+			const refused = await decide(created.body.request.id as string)
+			expect(refused.status).toBe(409)
+			expect(refused.body.error).toBe('hour_caps_exceeded')
+			expect(refused.body.breaches[0]).toMatchObject({
+				staffId: ben.staffId,
+				kind: 'daily',
+				scheduledMinutes: 720,
 			})
 		})
 

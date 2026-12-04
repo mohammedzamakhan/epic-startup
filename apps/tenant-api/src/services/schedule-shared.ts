@@ -769,6 +769,7 @@ export async function analyzePeople(
 	frame: ScopeFrame,
 	targets: readonly EffectiveShift[],
 	people?: Map<string, PersonRecord>,
+	options: { capsTouching?: boolean } = {},
 ): Promise<Map<string, PersonAnalysis>> {
 	const analyses = new Map<string, PersonAnalysis>()
 	const assigned = targets.filter(
@@ -829,6 +830,7 @@ export async function analyzePeople(
 			hourCaps: {
 				caps: frame.policy.hourCaps,
 				person: hourLimits.get(staffId) ?? NO_PERSON_HOUR_LIMITS,
+				touching: options.capsTouching ? only : undefined,
 			},
 		})
 		analyses.set(staffId, {
@@ -854,7 +856,11 @@ export async function hourCapBreachesFor(
 	frame: ScopeFrame,
 	targets: Parameters<typeof analyzePeople>[2],
 ): Promise<PublishHourCapBreach[]> {
-	const analyses = await analyzePeople(ctx, frame, targets)
+	// Any breach in a day or week a target shift sits in counts, even on a
+	// person's other shift (an earlier shift can be the one that crosses a cap).
+	const analyses = await analyzePeople(ctx, frame, targets, undefined, {
+		capsTouching: true,
+	})
 	const out: PublishHourCapBreach[] = []
 	for (const analysis of analyses.values()) {
 		for (const conflict of analysis.conflicts) {

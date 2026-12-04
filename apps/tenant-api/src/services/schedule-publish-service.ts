@@ -184,7 +184,10 @@ export async function publishWeek(
 		const capBreaches = await hourCapBreachesFor(
 			{ ...ctx, db: tx },
 			frame,
-			rows.map(effectiveShift).filter((shift) => isLive(shift)),
+			// A leaver's draft becomes an open shift, so its hours never go live.
+			rows
+				.map(effectiveShift)
+				.filter((shift) => isLive(shift) && !leaver(shift.staffId)),
 		)
 		if (capBreaches.length > 0 && input.capReason === undefined) {
 			return fail(409, 'hour_caps_exceeded', {

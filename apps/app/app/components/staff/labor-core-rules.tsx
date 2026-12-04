@@ -2,6 +2,7 @@ import { Trans, t } from '@lingui/macro'
 import { useLingui } from '@lingui/react'
 import { type LaborPolicyFields, NO_HOUR_CAPS } from '@repo/staffing'
 import { Badge } from '@repo/ui/badge'
+import { Button } from '@repo/ui/button'
 import { Card } from '@repo/ui/card'
 import {
 	ChoiceCard,
@@ -459,31 +460,77 @@ export function CoreRules({
 									label={<Trans>At most</Trans>}
 									unit={<Trans>hours in a day</Trans>}
 								>
-									<InlineNumber
-										label={_(t`Most hours in a day`)}
-										value={caps.dailyMinutes ?? DEFAULT_DAILY_CAP_MINUTES}
-										onValueChange={(dailyMinutes) =>
-											update({ hourCaps: { ...caps, dailyMinutes } })
-										}
-										toText={minutesToHoursText}
-										fromText={hoursTextToMinutes}
-										error={dailyCapError}
-									/>
+									{caps.dailyMinutes === null ? (
+										<span className="flex items-center gap-2 text-sm">
+											<span className="text-muted-foreground">
+												<Trans>No limit</Trans>
+											</span>
+											<Button
+												type="button"
+												variant="outline"
+												size="sm"
+												onClick={() =>
+													update({
+														hourCaps: {
+															...caps,
+															dailyMinutes: DEFAULT_DAILY_CAP_MINUTES,
+														},
+													})
+												}
+											>
+												<Trans>Set a limit</Trans>
+											</Button>
+										</span>
+									) : (
+										<InlineNumber
+											label={_(t`Most hours in a day`)}
+											value={caps.dailyMinutes}
+											onValueChange={(dailyMinutes) =>
+												update({ hourCaps: { ...caps, dailyMinutes } })
+											}
+											toText={minutesToHoursText}
+											fromText={hoursTextToMinutes}
+											error={dailyCapError}
+										/>
+									)}
 								</RuleNumber>
 								<RuleNumber
 									label={<Trans>At most</Trans>}
 									unit={<Trans>hours in a week</Trans>}
 								>
-									<InlineNumber
-										label={_(t`Most hours in a week`)}
-										value={caps.weeklyMinutes ?? DEFAULT_WEEKLY_CAP_MINUTES}
-										onValueChange={(weeklyMinutes) =>
-											update({ hourCaps: { ...caps, weeklyMinutes } })
-										}
-										toText={minutesToHoursText}
-										fromText={hoursTextToMinutes}
-										error={weeklyCapError}
-									/>
+									{caps.weeklyMinutes === null ? (
+										<span className="flex items-center gap-2 text-sm">
+											<span className="text-muted-foreground">
+												<Trans>No limit</Trans>
+											</span>
+											<Button
+												type="button"
+												variant="outline"
+												size="sm"
+												onClick={() =>
+													update({
+														hourCaps: {
+															...caps,
+															weeklyMinutes: DEFAULT_WEEKLY_CAP_MINUTES,
+														},
+													})
+												}
+											>
+												<Trans>Set a limit</Trans>
+											</Button>
+										</span>
+									) : (
+										<InlineNumber
+											label={_(t`Most hours in a week`)}
+											value={caps.weeklyMinutes}
+											onValueChange={(weeklyMinutes) =>
+												update({ hourCaps: { ...caps, weeklyMinutes } })
+											}
+											toText={minutesToHoursText}
+											fromText={hoursTextToMinutes}
+											error={weeklyCapError}
+										/>
+									)}
 								</RuleNumber>
 							</>
 						) : null}

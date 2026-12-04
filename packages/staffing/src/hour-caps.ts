@@ -70,6 +70,8 @@ export function weeklyCapFor(
 
 export type CapShift = {
 	id: string
+	/** The shift's own zone; its business day and week are dated in it. */
+	timeZone?: string
 	startsAt: number
 	endsAt: number
 	unpaidBreakMinutes: number
@@ -98,7 +100,10 @@ function paidMinutes(shift: CapShift): number {
  * the person's shifts (across scopes). A shift's paid time counts on the
  * business date it starts. Shifts are taken in start order, and every shift
  * from the one that crosses the cap onward is reported, so the manager sees
- * which shift to move. `only` limits what is reported (not what is counted).
+ * which shift to move. `only` limits what is reported to those shifts (not what
+ * is counted). `touching` instead reports every breach in a day or week that
+ * holds one of those shifts, even on another shift: the answer to "does this
+ * change take someone over a cap", whichever shift crosses it.
  */
 export function detectHourCapBreaches(input: {
 	shifts: readonly CapShift[]
@@ -108,6 +113,7 @@ export function detectHourCapBreaches(input: {
 	weekStartsOn: number
 	workdayStartMinute: number
 	only?: ReadonlySet<string>
+	touching?: ReadonlySet<string>
 }): HourCapBreach[] {
 	const { caps, person } = input
 	const sorted = [...input.shifts].sort(
@@ -116,13 +122,27 @@ export function detectHourCapBreaches(input: {
 	const dayTotal = new Map<string, number>()
 	const weekTotal = new Map<string, number>()
 	const out: HourCapBreach[] = []
+	const dated = new Map(
+		sorted.map((shift) => {
+			const date = businessDateOf(
+				shift.startsAt,
+				shift.timeZone ?? input.timeZone,
+				input.workdayStartMinute,
+			)
+			return [shift.id, { date, weekStart: weekStartFor(date, input.weekStartsOn) }]
+		}),
+	)
+	const touchedDays = new Set<string>()
+	const touchedWeeks = new Set<string>()
+	for (const id of input.touching ?? []) {
+		const when = dated.get(id)
+		if (when) {
+			touchedDays.add(when.date)
+			touchedWeeks.add(when.weekStart)
+		}
+	}
 	for (const shift of sorted) {
-		const date = businessDateOf(
-			shift.startsAt,
-			input.timeZone,
-			input.workdayStartMinute,
-		)
-		const weekStart = weekStartFor(date, input.weekStartsOn)
+		const { date, weekStart } = dated.get(shift.id)!
 		const minutes = paidMinutes(shift)
 		const day = (dayTotal.get(date) ?? 0) + minutes
 		const week = (weekTotal.get(weekStart) ?? 0) + minutes
@@ -130,7 +150,11 @@ export function detectHourCapBreaches(input: {
 		weekTotal.set(weekStart, week)
 		if (input.only && !input.only.has(shift.id)) continue
 		const dailyCap = dailyCapFor(caps, person)
-		if (dailyCap !== null && day > dailyCap) {
+		if (
+			dailyCap !== null &&
+			day > dailyCap &&
+			(!input.touching || touchedDays.has(date))
+		) {
 			out.push({
 				kind: 'daily',
 				shiftId: shift.id,
@@ -140,7 +164,11 @@ export function detectHourCapBreaches(input: {
 			})
 		}
 		const weeklyCap = weeklyCapFor(caps, person)
-		if (weeklyCap !== null && week > weeklyCap) {
+		if (
+			weeklyCap !== null &&
+			week > weeklyCap &&
+			(!input.touching || touchedWeeks.has(weekStart))
+		) {
 			out.push({
 				kind: 'weekly',
 				shiftId: shift.id,

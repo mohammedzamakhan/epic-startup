@@ -29,10 +29,10 @@ const toHoursText = (minutes: number | null) =>
 	minutes === null ? '' : String(Math.round((minutes / 60) * 100) / 100)
 
 /** Blank is "follow the workplace's limit"; otherwise hours, decimals allowed. */
-function toMinutes(text: string): number | null | undefined {
+function toMinutes(text: string, maxHours: number): number | null | undefined {
 	if (text.trim() === '') return null
 	const hours = Number(text.replace(',', '.'))
-	if (!Number.isFinite(hours) || hours < 1 || hours > 168) return undefined
+	if (!Number.isFinite(hours) || hours < 1 || hours > maxHours) return undefined
 	return Math.round(hours * 60)
 }
 
@@ -72,8 +72,8 @@ export function HourLimitsSection({
 	}
 	if (!canRead || !limits) return null
 
-	const dailyMinutes = toMinutes(daily)
-	const weeklyMinutes = toMinutes(weekly)
+	const dailyMinutes = toMinutes(daily, 24)
+	const weeklyMinutes = toMinutes(weekly, 168)
 	const invalid = dailyMinutes === undefined || weeklyMinutes === undefined
 	const dirty =
 		!invalid &&
