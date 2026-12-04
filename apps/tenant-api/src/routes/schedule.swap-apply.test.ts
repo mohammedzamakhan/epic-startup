@@ -474,4 +474,38 @@ describe('approving a swap, cover or drop applies it', () => {
 		expect(toAna[0]!.text).toMatch(/Tue/)
 		expect(toAna[0]!.text).toMatch(/Wed/)
 	})
+
+	it('keeps the merged removal when the kept email fails and is retried', async () => {
+		const { ana, ben, anaShift, benShift } = await published()
+		const drop = await request({
+			kind: 'drop',
+			shiftId: anaShift.id,
+			requesterStaffId: ana.staffId,
+		})
+		expect((await decide(drop)).status).toBe(200)
+		const cover = await request({
+			kind: 'cover',
+			shiftId: benShift.id,
+			requesterStaffId: ben.staffId,
+			targetStaffId: ana.staffId,
+		})
+		expect((await decide(cover)).status).toBe(200)
+		const db = await h.db(ORG_A)
+		await runStaffTickForOrg(ORG_A, {
+			db,
+			deps: {
+				...deps,
+				sendEmail: async () => ({
+					status: 'error',
+					error: { message: 'bounced', statusCode: 500 },
+				}),
+			},
+		})
+		h.setClock(at('2026-03-02', '12:30'))
+		await runStaffTickForOrg(ORG_A, { db, deps })
+		const toAna = sent.filter((mail) => mail.to === 'ana@example.com')
+		expect(toAna).toHaveLength(1)
+		expect(toAna[0]!.text).toMatch(/Tue/)
+		expect(toAna[0]!.text).toMatch(/Wed/)
+	})
 })
