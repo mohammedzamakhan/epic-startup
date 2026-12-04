@@ -50,6 +50,21 @@ export function AnnouncementsView({
 		const timer = setTimeout(() => setNow(Date.now()), Math.max(wait, 50))
 		return () => clearTimeout(timer)
 	}, [announcements, now])
+	// A locked phone freezes timers and does not count the time: look at the
+	// clock again whenever the page comes back.
+	useEffect(() => {
+		const refresh = () => {
+			if (document.visibilityState === 'visible') setNow(Date.now())
+		}
+		document.addEventListener('visibilitychange', refresh)
+		window.addEventListener('focus', refresh)
+		window.addEventListener('pageshow', refresh)
+		return () => {
+			document.removeEventListener('visibilitychange', refresh)
+			window.removeEventListener('focus', refresh)
+			window.removeEventListener('pageshow', refresh)
+		}
+	}, [])
 	const shownUntil = (ms: number) =>
 		new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(ms)
 

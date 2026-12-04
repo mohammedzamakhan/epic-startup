@@ -692,6 +692,25 @@ describe('announcements', () => {
 		)
 	})
 
+	it('drops an expired card when the page comes back to the foreground', async () => {
+		stub((call) =>
+			call.path === '/schedule-link/me/announcements'
+				? Response.json({
+						serverNow: NOW,
+						announcements: [announcement({ expiresAt: NOW + 60_000 })],
+					})
+				: undefined,
+		)
+		open()
+		expect(await screen.findByText('Fire drill Friday')).toBeTruthy()
+		// The timer never fired (a locked phone); the clock moved on anyway.
+		vi.setSystemTime(NOW + 120_000)
+		document.dispatchEvent(new Event('visibilitychange'))
+		await waitFor(() =>
+			expect(screen.queryByText('Fire drill Friday')).toBeNull(),
+		)
+	})
+
 	it('shows nothing for announcements already read', async () => {
 		stub((call) =>
 			call.path === '/schedule-link/me/announcements'
