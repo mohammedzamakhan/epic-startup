@@ -61,7 +61,7 @@ function stub() {
 					expiresAt: Date.now() + 600_000,
 				})
 			}
-			const body = init?.body ? JSON.parse(String(init.body)) : undefined
+			const body: any = init?.body ? JSON.parse(String(init.body)) : undefined
 			calls.push({ method, url, body })
 			if (url.includes('/requests/r1/decision')) {
 				if (!body.capReason) {
