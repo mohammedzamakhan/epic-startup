@@ -139,9 +139,9 @@ export function ReportSchedulesScreen({
 			: null
 	// A pause, resume or delete refused after the page loaded (for example the
 	// caller lost the right): kept apart from the dialog's own save result.
+	const [rowSubmitted, setRowSubmitted] = useState(false)
 	const rowFailed =
-		!awaitingSave &&
-		form === null &&
+		rowSubmitted &&
 		fetcher.state === 'idle' &&
 		fetcher.data &&
 		fetcher.data.ok === false
@@ -156,6 +156,7 @@ export function ReportSchedulesScreen({
 	}, [saved])
 	const openForm = (next: FormState) => {
 		setAwaitingSave(false)
+		setRowSubmitted(false)
 		setForm(next)
 	}
 	const closeForm = () => {
@@ -210,11 +211,19 @@ export function ReportSchedulesScreen({
 					timeStyle: 'short',
 				}).format(new Date(iso))
 			: '—'
-	const submit = (body: Record<string, unknown>) =>
+	// Remember where a request came from, so a failed dialog save is never
+	// shown as a row failure (or the other way round) once the dialog closes.
+	const submit = (
+		body: Record<string, unknown>,
+		from: 'row' | 'dialog' = 'row',
+	) => {
+		setRowSubmitted(from === 'row')
+		setAwaitingSave(from === 'dialog')
 		void fetcher.submit(body as never, {
 			method: 'post',
 			encType: 'application/json',
 		})
+	}
 
 	const reportOptions = [
 		{
@@ -428,10 +437,7 @@ export function ReportSchedulesScreen({
 				open={form !== null}
 				onOpenChange={(open) => !open && closeForm()}
 			>
-				<DialogContent
-					className="max-h-dvh overflow-y-auto"
-					data-testid="schedule-dialog"
-				>
+				<DialogContent data-testid="schedule-dialog">
 					{form ? (
 						<>
 							<DialogHeader>
@@ -445,7 +451,7 @@ export function ReportSchedulesScreen({
 									</Trans>
 								</DialogDescription>
 							</DialogHeader>
-							<div className="flex flex-col gap-4">
+							<div className="flex max-h-96 flex-col gap-4 overflow-y-auto">
 								<SelectField
 									label={t`Report`}
 									options={reportOptions}
@@ -598,20 +604,24 @@ export function ReportSchedulesScreen({
 										busy || selectedPersonal || form.recipients.length === 0
 									}
 									onClick={() => {
-										setAwaitingSave(true)
-										submit({
-											intent: form.id ? 'update' : 'create',
-											id: form.id,
-											savedReportId:
-												form.report === DAILY_SUMMARY ? null : form.report,
-											cadence: form.cadence,
-											weekday:
-												form.cadence === 'weekly' ? Number(form.weekday) : null,
-											hour: Number(form.hour),
-											timeZone: form.timeZone.trim(),
-											locale: form.locale,
-											recipientUserIds: form.recipients,
-										})
+										submit(
+											{
+												intent: form.id ? 'update' : 'create',
+												id: form.id,
+												savedReportId:
+													form.report === DAILY_SUMMARY ? null : form.report,
+												cadence: form.cadence,
+												weekday:
+													form.cadence === 'weekly'
+														? Number(form.weekday)
+														: null,
+												hour: Number(form.hour),
+												timeZone: form.timeZone.trim(),
+												locale: form.locale,
+												recipientUserIds: form.recipients,
+											},
+											'dialog',
+										)
 									}}
 									data-testid="schedule-save"
 								>
