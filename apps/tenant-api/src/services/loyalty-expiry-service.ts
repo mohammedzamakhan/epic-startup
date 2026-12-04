@@ -390,9 +390,11 @@ export async function runLoyaltyExpiry(
 /** At most one pass an hour per organization, even when the tick runs every 5 minutes. */
 const MIN_INTERVAL_MS = 55 * 60 * 1000
 const lastRun = new Map<string, number>()
+const running = new Set<string>()
 
 export function resetLoyaltyTickThrottle() {
 	lastRun.clear()
+	running.clear()
 }
 
 /**
@@ -417,15 +419,25 @@ export async function runLoyaltyTickForOrg(
 		}
 		if ((await isLoyaltyEnabled(orgId, now)) !== true) return EMPTY
 		const db = options.db ?? (await getTenantDb(orgId))
-		const result = await runLoyaltyExpiry(db, {
-			now,
-			after: await readExpiryCursor(db),
-			limit: options.limit,
-		})
+		// One pass per organization at a time in this process.
+		if (running.has(orgId)) return EMPTY
+		running.add(orgId)
+		let startedAt: string | undefined
+		let result: Awaited<ReturnType<typeof runLoyaltyExpiry>>
+		try {
+			startedAt = await readExpiryCursor(db)
+			result = await runLoyaltyExpiry(db, {
+				now,
+				after: startedAt,
+				limit: options.limit,
+			})
+		} finally {
+			running.delete(orgId)
+		}
 		// A pass cut short by the cap continues next tick (no hour of waiting);
 		// only a finished sweep starts the hourly throttle.
 		// The cursor is stored with the program, so a restart resumes the sweep.
-		await writeExpiryCursor(db, result.next)
+		await writeExpiryCursor(db, result.next, startedAt)
 		if (!result.next && options.throttle !== false) lastRun.set(orgId, now)
 		return result
 	} catch (error) {

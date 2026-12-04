@@ -23,7 +23,12 @@ import {
 	runLoyaltyTickForOrg,
 } from './loyalty-expiry-service.ts'
 import { adjustPoints, saveProgram } from './loyalty-service.ts'
-import { graceStamp, saveExpiry } from './loyalty-tiers-service.ts'
+import {
+	graceStamp,
+	readExpiryCursor,
+	saveExpiry,
+	writeExpiryCursor,
+} from './loyalty-tiers-service.ts'
 import { addCalendarMonths } from '@repo/common/loyalty'
 import { erasePerson } from './person-erasure-service.ts'
 
@@ -375,6 +380,18 @@ describe('points expiry tick', () => {
 		expect(third.customers).toBe(0)
 		const [after] = await (await db()).select().from(loyaltyProgram)
 		expect(after?.expiryCursor).toBeNull()
+	})
+
+	it('an overlapping or stale pass never rewinds the stored cursor', async () => {
+		await give(sam, 10, at(2026, 1, 1))
+		await saveExpiry(await db(), 6, 'op', at(2025, 1, 1))
+		const tenant = await db()
+		await writeExpiryCursor(tenant, 'newer', undefined)
+		// A pass that started from no cursor must not overwrite the newer one.
+		await writeExpiryCursor(tenant, 'older', undefined)
+		expect(await readExpiryCursor(tenant)).toBe('newer')
+		await writeExpiryCursor(tenant, null, 'newer')
+		expect(await readExpiryCursor(tenant)).toBeUndefined()
 	})
 
 	it('the shortened-period grace holds even when month arithmetic clamps the day', async () => {

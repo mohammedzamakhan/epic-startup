@@ -12,7 +12,7 @@ import {
 	runTenantTransaction,
 	type TenantDatabase,
 } from '@repo/tenant-db'
-import { asc, eq } from 'drizzle-orm'
+import { and, asc, eq, sql } from 'drizzle-orm'
 import { retryOnSqliteBusy } from '../lib/sqlite-retry.ts'
 
 /**
@@ -98,14 +98,24 @@ export async function readExpiryCursor(
 	return row?.cursor ?? undefined
 }
 
+/**
+ * Moves the cursor only if it is still what the pass started from, so a slow or
+ * overlapping pass (or a saved setting that cleared it) never rewinds a newer one.
+ */
 export async function writeExpiryCursor(
 	db: TenantDatabase,
 	cursor: string | null,
+	expected: string | undefined,
 ) {
 	await db
 		.update(loyaltyProgram)
 		.set({ expiryCursor: cursor })
-		.where(eq(loyaltyProgram.id, 'default'))
+		.where(
+			and(
+				eq(loyaltyProgram.id, 'default'),
+				sql`${loyaltyProgram.expiryCursor} IS ${expected ?? null}`,
+			),
+		)
 }
 
 export type ExpirySetting = { months: number | null; enabledAt: number | null }
