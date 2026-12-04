@@ -37,6 +37,7 @@ const lastFailureAt = new LRUCache<string, number>({
 export function resetLoyaltyFlagCache() {
 	cache.clear()
 	lastFailureAt.clear()
+	inflight.clear()
 }
 
 function appUrl() {
@@ -71,6 +72,18 @@ async function fetchFlag(orgId: string): Promise<boolean | null> {
 	}
 }
 
+/** One App call per organization at a time: concurrent misses share it. */
+const inflight = new Map<string, Promise<boolean | null>>()
+
+function fetchFlagShared(orgId: string): Promise<boolean | null> {
+	let pending = inflight.get(orgId)
+	if (!pending) {
+		pending = fetchFlag(orgId).finally(() => inflight.delete(orgId))
+		inflight.set(orgId, pending)
+	}
+	return pending
+}
+
 /** `true` or `false`, or `null` when it cannot be confirmed. */
 export async function isLoyaltyEnabled(
 	orgId: string,
@@ -80,7 +93,7 @@ export async function isLoyaltyEnabled(
 	if (cached && now - cached.fetchedAt < FRESH_MS) return cached.enabled
 	const failedAt = lastFailureAt.get(orgId)
 	if (failedAt === undefined || now - failedAt >= FAILURE_COOLDOWN_MS) {
-		const fresh = await fetchFlag(orgId)
+		const fresh = await fetchFlagShared(orgId)
 		if (fresh !== null) {
 			lastFailureAt.delete(orgId)
 			cache.set(orgId, { enabled: fresh, fetchedAt: now })

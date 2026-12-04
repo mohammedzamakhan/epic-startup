@@ -96,8 +96,9 @@ export function initProfileRewardsPage() {
 				: 'rounded-md border border-destructive/20 bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive'
 	}
 	function clearSay() {
+		// Always rendered, so screen readers reliably announce the next message.
 		status!.textContent = ''
-		status!.className = 'hidden'
+		status!.className = 'sr-only'
 	}
 
 	function goToSignIn() {
@@ -145,7 +146,8 @@ export function initProfileRewardsPage() {
 			info.append(name, meta)
 			const cancel = el('button', buttonClass, t('cancelClaim'))
 			cancel.type = 'button'
-			cancel.disabled = busy
+			cancel.dataset.focusKey = `cancel:${redemption.id}`
+			cancel.setAttribute('aria-disabled', String(busy))
 			name.id = `held-${redemption.id}`
 			cancel.setAttribute('aria-describedby', name.id)
 			cancel.addEventListener('click', () => void onCancel(redemption.id))
@@ -191,7 +193,9 @@ export function initProfileRewardsPage() {
 			)
 			const claim = el('button', primaryButtonClass, t('claim'))
 			claim.type = 'button'
-			claim.disabled = busy || !active || !affordable
+			claim.disabled = !active || !affordable
+			claim.dataset.focusKey = `claim:${reward.id}`
+			claim.setAttribute('aria-disabled', String(busy))
 			claim.setAttribute('aria-describedby', name.id)
 			claim.addEventListener('click', () => void onClaim(reward.id))
 			item.append(info, claim)
@@ -257,22 +261,47 @@ export function initProfileRewardsPage() {
 		renderHistory()
 	}
 
+	/** Busy is exposed with aria-disabled on the existing buttons: they are not rebuilt, so keyboard focus stays where it is. */
 	function setBusy(value: boolean) {
 		busy = value
 		content!.setAttribute('aria-busy', String(value))
-		renderHeld()
-		renderRewards()
+		for (const button of content!.querySelectorAll<HTMLButtonElement>(
+			'button[data-focus-key]',
+		)) {
+			button.setAttribute('aria-disabled', String(value))
+		}
 	}
 
-	async function refreshAfterChange() {
+	/** Re-renders, then puts focus back on the same control, or on the status message when it is gone. */
+	function renderAllKeepingFocus() {
+		const active = document.activeElement
+		const key =
+			active instanceof HTMLElement ? active.dataset.focusKey : undefined
+		renderAll()
+		if (!key) return
+		const same = Array.from(
+			content!.querySelectorAll<HTMLElement>('[data-focus-key]'),
+		).find((node) => node.dataset.focusKey === key)
+		if (same) {
+			same.focus()
+		} else {
+			status!.tabIndex = -1
+			status!.focus()
+		}
+	}
+
+	async function refreshAfterChange(settled: { balance: number } | null) {
 		const [w, h] = await Promise.all([loadWallet(), loadHistory(1)])
 		if (w.kind === 'ok') wallet = w.data
+		else if (wallet && settled) wallet.balance = settled.balance
 		if (h.kind === 'ok') {
-			entries = h.data.entries
+			// Keep pages the customer already opened: add what is new, newest first.
+			const seen = new Set(entries.map((e) => e.id))
+			entries = [...h.data.entries.filter((e) => !seen.has(e.id)), ...entries]
 			historyTotal = h.data.total
-			historyPage = 1
 		}
-		renderAll()
+		renderAllKeepingFocus()
+		if (w.kind !== 'ok' || h.kind !== 'ok') say(t('loadFailed'), 'error')
 	}
 
 	async function onClaim(rewardId: string) {
@@ -288,7 +317,7 @@ export function initProfileRewardsPage() {
 			} else {
 				say(describeError(result), 'error')
 			}
-			await refreshAfterChange()
+			await refreshAfterChange(result.kind === 'ok' ? result.data : null)
 		} catch {
 			// The key is kept: a retry is the same claim, not a second one.
 			say(t('network'), 'error')
@@ -309,7 +338,7 @@ export function initProfileRewardsPage() {
 			} else {
 				say(describeError(result), 'error')
 			}
-			await refreshAfterChange()
+			await refreshAfterChange(result.kind === 'ok' ? result.data : null)
 		} catch {
 			say(t('network'), 'error')
 		} finally {

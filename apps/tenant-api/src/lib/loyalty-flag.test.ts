@@ -46,6 +46,23 @@ describe('loyalty flag lookup', () => {
 		expect(await isLoyaltyEnabled(ORG, 400_000)).toBeNull()
 	})
 
+	it('shares one App call between concurrent lookups', async () => {
+		let release: (response: Response) => void = () => {}
+		fetchApp.mockReturnValue(
+			new Promise<Response>((resolve) => {
+				release = resolve
+			}),
+		)
+		const lookups = Promise.all([
+			isLoyaltyEnabled(ORG, 1_000),
+			isLoyaltyEnabled(ORG, 1_000),
+			isLoyaltyEnabled(ORG, 1_000),
+		])
+		release(answer(true))
+		expect(await lookups).toEqual([true, true, true])
+		expect(fetchApp).toHaveBeenCalledTimes(1)
+	})
+
 	it('rejects a malformed answer or one for another organization', async () => {
 		fetchApp.mockResolvedValue(answer(true, 'clw9x0a12000008l00other99'))
 		expect(await isLoyaltyEnabled(ORG)).toBeNull()

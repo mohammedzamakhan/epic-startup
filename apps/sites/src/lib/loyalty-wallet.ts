@@ -155,7 +155,12 @@ export function isDefinitive(result: WalletResult<unknown>): boolean {
 	return (
 		result.kind === 'ok' ||
 		result.kind === 'unavailable' ||
-		(result.kind === 'error' && result.status >= 400 && result.status < 500)
+		(result.kind === 'error' &&
+			result.status >= 400 &&
+			result.status < 500 &&
+			// Not processed, or unsure: a retry must reuse the key.
+			result.status !== 408 &&
+			result.status !== 429)
 	)
 }
 

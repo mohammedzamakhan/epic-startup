@@ -210,14 +210,15 @@ customer call); Sites SSR and the App never see a balance. The customer app
 | `GET /loyalty/history?page=`           | Own ledger, newest first, 20 per page                         |
 | `GET /loyalty/rewards`                 | Active rewards only (id, name, description, cost)             |
 | `POST /loyalty/redemptions`            | Claim `{rewardId, idempotencyKey}` (hold, `initiator` member) |
-| `POST /loyalty/redemptions/:id/cancel` | Cancel the customer's own held claim                          |
+| `POST /loyalty/redemptions/:id/cancel` | Cancel a held claim the customer started                      |
 
 - **Own account only.** No route takes a customer id: it comes from the verified
-  access token. A redemption id that is not the caller's answers
-  `404 redemption_not_found` (checked inside the cancel transaction through
-  `decideRedemption`'s `customerId`), the same as one that does not exist.
-  Answers hold no name, phone or customer id, and are `private, no-store`.
-  Ledger rows leave out the source reference.
+  access token. A redemption id that is not the caller's, or a hold staff placed
+  for them (`initiator` operator, so the wallet cannot release points an
+  operator is handing over against), answers `404 redemption_not_found` (checked
+  inside the cancel transaction through `decideRedemption`'s `customerId`), the
+  same as one that does not exist. Answers hold no name, phone or customer id,
+  and are `private, no-store`. Ledger rows leave out the source reference.
 - **The flag.** `loyalty.enabled` lives in the control plane and a customer
   token outlives any flag change, so every wallet route asks the App
   (`GET /resources/loyalty/context`, `INTERNAL_COMMAND_TOKEN`, answers only
@@ -232,10 +233,12 @@ customer call); Sites SSR and the App never see a balance. The customer app
   each other's keys. The page keeps one key per reward until the server has
   given a definite answer, so a retry after a dropped connection is the same
   claim, not a second hold. Replays answer 200 with `replayed: true`.
-- **Limits.** Per address: 120 reads and 20 writes a minute. Per customer: at
-  most 50 held claims (`409 too_many_holds`). Request bodies are validated with
-  `loyaltyRedeemSchema` (ids and keys by pattern, no numbers from the client:
-  the cost comes from the reward row). Page numbers are clamped.
+- **Limits.** Per address (a generous pre-auth guard, since shop Wi-Fi shares
+  one address): 600 reads and 120 writes a minute; per customer after the token
+  is verified: 120 reads and 20 writes a minute (`429 rate_limited`). Per
+  customer: at most 50 held claims (`409 too_many_holds`). Request bodies are
+  validated with `loyaltyRedeemSchema` (ids and keys by pattern, no numbers from
+  the client: the cost comes from the reward row). Page numbers are clamped.
 - **Rules unchanged.** A claim needs the program `active` and the reward
   `active` and cannot take the balance below zero; a cancel works while the
   program is paused and only on a held claim (`409 redemption_decided`

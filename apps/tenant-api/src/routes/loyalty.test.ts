@@ -19,6 +19,7 @@ import { adjustPoints, saveProgram } from '../services/loyalty-service.ts'
 import {
 	createReward,
 	decideRedemption,
+	redeemReward,
 } from '../services/loyalty-rewards-service.ts'
 import { loyaltyCustomerRoutes } from './loyalty.ts'
 
@@ -435,6 +436,32 @@ describe('customer loyalty wallet routes', () => {
 		expect(cancelled.status).toBe(200)
 		expect((await cancelled.json()).balance).toBe(150)
 		expect((await call('POST', '/redemptions/bad id!/cancel')).status).toBe(400)
+	})
+
+	it('cannot cancel a hold an operator placed for the customer', async () => {
+		await give(sam, 120, 'seed-key-1')
+		const db = await getTenantDb(ORG)
+		const held = await redeemReward(db, {
+			customerId: sam,
+			rewardId,
+			idempotencyKey: 'operator-key-1',
+			initiator: 'operator',
+			actor: 'op',
+			now: Date.now(),
+		})
+		if (!held.ok) throw new Error('hold')
+		const id = held.value.redemption.id
+		const res = await call('POST', `/redemptions/${id}/cancel`)
+		expect(res.status).toBe(404)
+		expect(await res.json()).toEqual({ error: 'redemption_not_found' })
+		const [row] = await db
+			.select()
+			.from(loyaltyRedemptions)
+			.where(eq(loyaltyRedemptions.id, id))
+		expect(row!.state).toBe('held')
+		expect((await (await call('GET', '/wallet')).json()).wallet.balance).toBe(
+			70,
+		)
 	})
 
 	it('never lets two overlapping redemptions spend the same points', async () => {

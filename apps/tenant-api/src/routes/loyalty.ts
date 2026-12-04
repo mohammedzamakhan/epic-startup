@@ -4,7 +4,7 @@ import {
 } from '@repo/common/loyalty'
 import { Hono } from 'hono'
 import { isLoyaltyEnabled } from '../lib/loyalty-flag.ts'
-import { rateLimit } from '../lib/rate-limit.ts'
+import { rateLimit, rateLimitByKey } from '../lib/rate-limit.ts'
 import {
 	decideRedemption,
 	redeemReward,
@@ -30,8 +30,8 @@ import { authenticateCustomer } from './auth.ts'
  *   `loyalty_unavailable`; a flag that cannot be confirmed answers 503.
  * - Answers carry no name, phone or customer id, and are `private, no-store`.
  * - A member redemption is a hold the operator then confirms or cancels (see
- *   `docs/loyalty.md`); the customer may cancel their own hold while it is
- *   still held.
+ *   `docs/loyalty.md`); the customer may cancel a hold they started while it
+ *   is still held (not one staff placed for them).
  */
 export const loyaltyCustomerRoutes = new Hono()
 
@@ -40,19 +40,39 @@ const ID = /^[A-Za-z0-9_-]{1,64}$/
 
 const readLimit = rateLimit('customer-loyalty-read', {
 	windowMs: 60 * 1000,
-	maxRequests: 120,
+	maxRequests: 600,
 })
 const writeLimit = rateLimit('customer-loyalty-write', {
 	windowMs: 60 * 1000,
-	maxRequests: 20,
+	maxRequests: 120,
 })
 
-async function authenticate(c: Parameters<typeof authenticateCustomer>[0]) {
+// The per-address limits above are a generous pre-auth guard (shared store
+// Wi-Fi puts many customers behind one address); these are the real per-customer
+// ceilings, applied after the token is verified.
+const CUSTOMER_READ = { windowMs: 60 * 1000, maxRequests: 120 }
+const CUSTOMER_WRITE = { windowMs: 60 * 1000, maxRequests: 20 }
+
+async function authenticate(
+	c: Parameters<typeof authenticateCustomer>[0],
+	kind: 'read' | 'write' = 'read',
+) {
 	let auth: Awaited<ReturnType<typeof authenticateCustomer>>
 	try {
 		auth = await authenticateCustomer(c)
 	} catch (response) {
 		return response as Response
+	}
+	const limited = rateLimitByKey(
+		`customer-loyalty-${kind}`,
+		auth.customerId,
+		kind === 'write' ? CUSTOMER_WRITE : CUSTOMER_READ,
+	)
+	if (limited.limited) {
+		return c.json({ error: 'rate_limited' }, 429, {
+			...NO_STORE,
+			'Retry-After': String(limited.retryAfter),
+		})
 	}
 	const enabled = await isLoyaltyEnabled(auth.orgId)
 	if (enabled === null) {
@@ -100,7 +120,7 @@ loyaltyCustomerRoutes.get('/rewards', readLimit, async (c) => {
  * collide on a key and a replay always means the same person.
  */
 loyaltyCustomerRoutes.post('/redemptions', writeLimit, async (c) => {
-	const auth = await authenticate(c)
+	const auth = await authenticate(c, 'write')
 	if (auth instanceof Response) return auth
 	const parsed = loyaltyRedeemSchema.safeParse(
 		await c.req.json().catch(() => null),
@@ -130,7 +150,7 @@ loyaltyCustomerRoutes.post(
 	'/redemptions/:redemptionId/cancel',
 	writeLimit,
 	async (c) => {
-		const auth = await authenticate(c)
+		const auth = await authenticate(c, 'write')
 		if (auth instanceof Response) return auth
 		const redemptionId = c.req.param('redemptionId') ?? ''
 		if (!ID.test(redemptionId)) {
@@ -140,6 +160,7 @@ loyaltyCustomerRoutes.post(
 			redemptionId,
 			decision: 'cancel',
 			customerId: auth.customerId,
+			initiator: 'member',
 			actor: `customer:${auth.customerId}`,
 			now: Date.now(),
 		})

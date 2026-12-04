@@ -120,6 +120,8 @@ describe('claim keys', () => {
 		expect(isDefinitive({ kind: 'ok', data: 1 })).toBe(true)
 		expect(isDefinitive({ kind: 'error', status: 409, code: null })).toBe(true)
 		expect(isDefinitive({ kind: 'error', status: 500, code: null })).toBe(false)
+		expect(isDefinitive({ kind: 'error', status: 429, code: null })).toBe(false)
+		expect(isDefinitive({ kind: 'error', status: 408, code: null })).toBe(false)
 		expect(isDefinitive({ kind: 'signed_out' })).toBe(false)
 	})
 
