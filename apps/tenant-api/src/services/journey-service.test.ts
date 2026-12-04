@@ -835,6 +835,17 @@ describe('Journey Service & Regional Message Dispatching', () => {
 			})
 		})
 
+		it('saves a birthday trigger whose time zone was cleared', async () => {
+			const created = await createJourney(orgId, {
+				name: 'Birthday blank zone',
+				triggerType: 'birthday_coming_up',
+				triggerConfig: { daysBefore: 5, timeZone: '' },
+				nodes: validGraph.nodes,
+				edges: validGraph.edges,
+			})
+			expect(created.success).toBe(true)
+		})
+
 		it('refuses switching to the birthday trigger over an invalid stored config', async () => {
 			const created = await createJourney(orgId, {
 				name: 'Custom',

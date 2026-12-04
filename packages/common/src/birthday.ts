@@ -72,7 +72,7 @@ export type BirthdayTriggerConfigResult =
 /**
  * Validates the settings of a `birthday_coming_up` journey trigger: whole
  * `daysBefore` in 0-60 and an IANA `timeZone`. Other keys are kept as they
- * are. A refusal names the field only, never the value. No guest birthday is
+ * are, except a blank `timeZone`, which is dropped (not set, so UTC). A refusal names the field only, never the value. No guest birthday is
  * ever part of a trigger config.
  */
 export function validateBirthdayTriggerConfig(
@@ -92,7 +92,13 @@ export function validateBirthdayTriggerConfig(
 		}
 	}
 	if (next.timeZone !== undefined) {
-		if (typeof next.timeZone !== 'string' || !isValidTimeZone(next.timeZone)) {
+		if (typeof next.timeZone !== 'string') {
+			return { ok: false, error: 'invalid_time_zone' }
+		}
+		if (next.timeZone.trim() === '') {
+			// A cleared field means "not set": the journey runs in UTC.
+			delete next.timeZone
+		} else if (!isValidTimeZone(next.timeZone)) {
 			return { ok: false, error: 'invalid_time_zone' }
 		}
 	}

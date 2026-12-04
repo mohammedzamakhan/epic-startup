@@ -25,6 +25,13 @@ describe('validateBirthdayTriggerConfig', () => {
 			config: { daysBefore: 0, timeZone: 'Asia/Riyadh', x: 1 },
 		})
 	})
+	it('treats a cleared time zone as not set', () => {
+		for (const blank of ['', '   ']) {
+			expect(
+				validateBirthdayTriggerConfig({ daysBefore: 3, timeZone: blank }, ok),
+			).toEqual({ ok: true, config: { daysBefore: 3 } })
+		}
+	})
 	it('refuses bad days and zones without echoing them', () => {
 		for (const d of [-1, 61, 1.5, '7', null]) {
 			expect(validateBirthdayTriggerConfig({ daysBefore: d }, ok)).toEqual({
