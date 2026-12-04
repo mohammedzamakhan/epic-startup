@@ -89,7 +89,7 @@ msgstr "أدخل رقم هاتفك. سنرسل إليك رمز تحقق."
 msgid "Enter your site address to load its branding."
 msgstr "أدخل عنوان موقعك لتحميل هويته."
 
-#: components/profile/notifications-card.tsx:43
+#: components/profile/notifications-card.tsx:45
 msgid "Get updates from this business on this phone."
 msgstr "احصل على تحديثات من هذه الشركة على هذا الهاتف."
 
@@ -128,11 +128,11 @@ msgid "Network error. Please try again."
 msgstr "خطأ في الشبكة. يرجى المحاولة مرة أخرى."
 
 #: components/profile/notifications-card.tsx:25
-#: components/profile/notifications-card.tsx:40
+#: components/profile/notifications-card.tsx:42
 msgid "Notifications"
 msgstr "الإشعارات"
 
-#: components/profile/notifications-card.tsx:55
+#: components/profile/notifications-card.tsx:60
 msgid "Notifications are off for this app. Turn them on in your phone's settings."
 msgstr "الإشعارات متوقفة لهذا التطبيق. فعّلها من إعدادات هاتفك."
 
@@ -173,7 +173,7 @@ msgstr "إرسال رمز جديد"
 msgid "Send code"
 msgstr "إرسال الرمز"
 
-#: components/profile/notifications-card.tsx:48
+#: components/profile/notifications-card.tsx:52
 msgid "Send me offers and news"
 msgstr "أرسل لي العروض والأخبار"
 
@@ -226,12 +226,12 @@ msgid "Too many attempts. Please try again later."
 msgstr "محاولات كثيرة جدًا. يرجى المحاولة لاحقًا."
 
 #: components/auth/site-unavailable-screen.tsx:26
-#: components/profile/notifications-card.tsx:29
+#: components/profile/notifications-card.tsx:31
 #: components/ui/error-message.tsx:28
 msgid "Try again"
 msgstr "حاول مرة أخرى"
 
-#: components/profile/notifications-card.tsx:59
+#: components/profile/notifications-card.tsx:64
 msgid "Turn on notifications"
 msgstr "تفعيل الإشعارات"
 
@@ -265,7 +265,7 @@ msgstr "تحقق"
 msgid "We couldn't find that site. Check the address and try again."
 msgstr "لم نتمكن من العثور على هذا الموقع. تحقق من العنوان وحاول مرة أخرى."
 
-#: components/profile/notifications-card.tsx:27
+#: components/profile/notifications-card.tsx:28
 msgid "We couldn't load your notification settings."
 msgstr "تعذّر تحميل إعدادات الإشعارات."
 

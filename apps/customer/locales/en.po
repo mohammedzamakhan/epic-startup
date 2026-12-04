@@ -89,7 +89,7 @@ msgstr "Enter your phone number. We'll send a verification code."
 msgid "Enter your site address to load its branding."
 msgstr "Enter your site address to load its branding."
 
-#: components/profile/notifications-card.tsx:43
+#: components/profile/notifications-card.tsx:45
 msgid "Get updates from this business on this phone."
 msgstr "Get updates from this business on this phone."
 
@@ -128,11 +128,11 @@ msgid "Network error. Please try again."
 msgstr "Network error. Please try again."
 
 #: components/profile/notifications-card.tsx:25
-#: components/profile/notifications-card.tsx:40
+#: components/profile/notifications-card.tsx:42
 msgid "Notifications"
 msgstr "Notifications"
 
-#: components/profile/notifications-card.tsx:55
+#: components/profile/notifications-card.tsx:60
 msgid "Notifications are off for this app. Turn them on in your phone's settings."
 msgstr "Notifications are off for this app. Turn them on in your phone's settings."
 
@@ -173,7 +173,7 @@ msgstr "Send a new code"
 msgid "Send code"
 msgstr "Send code"
 
-#: components/profile/notifications-card.tsx:48
+#: components/profile/notifications-card.tsx:52
 msgid "Send me offers and news"
 msgstr "Send me offers and news"
 
@@ -226,12 +226,12 @@ msgid "Too many attempts. Please try again later."
 msgstr "Too many attempts. Please try again later."
 
 #: components/auth/site-unavailable-screen.tsx:26
-#: components/profile/notifications-card.tsx:29
+#: components/profile/notifications-card.tsx:31
 #: components/ui/error-message.tsx:28
 msgid "Try again"
 msgstr "Try again"
 
-#: components/profile/notifications-card.tsx:59
+#: components/profile/notifications-card.tsx:64
 msgid "Turn on notifications"
 msgstr "Turn on notifications"
 
@@ -265,7 +265,7 @@ msgstr "Verify"
 msgid "We couldn't find that site. Check the address and try again."
 msgstr "We couldn't find that site. Check the address and try again."
 
-#: components/profile/notifications-card.tsx:27
+#: components/profile/notifications-card.tsx:28
 msgid "We couldn't load your notification settings."
 msgstr "We couldn't load your notification settings."
 

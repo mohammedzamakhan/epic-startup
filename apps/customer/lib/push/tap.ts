@@ -19,7 +19,7 @@ const APP_SCREENS: ReadonlyArray<{ prefix: string; pathname: string }> = [
 	{ prefix: '/profile', pathname: '/profile' },
 ]
 
-/** The site's origin: the https origin, else the host with the build's scheme. */
+/** The site's origin, or null when the build is not bound to an https origin. */
 export function siteBaseUrl(
 	address: Pick<SiteAddress, 'origin' | 'host'>,
 ): string | null {

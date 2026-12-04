@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { AppState } from 'react-native'
 import { useAppSnapshot } from '../app/use-app'
-import { PushManager, type PushState } from './push-manager'
+import {
+	pushManagerFor,
+	type PushManager,
+	type PushState,
+} from './push-manager'
 
 /**
  * The push manager for the signed-in customer's session, or null while signed
@@ -14,10 +19,7 @@ export function usePushManager(): PushManager | null {
 	return useMemo(
 		() =>
 			session && isSignedIn
-				? new PushManager({
-						session,
-						language: () => languageCode.current,
-					})
+				? pushManagerFor(session, () => languageCode.current)
 				: null,
 		[session, isSignedIn],
 	)
@@ -46,6 +48,14 @@ export function usePushSettings() {
 		setState({ kind: 'loading' })
 		setDenied(false)
 		void refresh()
+	}, [refresh])
+
+	// The customer may have changed the permission in the phone's settings.
+	useEffect(() => {
+		const subscription = AppState.addEventListener('change', (status) => {
+			if (status === 'active') void refresh()
+		})
+		return () => subscription.remove()
 	}, [refresh])
 
 	const enable = useCallback(async () => {

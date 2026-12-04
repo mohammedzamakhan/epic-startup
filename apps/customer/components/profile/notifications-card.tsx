@@ -24,7 +24,9 @@ export function NotificationsCard({
 				<Text variant="label" accessibilityRole="header">
 					{t`Notifications`}
 				</Text>
-				<Text variant="muted">{t`We couldn't load your notification settings.`}</Text>
+				<Text variant="muted" accessibilityLiveRegion="polite">
+					{t`We couldn't load your notification settings.`}
+				</Text>
 				<Button variant="outline" onPress={() => void retry()}>
 					{t`Try again`}
 				</Button>
@@ -43,14 +45,17 @@ export function NotificationsCard({
 					{t`Get updates from this business on this phone.`}
 				</Text>
 			</View>
-			{granted ? (
+			{granted || state.preferences.marketing ? (
+				// Shown whenever the server still holds an opt-in, even after the
+				// system permission was taken away, so it can always be turned off.
 				<Checkbox
 					label={t`Send me offers and news`}
 					checked={state.preferences.marketing}
 					disabled={busy}
 					onChange={(checked) => void setMarketing(checked)}
 				/>
-			) : state.permission === 'denied' || denied ? (
+			) : null}
+			{granted ? null : state.permission === 'denied' || denied ? (
 				<Text variant="muted" accessibilityLiveRegion="polite">
 					{t`Notifications are off for this app. Turn them on in your phone's settings.`}
 				</Text>

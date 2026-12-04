@@ -20,6 +20,8 @@ jest.mock('expo-router', () => ({
 	useRouter: () => ({ push: mockPush }),
 }))
 
+const clearInitialTap = jest.fn()
+
 function adapter(initial: PushTapData | null) {
 	const listeners: Array<(data: PushTapData) => void> = []
 	const value: NotificationsAdapter = {
@@ -31,6 +33,7 @@ function adapter(initial: PushTapData | null) {
 			return () => {}
 		},
 		initialTap: async () => initial,
+		clearInitialTap,
 		showWhileOpen: () => {},
 	}
 	return {
@@ -66,6 +69,7 @@ describe('PushLifecycle', () => {
 	afterEach(() => {
 		setNotificationsAdapter(null)
 		mockPush.mockClear()
+		clearInitialTap.mockClear()
 		jest.mocked(Linking.openURL).mockClear()
 	})
 
@@ -83,18 +87,24 @@ describe('PushLifecycle', () => {
 		await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/profile'))
 	})
 
-	it('opens a site page in the browser and acts on a tap only once', async () => {
+	it('forgets the launch tap so a later launch does not replay it', async () => {
+		setNotificationsAdapter(
+			adapter({ url: '/profile', messageId: 'cold_2', kind: 'service' }).value,
+		)
+		await mount()
+		await waitFor(() => expect(clearInitialTap).toHaveBeenCalledTimes(1))
+	})
+
+	it('opens a site page in the browser and opens a tapped site page', async () => {
 		const fake = adapter(null)
 		setNotificationsAdapter(fake.value)
 		await mount()
 		const data = { url: '/shop', messageId: 'live_1', kind: 'marketing' }
-		fake.tap(data)
 		fake.tap(data)
 		await waitFor(() =>
 			expect(Linking.openURL).toHaveBeenCalledWith(
 				'https://acme.epic-startup.com/shop',
 			),
 		)
-		expect(Linking.openURL).toHaveBeenCalledTimes(1)
 	})
 })

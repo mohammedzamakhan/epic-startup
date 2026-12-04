@@ -89,7 +89,7 @@ msgstr "请输入您的电话号码，我们将发送验证码。"
 msgid "Enter your site address to load its branding."
 msgstr "输入您的网站地址以加载其品牌样式。"
 
-#: components/profile/notifications-card.tsx:43
+#: components/profile/notifications-card.tsx:45
 msgid "Get updates from this business on this phone."
 msgstr "在这部手机上接收该商家的通知。"
 
@@ -128,11 +128,11 @@ msgid "Network error. Please try again."
 msgstr "网络错误，请重试。"
 
 #: components/profile/notifications-card.tsx:25
-#: components/profile/notifications-card.tsx:40
+#: components/profile/notifications-card.tsx:42
 msgid "Notifications"
 msgstr "通知"
 
-#: components/profile/notifications-card.tsx:55
+#: components/profile/notifications-card.tsx:60
 msgid "Notifications are off for this app. Turn them on in your phone's settings."
 msgstr "此应用的通知已关闭。请在手机设置中开启。"
 
@@ -173,7 +173,7 @@ msgstr "发送新验证码"
 msgid "Send code"
 msgstr "发送验证码"
 
-#: components/profile/notifications-card.tsx:48
+#: components/profile/notifications-card.tsx:52
 msgid "Send me offers and news"
 msgstr "向我发送优惠和资讯"
 
@@ -226,12 +226,12 @@ msgid "Too many attempts. Please try again later."
 msgstr "尝试次数过多，请稍后重试。"
 
 #: components/auth/site-unavailable-screen.tsx:26
-#: components/profile/notifications-card.tsx:29
+#: components/profile/notifications-card.tsx:31
 #: components/ui/error-message.tsx:28
 msgid "Try again"
 msgstr "重试"
 
-#: components/profile/notifications-card.tsx:59
+#: components/profile/notifications-card.tsx:64
 msgid "Turn on notifications"
 msgstr "开启通知"
 
@@ -265,7 +265,7 @@ msgstr "验证"
 msgid "We couldn't find that site. Check the address and try again."
 msgstr "找不到该网站，请检查地址后重试。"
 
-#: components/profile/notifications-card.tsx:27
+#: components/profile/notifications-card.tsx:28
 msgid "We couldn't load your notification settings."
 msgstr "无法加载你的通知设置。"
 

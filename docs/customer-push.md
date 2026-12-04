@@ -86,6 +86,24 @@ the app hides its notification settings.
   `tenants/<slug>.json` (it becomes `extra.eas.projectId`). Without one the
   phone cannot get a token and the app simply does not register.
 
+## Accepted risks and follow-ups
+
+- **Token takeover.** A token is not secret, and registering it moves the row to
+  the caller (needed for a phone that changes hands). Tokens are high entropy
+  and payloads carry no personal data, but someone who learns a token could
+  redirect that phone's service messages. A signed registration nonce, or
+  notifying the previous owner on takeover, is a follow-up.
+- **Failed removal on sign-out** leaves the device registered until Expo refuses
+  the token or the next customer on that phone registers it. A "pending removal"
+  retry and a server-side expiry for devices with a stale `last_seen_at` are
+  follow-ups.
+- **Consent history.** `customer_push_preferences` keeps the current opt-in and
+  when it changed, not an append-only log; a consent log shared with the
+  email/SMS model is a follow-up.
+- **Retries and receipts.** `sendCustomerPush` does not retry and nothing polls
+  Expo receipts yet; callers own retries.
+- **Rate limit** is per node address, as for the other customer routes.
+
 ## Deep links and tapping a push
 
 A push carries a **site path** such as `/profile`, never an address. The app

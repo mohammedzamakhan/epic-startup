@@ -30,10 +30,10 @@ type Auth = Awaited<ReturnType<typeof authenticateCustomer>>
 
 const limit = rateLimit('customer-push', {
 	windowMs: 60 * 1000,
-	maxRequests: 30,
+	maxRequests: 60,
 })
 
-pushRoutes.get('/preferences', async (c) => {
+pushRoutes.get('/preferences', limit, async (c) => {
 	let auth: Auth
 	try {
 		auth = await authenticateCustomer(c)

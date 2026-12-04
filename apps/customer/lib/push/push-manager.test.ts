@@ -34,6 +34,7 @@ function fakeAdapter(
 		),
 		onTap: jest.fn(() => () => {}),
 		initialTap: jest.fn(async () => null),
+		clearInitialTap: jest.fn(),
 		showWhileOpen: jest.fn(),
 	} satisfies NotificationsAdapter
 }
@@ -195,5 +196,31 @@ describe('PushManager', () => {
 		const none = await setup()
 		await none.manager.unregister()
 		expect(none.transport.recorded).toHaveLength(0)
+	})
+
+	it('sign-out waits for a registration in flight, so it cannot re-register afterwards', async () => {
+		let release: () => void = () => {}
+		const gate = new Promise<void>((resolve) => (release = resolve))
+		const adapter = fakeAdapter({ permission: 'granted' })
+		adapter.token.mockImplementation(async () => {
+			await gate
+			return TOKEN
+		})
+		const { manager, transport, devices } = await setup(
+			{
+				'/push/preferences': { json: { available: true, marketing: false } },
+				'POST /push/devices': { status: 201, json: { id: 'dev_7' } },
+				'DELETE /push/devices/dev_7': { status: 204, raw: '' },
+			},
+			adapter,
+		)
+		const syncing = manager.sync()
+		await new Promise((resolve) => setTimeout(resolve, 5))
+		const signingOut = manager.unregister()
+		release()
+		await Promise.all([syncing, signingOut])
+		const methods = transport.recorded.map((entry) => entry.request.method)
+		expect(methods.indexOf('DELETE')).toBeGreaterThan(methods.indexOf('POST'))
+		expect(devices.values.has('org_1')).toBe(false)
 	})
 })

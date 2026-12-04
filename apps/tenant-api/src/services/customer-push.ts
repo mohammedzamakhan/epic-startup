@@ -163,6 +163,8 @@ export type SendCustomerPushResult =
  * a payload that is not allowed (an extra field, an absolute link). Devices the
  * provider reports as gone are deleted. This is the entry point for any
  * feature that wants to notify a customer; no route exposes it to a client.
+ * Callers own retries: a ticket the provider marks retryable is only counted in
+ * `failed`, and receipts are not polled here.
  */
 export async function sendCustomerPush(
 	db: TenantDatabase,

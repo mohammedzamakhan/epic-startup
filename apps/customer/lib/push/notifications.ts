@@ -28,6 +28,8 @@ export type NotificationsAdapter = {
 	onTap(listener: (data: PushTapData) => void): () => void
 	/** The push that opened the app from a cold start. */
 	initialTap(): Promise<PushTapData | null>
+	/** Forgets that push: the system keeps returning the last tap until told to stop. */
+	clearInitialTap(): void
 	/** Shows pushes that arrive while the app is open (banner, no sound or badge). */
 	showWhileOpen(): void
 }
@@ -64,23 +66,31 @@ function projectId(): string | undefined {
 	return eas?.projectId ?? Constants.easConfig?.projectId ?? undefined
 }
 
+/**
+ * Android needs a channel before a notification can show. Idempotent, and
+ * called whenever a token is asked for, so a phone that was allowed from system
+ * settings (or restored from a backup) gets it too.
+ */
+async function ensureAndroidChannel(): Promise<void> {
+	if (Platform.OS !== 'android') return
+	const notifications = native()
+	await notifications.setNotificationChannelAsync('default', {
+		name: 'default',
+		importance: notifications.AndroidImportance.DEFAULT,
+	})
+}
+
 export const expoNotificationsAdapter: NotificationsAdapter = {
 	async permission() {
 		return permissionOf(await native().getPermissionsAsync())
 	},
 	async requestPermission() {
-		const notifications = native()
-		if (Platform.OS === 'android') {
-			// Android needs a channel before a notification can show.
-			await notifications.setNotificationChannelAsync('default', {
-				name: 'default',
-				importance: notifications.AndroidImportance.DEFAULT,
-			})
-		}
-		return permissionOf(await notifications.requestPermissionsAsync())
+		await ensureAndroidChannel()
+		return permissionOf(await native().requestPermissionsAsync())
 	},
 	async token() {
 		try {
+			await ensureAndroidChannel()
 			const id = projectId()
 			const result = await native().getExpoPushTokenAsync(
 				id ? { projectId: id } : undefined,
@@ -102,6 +112,13 @@ export const expoNotificationsAdapter: NotificationsAdapter = {
 		return response
 			? parseTapData(response.notification.request.content.data)
 			: null
+	},
+	clearInitialTap() {
+		try {
+			native().clearLastNotificationResponse?.()
+		} catch {
+			// Best effort: an unknown handled tap is skipped by its message id.
+		}
 	},
 	showWhileOpen() {
 		native().setNotificationHandler({

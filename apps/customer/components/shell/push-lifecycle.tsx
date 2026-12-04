@@ -1,6 +1,7 @@
 import * as Linking from 'expo-linking'
 import { useRouter } from 'expo-router'
 import { useEffect } from 'react'
+import { AppState } from 'react-native'
 import { useAppSnapshot } from '../../lib/app/use-app'
 import {
 	notificationsAdapter,
@@ -8,9 +9,6 @@ import {
 } from '../../lib/push/notifications'
 import { destinationForPush } from '../../lib/push/tap'
 import { usePushManager } from '../../lib/push/use-push'
-
-/** Push taps already acted on, so a cold-start tap is never replayed. */
-const handled = new Set<string>()
 
 /**
  * The signed-in customer's push, wired once: it registers this phone again
@@ -25,7 +23,13 @@ export function PushLifecycle() {
 	const site = configuration.siteAddress
 
 	useEffect(() => {
-		if (manager) void manager.sync()
+		if (!manager) return
+		void manager.sync()
+		// Allowed from the phone's settings while the app was in the background.
+		const subscription = AppState.addEventListener('change', (status) => {
+			if (status === 'active') void manager.sync()
+		})
+		return () => subscription.remove()
 	}, [manager])
 
 	useEffect(() => {
@@ -33,11 +37,6 @@ export function PushLifecycle() {
 		const adapter = notificationsAdapter()
 		const open = (data: PushTapData | null) => {
 			if (!data) return
-			const key = data.messageId
-			if (key) {
-				if (handled.has(key)) return
-				handled.add(key)
-			}
 			const destination = destinationForPush(data, site)
 			if (destination.kind === 'screen') {
 				router.push(destination.pathname as never)
@@ -49,6 +48,10 @@ export function PushLifecycle() {
 		void adapter
 			.initialTap()
 			.then((data) => {
+				if (!data) return
+				// The system keeps returning the last tap until told to stop, so it
+				// would replay on every later launch.
+				adapter.clearInitialTap()
 				if (active) open(data)
 			})
 			.catch(() => {})

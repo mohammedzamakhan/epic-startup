@@ -39,6 +39,8 @@ export class PushManager {
 	readonly #adapter: () => NotificationsAdapter
 	readonly #language: () => string
 	readonly #platform: 'ios' | 'android'
+	/** A registration in flight: sign-out waits for it so it cannot re-register afterwards. */
+	#registering: Promise<boolean> | null = null
 
 	constructor(options: {
 		session: CustomerSession
@@ -114,17 +116,29 @@ export class PushManager {
 	async unregister(): Promise<void> {
 		const orgId = this.#orgId()
 		if (!orgId) return
+		// A registration still in flight would write the device back after the delete.
+		await this.#registering?.catch(() => false)
 		try {
 			const deviceId = await this.#devices.read(orgId)
 			if (deviceId) await this.#client.remove(deviceId)
 		} catch {
-			// Offline: the region drops a device whose token it can no longer reach.
+			// Offline: the device stays registered until the next send to its token
+			// is refused by Expo, or the next customer to sign in on this phone
+			// registers the same token (it moves to them). See docs/customer-push.md.
 		} finally {
 			await this.#devices.write(orgId, null)
 		}
 	}
 
-	async #register(): Promise<boolean> {
+	#register(): Promise<boolean> {
+		const run = this.#registerNow().finally(() => {
+			if (this.#registering === run) this.#registering = null
+		})
+		this.#registering = run
+		return run
+	}
+
+	async #registerNow(): Promise<boolean> {
 		const orgId = this.#orgId()
 		if (!orgId) return false
 		const token = await this.#adapter().token()
@@ -137,4 +151,22 @@ export class PushManager {
 		await this.#devices.write(orgId, id)
 		return true
 	}
+}
+
+const managers = new WeakMap<CustomerSession, PushManager>()
+
+/**
+ * One manager per session, so launch sync, the settings card and sign-out all
+ * see the same in-flight registration.
+ */
+export function pushManagerFor(
+	session: CustomerSession,
+	language: () => string,
+): PushManager {
+	let manager = managers.get(session)
+	if (!manager) {
+		manager = new PushManager({ session, language })
+		managers.set(session, manager)
+	}
+	return manager
 }

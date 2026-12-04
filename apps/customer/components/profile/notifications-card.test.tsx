@@ -24,6 +24,7 @@ function adapter(permission: 'granted' | 'undetermined' | 'denied') {
 		token: async () => 'ExponentPushToken[abcdefgh12345678]',
 		onTap: () => () => {},
 		initialTap: async () => null,
+		clearInitialTap: () => {},
 		showWhileOpen: () => {},
 	}
 	return value
@@ -97,6 +98,17 @@ describe('NotificationsCard', () => {
 		})
 		expect(
 			await screen.findByText(/Turn them on in your phone's settings/),
+		).toBeTruthy()
+	})
+
+	it('still lets a customer turn offers off after the system permission was taken away', async () => {
+		setNotificationsAdapter(adapter('denied'))
+		await profileWith({
+			'/push/preferences': { json: { available: true, marketing: true } },
+		})
+		expect(await screen.findByLabelText('Send me offers and news')).toBeTruthy()
+		expect(
+			screen.getByText(/Turn them on in your phone's settings/),
 		).toBeTruthy()
 	})
 })
