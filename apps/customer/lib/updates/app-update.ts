@@ -6,7 +6,7 @@ import {
 import Constants from 'expo-constants'
 import { useEffect, useSyncExternalStore } from 'react'
 import { AppState, Linking, Platform } from 'react-native'
-import { configurationFromBuild } from '../config/configuration'
+import { buildConfiguration } from '../app/create-app-store'
 
 /**
  * The customer app's update prompts: ask the App's public `app-version` route
@@ -76,10 +76,7 @@ let instance: ReturnType<typeof createAppUpdate> | null = null
 
 export function appUpdateInstance() {
 	if (!instance) {
-		const configuration = configurationFromBuild(
-			Constants.expoConfig?.extra?.customer,
-			{ platform: Platform.OS },
-		)
+		const configuration = buildConfiguration()
 		instance = createAppUpdate({
 			version: Constants.expoConfig?.version,
 			platform: storePlatform(),

@@ -2,7 +2,7 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import { type ReactNode } from 'react'
 import { Pressable, Text as NativeText, View } from 'react-native'
 import { useAppUpdate } from '../../lib/updates/app-update'
-import { Banner, Button, Screen, Text } from '../ui'
+import { Banner, Button, InsetView, Screen, Text } from '../ui'
 
 /**
  * Update prompts around the app: a banner for "Update available" and, below
@@ -48,23 +48,26 @@ function UpdateBanner({
 }) {
 	const { t } = useLingui()
 	return (
-		<View className="bg-primary flex-row items-center" testID="update-banner">
-			<Banner
-				className="flex-1"
-				actionLabel={canOpenStore ? t`Update` : undefined}
-				onAction={canOpenStore ? onUpdate : undefined}
-			>
-				{message ?? t`A new version of the app is available.`}
-			</Banner>
-			<Pressable
-				onPress={onDismiss}
-				accessibilityRole="button"
-				accessibilityLabel={t`Dismiss`}
-				className="px-4 py-3"
-				testID="update-banner-dismiss"
-			>
-				<NativeText className="text-primary-foreground text-lg">×</NativeText>
-			</Pressable>
+		<View className="bg-primary" testID="update-banner">
+			<InsetView edges={['top']} />
+			<View className="flex-row items-center">
+				<Banner
+					className="flex-1"
+					actionLabel={canOpenStore ? t`Update` : undefined}
+					onAction={canOpenStore ? onUpdate : undefined}
+				>
+					{message ?? t`A new version of the app is available.`}
+				</Banner>
+				<Pressable
+					onPress={onDismiss}
+					accessibilityRole="button"
+					accessibilityLabel={t`Dismiss`}
+					className="px-4 py-3"
+					testID="update-banner-dismiss"
+				>
+					<NativeText className="text-primary-foreground text-lg">×</NativeText>
+				</Pressable>
+			</View>
 		</View>
 	)
 }
