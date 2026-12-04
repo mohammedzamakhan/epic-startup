@@ -18,6 +18,7 @@ jest.mock('expo-notifications', () => ({
 
 jest.mock('expo-router', () => ({
 	router: { push: jest.fn() },
+	useRootNavigationState: jest.fn(() => ({ key: 'root' })),
 }))
 
 jest.mock('../push-service', () => ({
@@ -56,18 +57,18 @@ describe('usePushNotifications', () => {
 
 	it('opens the tap that launched the app', async () => {
 		n.getLastNotificationResponseAsync.mockResolvedValue(
-			response({ kind: 'k', url: '/orders/9', notificationId: 'n1' }),
+			response({ kind: 'k', url: '/settings', notificationId: 'n1' }),
 		)
 		renderHook(() => usePushNotifications(true))
-		await waitFor(() => expect(router.push).toHaveBeenCalledWith('/orders/9'))
+		await waitFor(() => expect(router.push).toHaveBeenCalledWith('/settings'))
 		expect(n.clearLastNotificationResponse).toHaveBeenCalled()
 	})
 })
 
 describe('openNotification', () => {
 	it('routes a tap to the payload url and ignores unsafe ones', () => {
-		openNotification(response({ url: '/orders/1' }))
-		expect(router.push).toHaveBeenCalledWith('/orders/1')
+		openNotification(response({ url: '/organizations' }))
+		expect(router.push).toHaveBeenCalledWith('/organizations')
 		openNotification(response({ url: 'https://evil.test' }))
 		openNotification(null)
 		expect(router.push).toHaveBeenCalledTimes(1)

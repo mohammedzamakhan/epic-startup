@@ -4,6 +4,7 @@ import { jwtAuthApi } from '../../api'
 import {
 	isPushEnabled,
 	registerForPush,
+	resetPushPreference,
 	setPushPreference,
 	unregisterPush,
 } from '../push-service'
@@ -69,6 +70,10 @@ describe('registerForPush', () => {
 			'push_registered_token',
 			TOKEN,
 		)
+		expect(store.setItemAsync).toHaveBeenCalledWith(
+			'push_registered_device',
+			'd1',
+		)
 	})
 
 	it('prompts when permission is undecided and stops when refused', async () => {
@@ -102,43 +107,95 @@ describe('registerForPush', () => {
 	})
 })
 
-describe('unregisterPush', () => {
-	it('deletes the stored token', async () => {
-		store.getItemAsync.mockResolvedValue(TOKEN)
+describe('registration races and rotation', () => {
+	it('takes a registration back down when removal ran meanwhile', async () => {
+		api.removePushDevice.mockResolvedValue({ success: true })
+		let release: (value: unknown) => void = () => {}
+		api.registerPushDevice.mockReturnValue(
+			new Promise((resolve) => {
+				release = resolve
+			}),
+		)
+		const pending = registerForPush()
+		store.getItemAsync.mockResolvedValue(null)
 		await unregisterPush()
-		expect(api.removePushDevice).toHaveBeenCalledWith(TOKEN)
+		await new Promise((resolve) => setImmediate(resolve))
+		release({ success: true, data: { deviceId: 'late' } })
+		await expect(pending).resolves.toBe('unavailable')
+		expect(api.removePushDevice).toHaveBeenCalledWith('late')
+		expect(store.setItemAsync).not.toHaveBeenCalledWith(
+			'push_registered_device',
+			'late',
+		)
+	})
+
+	it('removes the old registration when the token rotates', async () => {
+		api.removePushDevice.mockResolvedValue({ success: true })
+		store.getItemAsync.mockImplementation(async (key: string) =>
+			key === 'push_registered_token'
+				? 'ExponentPushToken[oldoldoldold]'
+				: key === 'push_registered_device'
+					? 'old-id'
+					: null,
+		)
+		await registerForPush()
+		expect(api.removePushDevice).toHaveBeenCalledWith('old-id')
+	})
+})
+
+describe('unregisterPush', () => {
+	it('deletes the registration by device id and clears local state', async () => {
+		api.removePushDevice.mockResolvedValue({ success: true })
+		store.getItemAsync.mockResolvedValue('d1')
+		await expect(unregisterPush()).resolves.toBe(true)
+		expect(api.removePushDevice).toHaveBeenCalledWith('d1')
+		expect(store.deleteItemAsync).toHaveBeenCalledWith('push_registered_device')
 		expect(store.deleteItemAsync).toHaveBeenCalledWith('push_registered_token')
 	})
 
 	it('does nothing without a registration', async () => {
 		store.getItemAsync.mockResolvedValue(null)
-		await unregisterPush()
+		await expect(unregisterPush()).resolves.toBe(true)
 		expect(api.removePushDevice).not.toHaveBeenCalled()
 	})
 
-	it('swallows network errors', async () => {
-		store.getItemAsync.mockResolvedValue(TOKEN)
+	it('keeps the id for retry when the server call fails', async () => {
+		store.getItemAsync.mockResolvedValue('d1')
+		api.removePushDevice.mockResolvedValue({ success: false, status: 0 })
+		await expect(unregisterPush()).resolves.toBe(false)
+		expect(store.deleteItemAsync).not.toHaveBeenCalled()
+	})
+
+	it('swallows thrown errors', async () => {
+		store.getItemAsync.mockResolvedValue('d1')
 		api.removePushDevice.mockRejectedValue(new Error('offline'))
-		await expect(unregisterPush()).resolves.toBeUndefined()
+		await expect(unregisterPush()).resolves.toBe(false)
 	})
 })
 
 describe('preference', () => {
-	it('is on unless switched off', async () => {
+	it('is on unless switched off, and resets to on', async () => {
 		store.getItemAsync.mockResolvedValue(null)
 		await expect(isPushEnabled()).resolves.toBe(true)
 		await setPushPreference(false)
 		expect(store.setItemAsync).toHaveBeenCalledWith('push_enabled', '0')
 		store.getItemAsync.mockResolvedValue('0')
 		await expect(isPushEnabled()).resolves.toBe(false)
+		await resetPushPreference()
+		expect(store.deleteItemAsync).toHaveBeenCalledWith('push_enabled')
 	})
 })
 
 describe('pushTargetPath', () => {
-	it('accepts in-app paths only', () => {
-		expect(pushTargetPath({ kind: 'x', url: '/notifications/1' })).toBe(
-			'/notifications/1',
+	it('opens only screens this app has', () => {
+		expect(pushTargetPath({ url: '/settings/security' })).toBe(
+			'/settings/security',
 		)
+		expect(pushTargetPath({ url: '/organizations' })).toBe('/organizations')
+		expect(pushTargetPath({ url: '/acme/notes/n1' })).toBeNull()
+		expect(pushTargetPath({ url: '/(auth)/sign-in' })).toBeNull()
+		expect(pushTargetPath({ url: '/settings/..' })).toBeNull()
+		expect(pushTargetPath({ url: '/\\evil.test' })).toBeNull()
 		expect(pushTargetPath({ url: 'https://evil.test' })).toBeNull()
 		expect(pushTargetPath({ url: '//evil.test' })).toBeNull()
 		expect(pushTargetPath({})).toBeNull()

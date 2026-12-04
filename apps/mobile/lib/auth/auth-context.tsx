@@ -7,7 +7,7 @@ import React, {
 } from 'react'
 import { jwtAuthApi } from '../api'
 import { endsSession } from '../api/session-refresh'
-import { unregisterPush } from '../push/push-service'
+import { resetPushPreference, unregisterPush } from '../push/push-service'
 import { TokenManager } from '../storage/session-manager'
 import { authReducer, initialAuthState } from './auth-reducer'
 import { AuthFlowError, failureFromResponse } from './recovery'
@@ -211,7 +211,12 @@ export function AuthProvider({ children }: AuthProviderProps) {
 			const tokens = await tokenManager.getCurrentTokens()
 
 			// Drop this phone's push registration while the token still works.
-			await unregisterPush()
+			// Bounded so Sign Out never hangs on a slow network. The App moves a
+			// token to whoever registers it next, so a missed removal cannot leak.
+			await Promise.race([
+				unregisterPush().then(() => resetPushPreference()),
+				new Promise((resolve) => setTimeout(resolve, 3000)),
+			])
 
 			// Call logout API with refresh token
 			if (tokens?.refreshToken) {

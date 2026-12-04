@@ -660,15 +660,16 @@ export class JWTAuthApi {
 	}
 
 	/**
-	 * Removes this phone's push registration. The token goes in the query
-	 * string because some proxies drop DELETE bodies.
+	 * Removes a push registration by its opaque device id (not the push token,
+	 * which would end up in access logs). The route also takes it as a query
+	 * parameter, which survives proxies that drop DELETE bodies.
 	 */
 	async removePushDevice(
-		token: string,
+		deviceId: string,
 	): Promise<ApiResponse<{ removed: boolean }>> {
 		try {
 			return await this.httpClient.delete<{ removed: boolean }>(
-				`/api/push/devices?${new URLSearchParams({ token }).toString()}`,
+				`/api/push/devices?${new URLSearchParams({ deviceId }).toString()}`,
 			)
 		} catch (error) {
 			return this.handleError(error as Error)

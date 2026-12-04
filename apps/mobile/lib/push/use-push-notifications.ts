@@ -1,5 +1,5 @@
 import * as Notifications from 'expo-notifications'
-import { router, type Href } from 'expo-router'
+import { router, useRootNavigationState, type Href } from 'expo-router'
 import { useEffect } from 'react'
 import { isPushEnabled, registerForPush } from './push-service'
 import { pushTargetPath } from './push-target'
@@ -27,6 +27,8 @@ export function openNotification(
  * carries, including the tap that launched the app.
  */
 export function usePushNotifications(isAuthenticated: boolean) {
+	const navigationReady = Boolean(useRootNavigationState()?.key)
+
 	useEffect(() => {
 		if (!isAuthenticated) return
 		let cancelled = false
@@ -40,16 +42,18 @@ export function usePushNotifications(isAuthenticated: boolean) {
 	}, [isAuthenticated])
 
 	useEffect(() => {
-		if (!isAuthenticated) return
+		if (!isAuthenticated || !navigationReady) return
+		let disposed = false
 		const subscription =
 			Notifications.addNotificationResponseReceivedListener(openNotification)
 		void Notifications.getLastNotificationResponseAsync().then((response) => {
-			if (!response) return
+			if (!response || disposed) return
 			openNotification(response)
 			Notifications.clearLastNotificationResponse()
 		})
 		return () => {
+			disposed = true
 			subscription.remove()
 		}
-	}, [isAuthenticated])
+	}, [isAuthenticated, navigationReady])
 }

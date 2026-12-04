@@ -14,6 +14,7 @@ import { jwtAuthApi } from '../api'
  */
 
 const TOKEN_KEY = 'push_registered_token'
+const DEVICE_KEY = 'push_registered_device'
 const ENABLED_KEY = 'push_enabled'
 
 export type PushRegistrationResult =
@@ -21,6 +22,11 @@ export type PushRegistrationResult =
 
 export async function isPushEnabled(): Promise<boolean> {
 	return (await SecureStore.getItemAsync(ENABLED_KEY)) !== '0'
+}
+
+/** Back to the default (on) so the next member on this phone starts fresh. */
+export async function resetPushPreference(): Promise<void> {
+	await SecureStore.deleteItemAsync(ENABLED_KEY)
 }
 
 export async function setPushPreference(enabled: boolean): Promise<void> {
@@ -38,6 +44,35 @@ function projectId(): string | undefined {
 }
 
 /**
+ * Bumped by every removal. A registration that started before it finished
+ * after an opt-out or sign-out, so it takes its own device back down.
+ */
+let epoch = 0
+
+function logFailure(step: string, error: unknown) {
+	// The error class only, never the token.
+	console.warn(
+		`[push] ${step} failed:`,
+		error instanceof Error ? error.name : typeof error,
+	)
+}
+
+/** Removes the stored registration. True when there is nothing left on the server. */
+async function removeStored(): Promise<boolean> {
+	const deviceId = await SecureStore.getItemAsync(DEVICE_KEY)
+	if (!deviceId) {
+		await SecureStore.deleteItemAsync(TOKEN_KEY)
+		return true
+	}
+	const response = await jwtAuthApi.removePushDevice(deviceId)
+	// Keep the id on failure so the next removal can retry.
+	if (!response.success) return false
+	await SecureStore.deleteItemAsync(DEVICE_KEY)
+	await SecureStore.deleteItemAsync(TOKEN_KEY)
+	return true
+}
+
+/**
  * Asks for permission (once, when it has not been decided), gets the token and
  * registers it. Never throws: a phone that cannot get a token (a simulator, no
  * Google services) just stays unregistered.
@@ -45,6 +80,7 @@ function projectId(): string | undefined {
 export async function registerForPush(): Promise<PushRegistrationResult> {
 	const os = platform()
 	if (!os) return 'unavailable'
+	const startedAt = epoch
 	try {
 		if (os === 'android') {
 			await Notifications.setNotificationChannelAsync('default', {
@@ -61,28 +97,42 @@ export async function registerForPush(): Promise<PushRegistrationResult> {
 		const { data: token } = await Notifications.getExpoPushTokenAsync({
 			projectId: projectId(),
 		})
+		// Expo rotated the token: drop the old registration first.
+		const previous = await SecureStore.getItemAsync(TOKEN_KEY)
+		if (previous && previous !== token) await removeStored()
+
 		const response = await jwtAuthApi.registerPushDevice({
 			token,
 			platform: os,
 			locale: i18n.locale || 'en',
 			appVersion: APP_VERSION,
 		})
-		if (!response.success) return 'failed'
+		const deviceId = response.success ? response.data?.deviceId : undefined
+		if (!deviceId) return 'failed'
+		if (startedAt !== epoch) {
+			// Opted out or signed out while this was in flight.
+			await jwtAuthApi.removePushDevice(deviceId)
+			return 'unavailable'
+		}
 		await SecureStore.setItemAsync(TOKEN_KEY, token)
+		await SecureStore.setItemAsync(DEVICE_KEY, deviceId)
 		return 'registered'
-	} catch {
+	} catch (error) {
+		logFailure('registration', error)
 		return 'unavailable'
 	}
 }
 
-/** Removes this phone's registration. Call it while still signed in. */
-export async function unregisterPush(): Promise<void> {
+/**
+ * Removes this phone's registration. Call it while still signed in. Returns
+ * false when the server could not be reached; the stored id is kept for retry.
+ */
+export async function unregisterPush(): Promise<boolean> {
+	epoch += 1
 	try {
-		const token = await SecureStore.getItemAsync(TOKEN_KEY)
-		if (!token) return
-		await jwtAuthApi.removePushDevice(token)
-		await SecureStore.deleteItemAsync(TOKEN_KEY)
-	} catch {
-		// Best effort: the App also drops tokens the provider reports dead.
+		return await removeStored()
+	} catch (error) {
+		logFailure('removal', error)
+		return false
 	}
 }
