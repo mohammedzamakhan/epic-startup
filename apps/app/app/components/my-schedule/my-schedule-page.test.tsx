@@ -156,7 +156,11 @@ describe('opening the link', () => {
 			expect.stringContaining('https://ksa.tenant.test/schedule-link/me'),
 			expect.anything(),
 		)
-		expect(calls).toHaveLength(1)
+		// The schedule and the announcements, nothing else, and only from that node.
+		expect(calls.map((c) => c.path).sort()).toEqual([
+			'/schedule-link/me',
+			'/schedule-link/me/announcements',
+		])
 	})
 
 	it('marks today and keeps the past quiet', async () => {
@@ -602,5 +606,62 @@ describe('asking for a change to a shift', () => {
 		expect(
 			within(sheet).getByRole('button', { name: 'Send request' }),
 		).toBeDisabled()
+	})
+})
+
+describe('announcements', () => {
+	const announcement = (overrides: Record<string, unknown> = {}) => ({
+		id: 'a1',
+		title: 'Fire drill Friday',
+		body: '<b>Meet</b> at the front door.',
+		expiresAt: NOW + 3 * 24 * HOUR,
+		createdAt: NOW - HOUR,
+		readAt: null,
+		...overrides,
+	})
+
+	it('shows an unread announcement as plain text and records Got it', async () => {
+		let items = [announcement()]
+		const calls = stub((call) => {
+			if (call.path === '/schedule-link/me/announcements') {
+				return Response.json({ serverNow: NOW, announcements: items })
+			}
+			if (call.path === '/schedule-link/me/announcements/read') {
+				items = [announcement({ readAt: NOW })]
+				return Response.json({ readAt: NOW })
+			}
+			return undefined
+		})
+		open()
+		const region = await screen.findByTestId('my-announcements')
+		expect(within(region).getByText('Fire drill Friday')).toBeTruthy()
+		// Shown as text, never as markup.
+		expect(
+			within(region).getByText('<b>Meet</b> at the front door.'),
+		).toBeTruthy()
+		fireEvent.click(within(region).getByRole('button', { name: 'Got it' }))
+		await waitFor(() =>
+			expect(
+				calls.find((c) => c.path === '/schedule-link/me/announcements/read')
+					?.body,
+			).toEqual({ announcementId: 'a1' }),
+		)
+		await waitFor(() =>
+			expect(screen.queryByTestId('my-announcements')).toBeNull(),
+		)
+	})
+
+	it('shows nothing for announcements already read', async () => {
+		stub((call) =>
+			call.path === '/schedule-link/me/announcements'
+				? Response.json({
+						serverNow: NOW,
+						announcements: [announcement({ readAt: NOW })],
+					})
+				: undefined,
+		)
+		open()
+		expect(await screen.findByRole('heading', { name: 'Hi Ana' })).toBeTruthy()
+		expect(screen.queryByTestId('my-announcements')).toBeNull()
 	})
 })
