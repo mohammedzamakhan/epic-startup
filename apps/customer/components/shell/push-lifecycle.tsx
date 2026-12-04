@@ -37,6 +37,8 @@ export function PushLifecycle() {
 		const adapter = notificationsAdapter()
 		const open = (data: PushTapData | null) => {
 			if (!data) return
+			// Handled: a re-run of this effect must not read it as the launch tap.
+			adapter.clearInitialTap()
 			const destination = destinationForPush(data, site)
 			if (destination.kind === 'screen') {
 				router.push(destination.pathname as never)
@@ -50,9 +52,8 @@ export function PushLifecycle() {
 			.then((data) => {
 				// A replaced effect leaves the tap for its successor to read.
 				if (!data || !active) return
-				// The system keeps returning the last tap until told to stop, so it
-				// would replay on every later launch.
-				adapter.clearInitialTap()
+				// `open` also clears the tap: the system keeps returning the last one
+				// until told to stop, so it would replay on every later launch.
 				open(data)
 			})
 			.catch(() => {})

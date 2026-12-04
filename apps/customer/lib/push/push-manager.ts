@@ -43,6 +43,8 @@ export class PushManager {
 	readonly #registering = new Set<Promise<boolean>>()
 	/** Bumped by sign-out: a registration that started earlier gives up before it posts. */
 	#generation = 0
+	/** True while sign-out removes the device: nothing may register meanwhile. */
+	#signingOut = false
 
 	constructor(options: {
 		session: CustomerSession
@@ -106,7 +108,7 @@ export class PushManager {
 			const adapter = this.#adapter()
 			if ((await adapter.permission()) !== 'granted') return
 			if (!(await this.#client.preferences())) return
-			if (generation !== this.#generation) return
+			if (generation !== this.#generation || this.#signingOut) return
 			await this.#register(generation)
 			adapter.showWhileOpen()
 		} catch {
@@ -133,6 +135,7 @@ export class PushManager {
 			// registers the same token (it moves to them). See docs/customer-push.md.
 		} finally {
 			await this.#devices.write(orgId, null)
+			this.#signingOut = false
 		}
 	}
 
@@ -148,7 +151,9 @@ export class PushManager {
 		const orgId = this.#orgId()
 		if (!orgId) return false
 		const token = await this.#adapter().token()
-		if (!token || generation !== this.#generation) return false
+		if (!token || generation !== this.#generation || this.#signingOut) {
+			return false
+		}
 		const id = await this.#client.register({
 			token,
 			platform: this.#platform,

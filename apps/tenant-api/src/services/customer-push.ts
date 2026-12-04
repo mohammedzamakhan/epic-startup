@@ -119,15 +119,21 @@ export async function registerDevice(
 		.where(eq(customerPushDevices.customerId, customerId))
 		.orderBy(asc(customerPushDevices.lastSeenAt))
 		.all()
-	const surplus = devices
-		.slice(0, Math.max(0, devices.length - MAX_CUSTOMER_DEVICES))
-		.filter((device) => device.id !== row.id)
+	// The device just registered is never pruned, whatever its timestamp.
+	const others = devices.filter((device) => device.id !== row.id)
+	const surplus = others
+		.slice(0, Math.max(0, others.length + 1 - MAX_CUSTOMER_DEVICES))
 		.map((device) => device.id)
 	if (surplus.length > 0) {
-		await db
-			.delete(customerPushDevices)
-			// bounded: a customer holds at most MAX_CUSTOMER_DEVICES + 1 devices
-			.where(inArray(customerPushDevices.id, surplus))
+		await db.delete(customerPushDevices).where(
+			and(
+				// Only this customer's rows: a token another customer just
+				// registered has moved and must survive.
+				eq(customerPushDevices.customerId, customerId),
+				// bounded: a customer holds at most MAX_CUSTOMER_DEVICES + 1 devices
+				inArray(customerPushDevices.id, surplus),
+			),
+		)
 	}
 	return row.id
 }
@@ -156,7 +162,7 @@ export type SendCustomerPushResult =
 			status: 'skipped'
 			reason: 'disabled' | 'no_marketing_consent' | 'no_device'
 	  }
-	| { status: 'sent'; delivered: number; failed: number; removed: number }
+	| { status: 'sent'; accepted: number; failed: number; removed: number }
 
 /**
  * Sends one push to every device the customer registered. Throws a ZodError for
@@ -204,10 +210,10 @@ export async function sendCustomerPush(
 	})
 	const tickets = await getCustomerPushProvider().send(messages)
 	const gone: string[] = []
-	let delivered = 0
+	let accepted = 0
 	let failed = 0
 	for (const ticket of tickets) {
-		if (ticket.status === 'ok') delivered += 1
+		if (ticket.status === 'ok') accepted += 1
 		else {
 			failed += 1
 			const deviceId = byMessage.get(ticket.messageId)
@@ -223,5 +229,5 @@ export async function sendCustomerPush(
 			),
 		)
 	}
-	return { status: 'sent', delivered, failed, removed: gone.length }
+	return { status: 'sent', accepted, failed, removed: gone.length }
 }

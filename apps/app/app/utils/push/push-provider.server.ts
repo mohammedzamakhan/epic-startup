@@ -17,9 +17,23 @@ export type OperatorPushMessage = PushMessage & {
 }
 export type OperatorPushTicket = PushTicket
 export type OperatorPushReceipt = PushReceipt
-export type OperatorPushProvider = PushProvider
-export class ExpoOperatorPushProvider extends ExpoPushProvider {}
-export class MockOperatorPushProvider extends MockPushProvider {}
+export interface OperatorPushProvider extends PushProvider {
+	send(messages: OperatorPushMessage[]): Promise<OperatorPushTicket[]>
+}
+export class ExpoOperatorPushProvider extends ExpoPushProvider {
+	override send(
+		messages: OperatorPushMessage[],
+	): Promise<OperatorPushTicket[]> {
+		return super.send(messages)
+	}
+}
+export class MockOperatorPushProvider extends MockPushProvider {
+	override send(
+		messages: OperatorPushMessage[],
+	): Promise<OperatorPushTicket[]> {
+		return super.send(messages)
+	}
+}
 
 let override: OperatorPushProvider | null = null
 let expo: ExpoOperatorPushProvider | null = null

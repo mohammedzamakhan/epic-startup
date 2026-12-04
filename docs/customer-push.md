@@ -58,8 +58,8 @@ the sender and the app side; the first consumer wires `sendCustomerPush`.
 
 ## Switches (tenant-api environment)
 
-- `PUSH_ENABLED` (default on): `false`, `0`, `off`, `no` or `disabled` registers
-  no device and sends nothing. Read on every call, so no restart is needed.
+- `PUSH_ENABLED` (default on): `false`, `0`, `off` or `no` registers no device
+  and sends nothing. Read on every call, so no restart is needed.
 - `PUSH_KSA_APPROVED` (default `false`): the **KSA node stays off** until this
   is `true`. The token is visible to US services (Expo, Apple, Google), so
   sending to a KSA customer's phone needs legal sign-off first. Ignored on the
@@ -79,7 +79,8 @@ the app hides its notification settings.
   device on sign-out. The profile screen removes the device **before** the
   session ends, because the call needs the customer's token. A session that
   expires on its own cannot remove its device; the next send to a dead token
-  deletes it, and the next customer to sign in on the phone takes the row over.
+  deletes it, and the next customer to **register** this phone (which needs
+  notifications allowed) takes the row over.
 - The profile screen shows **Notifications**: a "Turn on notifications" button,
   then a separate "Send me offers and news" switch (off by default).
 - White-label builds need an Expo project id for tokens: set `easProjectId` in

@@ -35,12 +35,17 @@ export function usePushSettings() {
 	const [busy, setBusy] = useState(false)
 	const [denied, setDenied] = useState(false)
 
+	// A save while a refresh is in flight makes that refresh's answer stale.
+	const version = useRef(0)
+
 	const refresh = useCallback(async () => {
 		if (!manager) return
+		const started = version.current
 		try {
-			setState(await manager.state())
+			const next = await manager.state()
+			if (started === version.current) setState(next)
 		} catch {
-			setState({ kind: 'failed' })
+			if (started === version.current) setState({ kind: 'failed' })
 		}
 	}, [manager])
 
@@ -77,6 +82,7 @@ export function usePushSettings() {
 			if (!manager || busy) return
 			setBusy(true)
 			try {
+				version.current += 1
 				const preferences = await manager.setPreferences({ marketing })
 				setState((current) =>
 					current.kind === 'ready' ? { ...current, preferences } : current,

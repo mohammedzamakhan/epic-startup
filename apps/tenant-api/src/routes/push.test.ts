@@ -264,7 +264,7 @@ describe('customer push routes and sender', () => {
 			})
 			expect(result).toEqual({
 				status: 'sent',
-				delivered: 2,
+				accepted: 2,
 				failed: 0,
 				removed: 0,
 			})
@@ -349,7 +349,7 @@ describe('customer push routes and sender', () => {
 			})
 			expect(result).toEqual({
 				status: 'sent',
-				delivered: 1,
+				accepted: 1,
 				failed: 1,
 				removed: 1,
 			})
