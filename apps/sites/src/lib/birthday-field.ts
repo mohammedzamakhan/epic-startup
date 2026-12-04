@@ -65,4 +65,26 @@ export function writeBirthdayField(
 	const parts = splitBirthMonthDay(value)
 	month.value = parts.month
 	day.value = parts.day
+	month.dispatchEvent(new Event('change'))
+	day.value = parts.day
+}
+
+/**
+ * Keeps the day select consistent with the month: days the month cannot have
+ * are disabled, and a day that became impossible is cleared. Call once per form.
+ */
+export function bindBirthdayField(root: ParentNode | null | undefined): void {
+	const month = root?.querySelector<HTMLSelectElement>('[data-birthday-month]')
+	const day = root?.querySelector<HTMLSelectElement>('[data-birthday-day]')
+	if (!month || !day) return
+	const sync = () => {
+		const max = month.value ? daysInMonth(Number(month.value)) : 31
+		for (const option of Array.from(day.options)) {
+			if (!option.value) continue
+			option.disabled = Number(option.value) > max
+		}
+		if (day.value && Number(day.value) > max) day.value = ''
+	}
+	month.addEventListener('change', sync)
+	sync()
 }

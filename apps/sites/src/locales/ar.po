@@ -63,7 +63,7 @@ msgstr "العودة إلى المتجر"
 
 #: src/components/BirthdayField.astro.ts:3
 msgid "Birthday (optional)"
-msgstr "عيد الميلاد (اختياري)"
+msgstr "عيد ميلاد (اختياري)"
 
 #: src/pages/profile.astro.ts:3
 #: src/pages/profile/orders.astro.ts:3
