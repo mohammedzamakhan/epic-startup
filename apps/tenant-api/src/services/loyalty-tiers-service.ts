@@ -1,0 +1,129 @@
+import {
+	LOYALTY_MAX_TIERS,
+	tierStanding,
+	type LoyaltyTierStanding,
+	type LoyaltyTierView,
+} from '@repo/common/loyalty'
+import {
+	loyaltyAccounts,
+	loyaltyProgram,
+	loyaltyTiers,
+	runTenantTransaction,
+	type TenantDatabase,
+} from '@repo/tenant-db'
+import { asc, eq } from 'drizzle-orm'
+import { retryOnSqliteBusy } from '../lib/sqlite-retry.ts'
+
+/**
+ * Tiers and the expiry setting (slice 5). A tier is a level reached by lifetime
+ * earned points (`loyalty_accounts.lifetime_earned`, which only grows), so a
+ * customer's tier is computed, never stored, and cannot go stale or be lost.
+ * The multiplier applies to earn events only (see `earnFromSource`).
+ */
+
+type Reader = Pick<TenantDatabase, 'select'>
+
+/** The tiers, lowest threshold first. */
+export async function listTiers(db: Reader): Promise<LoyaltyTierView[]> {
+	return db
+		.select({
+			id: loyaltyTiers.id,
+			name: loyaltyTiers.name,
+			threshold: loyaltyTiers.threshold,
+			multiplierBp: loyaltyTiers.multiplierBp,
+		})
+		.from(loyaltyTiers)
+		.orderBy(asc(loyaltyTiers.threshold), asc(loyaltyTiers.id))
+		.limit(LOYALTY_MAX_TIERS)
+}
+
+/** A customer's standing, read from the stored lifetime total. */
+export async function readStandingInTx(
+	db: Reader,
+	customerId: string,
+): Promise<LoyaltyTierStanding> {
+	const [account] = await db
+		.select({ lifetimeEarned: loyaltyAccounts.lifetimeEarned })
+		.from(loyaltyAccounts)
+		.where(eq(loyaltyAccounts.customerId, customerId))
+		.limit(1)
+	return tierStanding(await listTiers(db), account?.lifetimeEarned ?? 0)
+}
+
+/** Replaces the whole list in one transaction (delete, then insert). */
+export async function replaceTiers(
+	db: TenantDatabase,
+	tiers: readonly { name: string; threshold: number; multiplierBp: number }[],
+	actor: string,
+	now: number,
+): Promise<LoyaltyTierView[]> {
+	await retryOnSqliteBusy(() =>
+		runTenantTransaction(db, async (tx) => {
+			await tx.delete(loyaltyTiers)
+			for (const tier of tiers) {
+				await tx.insert(loyaltyTiers).values({
+					name: tier.name,
+					threshold: tier.threshold,
+					multiplierBp: tier.multiplierBp,
+					createdAt: now,
+					updatedBy: actor,
+				})
+			}
+		}),
+	)
+	return listTiers(db)
+}
+
+export type ExpirySetting = { months: number | null; enabledAt: number | null }
+
+export async function readExpirySetting(db: Reader): Promise<ExpirySetting> {
+	const [row] = await db
+		.select({
+			months: loyaltyProgram.expiryMonths,
+			enabledAt: loyaltyProgram.expiryEnabledAt,
+		})
+		.from(loyaltyProgram)
+		.where(eq(loyaltyProgram.id, 'default'))
+		.limit(1)
+	return { months: row?.months ?? null, enabledAt: row?.enabledAt ?? null }
+}
+
+/**
+ * Saves the expiry period. Turning it on from off stamps `expiryEnabledAt`, so
+ * points earned before that moment get a full period from it. Changing the
+ * length while on keeps the stamp. The previous state is read inside the
+ * transaction attempt.
+ */
+export async function saveExpiry(
+	db: TenantDatabase,
+	months: number | null,
+	actor: string,
+	now: number,
+): Promise<ExpirySetting> {
+	return retryOnSqliteBusy(() =>
+		runTenantTransaction(db, async (tx) => {
+			const before = await readExpirySetting(tx)
+			const enabledAt =
+				months === null ? null : before.months === null ? now : before.enabledAt
+			await tx
+				.insert(loyaltyProgram)
+				.values({
+					id: 'default',
+					expiryMonths: months,
+					expiryEnabledAt: enabledAt,
+					updatedAt: now,
+					updatedBy: actor,
+				})
+				.onConflictDoUpdate({
+					target: loyaltyProgram.id,
+					set: {
+						expiryMonths: months,
+						expiryEnabledAt: enabledAt,
+						updatedAt: now,
+						updatedBy: actor,
+					},
+				})
+			return { months, enabledAt }
+		}),
+	)
+}
