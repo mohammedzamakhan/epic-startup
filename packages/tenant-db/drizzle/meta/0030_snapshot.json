@@ -1,7 +1,7 @@
 {
 	"version": "6",
 	"dialect": "sqlite",
-	"id": "5d67a369-b9f8-41b3-87e9-41e2f3b61c68",
+	"id": "608c6549-914d-4e9c-8e95-1545e44b7d4c",
 	"prevId": "fda8ab44-f48d-4c22-b4f0-8ece88548298",
 	"tables": {
 		"customer_payment_methods": {
@@ -89,6 +89,136 @@
 				"customer_payment_methods_customer_id_customers_id_fk": {
 					"name": "customer_payment_methods_customer_id_customers_id_fk",
 					"tableFrom": "customer_payment_methods",
+					"tableTo": "customers",
+					"columnsFrom": ["customer_id"],
+					"columnsTo": ["id"],
+					"onDelete": "cascade",
+					"onUpdate": "no action"
+				}
+			},
+			"compositePrimaryKeys": {},
+			"uniqueConstraints": {},
+			"checkConstraints": {}
+		},
+		"customer_push_devices": {
+			"name": "customer_push_devices",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "text",
+					"primaryKey": true,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"customer_id": {
+					"name": "customer_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"push_token": {
+					"name": "push_token",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"platform": {
+					"name": "platform",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"locale": {
+					"name": "locale",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false,
+					"default": "'en'"
+				},
+				"created_at": {
+					"name": "created_at",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"last_seen_at": {
+					"name": "last_seen_at",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				}
+			},
+			"indexes": {
+				"uniq_customer_push_devices_token": {
+					"name": "uniq_customer_push_devices_token",
+					"columns": ["push_token"],
+					"isUnique": true
+				},
+				"idx_customer_push_devices_customer": {
+					"name": "idx_customer_push_devices_customer",
+					"columns": ["customer_id"],
+					"isUnique": false
+				}
+			},
+			"foreignKeys": {
+				"customer_push_devices_customer_id_customers_id_fk": {
+					"name": "customer_push_devices_customer_id_customers_id_fk",
+					"tableFrom": "customer_push_devices",
+					"tableTo": "customers",
+					"columnsFrom": ["customer_id"],
+					"columnsTo": ["id"],
+					"onDelete": "cascade",
+					"onUpdate": "no action"
+				}
+			},
+			"compositePrimaryKeys": {},
+			"uniqueConstraints": {},
+			"checkConstraints": {}
+		},
+		"customer_push_preferences": {
+			"name": "customer_push_preferences",
+			"columns": {
+				"customer_id": {
+					"name": "customer_id",
+					"type": "text",
+					"primaryKey": true,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"marketing": {
+					"name": "marketing",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false,
+					"default": false
+				},
+				"marketing_changed_at": {
+					"name": "marketing_changed_at",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"updated_at": {
+					"name": "updated_at",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {
+				"customer_push_preferences_customer_id_customers_id_fk": {
+					"name": "customer_push_preferences_customer_id_customers_id_fk",
+					"tableFrom": "customer_push_preferences",
 					"tableTo": "customers",
 					"columnsFrom": ["customer_id"],
 					"columnsTo": ["id"],
@@ -2271,27 +2401,6 @@
 					"notNull": false,
 					"autoincrement": false
 				},
-				"source": {
-					"name": "source",
-					"type": "text",
-					"primaryKey": false,
-					"notNull": false,
-					"autoincrement": false
-				},
-				"source_ref": {
-					"name": "source_ref",
-					"type": "text",
-					"primaryKey": false,
-					"notNull": false,
-					"autoincrement": false
-				},
-				"earn_day": {
-					"name": "earn_day",
-					"type": "text",
-					"primaryKey": false,
-					"notNull": false,
-					"autoincrement": false
-				},
 				"idempotency_key": {
 					"name": "idempotency_key",
 					"type": "text",
@@ -2320,12 +2429,6 @@
 					"name": "uq_loyalty_ledger_idempotency",
 					"columns": ["idempotency_key"],
 					"isUnique": true
-				},
-				"uq_loyalty_ledger_visit_day": {
-					"name": "uq_loyalty_ledger_visit_day",
-					"columns": ["customer_id", "earn_day"],
-					"isUnique": true,
-					"where": "\"loyalty_ledger\".\"earn_day\" IS NOT NULL"
 				},
 				"idx_loyalty_ledger_customer": {
 					"name": "idx_loyalty_ledger_customer",
@@ -2357,7 +2460,7 @@
 				},
 				"chk_loyalty_ledger_type": {
 					"name": "chk_loyalty_ledger_type",
-					"value": "\"loyalty_ledger\".\"type\" IN ('adjustment', 'earn', 'welcome')"
+					"value": "\"loyalty_ledger\".\"type\" IN ('adjustment')"
 				}
 			}
 		},
@@ -2388,61 +2491,6 @@
 					"autoincrement": false,
 					"default": "'points'"
 				},
-				"earn_method": {
-					"name": "earn_method",
-					"type": "text",
-					"primaryKey": false,
-					"notNull": true,
-					"autoincrement": false,
-					"default": "'spend'"
-				},
-				"earn_points": {
-					"name": "earn_points",
-					"type": "integer",
-					"primaryKey": false,
-					"notNull": true,
-					"autoincrement": false,
-					"default": 1
-				},
-				"earn_per_minor": {
-					"name": "earn_per_minor",
-					"type": "integer",
-					"primaryKey": false,
-					"notNull": true,
-					"autoincrement": false,
-					"default": 100
-				},
-				"currency": {
-					"name": "currency",
-					"type": "text",
-					"primaryKey": false,
-					"notNull": false,
-					"autoincrement": false
-				},
-				"minimum_spend_minor": {
-					"name": "minimum_spend_minor",
-					"type": "integer",
-					"primaryKey": false,
-					"notNull": true,
-					"autoincrement": false,
-					"default": 0
-				},
-				"time_zone": {
-					"name": "time_zone",
-					"type": "text",
-					"primaryKey": false,
-					"notNull": true,
-					"autoincrement": false,
-					"default": "'UTC'"
-				},
-				"welcome_points": {
-					"name": "welcome_points",
-					"type": "integer",
-					"primaryKey": false,
-					"notNull": true,
-					"autoincrement": false,
-					"default": 0
-				},
 				"updated_at": {
 					"name": "updated_at",
 					"type": "integer",
@@ -2464,26 +2512,6 @@
 			"compositePrimaryKeys": {},
 			"uniqueConstraints": {},
 			"checkConstraints": {
-				"chk_loyalty_program_earn_method": {
-					"name": "chk_loyalty_program_earn_method",
-					"value": "\"loyalty_program\".\"earn_method\" IN ('spend', 'visit')"
-				},
-				"chk_loyalty_program_earn_points": {
-					"name": "chk_loyalty_program_earn_points",
-					"value": "\"loyalty_program\".\"earn_points\" BETWEEN 1 AND 100000"
-				},
-				"chk_loyalty_program_earn_per_minor": {
-					"name": "chk_loyalty_program_earn_per_minor",
-					"value": "\"loyalty_program\".\"earn_per_minor\" BETWEEN 1 AND 100000000"
-				},
-				"chk_loyalty_program_min_spend": {
-					"name": "chk_loyalty_program_min_spend",
-					"value": "\"loyalty_program\".\"minimum_spend_minor\" >= 0"
-				},
-				"chk_loyalty_program_welcome": {
-					"name": "chk_loyalty_program_welcome",
-					"value": "\"loyalty_program\".\"welcome_points\" BETWEEN 0 AND 100000"
-				},
 				"chk_loyalty_program_singleton": {
 					"name": "chk_loyalty_program_singleton",
 					"value": "\"loyalty_program\".\"id\" = 'default'"

@@ -251,13 +251,13 @@ describe('loyalty schema', () => {
 		})
 	})
 
-	it('keeps slice 1 rows and the append-only triggers across migration 0030', async () => {
+	it('keeps slice 1 rows and the append-only triggers across migration 0031', async () => {
 		const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tenant-db-loyalty-up-'))
 		const upgraded = createClient({ url: `file:${path.join(dir, 'up.db')}` })
 		try {
 			const pkgRoot = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
-			// A copy of the migrations whose journal stops before 0030: apply it,
-			// add slice 1 data, then let the real 0030 run over that data.
+			// A copy of the migrations whose journal stops before 0031: apply it,
+			// add slice 1 data, then let the real 0031 run over that data.
 			const copy = path.join(dir, 'drizzle')
 			fs.cpSync(path.join(pkgRoot, 'drizzle'), copy, { recursive: true })
 			const journalPath = path.join(copy, 'meta', '_journal.json')
@@ -267,7 +267,7 @@ describe('loyalty schema', () => {
 				journalPath,
 				JSON.stringify({
 					...journal,
-					entries: entries.filter((e) => e.tag < '0030_loyalty_earning'),
+					entries: entries.filter((e) => e.tag < '0031_loyalty_earning'),
 				}),
 			)
 			const old = drizzle(upgraded)

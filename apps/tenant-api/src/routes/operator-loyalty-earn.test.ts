@@ -437,4 +437,42 @@ describe('loyalty earning rules and sources', () => {
 		expect(await db.select().from(loyaltyLedger)).toHaveLength(0)
 		expect(await db.select().from(loyaltyAccounts)).toHaveLength(0)
 	})
+
+	it('reports the welcome bonus again when the first answer is replayed', async () => {
+		await program({ welcomePoints: 50 })
+		sale('o1')
+		await earn('o1')
+		const again = await (await earn('o1')).json()
+		expect(again).toMatchObject({ replayed: true, welcomePoints: 50 })
+		sale('o2')
+		await earn('o2')
+		expect(await (await earn('o2')).json()).toMatchObject({ welcomePoints: 0 })
+	})
+
+	it('falls back to UTC for a stored zone the runtime does not know', async () => {
+		await program({ earnMethod: 'visit', currency: null })
+		await (
+			await getTenantDb(ORG_A)
+		)
+			.update(loyaltyProgram)
+			.set({ timeZone: 'Mars/Base' })
+		sale('v1')
+		const res = await earn('v1')
+		expect(res.status).toBe(201)
+		expect((await ledger())[0]?.earnDay).toBe('2026-06-01')
+	})
+
+	it('skips an event with a non-finite time', async () => {
+		sale('bad', { occurredAt: Number.NaN })
+		expect(await (await earn('bad')).json()).toEqual({
+			outcome: 'skipped',
+			reason: 'invalid_event',
+		})
+	})
+
+	it('refuses to register a source type twice unless told to replace it', () => {
+		const other = { type: 'shop_order', read: async () => null }
+		expect(() => registerLoyaltyEarnSource(other)).toThrow(/already registered/)
+		registerLoyaltyEarnSource(other, { replace: true })
+	})
 })

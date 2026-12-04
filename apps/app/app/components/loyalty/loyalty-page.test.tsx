@@ -186,7 +186,7 @@ describe('LoyaltyPage', () => {
 		renderStaff(<LoyaltyPage {...props} />)
 		await screen.findByText('Ada Lovelace')
 		fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-		expect(await screen.findByText(/Check the earning rule/)).toBeTruthy()
+		expect(await screen.findByText(/Fix the highlighted fields/)).toBeTruthy()
 		expect(calls.some((c) => c.method === 'PUT')).toBe(false)
 	})
 
@@ -392,5 +392,47 @@ describe('LoyaltyPage', () => {
 		)
 		expect(screen.queryByText('No customers found')).toBeNull()
 		expect(await screen.findByText('No customers found')).toBeTruthy()
+	})
+
+	it('offers the saved welcome bonus, not the unsaved draft', async () => {
+		stub({ program: { welcomePoints: 50 } })
+		renderStaff(<LoyaltyPage {...props} />)
+		await screen.findByText('Ada Lovelace')
+		fireEvent.change(screen.getByLabelText(/Welcome bonus/), {
+			target: { value: '999' },
+		})
+		fireEvent.click(await screen.findByRole('button', { name: 'Adjust' }))
+		expect(
+			await screen.findByRole('button', { name: /welcome bonus \(50\)/i }),
+		).toBeTruthy()
+	})
+
+	it('hides the welcome button when none is saved, even with a draft', async () => {
+		stub()
+		renderStaff(<LoyaltyPage {...props} />)
+		await screen.findByText('Ada Lovelace')
+		fireEvent.change(screen.getByLabelText(/Welcome bonus/), {
+			target: { value: '20' },
+		})
+		fireEvent.click(await screen.findByRole('button', { name: 'Adjust' }))
+		await screen.findByText('+20')
+		expect(
+			screen.queryByRole('button', { name: /Give the welcome/ }),
+		).toBeNull()
+	})
+
+	it('marks the invalid field and sends nothing', async () => {
+		const calls = stub()
+		renderStaff(<LoyaltyPage {...props} />)
+		await screen.findByText('Ada Lovelace')
+		const points = screen.getByLabelText(/Points earned/)
+		fireEvent.change(points, { target: { value: 'abc' } })
+		fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+		expect((await screen.findAllByRole('alert')).length).toBeGreaterThan(0)
+		await waitFor(() =>
+			expect(points.getAttribute('aria-invalid')).toBe('true'),
+		)
+		expect(document.activeElement).toBe(points)
+		expect(calls.some((c) => c.method === 'PUT')).toBe(false)
 	})
 })

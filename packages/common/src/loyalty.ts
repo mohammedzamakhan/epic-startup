@@ -200,5 +200,6 @@ export const LOYALTY_SKIP_REASONS = [
 	'below_minimum',
 	'already_visited_today',
 	'cancelled',
+	'invalid_event',
 ] as const
 export type LoyaltySkipReason = (typeof LOYALTY_SKIP_REASONS)[number]

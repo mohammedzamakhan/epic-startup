@@ -28,7 +28,7 @@ Balances belong to a customer, so they follow customer data
 
 | Where         | What                                                                                                                              |
 | ------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| Regional DB   | `loyalty_program` (one row), `loyalty_accounts`, `loyalty_ledger` (`packages/tenant-db/src/schema.ts`, migrations `0029`, `0030`) |
+| Regional DB   | `loyalty_program` (one row), `loyalty_accounts`, `loyalty_ledger` (`packages/tenant-db/src/schema.ts`, migrations `0029`, `0031`) |
 | Control plane | Only the `loyalty.enabled` flag. No balance, name or phone                                                                        |
 | Browser       | Reads and writes go straight to the regional tenant-api with a short-lived operator token. The App server never proxies them      |
 
@@ -77,7 +77,7 @@ amounts are integers; money is in minor units.
   window). Neither pays twice.
 - **Ledger types**: `adjustment`, `earn`, `welcome`. An earn row carries the
   source type and an opaque `source_ref` (ids only, never a name); the actor is
-  `system`. Migration `0030` rebuilt the table to widen the type CHECK and
+  `system`. Migration `0031` rebuilt the table to widen the type CHECK and
   recreated the append-only triggers (`loyalty-schema.test.ts` migrates slice 1
   data through it).
 
@@ -111,6 +111,18 @@ event finishes; an operator can re-check one event with `POST /earn`.
 - A skipped event writes nothing and says why (`program_inactive`,
   `no_customer`, `currency_mismatch`, `below_minimum`, `already_visited_today`,
   `cancelled`); `no_customer` also covers a customer erased after the event.
+- **No clawback yet.** An earn is not reversed when its source event is later
+  refunded or cancelled (a replay deliberately ignores later source changes). A
+  vertical must not assume refunds are handled; a `reversal` ledger type is
+  planned. Use a manual adjustment meanwhile.
+- **Skips leave no trace and re-checks are retroactive.** A skipped event writes
+  nothing, so an operator re-check after the rule changes can earn it later.
+- A replayed earn reports the welcome bonus that the first call paid.
+- A stored time zone the runtime does not know falls back to UTC for the visit
+  day; an event with a non-finite time is skipped (`invalid_event`).
+- Registering a source type twice throws unless `{ replace: true }` is passed.
+- `POST /earn` and `/welcome` need `canUpdate` but have no per-organization rate
+  limit of their own; an integration should call `earnFromSource` in process.
 - An earn that would push the balance over 10,000,000 is refused with
   `409 balance_limit`, like an adjustment.
 - Keep business-type words out of the core: `loyalty-vocabulary.test.ts` scans

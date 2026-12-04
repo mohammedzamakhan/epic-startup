@@ -448,9 +448,10 @@ export async function earnFromSource(
 			}
 			const points = earnedPoints(program, facts.amountMinor)
 			if (points <= 0) return skipped('below_minimum')
+			if (!Number.isFinite(facts.occurredAt)) return skipped('invalid_event')
 			const earnDay =
 				program.earnMethod === 'visit'
-					? localDay(facts.occurredAt, program.timeZone)
+					? safeLocalDay(facts.occurredAt, program.timeZone)
 					: undefined
 
 			return await retryOnSqliteBusy(() =>
@@ -516,6 +517,18 @@ export async function earnFromSource(
 	}
 }
 
+/**
+ * The stored zone was valid when saved, but a runtime with another ICU build
+ * may not know it: fall back to UTC instead of failing the earn.
+ */
+function safeLocalDay(atMs: number, timeZone: string): string {
+	try {
+		return localDay(atMs, timeZone)
+	} catch {
+		return localDay(atMs, 'UTC')
+	}
+}
+
 async function replayedEarn(
 	db: Pick<TenantDatabase, 'select'>,
 	previous: Parameters<typeof toRow>[0] & { customerId: string },
@@ -524,10 +537,22 @@ async function replayedEarn(
 		.select({ balance: loyaltyAccounts.balance })
 		.from(loyaltyAccounts)
 		.where(eq(loyaltyAccounts.customerId, previous.customerId))
+	// The welcome bonus paid with this earn was written in the same
+	// transaction, so it carries the same timestamp.
+	const [welcome] = await db
+		.select({ points: loyaltyLedger.points })
+		.from(loyaltyLedger)
+		.where(
+			and(
+				eq(loyaltyLedger.idempotencyKey, `welcome:${previous.customerId}`),
+				eq(loyaltyLedger.createdAt, previous.createdAt),
+			),
+		)
+		.limit(1)
 	return {
 		outcome: 'earned',
 		points: previous.points,
-		welcomePoints: 0,
+		welcomePoints: welcome?.points ?? 0,
 		balance: account?.balance ?? previous.balanceAfter,
 		entry: toRow(previous),
 		replayed: true,

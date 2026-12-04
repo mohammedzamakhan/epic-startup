@@ -1,3 +1,5 @@
+-- foreign_keys=OFF is a no-op inside a transaction on some runners; that is
+-- safe here because no table references loyalty_ledger or loyalty_program.
 PRAGMA foreign_keys=OFF;--> statement-breakpoint
 CREATE TABLE `__new_loyalty_ledger` (
 	`id` text PRIMARY KEY NOT NULL,

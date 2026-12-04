@@ -75,6 +75,48 @@ const TYPE_LABELS = {
 	welcome: msg`Welcome bonus`,
 } as const satisfies Record<LoyaltyLedgerType, unknown>
 
+type RuleField =
+	| 'earnPoints'
+	| 'earnPerMinor'
+	| 'currency'
+	| 'minimumSpendMinor'
+	| 'timeZone'
+	| 'welcomePoints'
+
+const RULE_FIELD_IDS: Record<RuleField, string> = {
+	earnPoints: 'loyalty-earn-points',
+	earnPerMinor: 'loyalty-earn-per-minor',
+	currency: 'loyalty-currency',
+	minimumSpendMinor: 'loyalty-minimum-spend',
+	timeZone: 'loyalty-time-zone',
+	welcomePoints: 'loyalty-welcome-points',
+}
+const RULE_FIELD_ORDER: RuleField[] = [
+	'earnPoints',
+	'earnPerMinor',
+	'currency',
+	'minimumSpendMinor',
+	'timeZone',
+	'welcomePoints',
+]
+const FIELD_MESSAGES = {
+	earnPoints: msg`Enter a whole number from 1 to 100000.`,
+	earnPerMinor: msg`Enter a whole number of at least 1.`,
+	currency: msg`Use a three-letter code such as USD.`,
+	minimumSpendMinor: msg`Enter a whole number, 0 or more.`,
+	timeZone: msg`Choose a time zone.`,
+	welcomePoints: msg`Enter a whole number from 0 to 100000.`,
+} as const satisfies Record<RuleField, unknown>
+
+/** Zones the runtime knows, with the saved one always present. */
+function timeZoneOptions(current: string): string[] {
+	const known =
+		typeof Intl.supportedValuesOf === 'function'
+			? Intl.supportedValuesOf('timeZone')
+			: []
+	return [...new Set(['UTC', ...known, current])].filter(Boolean)
+}
+
 type Props = { jwt: string; tenantApiUrl: string; canUpdate: boolean }
 
 function useLoyaltyFetch({ jwt, tenantApiUrl }: Props) {
@@ -111,6 +153,11 @@ export function LoyaltyPage(props: Props) {
 	const [minimumSpend, setMinimumSpend] = useState('0')
 	const [timeZone, setTimeZone] = useState('UTC')
 	const [welcomePoints, setWelcomePoints] = useState('0')
+	// What the server holds. The welcome button grants this, not the draft.
+	const [savedWelcomePoints, setSavedWelcomePoints] = useState(0)
+	const [fieldErrors, setFieldErrors] = useState<
+		Partial<Record<RuleField, string>>
+	>({})
 	const [programError, setProgramError] = useState<string | null>(null)
 	const [savingProgram, setSavingProgram] = useState(false)
 	// Until the saved program has loaded the form shows defaults, so it must
@@ -149,6 +196,7 @@ export function LoyaltyPage(props: Props) {
 			setMinimumSpend(String(parsed.data.program.minimumSpendMinor))
 			setTimeZone(parsed.data.program.timeZone)
 			setWelcomePoints(String(parsed.data.program.welcomePoints))
+			setSavedWelcomePoints(parsed.data.program.welcomePoints)
 			setProgramLoaded(true)
 		} catch {
 			if (mine !== programRequest.current) return
@@ -199,25 +247,44 @@ export function LoyaltyPage(props: Props) {
 	}, [loadMembers])
 
 	async function saveProgram() {
+		const isVisit = earnMethod === 'visit'
+		const whole = (value: string) =>
+			value.trim() !== '' && Number.isSafeInteger(Number(value))
+		// A visit rule does not use the spend fields, so a stale value there
+		// must not block the save: send neutral values instead.
+		const trimmedCurrency = currency.trim().toUpperCase()
 		const candidate = loyaltyProgramUpdateSchema.safeParse({
 			status,
 			unitLabel,
 			earnMethod,
-			earnPoints: Number(earnPoints),
-			earnPerMinor: Number(earnPerMinor),
-			currency: currency.trim() === '' ? null : currency.trim().toUpperCase(),
-			minimumSpendMinor: Number(minimumSpend),
+			earnPoints: whole(earnPoints) ? Number(earnPoints) : Number.NaN,
+			earnPerMinor:
+				isVisit && !whole(earnPerMinor) ? 100 : Number(earnPerMinor),
+			currency:
+				trimmedCurrency === '' ||
+				(isVisit && !/^[A-Z]{3}$/.test(trimmedCurrency))
+					? null
+					: trimmedCurrency,
+			minimumSpendMinor:
+				isVisit && !whole(minimumSpend) ? 0 : Number(minimumSpend),
 			timeZone: timeZone.trim(),
-			welcomePoints: Number(welcomePoints),
+			welcomePoints: whole(welcomePoints) ? Number(welcomePoints) : Number.NaN,
 		})
 		if (!candidate.success) {
-			setProgramError(
-				_(
-					t`Check the earning rule: whole numbers only, a three-letter currency such as USD (needed for spend), and a real time zone.`,
-				),
-			)
+			const errors: Partial<Record<RuleField, string>> = {}
+			for (const issue of candidate.error.issues) {
+				const field = issue.path[0]
+				if (typeof field === 'string' && field in RULE_FIELD_IDS) {
+					errors[field as RuleField] ??= _(FIELD_MESSAGES[field as RuleField])
+				}
+			}
+			setFieldErrors(errors)
+			setProgramError(_(t`Fix the highlighted fields, then save again.`))
+			const first = RULE_FIELD_ORDER.find((field) => errors[field])
+			if (first) document.getElementById(RULE_FIELD_IDS[first])?.focus()
 			return
 		}
+		setFieldErrors({})
 		setSavingProgram(true)
 		setProgramError(null)
 		try {
@@ -227,6 +294,7 @@ export function LoyaltyPage(props: Props) {
 			})
 			if (!res.ok) throw new Error('program')
 			setCurrency(candidate.data.currency ?? '')
+			setSavedWelcomePoints(candidate.data.welcomePoints)
 			toast.success(_(t`Program saved.`))
 		} catch {
 			setProgramError(_(t`The program could not be saved. Try again.`))
@@ -281,7 +349,10 @@ export function LoyaltyPage(props: Props) {
 							]}
 						/>
 					</div>
-					<div className="flex flex-col gap-4 sm:flex-row sm:items-end">
+					<fieldset className="flex flex-col gap-4 sm:flex-row sm:items-end">
+						<legend className="sr-only">
+							<Trans>Earning rule</Trans>
+						</legend>
 						<SelectField
 							className="sm:w-56"
 							label={<Trans>How points are earned</Trans>}
@@ -297,6 +368,8 @@ export function LoyaltyPage(props: Props) {
 						/>
 						<TextField
 							className="sm:w-40"
+							id={RULE_FIELD_IDS.earnPoints}
+							error={fieldErrors.earnPoints}
 							label={<Trans>Points earned</Trans>}
 							inputMode="numeric"
 							value={earnPoints}
@@ -307,6 +380,8 @@ export function LoyaltyPage(props: Props) {
 							<>
 								<TextField
 									className="sm:w-48"
+									id={RULE_FIELD_IDS.earnPerMinor}
+									error={fieldErrors.earnPerMinor}
 									label={<Trans>For every (smallest unit)</Trans>}
 									hint={<Trans>For example 100 cents is 1.00.</Trans>}
 									inputMode="numeric"
@@ -316,7 +391,11 @@ export function LoyaltyPage(props: Props) {
 								/>
 								<TextField
 									className="sm:w-32"
+									id={RULE_FIELD_IDS.currency}
+									error={fieldErrors.currency}
 									label={<Trans>Currency</Trans>}
+									hint={<Trans>Three letters, such as USD.</Trans>}
+									autoCapitalize="characters"
 									placeholder="USD"
 									maxLength={3}
 									value={currency}
@@ -325,6 +404,8 @@ export function LoyaltyPage(props: Props) {
 								/>
 								<TextField
 									className="sm:w-48"
+									id={RULE_FIELD_IDS.minimumSpendMinor}
+									error={fieldErrors.minimumSpendMinor}
 									label={<Trans>Minimum spend (smallest unit)</Trans>}
 									inputMode="numeric"
 									value={minimumSpend}
@@ -333,16 +414,27 @@ export function LoyaltyPage(props: Props) {
 								/>
 							</>
 						) : (
-							<TextField
-								className="sm:w-56"
+							<SelectField
+								id={RULE_FIELD_IDS.timeZone}
+								error={fieldErrors.timeZone}
+								className="sm:w-64"
 								label={<Trans>Time zone for a visit day</Trans>}
+								hint={
+									<Trans>Decides which calendar day a visit counts for.</Trans>
+								}
 								value={timeZone}
 								disabled={!canUpdate || !programLoaded}
-								onChange={(event) => setTimeZone(event.target.value)}
+								onValueChange={(value) => setTimeZone(value)}
+								options={timeZoneOptions(timeZone).map((zone) => ({
+									value: zone,
+									label: zone,
+								}))}
 							/>
 						)}
 						<TextField
 							className="sm:w-40"
+							id={RULE_FIELD_IDS.welcomePoints}
+							error={fieldErrors.welcomePoints}
 							label={<Trans>Welcome bonus</Trans>}
 							hint={<Trans>0 turns it off.</Trans>}
 							inputMode="numeric"
@@ -350,7 +442,7 @@ export function LoyaltyPage(props: Props) {
 							disabled={!canUpdate || !programLoaded}
 							onChange={(event) => setWelcomePoints(event.target.value)}
 						/>
-					</div>
+					</fieldset>
 					<p className="text-muted-foreground text-sm">
 						<Trans>
 							Points from purchases arrive only when your business connects a
@@ -366,7 +458,7 @@ export function LoyaltyPage(props: Props) {
 					) : null}
 				</form>
 				{programError ? (
-					<Alert variant="destructive" className="m-4 mt-0">
+					<Alert variant="destructive" role="alert" className="m-4 mt-0">
 						<AlertDescription>
 							{programError}{' '}
 							{!programLoaded ? (
@@ -505,7 +597,7 @@ export function LoyaltyPage(props: Props) {
 					unitName={unitName}
 					canUpdate={canUpdate}
 					programOn={status === 'active'}
-					welcomePoints={Number(welcomePoints) || 0}
+					welcomePoints={savedWelcomePoints}
 					request={request}
 					onClose={() => setAdjusting(null)}
 					onChanged={() => void loadMembers()}

@@ -34,10 +34,20 @@ export type LoyaltyEarnSource = {
 
 const sources = new Map<string, LoyaltyEarnSource>()
 
-/** Registers (or replaces) a source. A malformed type is a programming error. */
-export function registerLoyaltyEarnSource(source: LoyaltyEarnSource) {
+/**
+ * Registers a source. A malformed type or a type that is already registered
+ * is a programming error (two verticals, or a hot reload, would silently swap
+ * the data that feeds points); pass `{ replace: true }` to replace on purpose.
+ */
+export function registerLoyaltyEarnSource(
+	source: LoyaltyEarnSource,
+	options: { replace?: boolean } = {},
+) {
 	if (!LOYALTY_SOURCE_TYPE.test(source.type)) {
 		throw new Error(`Invalid loyalty source type: ${source.type}`)
+	}
+	if (sources.has(source.type) && !options.replace) {
+		throw new Error(`Loyalty source already registered: ${source.type}`)
 	}
 	sources.set(source.type, source)
 }
