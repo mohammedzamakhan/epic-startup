@@ -142,7 +142,13 @@ export function CampaignForm({
 			    is this hidden one, which posts the main action (no intent), so the
 			    visible Save draft and Send a test buttons can keep their natural
 			    tab order. */}
-			<button type="submit" hidden tabIndex={-1} aria-hidden="true" />
+			<button
+				type="submit"
+				hidden
+				tabIndex={-1}
+				aria-hidden="true"
+				disabled={isSubmitting}
+			/>
 			<BroadcastCheckDialog
 				open={checkOpen}
 				onOpenChange={setCheckOpen}

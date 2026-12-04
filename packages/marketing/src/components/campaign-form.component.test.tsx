@@ -129,4 +129,13 @@ describe('CampaignForm pre-send check', () => {
 		const visible = submits.filter((button) => !button.hidden)
 		expect(visible.at(-1)!.textContent).toContain('Send now')
 	})
+
+	it('disables the hidden default submit while submitting, so Enter cannot resend', () => {
+		setup({ canTestSend: true, isSubmitting: true })
+		const first = document.querySelector<HTMLButtonElement>(
+			'button[type="submit"]',
+		)!
+		expect(first.hidden).toBe(true)
+		expect(first.disabled).toBe(true)
+	})
 })

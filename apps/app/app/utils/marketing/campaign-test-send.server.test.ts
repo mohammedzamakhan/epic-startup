@@ -77,4 +77,17 @@ describe('sendTestBroadcast', () => {
 		expect(result.message).toMatch(/Check your inbox/)
 		expect(fetchTenant).toHaveBeenCalledTimes(1)
 	})
+
+	it('lets a client setup failure through, as no request was made', async () => {
+		const { user } = await setupTestOrgWithUser()
+		await expect(
+			sendTestBroadcast({
+				makeFetchTenant: async () => {
+					throw new Response(null, { status: 302 })
+				},
+				userId: user.id,
+				message,
+			}),
+		).rejects.toBeInstanceOf(Response)
+	})
 })

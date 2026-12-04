@@ -86,9 +86,12 @@ export async function sendTestBroadcast(input: {
 		}
 	}
 
+	// Client setup runs outside the try: a failure there (a sign-in redirect, a
+	// missing organization) means no request was made, so it must not read as
+	// "sent, unconfirmed".
+	const fetchTenant = await input.makeFetchTenant({ testEmail: user.email })
 	let res: Response
 	try {
-		const fetchTenant = await input.makeFetchTenant({ testEmail: user.email })
 		res = await fetchTenant('/operator/marketing/test-send', {
 			method: 'POST',
 			headers: { 'Content-Type': 'application/json' },
