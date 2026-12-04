@@ -1671,10 +1671,26 @@ export async function updateJourney(
 		}
 	}
 
-	const configError = triggerConfigError(
-		input.triggerType ?? existing.triggerType,
-		input.triggerConfig,
-	)
+	// Judge the config that will be stored: the new one, else the stored one
+	// (a type-only change must not carry an invalid stored config into the
+	// birthday trigger). A rename or other edit that touches neither is left alone.
+	let storedConfig: Record<string, unknown> | undefined
+	try {
+		const raw =
+			typeof existing.triggerConfig === 'string'
+				? JSON.parse(existing.triggerConfig)
+				: existing.triggerConfig
+		storedConfig = raw && typeof raw === 'object' ? raw : undefined
+	} catch {
+		storedConfig = undefined
+	}
+	const configError =
+		input.triggerType !== undefined || input.triggerConfig !== undefined
+			? triggerConfigError(
+					input.triggerType ?? existing.triggerType,
+					input.triggerConfig ?? storedConfig ?? {},
+				)
+			: null
 	if (configError) {
 		return {
 			success: false,

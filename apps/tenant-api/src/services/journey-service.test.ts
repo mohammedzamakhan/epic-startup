@@ -835,6 +835,34 @@ describe('Journey Service & Regional Message Dispatching', () => {
 			})
 		})
 
+		it('refuses switching to the birthday trigger over an invalid stored config', async () => {
+			const created = await createJourney(orgId, {
+				name: 'Custom',
+				triggerType: 'custom_event',
+				triggerConfig: { daysBefore: 999, timeZone: 'Mars/Base' },
+				nodes: validGraph.nodes,
+				edges: validGraph.edges,
+			})
+			expect(created.success).toBe(true)
+			const id = created.journeyId!
+			// A type-only change judges the stored config.
+			const bad = await updateJourney(orgId, id, {
+				triggerType: 'birthday_coming_up',
+			})
+			expect(bad.success).toBe(false)
+			expect(bad.statusCode).toBe(400)
+			expect(JSON.stringify(bad)).not.toContain('Mars')
+			// With a valid config alongside it, the switch is fine.
+			const ok = await updateJourney(orgId, id, {
+				triggerType: 'birthday_coming_up',
+				triggerConfig: { daysBefore: 3 },
+			})
+			expect(ok.success).toBe(true)
+			// An edit that touches neither is not blocked.
+			const rename = await updateJourney(orgId, id, { name: 'Renamed' })
+			expect(rename.success).toBe(true)
+		})
+
 		it('creates, retrieves, updates, and deletes journey drafts', async () => {
 			// 1. Create journey
 			const createRes = await createJourney(orgId, {
