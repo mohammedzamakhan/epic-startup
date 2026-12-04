@@ -48,10 +48,14 @@ function PolicyForm({
 								defaultValue={row.recommendedVersion}
 								placeholder="2.1.0"
 								inputMode="decimal"
+								aria-invalid={errors?.recommendedVersion ? true : undefined}
 							/>
 							<FieldDescription>
 								<Trans>Older builds see a banner they can dismiss.</Trans>
 							</FieldDescription>
+							{errors?.recommendedVersion ? (
+								<FieldError>{errors.recommendedVersion}</FieldError>
+							) : null}
 						</Field>
 						<Field>
 							<FieldLabel htmlFor={`${id}-minimum`}>
