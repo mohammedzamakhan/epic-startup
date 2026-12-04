@@ -22,7 +22,7 @@ import {
 	TableRow,
 } from '@repo/ui/table'
 import { WorkspacePage } from '@repo/ui/workspace'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useFetcher } from 'react-router'
 import { EmptyState } from '#app/components/empty-state.tsx'
 import { SelectField, TextField } from '#app/components/staff/controls.tsx'
@@ -147,6 +147,12 @@ export function ReportSchedulesScreen({
 		fetcher.data.ok === false
 			? fetcher.data
 			: null
+	// Bring a failed save's alert into view once per failure, not on every
+	// render (the fetcher result keeps its identity until the next response).
+	const errorRef = useRef<HTMLParagraphElement>(null)
+	useEffect(() => {
+		if (failed) errorRef.current?.scrollIntoView?.({ block: 'nearest' })
+	}, [failed])
 	const saved =
 		awaitingSave && fetcher.state === 'idle' && fetcher.data?.ok === true
 	useEffect(() => {
@@ -591,7 +597,7 @@ export function ReportSchedulesScreen({
 								{failed ? (
 									<p
 										role="alert"
-										ref={(node) => node?.scrollIntoView?.({ block: 'nearest' })}
+										ref={errorRef}
 										className="text-destructive text-sm"
 										data-testid="schedule-error"
 									>
