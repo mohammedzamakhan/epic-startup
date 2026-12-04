@@ -8,6 +8,7 @@ import {
 	isDefinitive,
 	loadHistory,
 	loadWallet,
+	mergeEntries,
 	walletErrorKey,
 } from './loyalty-wallet.ts'
 
@@ -57,7 +58,7 @@ describe('loyalty wallet client', () => {
 		fetchMock.mockResolvedValueOnce(json(401, {}))
 		expect((await loadWallet()).kind).toBe('signed_out')
 		fetchMock.mockResolvedValueOnce(json(404, { error: 'loyalty_unavailable' }))
-		expect((await loadWallet()).kind).toBe('unavailable')
+		expect(await loadWallet()).toEqual({ kind: 'unavailable', status: 404 })
 		fetchMock.mockResolvedValueOnce(json(503, { error: 'loyalty_unavailable' }))
 		expect((await loadWallet()).kind).toBe('unavailable')
 		fetchMock.mockResolvedValueOnce(json(500, {}))
@@ -123,11 +124,66 @@ describe('claim keys', () => {
 		expect(isDefinitive({ kind: 'error', status: 429, code: null })).toBe(false)
 		expect(isDefinitive({ kind: 'error', status: 408, code: null })).toBe(false)
 		expect(isDefinitive({ kind: 'signed_out' })).toBe(false)
+		expect(isDefinitive({ kind: 'unavailable', status: 404 })).toBe(true)
+		expect(isDefinitive({ kind: 'unavailable', status: 503 })).toBe(false)
 	})
 
 	it('makes keys the server schema accepts', () => {
 		const keys = createClaimKeys()
 		expect(keys.keyFor('a')).toMatch(/^[A-Za-z0-9_-]{8,64}$/)
+	})
+})
+
+describe('claim keys across reloads', () => {
+	function memoryStore() {
+		const map = new Map<string, string>()
+		return {
+			getItem: (k: string) => map.get(k) ?? null,
+			setItem: (k: string, v: string) => void map.set(k, v),
+			removeItem: (k: string) => void map.delete(k),
+		}
+	}
+
+	it('reuses an unresolved key after a reload, per customer', () => {
+		const store = memoryStore()
+		let n = 0
+		const make = () => `key-${++n}`
+		const first = createClaimKeys(make, store, 'org:sam')
+		expect(first.keyFor('a')).toBe('key-1')
+		const reloaded = createClaimKeys(make, store, 'org:sam')
+		expect(reloaded.keyFor('a')).toBe('key-1')
+		const other = createClaimKeys(make, store, 'org:alex')
+		expect(other.keyFor('a')).toBe('key-2')
+		reloaded.settle('a')
+		expect(createClaimKeys(make, store, 'org:sam').keyFor('a')).toBe('key-3')
+	})
+
+	it('drops a stored key that is too old', () => {
+		const store = memoryStore()
+		let t = 0
+		let n = 0
+		const make = () => `key-${++n}`
+		createClaimKeys(make, store, 's', () => t).keyFor('a')
+		t = 11 * 60 * 1000
+		expect(createClaimKeys(make, store, 's', () => t).keyFor('a')).toBe('key-2')
+	})
+})
+
+describe('history merge', () => {
+	const e = (id: string, createdAt: number) => ({
+		id,
+		createdAt,
+		points: 1,
+		balanceAfter: 1,
+		type: 'earn' as const,
+		reason: null,
+	})
+	it('keeps the server ordering and drops repeats', () => {
+		const merged = mergeEntries(
+			[e('b', 5), e('a', 3)],
+			[e('c', 9), e('b', 5), e('z', 5)],
+		)
+		expect(merged.map((x) => x.id)).toEqual(['c', 'z', 'b', 'a'])
 	})
 })
 

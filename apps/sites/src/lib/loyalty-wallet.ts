@@ -18,7 +18,7 @@ export type WalletResult<T> =
 	/** 401 after a refresh: the session ended. */
 	| { kind: 'signed_out' }
 	/** The organization has loyalty off, or the node cannot confirm it. */
-	| { kind: 'unavailable' }
+	| { kind: 'unavailable'; status: number }
 	| { kind: 'error'; status: number; code: string | null }
 
 async function read<T>(
@@ -30,7 +30,8 @@ async function read<T>(
 	if (res.status === 401) return { kind: 'signed_out' }
 	const body = (await res.json().catch(() => ({}))) as Record<string, unknown>
 	const code = typeof body.error === 'string' ? body.error : null
-	if (code === 'loyalty_unavailable') return { kind: 'unavailable' }
+	if (code === 'loyalty_unavailable')
+		return { kind: 'unavailable', status: res.status }
 	if (!res.ok) return { kind: 'error', status: res.status, code }
 	const data = pick(body)
 	return data === null
@@ -101,24 +102,64 @@ export function cancelClaim(redemptionId: string) {
 	)
 }
 
+type KeyStore = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
+
+/** A key nobody used for this long is not a lost response any more. */
+const KEY_TTL_MS = 10 * 60 * 1000
+
 /**
  * One idempotency key per claim attempt. A retry after a dropped connection
- * reuses the key, so the same claim can never hold points twice; once the
- * server has answered (success or refusal) the next click starts a new claim.
+ * (or a page reload, when a store is given) reuses the key, so the same claim
+ * can never hold points twice; once the server has given a definite answer the
+ * next click starts a new claim. The store is `sessionStorage`; `scope` names
+ * the organization and customer so one person's key is never another's.
  */
-export function createClaimKeys(makeKey: () => string = defaultKey) {
+export function createClaimKeys(
+	makeKey: () => string = defaultKey,
+	store: KeyStore | null = null,
+	scope = '',
+	now: () => number = Date.now,
+) {
 	const pending = new Map<string, string>()
+	const storeKey = (rewardId: string) => `loyalty_claim:${scope}:${rewardId}`
+	function stored(rewardId: string): string | null {
+		if (!store) return null
+		try {
+			const raw = store.getItem(storeKey(rewardId))
+			if (!raw) return null
+			const parsed = JSON.parse(raw) as { key?: unknown; at?: unknown }
+			if (
+				typeof parsed.key === 'string' &&
+				typeof parsed.at === 'number' &&
+				now() - parsed.at < KEY_TTL_MS
+			) {
+				return parsed.key
+			}
+			store.removeItem(storeKey(rewardId))
+		} catch {
+			// Unreadable: start a new claim key.
+		}
+		return null
+	}
 	return {
 		keyFor(rewardId: string) {
-			let key = pending.get(rewardId)
-			if (!key) {
-				key = makeKey()
-				pending.set(rewardId, key)
+			let key = pending.get(rewardId) ?? stored(rewardId)
+			if (!key) key = makeKey()
+			pending.set(rewardId, key)
+			try {
+				store?.setItem(storeKey(rewardId), JSON.stringify({ key, at: now() }))
+			} catch {
+				// Private mode: the in-memory key still covers retries on this page.
 			}
 			return key
 		},
 		settle(rewardId: string) {
 			pending.delete(rewardId)
+			try {
+				store?.removeItem(storeKey(rewardId))
+			} catch {
+				// Nothing to clean.
+			}
 		},
 	}
 }
@@ -154,7 +195,8 @@ export function walletErrorKey(code: string | null): WalletErrorKey {
 export function isDefinitive(result: WalletResult<unknown>): boolean {
 	return (
 		result.kind === 'ok' ||
-		result.kind === 'unavailable' ||
+		// 404 is a confirmed flag-off; 503 means the node could not tell.
+		(result.kind === 'unavailable' && result.status === 404) ||
 		(result.kind === 'error' &&
 			result.status >= 400 &&
 			result.status < 500 &&
@@ -170,4 +212,20 @@ export function formatPoints(value: number, locale: string): string {
 	} catch {
 		return String(value)
 	}
+}
+
+/**
+ * Merges history pages into the server's ordering (newest first, ties by id
+ * descending), dropping repeats. Used for both a refresh and "Show more", so a
+ * late page of new entries never lands below older ones.
+ */
+export function mergeEntries(
+	current: LoyaltyWalletEntry[],
+	incoming: LoyaltyWalletEntry[],
+): LoyaltyWalletEntry[] {
+	const byId = new Map<string, LoyaltyWalletEntry>()
+	for (const entry of [...current, ...incoming]) byId.set(entry.id, entry)
+	return [...byId.values()].sort(
+		(a, b) => b.createdAt - a.createdAt || (a.id < b.id ? 1 : -1),
+	)
 }

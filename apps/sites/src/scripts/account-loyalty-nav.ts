@@ -52,7 +52,8 @@ export async function revealRewardsNav() {
 		if (result.kind === 'ok') {
 			item.hidden = false
 			writeCached(true, now)
-		} else if (result.kind === 'unavailable') {
+		} else if (result.kind === 'unavailable' && result.status === 404) {
+			// Only a confirmed flag-off is cached; a 503 may pass in seconds.
 			writeCached(false, now)
 		}
 	} catch {

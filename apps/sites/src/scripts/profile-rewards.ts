@@ -3,7 +3,10 @@ import {
 	type LoyaltyWalletEntry,
 	type LoyaltyWalletReward,
 } from '@repo/common/loyalty'
-import { TenantApiUnavailableError } from '~/lib/client-auth'
+import {
+	getAccessTokenClaims,
+	TenantApiUnavailableError,
+} from '~/lib/client-auth'
 import { browserLocaleHref } from '~/lib/locale'
 import {
 	cancelClaim,
@@ -14,6 +17,7 @@ import {
 	loadHistory,
 	loadRewards,
 	loadWallet,
+	mergeEntries,
 	walletErrorKey,
 	type WalletResult,
 } from '~/lib/loyalty-wallet'
@@ -77,7 +81,12 @@ export function initProfileRewardsPage() {
 		return
 	}
 
-	const keys = createClaimKeys()
+	const claims = getAccessTokenClaims()
+	const keys = createClaimKeys(
+		undefined,
+		typeof sessionStorage === 'undefined' ? null : sessionStorage,
+		`${claims?.orgId ?? ''}:${claims?.customerId ?? ''}`,
+	)
 	let wallet: LoyaltyWallet | null = null
 	let rewards: LoyaltyWalletReward[] = []
 	let entries: LoyaltyWalletEntry[] = []
@@ -144,6 +153,12 @@ export function initProfileRewardsPage() {
 				`${num(redemption.points)} ${unit()} · ${t('waiting')}`,
 			)
 			info.append(name, meta)
+			if (redemption.initiator !== 'member') {
+				// Placed by staff: shown, but only staff can release it.
+				item.append(info)
+				heldList!.appendChild(item)
+				continue
+			}
 			const cancel = el('button', buttonClass, t('cancelClaim'))
 			cancel.type = 'button'
 			cancel.dataset.focusKey = `cancel:${redemption.id}`
@@ -290,18 +305,26 @@ export function initProfileRewardsPage() {
 		}
 	}
 
+	/** Never throws: a failed reload must not replace the result of the claim or cancel that already succeeded. */
 	async function refreshAfterChange(settled: { balance: number } | null) {
-		const [w, h] = await Promise.all([loadWallet(), loadHistory(1)])
-		if (w.kind === 'ok') wallet = w.data
-		else if (wallet && settled) wallet.balance = settled.balance
-		if (h.kind === 'ok') {
-			// Keep pages the customer already opened: add what is new, newest first.
-			const seen = new Set(entries.map((e) => e.id))
-			entries = [...h.data.entries.filter((e) => !seen.has(e.id)), ...entries]
-			historyTotal = h.data.total
+		let complete = false
+		try {
+			const [w, h] = await Promise.all([loadWallet(), loadHistory(1)])
+			if (w.kind === 'ok') wallet = w.data
+			else if (wallet && settled) wallet.balance = settled.balance
+			if (h.kind === 'ok') {
+				entries = mergeEntries(entries, h.data.entries)
+				historyTotal = h.data.total
+			}
+			complete = w.kind === 'ok' && h.kind === 'ok'
+		} catch {
+			if (wallet && settled) wallet.balance = settled.balance
 		}
 		renderAllKeepingFocus()
-		if (w.kind !== 'ok' || h.kind !== 'ok') say(t('loadFailed'), 'error')
+		if (!complete) {
+			const done = status!.textContent
+			say(done ? `${done} ${t('loadFailed')}` : t('loadFailed'), 'error')
+		}
 	}
 
 	async function onClaim(rewardId: string) {
@@ -355,11 +378,7 @@ export function initProfileRewardsPage() {
 				if (result.kind === 'ok') {
 					historyPage += 1
 					historyTotal = result.data.total
-					const seen = new Set(entries.map((e) => e.id))
-					entries = [
-						...entries,
-						...result.data.entries.filter((e) => !seen.has(e.id)),
-					]
+					entries = mergeEntries(entries, result.data.entries)
 					renderHistory()
 				} else {
 					say(describeError(result), 'error')

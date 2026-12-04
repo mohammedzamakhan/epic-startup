@@ -226,8 +226,10 @@ customer call); Sites SSR and the App never see a balance. The customer app
   (`apps/tenant-api/src/lib/loyalty-flag.ts`). Off is `404 loyalty_unavailable`
   on every route. If the App cannot be reached, a value up to five minutes old
   is used; after that the routes answer `503` (fail closed). A flag turned off
-  takes effect within a minute. Sites hides the Rewards link until
-  `GET /loyalty/wallet` succeeds, because Sites cannot read the flag.
+  takes effect within a minute when the flag lookup succeeds; while the App is
+  unreachable a cached enabled value is used for up to five minutes. Sites hides
+  the Rewards link until `GET /loyalty/wallet` succeeds, because Sites cannot
+  read the flag.
 - **Idempotency.** The client sends a key per claim attempt; the server stores
   it as `member:<customerId>:<key>`, so two customers can never collide or probe
   each other's keys. The page keeps one key per reward until the server has
