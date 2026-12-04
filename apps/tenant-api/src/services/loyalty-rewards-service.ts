@@ -305,6 +305,12 @@ export type DecideInput = {
 	redemptionId: string
 	decision: 'confirm' | 'cancel'
 	actor: string
+	/**
+	 * Set by the customer-facing path: the redemption must belong to this
+	 * customer, checked inside the transaction. Someone else's redemption answers
+	 * `redemption_not_found`, the same as one that does not exist.
+	 */
+	customerId?: string
 	now: number
 }
 
@@ -328,6 +334,9 @@ export async function decideRedemption(
 						.from(loyaltyRedemptions)
 						.where(eq(loyaltyRedemptions.id, input.redemptionId))
 					if (!current) return fail(404, 'redemption_not_found')
+					if (input.customerId && current.customerId !== input.customerId) {
+						return fail(404, 'redemption_not_found')
+					}
 					if (current.state !== 'held') {
 						if (current.state !== target) return fail(409, 'redemption_decided')
 						return ok({

@@ -1,0 +1,384 @@
+import {
+	type LoyaltyWallet,
+	type LoyaltyWalletEntry,
+	type LoyaltyWalletReward,
+} from '@repo/common/loyalty'
+import { TenantApiUnavailableError } from '~/lib/client-auth'
+import { browserLocaleHref } from '~/lib/locale'
+import {
+	cancelClaim,
+	claimReward,
+	createClaimKeys,
+	formatPoints,
+	isDefinitive,
+	loadHistory,
+	loadRewards,
+	loadWallet,
+	walletErrorKey,
+	type WalletResult,
+} from '~/lib/loyalty-wallet'
+
+type Labels = Record<string, string>
+
+const rowClass =
+	'flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between'
+const buttonClass =
+	'focus-ring inline-flex min-h-11 items-center justify-center rounded-[var(--radius)] border border-border bg-background px-4 text-sm font-medium text-foreground transition-colors hover:bg-muted disabled:pointer-events-none disabled:opacity-50'
+const primaryButtonClass = 'btn-cta text-sm disabled:opacity-50'
+
+function el<K extends keyof HTMLElementTagNameMap>(
+	tag: K,
+	className: string,
+	text?: string,
+) {
+	const node = document.createElement(tag)
+	if (className) node.className = className
+	if (text !== undefined) node.textContent = text
+	return node
+}
+
+export function initProfileRewardsPage() {
+	const root = document.getElementById('profile-rewards-root')
+	if (!root) return
+	let labels: Labels = {}
+	try {
+		labels = JSON.parse(root.dataset.labels || '{}') as Labels
+	} catch {
+		labels = {}
+	}
+	const t = (key: string) => labels[key] ?? key
+	const locale = document.documentElement.lang || 'en'
+	const num = (value: number) => formatPoints(value, locale)
+
+	const loading = document.getElementById('loyalty-loading')
+	const content = document.getElementById('loyalty-content')
+	const unavailable = document.getElementById('loyalty-unavailable')
+	const status = document.getElementById('loyalty-status')
+	const balanceEl = document.getElementById('loyalty-balance')
+	const heldSection = document.getElementById('loyalty-held-section')
+	const heldList = document.getElementById('loyalty-held')
+	const rewardsList = document.getElementById('loyalty-rewards')
+	const historyList = document.getElementById('loyalty-history')
+	const moreButton = document.getElementById(
+		'loyalty-history-more',
+	) as HTMLButtonElement | null
+	if (
+		!loading ||
+		!content ||
+		!unavailable ||
+		!status ||
+		!balanceEl ||
+		!heldSection ||
+		!heldList ||
+		!rewardsList ||
+		!historyList ||
+		!moreButton
+	) {
+		return
+	}
+
+	const keys = createClaimKeys()
+	let wallet: LoyaltyWallet | null = null
+	let rewards: LoyaltyWalletReward[] = []
+	let entries: LoyaltyWalletEntry[] = []
+	let historyTotal = 0
+	let historyPage = 1
+	let busy = false
+
+	const unit = () =>
+		wallet?.program.unitLabel === 'stars' ? t('unitStars') : t('unitPoints')
+
+	function say(message: string, kind: 'ok' | 'error') {
+		status!.textContent = message
+		status!.className =
+			kind === 'ok'
+				? 'rounded-md border border-emerald-500/20 bg-emerald-500/10 px-3 py-2 text-sm font-medium text-emerald-700 dark:text-emerald-400'
+				: 'rounded-md border border-destructive/20 bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive'
+	}
+	function clearSay() {
+		status!.textContent = ''
+		status!.className = 'hidden'
+	}
+
+	function goToSignIn() {
+		window.location.replace(browserLocaleHref('/login'))
+	}
+
+	/** Returns true when the result was handled and the caller should stop. */
+	function handleTerminal(result: WalletResult<unknown>): boolean {
+		if (result.kind === 'signed_out') {
+			goToSignIn()
+			return true
+		}
+		if (result.kind === 'unavailable') {
+			loading!.classList.add('hidden')
+			content!.classList.add('hidden')
+			unavailable!.classList.remove('hidden')
+			return true
+		}
+		return false
+	}
+
+	function describeError(result: WalletResult<unknown>) {
+		const code = result.kind === 'error' ? result.code : null
+		return t(`error_${walletErrorKey(code)}`)
+	}
+
+	function renderBalance() {
+		if (!wallet) return
+		balanceEl!.textContent = `${num(wallet.balance)} ${unit()}`
+	}
+
+	function renderHeld() {
+		const held = (wallet?.redemptions ?? []).filter((r) => r.state === 'held')
+		heldSection!.classList.toggle('hidden', held.length === 0)
+		heldList!.replaceChildren()
+		for (const redemption of held) {
+			const item = el('li', rowClass)
+			const info = el('div', 'min-w-0 space-y-1')
+			const name = el('p', 'font-medium text-foreground', redemption.rewardName)
+			const meta = el(
+				'p',
+				'text-xs text-muted-foreground',
+				`${num(redemption.points)} ${unit()} · ${t('waiting')}`,
+			)
+			info.append(name, meta)
+			const cancel = el('button', buttonClass, t('cancelClaim'))
+			cancel.type = 'button'
+			cancel.disabled = busy
+			name.id = `held-${redemption.id}`
+			cancel.setAttribute('aria-describedby', name.id)
+			cancel.addEventListener('click', () => void onCancel(redemption.id))
+			item.append(info, cancel)
+			heldList!.appendChild(item)
+		}
+	}
+
+	function renderRewards() {
+		rewardsList!.replaceChildren()
+		if (rewards.length === 0) {
+			rewardsList!.appendChild(
+				el(
+					'li',
+					'px-4 py-8 text-center text-sm text-muted-foreground',
+					t('noRewards'),
+				),
+			)
+			return
+		}
+		const balance = wallet?.balance ?? 0
+		const active = wallet?.program.status === 'active'
+		for (const reward of rewards) {
+			const item = el('li', rowClass)
+			const info = el('div', 'min-w-0 space-y-1')
+			const name = el('p', 'font-medium text-foreground', reward.name)
+			name.id = `reward-${reward.id}`
+			info.appendChild(name)
+			if (reward.description) {
+				info.appendChild(
+					el('p', 'text-sm text-muted-foreground', reward.description),
+				)
+			}
+			const affordable = balance >= reward.pointsCost
+			info.appendChild(
+				el(
+					'p',
+					'text-xs tabular-nums text-muted-foreground',
+					`${num(reward.pointsCost)} ${unit()}${
+						active && !affordable ? ` · ${t('notEnough')}` : ''
+					}`,
+				),
+			)
+			const claim = el('button', primaryButtonClass, t('claim'))
+			claim.type = 'button'
+			claim.disabled = busy || !active || !affordable
+			claim.setAttribute('aria-describedby', name.id)
+			claim.addEventListener('click', () => void onClaim(reward.id))
+			item.append(info, claim)
+			rewardsList!.appendChild(item)
+		}
+	}
+
+	function entryLabel(entry: LoyaltyWalletEntry) {
+		switch (entry.type) {
+			case 'adjustment':
+				return entry.points > 0 ? t('entryAdded') : t('entryRemoved')
+			case 'earn':
+				return t('entryEarn')
+			case 'welcome':
+				return t('entryWelcome')
+			case 'redeem_hold':
+				return t('entryHold')
+			case 'redeem_release':
+				return t('entryRelease')
+			default:
+				return t('entryOther')
+		}
+	}
+
+	function renderHistory() {
+		historyList!.replaceChildren()
+		if (entries.length === 0) {
+			historyList!.appendChild(
+				el(
+					'li',
+					'px-4 py-8 text-center text-sm text-muted-foreground',
+					t('noActivity'),
+				),
+			)
+		}
+		for (const entry of entries) {
+			const item = el('li', 'flex items-center justify-between gap-3 px-4 py-3')
+			const info = el('div', 'min-w-0 space-y-0.5')
+			info.append(
+				el('p', 'text-sm font-medium text-foreground', entryLabel(entry)),
+				el(
+					'p',
+					'text-xs text-muted-foreground',
+					new Date(entry.createdAt).toLocaleString(locale),
+				),
+			)
+			const sign = entry.points > 0 ? '+' : '−'
+			const amount = el(
+				'p',
+				'shrink-0 text-sm tabular-nums text-foreground',
+				`${sign}${num(Math.abs(entry.points))}`,
+			)
+			item.append(info, amount)
+			historyList!.appendChild(item)
+		}
+		moreButton!.hidden = entries.length >= historyTotal
+	}
+
+	function renderAll() {
+		renderBalance()
+		renderHeld()
+		renderRewards()
+		renderHistory()
+	}
+
+	function setBusy(value: boolean) {
+		busy = value
+		content!.setAttribute('aria-busy', String(value))
+		renderHeld()
+		renderRewards()
+	}
+
+	async function refreshAfterChange() {
+		const [w, h] = await Promise.all([loadWallet(), loadHistory(1)])
+		if (w.kind === 'ok') wallet = w.data
+		if (h.kind === 'ok') {
+			entries = h.data.entries
+			historyTotal = h.data.total
+			historyPage = 1
+		}
+		renderAll()
+	}
+
+	async function onClaim(rewardId: string) {
+		if (busy) return
+		clearSay()
+		setBusy(true)
+		try {
+			const result = await claimReward(rewardId, keys.keyFor(rewardId))
+			if (isDefinitive(result)) keys.settle(rewardId)
+			if (handleTerminal(result)) return
+			if (result.kind === 'ok') {
+				say(t('claimed'), 'ok')
+			} else {
+				say(describeError(result), 'error')
+			}
+			await refreshAfterChange()
+		} catch {
+			// The key is kept: a retry is the same claim, not a second one.
+			say(t('network'), 'error')
+		} finally {
+			setBusy(false)
+		}
+	}
+
+	async function onCancel(redemptionId: string) {
+		if (busy) return
+		clearSay()
+		setBusy(true)
+		try {
+			const result = await cancelClaim(redemptionId)
+			if (handleTerminal(result)) return
+			if (result.kind === 'ok') {
+				say(t('cancelled'), 'ok')
+			} else {
+				say(describeError(result), 'error')
+			}
+			await refreshAfterChange()
+		} catch {
+			say(t('network'), 'error')
+		} finally {
+			setBusy(false)
+		}
+	}
+
+	moreButton.addEventListener('click', () => {
+		void (async () => {
+			moreButton.disabled = true
+			try {
+				const result = await loadHistory(historyPage + 1)
+				if (handleTerminal(result)) return
+				if (result.kind === 'ok') {
+					historyPage += 1
+					historyTotal = result.data.total
+					const seen = new Set(entries.map((e) => e.id))
+					entries = [
+						...entries,
+						...result.data.entries.filter((e) => !seen.has(e.id)),
+					]
+					renderHistory()
+				} else {
+					say(describeError(result), 'error')
+				}
+			} catch {
+				say(t('network'), 'error')
+			} finally {
+				moreButton.disabled = false
+			}
+		})()
+	})
+
+	void (async () => {
+		try {
+			const [w, r, h] = await Promise.all([
+				loadWallet(),
+				loadRewards(),
+				loadHistory(1),
+			])
+			for (const result of [w, r, h]) {
+				if (handleTerminal(result)) return
+			}
+			if (w.kind !== 'ok' || r.kind !== 'ok' || h.kind !== 'ok') {
+				loading.classList.add('hidden')
+				content.classList.remove('hidden')
+				say(t('loadFailed'), 'error')
+				return
+			}
+			wallet = w.data
+			rewards = r.data
+			entries = h.data.entries
+			historyTotal = h.data.total
+			renderAll()
+			loading.classList.add('hidden')
+			content.classList.remove('hidden')
+		} catch (error) {
+			loading.classList.add('hidden')
+			content.classList.remove('hidden')
+			say(
+				error instanceof TenantApiUnavailableError
+					? t('loadFailed')
+					: t('network'),
+				'error',
+			)
+		}
+	})()
+}
+
+if (document.getElementById('profile-rewards-root')) {
+	initProfileRewardsPage()
+}
