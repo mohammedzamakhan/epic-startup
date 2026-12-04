@@ -33,10 +33,19 @@ one who lost the shift, get the usual "your schedule changed" message. Nothing
 else pending in the week is published, so another unpublished edit to the same
 shift stays a draft. A shift that moved or changed hands since the request is
 refused as stale and the manager reviews it. A swap a manager enters is approved
-and applied in one step. The request keeps the id of the publication that
-applied it (`shift_requests.applied_publication_id`), and the audit log records
+and applied in one step: there is no review-then-publish step, so approval is
+live and notifies both people at once (the dialogs say so; with
+`STAFFING_EMAIL_ENABLED` off the approval still completes and the emails are
+dropped). The week is the one the live shift is in, never the week of a pending
+draft move, and approval is refused as stale if the live holder differs from the
+request or a pending reassignment sits on the shift. Other managers get the
+usual "schedule published" notice. A swap across two weeks or workplaces writes
+one publication per week and scope (the swap is counted once, on the earliest).
+The request keeps only the earliest publication id
+(`shift_requests.applied_publication_id`); the audit log has one
 `schedule.swap.approved`, `schedule.cover.approved` or `schedule.drop.approved`
-with ids and counts.
+entry per publication, with ids and counts. After approving, reload the week
+before publishing: its version moved.
 
 ### Announcements
 

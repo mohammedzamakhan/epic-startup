@@ -323,4 +323,155 @@ describe('approving a swap, cover or drop applies it', () => {
 			.where(eq(shifts.id, anaShift.id))
 		expect(row!.staffId).toBe(ana.staffId)
 	})
+
+	it('records one publication per week, counts a swap once and tells managers', async () => {
+		const ana = await person('Ana', 'ana@example.com')
+		const ben = await person('Ben', 'ben@example.com')
+		const anaShift = await s.shift({
+			staffId: ana.staffId,
+			date: '2026-03-03',
+			start: '09:00',
+			end: '13:00',
+		})
+		const benShift = await s.shift({
+			staffId: ben.staffId,
+			date: '2026-03-10',
+			start: '14:00',
+			end: '18:00',
+		})
+		for (const week of [WEEK, '2026-03-09']) {
+			expect(
+				(await s.publish(LOC_1, week, { notifyMode: 'nobody' })).status,
+			).toBe(200)
+		}
+		const id = await request({
+			kind: 'swap',
+			shiftId: anaShift.id,
+			requesterStaffId: ana.staffId,
+			targetStaffId: ben.staffId,
+			targetShiftId: benShift.id,
+		})
+		expect((await decide(id)).status).toBe(200)
+		const db = await h.db(ORG_A)
+		const pubs = (await db.select().from(schedulePublications))
+			.filter((p) => p.notifyMode === 'changed')
+			.sort((a, b) => a.weekStartDate.localeCompare(b.weekStartDate))
+		expect(pubs.map((p) => p.weekStartDate)).toEqual([WEEK, '2026-03-09'])
+		expect(pubs.map((p) => p.summary.swaps)).toEqual([1, 0])
+		const [request_] = await db
+			.select()
+			.from(shiftRequests)
+			.where(eq(shiftRequests.id, id))
+		expect(request_!.appliedPublicationId).toBe(pubs[0]!.id)
+		expect(
+			(await db.select().from(notificationOutbox)).filter(
+				(entry) => entry.kind === 'manager.schedule_published',
+			),
+		).toHaveLength(2)
+	})
+
+	it('counts a cover and a drop as such', async () => {
+		const { ana, ben, anaShift, benShift } = await published()
+		const cover = await request({
+			kind: 'cover',
+			shiftId: anaShift.id,
+			requesterStaffId: ana.staffId,
+			targetStaffId: ben.staffId,
+		})
+		expect((await decide(cover)).status).toBe(200)
+		const drop = await request({
+			kind: 'drop',
+			shiftId: benShift.id,
+			requesterStaffId: ben.staffId,
+		})
+		expect((await decide(drop)).status).toBe(200)
+		const pubs = (await (await h.db(ORG_A)).select().from(schedulePublications))
+			.filter((p) => p.notifyMode === 'changed')
+			.sort((a, b) => a.version - b.version)
+		expect(pubs.map((p) => [p.summary.covers, p.summary.drops])).toEqual([
+			[1, 0],
+			[0, 1],
+		])
+		expect(pubs.every((p) => p.summary.swaps === 0)).toBe(true)
+	})
+
+	it('refuses when a pending reassignment sits on the shift instead of publishing it', async () => {
+		const { ana, ben, anaShift } = await published()
+		const cam = await person('Cam', 'cam@example.com')
+		const id = await request({
+			kind: 'cover',
+			shiftId: anaShift.id,
+			requesterStaffId: ana.staffId,
+			targetStaffId: ben.staffId,
+		})
+		h.setClock(at('2026-03-02', '12:05'))
+		// A manager drafts Cam onto the shift after the request was made.
+		await s.send('PATCH', `/shifts/${anaShift.id}`, { staffId: cam.staffId })
+		const decided = await decide(id)
+		expect(decided.status).toBe(409)
+		const [row] = await (
+			await h.db(ORG_A)
+		)
+			.select()
+			.from(shifts)
+			.where(eq(shifts.id, anaShift.id))
+		expect(row!.staffId).toBe(ana.staffId)
+	})
+
+	it('puts a manager-entered cover in the live shift week, not a draft move week', async () => {
+		const { ana, ben, anaShift } = await published()
+		await s.send('PATCH', `/shifts/${anaShift.id}`, { date: '2026-03-10' })
+		const created = await s.send('POST', '/requests', {
+			kind: 'cover',
+			submission: 'manager_entered',
+			shiftId: anaShift.id,
+			requesterStaffId: ana.staffId,
+			targetStaffId: ben.staffId,
+		})
+		expect(created.status).toBe(201)
+		const pubs = (
+			await (await h.db(ORG_A)).select().from(schedulePublications)
+		).filter((p) => p.notifyMode === 'changed')
+		expect(pubs.map((p) => p.weekStartDate)).toEqual([WEEK])
+	})
+
+	it('still approves when email is switched off', async () => {
+		vi.stubEnv('STAFFING_EMAIL_ENABLED', 'false')
+		const { ana, ben, anaShift } = await published()
+		const id = await request({
+			kind: 'cover',
+			shiftId: anaShift.id,
+			requesterStaffId: ana.staffId,
+			targetStaffId: ben.staffId,
+		})
+		expect((await decide(id)).status).toBe(200)
+		await runStaffTickForOrg(ORG_A, {
+			db: await h.db(ORG_A),
+			deps: { ...deps, emailEnabled: () => false },
+		})
+		expect(sent).toEqual([])
+	})
+
+	it('sends one email that still lists a shift removed by an earlier approval', async () => {
+		const { ana, ben, anaShift, benShift } = await published()
+		const drop = await request({
+			kind: 'drop',
+			shiftId: anaShift.id,
+			requesterStaffId: ana.staffId,
+		})
+		expect((await decide(drop)).status).toBe(200)
+		const cover = await request({
+			kind: 'cover',
+			shiftId: benShift.id,
+			requesterStaffId: ben.staffId,
+			targetStaffId: ana.staffId,
+		})
+		expect((await decide(cover)).status).toBe(200)
+		await runStaffTickForOrg(ORG_A, { db: await h.db(ORG_A), deps })
+		const toAna = sent.filter((mail) => mail.to === 'ana@example.com')
+		expect(toAna).toHaveLength(1)
+		// Both her new shift and the one she gave up are in the single message.
+		expect(toAna[0]!.text).toMatch(/Tue/)
+		expect(toAna[0]!.text).toMatch(/Wed/)
+	})
 })

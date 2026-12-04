@@ -2350,7 +2350,9 @@ export const shiftRequests = sqliteTable(
 		}).$type<ShiftRequestShiftTimes>(),
 		// The publication that put an approved request on the live schedule
 		// (an id only). Null when it was not approved, or approved before
-		// approval went live on its own.
+		// approval went live on its own. A swap across weeks or workplaces writes
+		// several publications; only the earliest id is kept here (the audit log
+		// has them all).
 		appliedPublicationId: text('applied_publication_id'),
 		createdAt: integer('created_at').notNull().default(nowMs),
 		updatedAt: integer('updated_at').notNull().default(nowMs),

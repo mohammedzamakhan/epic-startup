@@ -1090,7 +1090,19 @@ function supersededScheduleRows(
 	}
 	const out = new Set<string>()
 	for (const row of scheduleRows) {
-		if (newest.get(keyOf(row))!.id !== row.id) out.add(row.id)
+		const latest = newest.get(keyOf(row))!
+		if (latest.id === row.id) continue
+		out.add(row.id)
+		// The one message that is sent still reports what the skipped ones would
+		// have: a shift taken off the person earlier in the week stays listed.
+		const from = row.payload as Record<string, unknown> | null
+		const into = latest.payload as Record<string, unknown> | null
+		if (!from || !into) continue
+		for (const field of ['changedShiftIds', 'removedShiftIds']) {
+			const mine = Array.isArray(from[field]) ? (from[field] as string[]) : []
+			const theirs = Array.isArray(into[field]) ? (into[field] as string[]) : []
+			into[field] = [...new Set([...theirs, ...mine])]
+		}
 	}
 	return out
 }

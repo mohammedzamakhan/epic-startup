@@ -8,7 +8,6 @@ import {
 	type ShiftRow,
 } from '@repo/tenant-db'
 import {
-	effectiveShift,
 	FrameCache,
 	snapWeekStart,
 	type ScheduleContext,
@@ -17,6 +16,7 @@ import {
 import {
 	loadLiveStaffIds,
 	planPublicationNotices,
+	queueManagerNotice,
 } from './schedule-notify-service.ts'
 import { type StaffDb, writeStaffAudit } from './staff-audit.ts'
 import { fail, ok } from './timesheet-shared.ts'
@@ -43,32 +43,47 @@ export type AppliedSwap = {
 	publicationIds: string[]
 }
 
+/** What a request changed: who held the shift, and who holds it now. */
+export type RequestedChange = {
+	shiftId: string
+	fromStaffId: string | null
+	toStaffId: string | null
+}
+
 export async function publishRequestChanges(
 	tx: StaffDb,
 	ctx: ScheduleContext,
 	input: {
 		requestId: string
 		kind: 'swap' | 'cover' | 'drop'
-		shiftIds: readonly string[]
+		changes: readonly RequestedChange[]
 	},
 ): Promise<ScheduleResult<AppliedSwap>> {
+	const wanted = new Map(input.changes.map((c) => [c.shiftId, c]))
 	const rows: ShiftRow[] =
-		input.shiftIds.length === 0
+		wanted.size === 0
 			? []
 			: await tx
 					.select()
 					.from(shifts)
 					// bounded: at most the two shifts of one request
-					.where(inArray(shifts.id, [...input.shiftIds]))
+					.where(inArray(shifts.id, [...wanted.keys()]))
 	const frames = new FrameCache({ db: tx, auth: ctx.auth, now: ctx.now })
 
 	// One publication per scope and workweek.
 	type Group = { scopeId: string; weekStart: string; rows: ShiftRow[] }
 	const groups = new Map<string, Group>()
 	for (const row of rows) {
+		// The live row must still be the one the request was checked against:
+		// the same holder, not begun. A pending draft move or reassignment does
+		// not count (it stays a draft and is never published here).
+		const want = wanted.get(row.id)
+		if (!want || row.status !== 'published') return fail(409, 'request_stale')
+		if (row.staffId !== want.fromStaffId) return fail(409, 'request_stale')
+		if (row.startsAt <= ctx.now) return fail(409, 'shift_started')
 		const frame = await frames.get(row.scopeId, row.timeZone)
 		if (!frame) return fail(409, 'time_zone_unknown')
-		const weekStart = snapWeekStart(effectiveShift(row).localDate, frame)
+		const weekStart = snapWeekStart(row.localDate, frame)
 		const key = `${row.scopeId}:${weekStart}`
 		const group = groups.get(key) ?? {
 			scopeId: row.scopeId,
@@ -80,7 +95,11 @@ export async function publishRequestChanges(
 	}
 
 	const publicationIds: string[] = []
-	for (const group of groups.values()) {
+	// Oldest week first, so the first id is stable.
+	const ordered = [...groups.values()].sort((a, b) =>
+		`${a.weekStart}:${a.scopeId}`.localeCompare(`${b.weekStart}:${b.scopeId}`),
+	)
+	for (const group of ordered) {
 		let [week] = await tx
 			.select()
 			.from(scheduleWeeks)
@@ -92,7 +111,7 @@ export async function publishRequestChanges(
 			)
 			.limit(1)
 		if (!week) {
-			;[week] = await tx
+			await tx
 				.insert(scheduleWeeks)
 				.values({
 					scopeId: group.scopeId,
@@ -101,7 +120,17 @@ export async function publishRequestChanges(
 					createdAt: ctx.now,
 					updatedAt: ctx.now,
 				})
-				.returning()
+				.onConflictDoNothing()
+			;[week] = await tx
+				.select()
+				.from(scheduleWeeks)
+				.where(
+					and(
+						eq(scheduleWeeks.scopeId, group.scopeId),
+						eq(scheduleWeeks.weekStartDate, group.weekStart),
+					),
+				)
+				.limit(1)
 		}
 		if (!week) return fail(409, 'stale_week')
 		const newVersion = week.version + 1
@@ -109,14 +138,17 @@ export async function publishRequestChanges(
 		const changes: SchedulePublicationChange[] = []
 		for (const row of group.rows) {
 			const patch = row.draftPatch ?? {}
-			if (patch.staffId === undefined) continue
+			const want = wanted.get(row.id)!
+			// The draft must hold exactly what this request wrote. Another pending
+			// reassignment is not ours to publish.
+			if (patch.staffId !== want.toStaffId) return fail(409, 'request_stale')
 			// Only the person changes hands; any other pending edit stays pending.
 			const { staffId: ignoredStaff, ...rest } = patch
 			void ignoredStaff
 			const updated = await tx
 				.update(shifts)
 				.set({
-					staffId: patch.staffId,
+					staffId: want.toStaffId,
 					draftPatch: Object.keys(rest).length > 0 ? rest : null,
 					publishedAt: ctx.now,
 					publishedVersion: newVersion,
@@ -133,7 +165,7 @@ export async function publishRequestChanges(
 			changes.push({
 				shiftId: row.id,
 				kind: 'changed',
-				staffId: patch.staffId,
+				staffId: want.toStaffId,
 				previousStaffId: row.staffId,
 			})
 		}
@@ -157,6 +189,11 @@ export async function publishRequestChanges(
 		if (bumped.length === 0) return fail(409, 'stale_week')
 
 		const publicationId = randomUUID()
+		const liveStaffIds = await loadLiveStaffIds(
+			tx,
+			group.scopeId,
+			group.weekStart,
+		)
 		const notification = await planPublicationNotices(tx, {
 			publication: {
 				id: publicationId,
@@ -166,7 +203,7 @@ export async function publishRequestChanges(
 			},
 			mode: 'changed',
 			changes,
-			liveStaffIds: await loadLiveStaffIds(tx, group.scopeId, group.weekStart),
+			liveStaffIds,
 			now: ctx.now,
 		})
 		await tx.insert(schedulePublications).values({
@@ -175,11 +212,25 @@ export async function publishRequestChanges(
 			weekStartDate: group.weekStart,
 			version: newVersion,
 			notifyMode: 'changed',
-			summary: { created: 0, changed: changes.length, cancelled: 0, swaps: 1 },
+			// A swap that spans two weeks is counted once, on the first publication.
+			summary: {
+				created: 0,
+				changed: changes.length,
+				cancelled: 0,
+				swaps: input.kind === 'swap' && publicationIds.length === 0 ? 1 : 0,
+				covers: input.kind === 'cover' ? 1 : 0,
+				drops: input.kind === 'drop' ? 1 : 0,
+			},
 			changes,
 			notification,
 			publishedBy: ctx.auth.userId,
 			publishedAt: ctx.now,
+		})
+		await queueManagerNotice(tx, {
+			publicationId,
+			scopeId: group.scopeId,
+			publishedBy: ctx.auth.userId,
+			now: ctx.now,
 		})
 		publicationIds.push(publicationId)
 		await writeStaffAudit(tx, ctx.auth, ctx.ipHash, {
