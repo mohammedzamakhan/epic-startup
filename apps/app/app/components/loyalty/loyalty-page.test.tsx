@@ -11,13 +11,29 @@ const ENTRY = {
 	id: 'e1',
 	points: 20,
 	balanceAfter: 20,
+	type: 'adjustment',
 	reason: 'goodwill',
+	source: null,
 	createdAt: Date.UTC(2026, 2, 4),
+}
+
+const PROGRAM = {
+	unitLabel: 'points',
+	earnMethod: 'spend',
+	earnPoints: 1,
+	earnPerMinor: 100,
+	currency: 'USD',
+	minimumSpendMinor: 0,
+	timeZone: 'UTC',
+	welcomePoints: 0,
+	updatedAt: 1,
 }
 
 function stub(
 	options: {
 		status?: 'paused' | 'active'
+		program?: Record<string, unknown>
+		welcome?: () => Response
 		adjust?: () => Response
 		members?: unknown[]
 		total?: number
@@ -39,11 +55,20 @@ function stub(
 			if (url.endsWith('/program')) {
 				return Response.json({
 					program: {
+						...PROGRAM,
 						status: options.status ?? 'active',
-						unitLabel: 'points',
-						updatedAt: 1,
+						...options.program,
 					},
 				})
+			}
+			if (url.includes('/welcome')) {
+				return (
+					options.welcome?.() ??
+					Response.json(
+						{ balance: 70, replayed: false, entry: { ...ENTRY, points: 50 } },
+						{ status: 201 },
+					)
+				)
 			}
 			if (url.includes('/adjust')) {
 				return (
@@ -122,7 +147,60 @@ describe('LoyaltyPage', () => {
 			expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({
 				status: 'paused',
 				unitLabel: 'points',
+				earnMethod: 'spend',
+				earnPoints: 1,
+				earnPerMinor: 100,
+				currency: 'USD',
+				minimumSpendMinor: 0,
+				timeZone: 'UTC',
+				welcomePoints: 0,
 			}),
+		)
+	})
+
+	it('saves an edited earning rule and welcome bonus', async () => {
+		const calls = stub()
+		renderStaff(<LoyaltyPage {...props} />)
+		await screen.findByText('Ada Lovelace')
+		fireEvent.change(screen.getByLabelText(/Points earned/), {
+			target: { value: '2' },
+		})
+		fireEvent.change(screen.getByLabelText(/Currency/), {
+			target: { value: 'eur' },
+		})
+		fireEvent.change(screen.getByLabelText(/Welcome bonus/), {
+			target: { value: '50' },
+		})
+		fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+		await waitFor(() =>
+			expect(calls.find((c) => c.method === 'PUT')?.body).toMatchObject({
+				earnPoints: 2,
+				currency: 'EUR',
+				welcomePoints: 50,
+			}),
+		)
+	})
+
+	it('does not send a spend rule without a currency', async () => {
+		const calls = stub({ program: { currency: null } })
+		renderStaff(<LoyaltyPage {...props} />)
+		await screen.findByText('Ada Lovelace')
+		fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+		expect(await screen.findByText(/Check the earning rule/)).toBeTruthy()
+		expect(calls.some((c) => c.method === 'PUT')).toBe(false)
+	})
+
+	it('gives the welcome bonus from the customer window', async () => {
+		const calls = stub({ program: { welcomePoints: 50 } })
+		renderStaff(<LoyaltyPage {...props} />)
+		fireEvent.click(await screen.findByRole('button', { name: 'Adjust' }))
+		fireEvent.click(
+			await screen.findByRole('button', { name: /Give the welcome bonus/ }),
+		)
+		await waitFor(() =>
+			expect(
+				calls.find((c) => c.url.includes('/members/c1/welcome'))?.method,
+			).toBe('POST'),
 		)
 	})
 
@@ -256,7 +334,7 @@ describe('LoyaltyPage', () => {
 				const url = String(input)
 				if (url.endsWith('/program')) {
 					return Response.json({
-						program: { status: 'active', unitLabel: 'points', updatedAt: 1 },
+						program: { ...PROGRAM, status: 'active' },
 					})
 				}
 				const members = (...rows: unknown[]) =>
@@ -297,7 +375,7 @@ describe('LoyaltyPage', () => {
 				const url = String(input)
 				if (url.endsWith('/program')) {
 					return Response.json({
-						program: { status: 'active', unitLabel: 'points', updatedAt: 1 },
+						program: { ...PROGRAM, status: 'active' },
 					})
 				}
 				if (fail) return new Response('{}', { status: 500 })

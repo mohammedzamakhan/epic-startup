@@ -3,8 +3,11 @@ import { useLingui } from '@lingui/react'
 import {
 	LOYALTY_ADJUSTMENT_REASONS,
 	LOYALTY_MAX_ADJUSTMENT,
+	loyaltyProgramUpdateSchema,
 	type LoyaltyAdjustmentReason,
+	type LoyaltyEarnMethod,
 	type LoyaltyErrorCode,
+	type LoyaltyLedgerType,
 	type LoyaltyProgramStatus,
 	type LoyaltyUnitLabel,
 } from '@repo/common/loyalty'
@@ -59,7 +62,18 @@ const ERROR_MESSAGES = {
 	balance_limit: msg`That would take the balance above the limit.`,
 	idempotency_conflict: msg`This change was already used for something else. Close the window and try again.`,
 	customer_not_found: msg`This customer no longer exists.`,
+	unknown_source: msg`That source of points is not set up.`,
+	source_event_not_found: msg`That event could not be found.`,
+	source_event_open: msg`That event is not finished yet.`,
+	already_welcomed: msg`This customer already received the welcome bonus.`,
+	welcome_off: msg`Set welcome bonus points above zero and save the program first.`,
 } as const satisfies Record<LoyaltyErrorCode, unknown>
+
+const TYPE_LABELS = {
+	adjustment: msg`Adjustment`,
+	earn: msg`Earned`,
+	welcome: msg`Welcome bonus`,
+} as const satisfies Record<LoyaltyLedgerType, unknown>
 
 type Props = { jwt: string; tenantApiUrl: string; canUpdate: boolean }
 
@@ -90,6 +104,13 @@ export function LoyaltyPage(props: Props) {
 
 	const [status, setStatus] = useState<LoyaltyProgramStatus>('paused')
 	const [unitLabel, setUnitLabel] = useState<LoyaltyUnitLabel>('points')
+	const [earnMethod, setEarnMethod] = useState<LoyaltyEarnMethod>('spend')
+	const [earnPoints, setEarnPoints] = useState('1')
+	const [earnPerMinor, setEarnPerMinor] = useState('100')
+	const [currency, setCurrency] = useState('')
+	const [minimumSpend, setMinimumSpend] = useState('0')
+	const [timeZone, setTimeZone] = useState('UTC')
+	const [welcomePoints, setWelcomePoints] = useState('0')
 	const [programError, setProgramError] = useState<string | null>(null)
 	const [savingProgram, setSavingProgram] = useState(false)
 	// Until the saved program has loaded the form shows defaults, so it must
@@ -121,6 +142,13 @@ export function LoyaltyPage(props: Props) {
 			if (mine !== programRequest.current) return
 			setStatus(parsed.data.program.status)
 			setUnitLabel(parsed.data.program.unitLabel)
+			setEarnMethod(parsed.data.program.earnMethod)
+			setEarnPoints(String(parsed.data.program.earnPoints))
+			setEarnPerMinor(String(parsed.data.program.earnPerMinor))
+			setCurrency(parsed.data.program.currency ?? '')
+			setMinimumSpend(String(parsed.data.program.minimumSpendMinor))
+			setTimeZone(parsed.data.program.timeZone)
+			setWelcomePoints(String(parsed.data.program.welcomePoints))
 			setProgramLoaded(true)
 		} catch {
 			if (mine !== programRequest.current) return
@@ -171,14 +199,34 @@ export function LoyaltyPage(props: Props) {
 	}, [loadMembers])
 
 	async function saveProgram() {
+		const candidate = loyaltyProgramUpdateSchema.safeParse({
+			status,
+			unitLabel,
+			earnMethod,
+			earnPoints: Number(earnPoints),
+			earnPerMinor: Number(earnPerMinor),
+			currency: currency.trim() === '' ? null : currency.trim().toUpperCase(),
+			minimumSpendMinor: Number(minimumSpend),
+			timeZone: timeZone.trim(),
+			welcomePoints: Number(welcomePoints),
+		})
+		if (!candidate.success) {
+			setProgramError(
+				_(
+					t`Check the earning rule: whole numbers only, a three-letter currency such as USD (needed for spend), and a real time zone.`,
+				),
+			)
+			return
+		}
 		setSavingProgram(true)
 		setProgramError(null)
 		try {
 			const res = await request('/program', {
 				method: 'PUT',
-				body: JSON.stringify({ status, unitLabel }),
+				body: JSON.stringify(candidate.data),
 			})
 			if (!res.ok) throw new Error('program')
+			setCurrency(candidate.data.currency ?? '')
 			toast.success(_(t`Program saved.`))
 		} catch {
 			setProgramError(_(t`The program could not be saved. Try again.`))
@@ -201,38 +249,120 @@ export function LoyaltyPage(props: Props) {
 
 			<Frame className="w-full">
 				<form
-					className="flex flex-col gap-4 p-4 sm:flex-row sm:items-end"
+					className="flex flex-col gap-4 p-4"
 					onSubmit={(event) => {
 						event.preventDefault()
 						void saveProgram()
 					}}
 				>
-					<SelectField
-						className="sm:w-56"
-						label={<Trans>Program</Trans>}
-						value={status}
-						disabled={!canUpdate || !programLoaded}
-						onValueChange={(value) => setStatus(value as LoyaltyProgramStatus)}
-						options={[
-							{ value: 'paused', label: _(t`Paused`) },
-							{ value: 'active', label: _(t`On`) },
-						]}
-					/>
-					<SelectField
-						className="sm:w-56"
-						label={<Trans>Name for the currency</Trans>}
-						value={unitLabel}
-						disabled={!canUpdate || !programLoaded}
-						onValueChange={(value) => setUnitLabel(value as LoyaltyUnitLabel)}
-						options={[
-							{ value: 'points', label: _(t`Points`) },
-							{ value: 'stars', label: _(t`Stars`) },
-						]}
-					/>
+					<div className="flex flex-col gap-4 sm:flex-row sm:items-end">
+						<SelectField
+							className="sm:w-56"
+							label={<Trans>Program</Trans>}
+							value={status}
+							disabled={!canUpdate || !programLoaded}
+							onValueChange={(value) =>
+								setStatus(value as LoyaltyProgramStatus)
+							}
+							options={[
+								{ value: 'paused', label: _(t`Paused`) },
+								{ value: 'active', label: _(t`On`) },
+							]}
+						/>
+						<SelectField
+							className="sm:w-56"
+							label={<Trans>Name for the currency</Trans>}
+							value={unitLabel}
+							disabled={!canUpdate || !programLoaded}
+							onValueChange={(value) => setUnitLabel(value as LoyaltyUnitLabel)}
+							options={[
+								{ value: 'points', label: _(t`Points`) },
+								{ value: 'stars', label: _(t`Stars`) },
+							]}
+						/>
+					</div>
+					<div className="flex flex-col gap-4 sm:flex-row sm:items-end">
+						<SelectField
+							className="sm:w-56"
+							label={<Trans>How points are earned</Trans>}
+							value={earnMethod}
+							disabled={!canUpdate || !programLoaded}
+							onValueChange={(value) =>
+								setEarnMethod(value as LoyaltyEarnMethod)
+							}
+							options={[
+								{ value: 'spend', label: _(t`By amount spent`) },
+								{ value: 'visit', label: _(t`Per visit (once a day)`) },
+							]}
+						/>
+						<TextField
+							className="sm:w-40"
+							label={<Trans>Points earned</Trans>}
+							inputMode="numeric"
+							value={earnPoints}
+							disabled={!canUpdate || !programLoaded}
+							onChange={(event) => setEarnPoints(event.target.value)}
+						/>
+						{earnMethod === 'spend' ? (
+							<>
+								<TextField
+									className="sm:w-48"
+									label={<Trans>For every (smallest unit)</Trans>}
+									hint={<Trans>For example 100 cents is 1.00.</Trans>}
+									inputMode="numeric"
+									value={earnPerMinor}
+									disabled={!canUpdate || !programLoaded}
+									onChange={(event) => setEarnPerMinor(event.target.value)}
+								/>
+								<TextField
+									className="sm:w-32"
+									label={<Trans>Currency</Trans>}
+									placeholder="USD"
+									maxLength={3}
+									value={currency}
+									disabled={!canUpdate || !programLoaded}
+									onChange={(event) => setCurrency(event.target.value)}
+								/>
+								<TextField
+									className="sm:w-48"
+									label={<Trans>Minimum spend (smallest unit)</Trans>}
+									inputMode="numeric"
+									value={minimumSpend}
+									disabled={!canUpdate || !programLoaded}
+									onChange={(event) => setMinimumSpend(event.target.value)}
+								/>
+							</>
+						) : (
+							<TextField
+								className="sm:w-56"
+								label={<Trans>Time zone for a visit day</Trans>}
+								value={timeZone}
+								disabled={!canUpdate || !programLoaded}
+								onChange={(event) => setTimeZone(event.target.value)}
+							/>
+						)}
+						<TextField
+							className="sm:w-40"
+							label={<Trans>Welcome bonus</Trans>}
+							hint={<Trans>0 turns it off.</Trans>}
+							inputMode="numeric"
+							value={welcomePoints}
+							disabled={!canUpdate || !programLoaded}
+							onChange={(event) => setWelcomePoints(event.target.value)}
+						/>
+					</div>
+					<p className="text-muted-foreground text-sm">
+						<Trans>
+							Points from purchases arrive only when your business connects a
+							source of events. Until then, add points by hand.
+						</Trans>
+					</p>
 					{canUpdate ? (
-						<Button type="submit" disabled={savingProgram || !programLoaded}>
-							<Trans>Save</Trans>
-						</Button>
+						<div>
+							<Button type="submit" disabled={savingProgram || !programLoaded}>
+								<Trans>Save</Trans>
+							</Button>
+						</div>
 					) : null}
 				</form>
 				{programError ? (
@@ -375,6 +505,7 @@ export function LoyaltyPage(props: Props) {
 					unitName={unitName}
 					canUpdate={canUpdate}
 					programOn={status === 'active'}
+					welcomePoints={Number(welcomePoints) || 0}
 					request={request}
 					onClose={() => setAdjusting(null)}
 					onChanged={() => void loadMembers()}
@@ -389,6 +520,7 @@ function AdjustDialog({
 	unitName,
 	canUpdate,
 	programOn,
+	welcomePoints,
 	request,
 	onClose,
 	onChanged,
@@ -397,6 +529,7 @@ function AdjustDialog({
 	unitName: string
 	canUpdate: boolean
 	programOn: boolean
+	welcomePoints: number
 	request: (route: string, init?: RequestInit) => Promise<Response>
 	onClose: () => void
 	onChanged: () => void
@@ -476,6 +609,39 @@ function AdjustDialog({
 		}
 	}
 
+	async function giveWelcome() {
+		setSaving(true)
+		setError(null)
+		try {
+			const res = await request(`/members/${member.customerId}/welcome`, {
+				method: 'POST',
+			})
+			const body: unknown = await res.json().catch(() => null)
+			const parsed = adjustResultSchema.safeParse(body)
+			if (!res.ok || !parsed.success) {
+				const code = knownErrorCode(body)
+				setError(
+					code
+						? _(ERROR_MESSAGES[code])
+						: _(t`The bonus could not be given. Try again.`),
+				)
+				return
+			}
+			toast.success(
+				parsed.data.replayed
+					? _(t`This customer already received the welcome bonus.`)
+					: _(t`Welcome bonus given.`),
+			)
+			setBalance(parsed.data.balance)
+			void loadHistory()
+			onChanged()
+		} catch {
+			setError(_(t`The bonus could not be given. Try again.`))
+		} finally {
+			setSaving(false)
+		}
+	}
+
 	return (
 		<Dialog open onOpenChange={(open) => !open && onClose()}>
 			<DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
@@ -519,6 +685,16 @@ function AdjustDialog({
 								label: _(REASON_LABELS[value]),
 							}))}
 						/>
+						{welcomePoints > 0 ? (
+							<Button
+								type="button"
+								variant="outline"
+								disabled={saving || !programOn}
+								onClick={() => void giveWelcome()}
+							>
+								<Trans>Give the welcome bonus ({welcomePoints})</Trans>
+							</Button>
+						) : null}
 						<DialogFooter>
 							<Button type="button" variant="ghost" onClick={onClose}>
 								<Trans>Close</Trans>
@@ -556,6 +732,7 @@ function AdjustDialog({
 								>
 									<span className="text-muted-foreground">
 										{new Date(row.createdAt).toLocaleDateString()}
+										{` · ${_(TYPE_LABELS[row.type])}`}
 										{row.reason ? ` · ${_(REASON_LABELS[row.reason])}` : ''}
 									</span>
 									<Badge variant="outline" className="tabular-nums">
