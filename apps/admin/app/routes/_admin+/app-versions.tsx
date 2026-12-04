@@ -90,7 +90,9 @@ function PolicyForm({
 							defaultValue={row.message}
 							maxLength={300}
 							rows={2}
+							aria-invalid={errors?.message ? true : undefined}
 						/>
+						{errors?.message ? <FieldError>{errors.message}</FieldError> : null}
 					</Field>
 					<Field>
 						<FieldLabel htmlFor={`${id}-store`}>

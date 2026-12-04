@@ -51,7 +51,9 @@ export async function listAppVersionPolicies(): Promise<AppVersionRow[]> {
 }
 
 function blankToNull(value: FormDataEntryValue | null): string | null {
-	if (typeof value !== 'string') return null
+	// A file part is passed on unchanged so validation rejects it, never clears.
+	if (value !== null && typeof value !== 'string') return value as never
+	if (value === null) return null
 	const text = value.trim()
 	return text === '' ? null : text
 }
@@ -134,7 +136,20 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
 export async function action({ request }: ActionFunctionArgs) {
 	const adminUserId = await requireUserWithRole(request, 'admin')
-	const form = await request.formData()
+	let form: FormData
+	try {
+		form = await request.formData()
+	} catch {
+		return Response.json(
+			{
+				status: 'error',
+				app: '',
+				platform: '',
+				errors: { form: 'Invalid form' },
+			},
+			{ status: 400 },
+		)
+	}
 	const which = {
 		app: String(form.get('app') ?? ''),
 		platform: String(form.get('platform') ?? ''),
