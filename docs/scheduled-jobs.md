@@ -80,7 +80,9 @@ Two more App routes serve the region and the email:
   `ReportScheduleRecipient.unsubscribedAt`. Links are signed with
   `REPORT_UNSUBSCRIBE_SECRET` (at least 16 characters; falls back to
   `SESSION_SECRET`) and never expire, so set the dedicated secret so a session
-  secret rotation keeps old links working.
+  secret rotation keeps old links working. Setting it after emails went out
+  invalidates the links in those emails (they were signed with
+  `SESSION_SECRET`), so set it before the first send.
 
 ### Staff tick
 

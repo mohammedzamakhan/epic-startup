@@ -117,12 +117,15 @@ async function notifyCreatorPaused(
 	const title = report?.title ?? 'Report'
 	const url = `${readLiveEnv('BASE_URL').replace(/\/$/u, '')}/${org.slug}/reports`
 	try {
-		await send({
+		const result = await send({
 			to: creator.email,
 			subject: `Scheduled report paused: ${title}`,
 			html: `<p>The scheduled report "${escapeHtml(title)}" for ${escapeHtml(org.name)} failed ${REPORT_SCHEDULE_FAILED_DAYS_TO_PAUSE} days in a row and was paused.</p><p><a href="${escapeHtml(url)}">Open reports</a></p>`,
 			text: `The scheduled report "${title}" for ${org.name} failed ${REPORT_SCHEDULE_FAILED_DAYS_TO_PAUSE} days in a row and was paused.\nOpen reports: ${url}`,
 		})
+		if (result.status === 'error') {
+			console.error('Report schedule pause notice failed')
+		}
 	} catch {
 		console.error('Report schedule pause notice failed')
 	}
@@ -152,7 +155,9 @@ export async function runDueReportSchedules(
 		.select()
 		.from(ReportSchedule)
 		.where(isNull(ReportSchedule.pausedAt))
-	for (const schedule of schedules) {
+	// A retry delay counts from when the attempt failed, not from the tick start.
+	const failedAt = () => deps.now ?? new Date()
+	const processSchedule = async (schedule: ScheduleRecord) => {
 		summary.checked += 1
 		const key = dueRunKey(
 			{
@@ -175,13 +180,30 @@ export async function runDueReportSchedules(
 			// A new run. A retry still pending from an earlier day is given up:
 			// that day counts as failed.
 			if (schedule.nextAttemptAt !== null) failureDays += 1
+			if (failureDays >= REPORT_SCHEDULE_FAILED_DAYS_TO_PAUSE) {
+				// The abandoned day was the last of three: pause now, send nothing.
+				await db
+					.update(ReportSchedule)
+					.set({
+						failureDays,
+						retryCount: 0,
+						nextAttemptAt: null,
+						pausedAt: failedAt(),
+						pausedReason: 'failures',
+					})
+					.where(eq(ReportSchedule.id, schedule.id))
+				summary.failed += 1
+				summary.paused += 1
+				await notifyCreatorPaused(schedule, send)
+				return
+			}
 			runKey = key
 			retryCount = 0
 		} else if (retryDue) {
 			runKey = schedule.lastRunKey!
 			summary.retried += 1
 		} else {
-			continue
+			return
 		}
 		summary.due += 1
 		// One schedule failing never stops the others.
@@ -202,10 +224,10 @@ export async function runDueReportSchedules(
 					nextAttemptAt: null,
 				})
 				.where(eq(ReportSchedule.id, schedule.id))
-			continue
+			return
 		}
 		// A failure: retry twice with backoff, then record the error.
-		const wait = nextRetryAt(retryCount, now)
+		const wait = nextRetryAt(retryCount, failedAt())
 		if (wait) {
 			await db
 				.update(ReportSchedule)
@@ -217,7 +239,7 @@ export async function runDueReportSchedules(
 					failureDays,
 				})
 				.where(eq(ReportSchedule.id, schedule.id))
-			continue
+			return
 		}
 		summary.failed += 1
 		failureDays += 1
@@ -230,13 +252,19 @@ export async function runDueReportSchedules(
 				nextAttemptAt: null,
 				lastError: outcome.reason,
 				failureDays,
-				...(pause ? { pausedAt: now, pausedReason: 'failures' } : {}),
+				...(pause ? { pausedAt: failedAt(), pausedReason: 'failures' } : {}),
 			})
 			.where(eq(ReportSchedule.id, schedule.id))
 		if (pause) {
 			summary.paused += 1
 			await notifyCreatorPaused(schedule, send)
 		}
+	}
+	for (const schedule of schedules) {
+		// One schedule failing, even in its own bookkeeping, never stops the others.
+		await processSchedule(schedule).catch(() => {
+			console.error('Report schedule run failed')
+		})
 	}
 	return summary
 }

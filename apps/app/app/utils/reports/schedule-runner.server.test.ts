@@ -262,6 +262,26 @@ describe('runDueReportSchedules', () => {
 		expect(summary.sent).toBe(1)
 	})
 
+	it('pauses, and sends nothing, when an abandoned retry was the third failed day', async () => {
+		const { schedule } = await seed()
+		await db
+			.update(ReportSchedule)
+			.set({
+				failureDays: 2,
+				lastRunKey: '2026-03-09',
+				retryCount: 1,
+				nextAttemptAt: new Date('2026-03-09T09:00:00Z'),
+			})
+			.where(eq(ReportSchedule.id, schedule.id))
+		await runDueReportSchedules(deps())
+		expect(
+			post.mock.calls.some(([call]) => call.body.scheduleId === schedule.id),
+		).toBe(false)
+		const row = await reload(schedule.id)
+		expect(row.pausedReason).toBe('failures')
+		expect(sendEmailImpl).toHaveBeenCalledTimes(1)
+	})
+
 	it('cuts long names to the contract length', async () => {
 		const { user, organization } = await seed()
 		await db
