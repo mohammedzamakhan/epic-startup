@@ -66,6 +66,13 @@ describe('public report CSV link at the edge', () => {
 			const res = await get(path)
 			expect(res.status, path).toBe(404)
 			expect(res.headers.get('cache-control')).toContain('no-store')
+			// The same hardening headers the app puts on a forwarded answer, so
+			// the edge answer cannot be told apart from a bad token on a live org.
+			expect(res.headers.get('x-content-type-options')).toBe('nosniff')
+			expect(res.headers.get('cross-origin-resource-policy')).toBe(
+				'cross-origin',
+			)
+			expect(res.headers.get('referrer-policy')).toBe('no-referrer')
 			bodies.add(await res.text())
 		}
 		expect([...bodies]).toEqual(['Not found'])
