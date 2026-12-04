@@ -1107,7 +1107,7 @@ msgstr "{text} وقت إضافي"
 msgid "{threadTotalReplies, plural, one {# reply} other {# replies}}"
 msgstr "{threadTotalReplies, plural, zero {لا توجد ردود} one {رد واحد} two {ردان} few {# ردود} many {# رداً} other {# رد}}"
 
-#: app/components/reports/report-schedules-screen.tsx:229
+#: app/components/reports/report-schedules-screen.tsx:244
 msgid "{title} (shows customer details, cannot be scheduled)"
 msgstr "{title} (يعرض بيانات العملاء ولا يمكن جدولته)"
 
@@ -1170,6 +1170,10 @@ msgstr "تم التحقق من {verifiedDomain}."
 #: app/components/phone-agent/flow-editor/flow-canvas.tsx:568
 msgid "{warningCount} warnings to review"
 msgstr "{warningCount} تحذيرات للمراجعة"
+
+#: app/components/settings/cards/report-emails-card.tsx:86
+msgid "{weekday} at {time} ({zone})"
+msgstr "{weekday} الساعة {time} ({zone})"
 
 #: app/components/staff/labor-example.tsx:202
 msgid "{weekText} of {limitText}"
@@ -1675,7 +1679,7 @@ msgstr "الدور مطلوب"
 msgid "A saved report or a report template."
 msgstr "تقرير محفوظ أو قالب تقرير."
 
-#: app/components/reports/report-schedules-screen.tsx:174
+#: app/components/reports/report-schedules-screen.tsx:181
 msgid "A schedule can have {maxRecipients} recipients."
 msgstr "يمكن أن يكون للجدول ما يصل إلى {maxRecipients} من المستلمين."
 
@@ -1860,7 +1864,7 @@ msgstr "على مستوى مؤسستك"
 
 #: app/components/command-menu.tsx:299
 #: app/components/phone-agent/flow-editor/node-palette.tsx:106
-#: app/components/reports/report-schedules-screen.tsx:309
+#: app/components/reports/report-schedules-screen.tsx:324
 #: app/components/roles/tenant-role-access-manager.tsx:1154
 #: app/routes/_app+/$orgSlug_+/mcp.tsx:976
 #: app/routes/_app+/$orgSlug_+/website+/announcements.tsx:640
@@ -1887,7 +1891,7 @@ msgstr "تفعيل التحويلات"
 msgid "active"
 msgstr "نشط"
 
-#: app/components/reports/report-schedules-screen.tsx:365
+#: app/components/reports/report-schedules-screen.tsx:380
 #: app/components/settings/cards/sessions-card.tsx:249
 #: app/components/staff/details-tab.tsx:265
 #: app/components/staff/staff-status.tsx:12
@@ -3000,7 +3004,7 @@ msgstr "تم تحديث مقابلة"
 msgid "An MX record needs a priority from 0 to 65535."
 msgstr "يحتاج سجل MX إلى أولوية من 0 إلى 65535."
 
-#: app/components/reports/report-schedules-screen.tsx:172
+#: app/components/reports/report-schedules-screen.tsx:179
 msgid "An organization can have {maxSchedules} schedules. Delete one first."
 msgstr "يمكن للمنظمة أن تملك {maxSchedules} جداول. احذف أحدها أولًا."
 
@@ -3471,6 +3475,10 @@ msgstr "تعليمات المساعد"
 #~ msgid "Assistant paused"
 #~ msgstr "المساعد متوقف مؤقتًا"
 
+#: app/components/settings/cards/report-emails-card.tsx:87
+msgid "at {time} ({zone})"
+msgstr "الساعة {time} ({zone})"
+
 #: app/routes/_app+/$orgSlug_+/settings+/legal.tsx:275
 msgid "At sign-up"
 msgstr "عند التسجيل"
@@ -3719,7 +3727,7 @@ msgstr "العودة إلى العُقد"
 msgid "Back to phone agent"
 msgstr "العودة إلى وكيل الهاتف"
 
-#: app/components/reports/report-schedules-screen.tsx:255
+#: app/components/reports/report-schedules-screen.tsx:270
 msgid "Back to reports"
 msgstr "العودة إلى التقارير"
 
@@ -4376,7 +4384,7 @@ msgstr "تعذّر إرسال رسالة نصية إلى هذا الرقم"
 #: app/components/phone-agent/phone-number-dialogs.tsx:676
 #: app/components/phone-agent/training-rules-section.tsx:639
 #: app/components/phone-agent/training-rules-section.tsx:691
-#: app/components/reports/report-schedules-screen.tsx:594
+#: app/components/reports/report-schedules-screen.tsx:610
 #: app/components/roles/tenant-role-access-manager.tsx:891
 #: app/components/roles/tenant-role-access-manager.tsx:1356
 #: app/components/settings/cards/organization/announcement-sheet.tsx:547
@@ -6346,9 +6354,13 @@ msgstr "تعذّر الوصول إلى ساعة الدوام. تحقق من ال
 msgid "Could not save the banner setting."
 msgstr "تعذّر حفظ إعداد الشريط."
 
-#: app/components/reports/report-schedules-screen.tsx:186
+#: app/components/reports/report-schedules-screen.tsx:193
 msgid "Could not save the schedule. Try again."
 msgstr "تعذّر حفظ الجدول. حاول مرة أخرى."
+
+#: app/components/settings/cards/report-emails-card.tsx:123
+msgid "Could not save your choice. Try again."
+msgstr "تعذّر حفظ اختيارك. حاول مرة أخرى."
 
 #: app/components/chat/chat-composer.tsx:237
 msgid "Could not send message."
@@ -6947,7 +6959,7 @@ msgstr "رمز الأمان"
 msgid "Cycles"
 msgstr "دورات"
 
-#: app/components/settings/cards/report-emails-card.tsx:42
+#: app/components/settings/cards/report-emails-card.tsx:72
 msgid "daily"
 msgstr "يوميًا"
 
@@ -6971,12 +6983,12 @@ msgstr "الساعات الإضافية اليومية متوقفة · يبدأ 
 msgid "Daily overtime on · Week starts {weekStart}"
 msgstr "الساعات الإضافية اليومية مفعّلة · يبدأ الأسبوع {weekStart}"
 
-#: app/components/reports/report-schedules-screen.tsx:317
-#: app/components/settings/cards/report-emails-card.tsx:66
+#: app/components/reports/report-schedules-screen.tsx:332
+#: app/components/settings/cards/report-emails-card.tsx:92
 msgid "Daily summary"
 msgstr "الملخص اليومي"
 
-#: app/components/reports/report-schedules-screen.tsx:222
+#: app/components/reports/report-schedules-screen.tsx:237
 msgid "Daily summary (yesterday against the same weekday last week)"
 msgstr "ملخص يومي (أمس مقارنة بنفس اليوم من الأسبوع الماضي)"
 
@@ -7231,7 +7243,7 @@ msgstr "وحدة التأخير مطلوبة."
 #: app/components/marketing/campaign-actions.tsx:164
 #: app/components/marketing/campaign-actions.tsx:205
 #: app/components/note/comment-item.tsx:239
-#: app/components/reports/report-schedules-screen.tsx:416
+#: app/components/reports/report-schedules-screen.tsx:431
 #: app/components/roles/tenant-role-access-manager.tsx:1199
 #: app/components/roles/tenant-role-access-manager.tsx:1363
 #: app/components/settings/passkey-manager.tsx:220
@@ -8203,7 +8215,7 @@ msgstr "انصراف مبكر"
 #: app/components/marketing/campaign-actions.tsx:104
 #: app/components/note/comment-item.tsx:232
 #: app/components/phone-agent/summary-card.tsx:55
-#: app/components/reports/report-schedules-screen.tsx:407
+#: app/components/reports/report-schedules-screen.tsx:422
 #: app/components/roles/tenant-role-access-manager.tsx:1189
 #: app/components/staff/kiosk-manager.tsx:447
 #: app/components/staff/onboarding/certificates-tab.tsx:278
@@ -8326,7 +8338,7 @@ msgstr "تعديل الدور"
 msgid "Edit rule"
 msgstr "تعديل القاعدة"
 
-#: app/components/reports/report-schedules-screen.tsx:439
+#: app/components/reports/report-schedules-screen.tsx:454
 msgid "Edit schedule"
 msgstr "تعديل الجدول"
 
@@ -8411,7 +8423,7 @@ msgstr "مؤهل لإعادة التوظيف."
 msgid "Email"
 msgstr "البريد الإلكتروني"
 
-#: app/components/reports/report-schedules-screen.tsx:243
+#: app/components/reports/report-schedules-screen.tsx:258
 msgid "Email a saved report, or a daily summary, to members of your team at a set time. Reports are run and sent from the region your data lives in, and never include customer names, phones or emails."
 msgstr "أرسل تقريرًا محفوظًا أو ملخصًا يوميًا بالبريد الإلكتروني إلى أعضاء فريقك في وقت محدد. تُشغَّل التقارير وتُرسَل من المنطقة التي توجد بها بياناتك، ولا تتضمن أبدًا أسماء العملاء أو هواتفهم أو بريدهم الإلكتروني."
 
@@ -9027,7 +9039,7 @@ msgstr "سير عمل قائم على الأحداث مع محفّزات وتأ�
 msgid "Every {day}"
 msgstr "كل {day}"
 
-#: app/components/reports/report-schedules-screen.tsx:203
+#: app/components/reports/report-schedules-screen.tsx:210
 msgid "Every {weekday} at {hour} ({zone})"
 msgstr "كل {weekday} الساعة {hour} ({zone})"
 
@@ -9063,11 +9075,11 @@ msgstr "يُسجَّل كل تغيير على السجلات ضمن الموقع
 msgid "Every customer record with the same phone number is erased too."
 msgstr "يتم أيضًا محو كل سجل عميل يحمل رقم الهاتف نفسه."
 
-#: app/components/reports/report-schedules-screen.tsx:477
+#: app/components/reports/report-schedules-screen.tsx:492
 msgid "Every day"
 msgstr "كل يوم"
 
-#: app/components/reports/report-schedules-screen.tsx:201
+#: app/components/reports/report-schedules-screen.tsx:208
 msgid "Every day at {hour} ({zone})"
 msgstr "كل يوم الساعة {hour} ({zone})"
 
@@ -9075,7 +9087,7 @@ msgstr "كل يوم الساعة {hour} ({zone})"
 msgid "Every two weeks"
 msgstr "كل أسبوعين"
 
-#: app/components/reports/report-schedules-screen.tsx:481
+#: app/components/reports/report-schedules-screen.tsx:496
 #: app/components/staff/schedule/availability-sheet.tsx:226
 #: app/components/staff/timesheets/pay-period-dialog.tsx:109
 msgid "Every week"
@@ -10608,7 +10620,7 @@ msgstr "كيف سارت:"
 msgid "How many visitors get from your website to an order. Counted without identifying anyone: a visit is one browser session."
 msgstr "كم زائراً ينتقل من موقعك إلى طلب. يُحتسب دون تحديد هوية أحد: الزيارة هي جلسة متصفح واحدة."
 
-#: app/components/reports/report-schedules-screen.tsx:475
+#: app/components/reports/report-schedules-screen.tsx:490
 #: app/components/staff/timesheets/pay-period-dialog.tsx:164
 msgid "How often"
 msgstr "عدد المرات"
@@ -11605,7 +11617,7 @@ msgstr "عرض العمالة"
 #: app/components/hiring/job-labels.ts:45
 #: app/components/nav-user.tsx:263
 #: app/components/phone-agent/voice-picker.tsx:390
-#: app/components/reports/report-schedules-screen.tsx:529
+#: app/components/reports/report-schedules-screen.tsx:544
 msgid "Language"
 msgstr "اللغة"
 
@@ -11679,7 +11691,7 @@ msgstr "آخر يوم"
 msgid "Last Encountered"
 msgstr "آخر ظهور"
 
-#: app/components/reports/report-schedules-screen.tsx:630
+#: app/components/reports/report-schedules-screen.tsx:650
 msgid "Last error: {message}"
 msgstr "آخر خطأ: {message}"
 
@@ -11704,7 +11716,7 @@ msgstr "اسم العائلة"
 msgid "Last opened {lastOpened}."
 msgstr "آخر فتح في {lastOpened}."
 
-#: app/components/reports/report-schedules-screen.tsx:303
+#: app/components/reports/report-schedules-screen.tsx:318
 msgid "Last sent"
 msgstr "آخر إرسال"
 
@@ -12801,7 +12813,7 @@ msgstr "الأعضاء والدعوات"
 msgid "Members hear about each new response in the app and, if they choose, by email (at most one email every 10 minutes). The message names the form, never the answers."
 msgstr "يعرف الأعضاء بكل رد جديد داخل التطبيق، وبالبريد الإلكتروني إن اختاروا ذلك (رسالة واحدة كحد أقصى كل 10 دقائق). تذكر الرسالة اسم النموذج ولا تذكر الإجابات أبداً."
 
-#: app/components/reports/report-schedules-screen.tsx:546
+#: app/components/reports/report-schedules-screen.tsx:561
 msgid "Members only, up to {maxRecipients}. Each person receives only what their own access allows."
 msgstr "للأعضاء فقط، حتى {maxRecipients}. يتلقى كل شخص ما تسمح به صلاحياته فقط."
 
@@ -13044,7 +13056,7 @@ msgstr "شهر"
 msgid "Month"
 msgstr "الشهر"
 
-#: app/components/settings/cards/report-emails-card.tsx:42
+#: app/components/settings/cards/report-emails-card.tsx:75
 msgid "monthly"
 msgstr "شهريًا"
 
@@ -13504,11 +13516,11 @@ msgstr "إعادة توجيه جديدة"
 msgid "New report"
 msgstr "تقرير جديد"
 
-#: app/components/reports/report-schedules-screen.tsx:263
+#: app/components/reports/report-schedules-screen.tsx:278
 msgid "New schedule"
 msgstr "جدول جديد"
 
-#: app/components/reports/report-schedules-screen.tsx:439
+#: app/components/reports/report-schedules-screen.tsx:454
 msgid "New scheduled report"
 msgstr "تقرير مجدول جديد"
 
@@ -14211,7 +14223,7 @@ msgstr "لا مبيعات للمقارنة"
 msgid "No saved templates yet. Design an email, then choose Save as template."
 msgstr "لا توجد قوالب محفوظة بعد. صمّم رسالة بريد إلكتروني، ثم اختر «حفظ كقالب»."
 
-#: app/components/reports/report-schedules-screen.tsx:270
+#: app/components/reports/report-schedules-screen.tsx:285
 msgid "No scheduled reports yet"
 msgstr "لا توجد تقارير مجدولة بعد"
 
@@ -14991,11 +15003,11 @@ msgstr "في الورديات الأطول من"
 msgid "On that date"
 msgstr "في ذلك التاريخ"
 
-#: app/components/reports/report-schedules-screen.tsx:204
+#: app/components/reports/report-schedules-screen.tsx:211
 msgid "On the 1st of each month at {hour} ({zone})"
 msgstr "في الأول من كل شهر الساعة {hour} ({zone})"
 
-#: app/components/reports/report-schedules-screen.tsx:484
+#: app/components/reports/report-schedules-screen.tsx:499
 msgid "On the 1st of the month"
 msgstr "في الأول من الشهر"
 
@@ -15245,7 +15257,7 @@ msgstr "يمكن للمالك فقط إعادة تسمية لوحة التحكم
 msgid "Only the owner can share this dashboard."
 msgstr "يمكن للمالك فقط مشاركة لوحة التحكم هذه."
 
-#: app/components/reports/report-schedules-screen.tsx:184
+#: app/components/reports/report-schedules-screen.tsx:191
 msgid "Only the person who made a schedule, or an administrator, can change it."
 msgstr "يمكن لمن أنشأ الجدولة أو لمسؤول فقط تغييرها."
 
@@ -16062,7 +16074,7 @@ msgid "Pasted. Warning: {why}"
 msgstr "تم اللصق. تحذير: {why}"
 
 #: ../../packages/marketing-workflow/src/workflow-toolbar.tsx:198
-#: app/components/reports/report-schedules-screen.tsx:383
+#: app/components/reports/report-schedules-screen.tsx:398
 #: app/routes/_app+/$orgSlug_+/marketing+/automations._index.tsx:441
 msgid "Pause"
 msgstr "إيقاف مؤقت"
@@ -16080,14 +16092,14 @@ msgid "paused"
 msgstr "متوقف مؤقتاً"
 
 #: app/components/phone-agent/phone-number-dialogs.tsx:136
-#: app/components/reports/report-schedules-screen.tsx:361
+#: app/components/reports/report-schedules-screen.tsx:376
 #: app/routes/_app+/$orgSlug_+/marketing+/automations._index.tsx:61
 #: app/routes/_app+/$orgSlug_+/marketing+/automations._index.tsx:265
 #: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.runs.tsx:145
 msgid "Paused"
 msgstr "متوقف مؤقتاً"
 
-#: app/components/reports/report-schedules-screen.tsx:360
+#: app/components/reports/report-schedules-screen.tsx:375
 msgid "Paused after failures"
 msgstr "متوقف بعد إخفاقات"
 
@@ -16573,7 +16585,7 @@ msgstr "اختر وقتًا لم يمضِ بعد."
 msgid "Pick a time within the next year."
 msgstr "اختر وقتًا خلال السنة القادمة."
 
-#: app/components/reports/report-schedules-screen.tsx:178
+#: app/components/reports/report-schedules-screen.tsx:185
 msgid "Pick at least one recipient."
 msgstr "اختر مستلمًا واحدًا على الأقل."
 
@@ -17671,12 +17683,12 @@ msgid "recipients"
 msgstr "مستلمين"
 
 #: ../../packages/marketing/src/components/campaign-detail.tsx:130
-#: app/components/reports/report-schedules-screen.tsx:300
-#: app/components/reports/report-schedules-screen.tsx:543
+#: app/components/reports/report-schedules-screen.tsx:315
+#: app/components/reports/report-schedules-screen.tsx:558
 msgid "Recipients"
 msgstr "المستلمون"
 
-#: app/components/reports/report-schedules-screen.tsx:176
+#: app/components/reports/report-schedules-screen.tsx:183
 msgid "Recipients must be members of this organization."
 msgstr "يجب أن يكون المستلمون أعضاء في هذه المنظمة."
 
@@ -18367,10 +18379,10 @@ msgstr "تم التحقق من عنوان الرد"
 msgid "Reply…"
 msgstr "رد…"
 
-#: app/components/reports/report-schedules-screen.tsx:294
-#: app/components/reports/report-schedules-screen.tsx:317
-#: app/components/reports/report-schedules-screen.tsx:450
-#: app/components/settings/cards/report-emails-card.tsx:66
+#: app/components/reports/report-schedules-screen.tsx:309
+#: app/components/reports/report-schedules-screen.tsx:332
+#: app/components/reports/report-schedules-screen.tsx:465
+#: app/components/settings/cards/report-emails-card.tsx:92
 #: app/components/workspace-breadcrumb.tsx:77
 #: app/utils/dashboards/config.ts:107
 msgid "Report"
@@ -18380,7 +18392,7 @@ msgstr "تقرير"
 msgid "Report a problem"
 msgstr "الإبلاغ عن مشكلة"
 
-#: app/components/settings/cards/report-emails-card.tsx:47
+#: app/components/settings/cards/report-emails-card.tsx:39
 msgid "Report emails"
 msgstr "رسائل التقارير"
 
@@ -18636,7 +18648,7 @@ msgstr "النتيجة"
 msgid "Results"
 msgstr "النتائج"
 
-#: app/components/reports/report-schedules-screen.tsx:383
+#: app/components/reports/report-schedules-screen.tsx:398
 msgid "Resume"
 msgstr "استئناف"
 
@@ -19142,7 +19154,7 @@ msgstr "حفظ الأجر"
 msgid "Save record"
 msgstr "حفظ السجل"
 
-#: app/components/reports/report-schedules-screen.tsx:618
+#: app/components/reports/report-schedules-screen.tsx:638
 msgid "Save schedule"
 msgstr "حفظ الجدول"
 
@@ -19417,12 +19429,12 @@ msgstr "مجدول في {date}"
 msgid "Scheduled hours"
 msgstr "الساعات المجدولة"
 
-#: app/components/reports/report-schedules-screen.tsx:241
+#: app/components/reports/report-schedules-screen.tsx:256
 #: app/routes/_app+/$orgSlug_+/reports+/_index.tsx:83
 msgid "Scheduled reports"
 msgstr "التقارير المجدولة"
 
-#: app/components/settings/cards/report-emails-card.tsx:50
+#: app/components/settings/cards/report-emails-card.tsx:42
 msgid "Scheduled reports that are emailed to you. Every email also has a one-click unsubscribe link."
 msgstr "التقارير المجدولة التي تصلك عبر البريد الإلكتروني. تتضمن كل رسالة أيضًا رابطًا لإلغاء الاشتراك بنقرة واحدة."
 
@@ -19945,7 +19957,7 @@ msgstr "إرسال دعوة؟"
 msgid "Send anyway"
 msgstr "إرسال على أي حال"
 
-#: app/components/reports/report-schedules-screen.tsx:510
+#: app/components/reports/report-schedules-screen.tsx:525
 msgid "Send at"
 msgstr "وقت الإرسال"
 
@@ -20761,11 +20773,11 @@ msgstr "تخطي هذه المهمة"
 msgid "Skipped"
 msgstr "تم تخطيها"
 
-#: app/components/reports/report-schedules-screen.tsx:333
+#: app/components/reports/report-schedules-screen.tsx:348
 msgid "skipped: no access"
 msgstr "تم التخطي: لا صلاحية"
 
-#: app/components/reports/report-schedules-screen.tsx:338
+#: app/components/reports/report-schedules-screen.tsx:353
 msgid "skipped: no longer a member"
 msgstr "تم التخطي: لم يعد عضوًا"
 
@@ -21214,7 +21226,7 @@ msgstr "ابدأ بقالب"
 msgid "Start with an example and change it to match your business."
 msgstr "ابدأ بمثال وعدّله ليناسب نشاطك التجاري."
 
-#: app/components/reports/report-schedules-screen.tsx:272
+#: app/components/reports/report-schedules-screen.tsx:287
 msgid "Start with the daily summary: yesterday's sales, orders, tips and more, every morning."
 msgstr "ابدأ بالملخص اليومي: مبيعات أمس وطلباته وإكرامياته وغيرها، كل صباح."
 
@@ -21277,7 +21289,7 @@ msgstr "Station"
 msgid "Stats"
 msgstr "الإحصائيات"
 
-#: app/components/reports/report-schedules-screen.tsx:306
+#: app/components/reports/report-schedules-screen.tsx:321
 #: app/components/roles/tenant-role-access-manager.tsx:1000
 #: app/components/settings/cards/organization/email-sending-card.tsx:327
 #: app/components/settings/cards/sessions-card.tsx:239
@@ -22294,7 +22306,7 @@ msgstr "نوع السجل هذا غير مدعوم."
 msgid "That report is not available in this organization."
 msgstr "هذا التقرير غير متاح في هذه المؤسسة."
 
-#: app/components/reports/report-schedules-screen.tsx:180
+#: app/components/reports/report-schedules-screen.tsx:187
 msgid "That report is not available to you."
 msgstr "هذا التقرير غير متاح لك."
 
@@ -22576,7 +22588,7 @@ msgstr "تعذّر محو العميل. حاول مرة أخرى؛ المحو م
 msgid "The customer data service is unavailable. Try again later; erasing again is safe."
 msgstr "خدمة بيانات العملاء غير متاحة. حاول لاحقًا؛ المحو مجددًا آمن."
 
-#: app/components/reports/report-schedules-screen.tsx:182
+#: app/components/reports/report-schedules-screen.tsx:189
 msgid "The daily summary is sent every day."
 msgstr "يُرسل الملخص اليومي كل يوم."
 
@@ -22652,7 +22664,7 @@ msgstr "تعذّر إنشاء التنزيل"
 msgid "The drafting tool could not help right now. Write it yourself or try again."
 msgstr "تعذّرت مساعدة أداة الكتابة الآن. اكتب الوصف بنفسك أو حاول مرة أخرى."
 
-#: app/components/reports/report-schedules-screen.tsx:442
+#: app/components/reports/report-schedules-screen.tsx:457
 msgid "The email holds a summary and a link to download the CSV. It is sent at the hour you pick, in the time zone you pick."
 msgstr "تحتوي الرسالة على ملخص ورابط لتنزيل ملف CSV. تُرسل في الساعة التي تختارها وبالمنطقة الزمنية التي تختارها."
 
@@ -22884,7 +22896,7 @@ msgstr "الرقم الذي يتصل به العملاء حاليًا، بالص
 msgid "The order could not be completed, so we refunded it in full."
 msgstr "تعذّر إكمال الطلب، لذلك استرددنا المبلغ كاملًا."
 
-#: app/components/reports/report-schedules-screen.tsx:521
+#: app/components/reports/report-schedules-screen.tsx:536
 msgid "The organization's reporting time zone. A day is each location's own."
 msgstr "المنطقة الزمنية لتقارير المنظمة. اليوم هو يوم كل فرع."
 
@@ -23951,7 +23963,7 @@ msgstr "سيؤدي هذا إلى استبدال الكتل الحالية بنس
 msgid "This replaces your draft, including unsaved changes. It can't be undone."
 msgstr "سيحل هذا محل مسودتك، بما في ذلك التغييرات غير المحفوظة. لا يمكن التراجع عن ذلك."
 
-#: app/components/reports/report-schedules-screen.tsx:170
+#: app/components/reports/report-schedules-screen.tsx:177
 msgid "This report shows a customer name, phone or email, so it cannot be emailed on a schedule. Remove those columns or filters first."
 msgstr "يعرض هذا التقرير اسم عميل أو هاتفه أو بريده الإلكتروني، لذا لا يمكن إرساله بالبريد وفق جدول. أزل هذه الأعمدة أو المرشحات أولًا."
 
@@ -24244,7 +24256,7 @@ msgstr "تتبّع الوقت متوقف في مكان العمل هذا."
 
 #: ../../packages/marketing-workflow/src/birthday-trigger-settings.tsx:57
 #: app/components/phone-agent/business-details-section.tsx:118
-#: app/components/reports/report-schedules-screen.tsx:520
+#: app/components/reports/report-schedules-screen.tsx:535
 #: app/components/staff/time-zone-card.tsx:54
 #: app/components/staff/time-zone-card.tsx:75
 msgid "Time zone"
@@ -25154,7 +25166,7 @@ msgstr "غير مجدولة"
 msgid "Unstar"
 msgstr "إلغاء التفضيل"
 
-#: app/components/reports/report-schedules-screen.tsx:328
+#: app/components/reports/report-schedules-screen.tsx:343
 msgid "unsubscribed"
 msgstr "ألغى الاشتراك"
 
@@ -26552,11 +26564,11 @@ msgstr "الأسبوع"
 msgid "Week starts on"
 msgstr "يبدأ الأسبوع يوم"
 
-#: app/components/reports/report-schedules-screen.tsx:499
+#: app/components/reports/report-schedules-screen.tsx:514
 msgid "Weekday"
 msgstr "يوم الأسبوع"
 
-#: app/components/settings/cards/report-emails-card.tsx:42
+#: app/components/settings/cards/report-emails-card.tsx:74
 msgid "weekly"
 msgstr "أسبوعيًا"
 
@@ -26738,7 +26750,7 @@ msgstr "كم تكلّفك ساعات العمل مقابل مبيعاتك، وا
 msgid "What's missing?"
 msgstr "ما الذي ينقص؟"
 
-#: app/components/reports/report-schedules-screen.tsx:297
+#: app/components/reports/report-schedules-screen.tsx:312
 #: app/routes/_app+/$orgSlug_+/phone-agent+/handling.tsx:927
 #: app/routes/_app+/$orgSlug_+/settings+/legal.tsx:263
 #: app/routes/_app+/$orgSlug_+/website+/popups._index.tsx:97
