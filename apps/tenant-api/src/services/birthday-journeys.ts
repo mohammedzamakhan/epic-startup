@@ -9,9 +9,10 @@ import {
 	getTenantDb,
 	journeyRuns,
 	marketingJourneys,
+	marketingTriggerEmissions,
 	type TenantDatabase,
 } from '@repo/tenant-db'
-import { and, asc, eq, gt, inArray, isNotNull } from 'drizzle-orm'
+import { and, asc, eq, gt, inArray, isNotNull, notInArray } from 'drizzle-orm'
 import { evaluateAndSpawnTriggers } from './journey-service.ts'
 import {
 	claimEmission,
@@ -119,6 +120,27 @@ export async function runBirthdayJourneys(
 							// bounded: at most 8 month-day values (`candidateBirthMonthDays`)
 							inArray(customers.birthMonthDay, monthDays),
 							gt(customers.id, after),
+							// bounded: a subquery, not a bound id list
+							notInArray(
+								customers.id,
+								db
+									.select({ id: marketingTriggerEmissions.customerId })
+									.from(marketingTriggerEmissions)
+									.where(
+										and(
+											eq(
+												marketingTriggerEmissions.trigger,
+												'birthday_coming_up',
+											),
+											eq(marketingTriggerEmissions.status, 'fired'),
+											// bounded: this year's and next year's reference only
+											inArray(marketingTriggerEmissions.ref, [
+												`${local.year}:${journey.id}`,
+												`${local.year + 1}:${journey.id}`,
+											]),
+										),
+									),
+							),
 						),
 					)
 					.orderBy(asc(customers.id))
@@ -141,7 +163,10 @@ export async function runBirthdayJourneys(
 						trigger: 'birthday_coming_up',
 						ref: `${decision.year}:${journey.id}`,
 					}
-					if (!(await claimEmission(db, emission, now))) continue
+					// The lease starts when this guest is claimed, not when the tick
+					// began; never earlier than the tick itself.
+					const claimedAt = Math.max(now, Date.now())
+					if (!(await claimEmission(db, emission, claimedAt))) continue
 					// Every claimed guest counts toward this pass's batch, so a down
 					// worker cannot make one pass claim the whole window.
 					startedHere += 1
@@ -160,12 +185,18 @@ export async function runBirthdayJourneys(
 							orgId,
 							error: error instanceof Error ? error.name : 'unknown',
 						})
-						await settleEmission(db, emission, false, now).catch(() => {})
+						await settleEmission(db, emission, false, claimedAt).catch(() => {})
 						continue
 					}
 					// A dispatch the worker refused leaves an error on its run row. Close
 					// those runs as failed (so none hangs as `running`) and leave the
 					// claim pending: it is retaken once stale, a few times at most.
+					// Nothing was started (the journey was paused after the lookup):
+					// release the claim so resuming it can still enroll the guest.
+					if (result.runs.length === 0) {
+						await settleEmission(db, emission, false, claimedAt).catch(() => {})
+						continue
+					}
 					const runIds = result.runs.map((run) => run.runId)
 					const failedRuns =
 						runIds.length === 0
@@ -177,6 +208,7 @@ export async function runBirthdayJourneys(
 										and(
 											// bounded: the runs this call just created
 											inArray(journeyRuns.id, runIds),
+											eq(journeyRuns.status, 'running'),
 											isNotNull(journeyRuns.errorMessage),
 										),
 									)
@@ -195,7 +227,13 @@ export async function runBirthdayJourneys(
 							.run()
 						continue
 					}
-					await settleEmission(db, emission, true, now)
+					// A failed write here would leave the claim pending and let a later
+					// pass dispatch again, so try twice.
+					try {
+						await settleEmission(db, emission, true, claimedAt)
+					} catch {
+						await settleEmission(db, emission, true, claimedAt)
+					}
 					started += 1
 				}
 				if (page.length < BIRTHDAY_PAGE_SIZE) break

@@ -48,10 +48,11 @@ export async function claimEmission(
 }
 
 /**
- * Promotes a claim to fired, or releases it so the next pass retries. `now`
- * must be the value the claim was taken with: a pass whose claim went stale and
- * was retaken by another pass matches nothing here, so it cannot fire or
- * release the new holder's claim.
+ * Promotes a claim to fired, or releases it so a later pass retries. `now` must
+ * be the value the claim was taken with: a pass whose claim went stale and was
+ * retaken by another pass matches nothing here, so it cannot fire or release
+ * the new holder's claim. A release keeps the row (and its attempt count) and
+ * makes it retakable at once, so repeated failures still hit the attempt cap.
  */
 export async function settleEmission(
 	db: TenantDatabase,
@@ -66,13 +67,9 @@ export async function settleEmission(
 		eq(marketingTriggerEmissions.status, 'pending'),
 		eq(marketingTriggerEmissions.claimedAt, now),
 	)
-	if (fired) {
-		await db
-			.update(marketingTriggerEmissions)
-			.set({ status: 'fired', firedAt: now })
-			.where(where)
-			.run()
-		return
-	}
-	await db.delete(marketingTriggerEmissions).where(where).run()
+	await db
+		.update(marketingTriggerEmissions)
+		.set(fired ? { status: 'fired', firedAt: now } : { claimedAt: 0 })
+		.where(where)
+		.run()
 }

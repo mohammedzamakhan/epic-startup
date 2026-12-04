@@ -121,13 +121,82 @@ describe('birthday journeys', () => {
 		expect(await runBirthdayJourneys(ORG, { now: TEN_AM })).toEqual({
 			started: 0,
 		})
-		expect(await db.select().from(marketingTriggerEmissions).all()).toEqual([])
+		const [row] = await db.select().from(marketingTriggerEmissions).all()
+		expect(row).toMatchObject({ status: 'pending', claimedAt: 0, attempts: 1 })
 		// Nothing about the guest is logged.
 		expect(JSON.stringify(errors.mock.calls)).not.toContain('03-10')
 		errors.mockRestore()
 		expect(await runBirthdayJourneys(ORG, { now: TEN_AM + 1000 })).toEqual({
 			started: 1,
 		})
+	})
+
+	it('stops retrying a guest whose start keeps throwing', async () => {
+		await guest('03-10', '+15550000001')
+		vi.mocked(evaluateAndSpawnTriggers).mockRejectedValue(new Error('x'))
+		const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+		for (let i = 0; i < EMISSION_MAX_ATTEMPTS + 3; i += 1) {
+			await runBirthdayJourneys(ORG, { now: TEN_AM + i * 1000 })
+		}
+		errors.mockRestore()
+		expect(evaluateAndSpawnTriggers).toHaveBeenCalledTimes(
+			EMISSION_MAX_ATTEMPTS,
+		)
+	})
+
+	it('does not fire when nothing was started (journey paused after the lookup)', async () => {
+		await guest('03-10', '+15550000001')
+		vi.mocked(evaluateAndSpawnTriggers).mockResolvedValueOnce({
+			success: true,
+			spawnedCount: 0,
+			runs: [],
+		} as never)
+		expect(await runBirthdayJourneys(ORG, { now: TEN_AM })).toEqual({
+			started: 0,
+		})
+		// Resumed within the window: the guest is still enrolled.
+		expect(await runBirthdayJourneys(ORG, { now: TEN_AM + 1000 })).toEqual({
+			started: 1,
+		})
+	})
+
+	it('treats an accepted run that failed later as started, not as a refusal', async () => {
+		await guest('03-10', '+15550000001')
+		vi.mocked(evaluateAndSpawnTriggers).mockImplementationOnce((async (
+			_orgId: string,
+			_trigger: string,
+			customerId: string,
+		) => {
+			const [run] = await db
+				.insert(journeyRuns)
+				.values({
+					journeyId,
+					customerId,
+					triggerEvent: 'birthday_coming_up',
+					status: 'failed',
+					errorMessage: 'step failed',
+				})
+				.returning()
+			return {
+				success: true,
+				spawnedCount: 1,
+				runs: [{ journeyId, runId: run!.id, workflowInstanceId: 'wf-1' }],
+			}
+		}) as never)
+		expect(await runBirthdayJourneys(ORG, { now: TEN_AM })).toEqual({
+			started: 1,
+		})
+		expect(
+			(await db.select().from(marketingTriggerEmissions).all())[0]?.status,
+		).toBe('fired')
+	})
+
+	it('does not look at guests it already started on a later pass', async () => {
+		await guest('03-10', '+15550000001')
+		await runBirthdayJourneys(ORG, { now: TEN_AM })
+		vi.mocked(evaluateAndSpawnTriggers).mockClear()
+		await runBirthdayJourneys(ORG, { now: TEN_AM + 1000 })
+		expect(evaluateAndSpawnTriggers).not.toHaveBeenCalled()
 	})
 
 	it('ignores paused journeys', async () => {
