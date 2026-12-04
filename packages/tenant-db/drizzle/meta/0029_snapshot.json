@@ -1,7 +1,7 @@
 {
 	"version": "6",
 	"dialect": "sqlite",
-	"id": "db412fec-f03c-4939-abb8-9e38a7b29eb6",
+	"id": "fda8ab44-f48d-4c22-b4f0-8ece88548298",
 	"prevId": "44cad653-9b32-444e-b231-4c87e63ad962",
 	"tables": {
 		"customer_payment_methods": {
@@ -89,136 +89,6 @@
 				"customer_payment_methods_customer_id_customers_id_fk": {
 					"name": "customer_payment_methods_customer_id_customers_id_fk",
 					"tableFrom": "customer_payment_methods",
-					"tableTo": "customers",
-					"columnsFrom": ["customer_id"],
-					"columnsTo": ["id"],
-					"onDelete": "cascade",
-					"onUpdate": "no action"
-				}
-			},
-			"compositePrimaryKeys": {},
-			"uniqueConstraints": {},
-			"checkConstraints": {}
-		},
-		"customer_push_devices": {
-			"name": "customer_push_devices",
-			"columns": {
-				"id": {
-					"name": "id",
-					"type": "text",
-					"primaryKey": true,
-					"notNull": true,
-					"autoincrement": false
-				},
-				"customer_id": {
-					"name": "customer_id",
-					"type": "text",
-					"primaryKey": false,
-					"notNull": true,
-					"autoincrement": false
-				},
-				"push_token": {
-					"name": "push_token",
-					"type": "text",
-					"primaryKey": false,
-					"notNull": true,
-					"autoincrement": false
-				},
-				"platform": {
-					"name": "platform",
-					"type": "text",
-					"primaryKey": false,
-					"notNull": true,
-					"autoincrement": false
-				},
-				"locale": {
-					"name": "locale",
-					"type": "text",
-					"primaryKey": false,
-					"notNull": true,
-					"autoincrement": false,
-					"default": "'en'"
-				},
-				"created_at": {
-					"name": "created_at",
-					"type": "integer",
-					"primaryKey": false,
-					"notNull": true,
-					"autoincrement": false
-				},
-				"last_seen_at": {
-					"name": "last_seen_at",
-					"type": "integer",
-					"primaryKey": false,
-					"notNull": true,
-					"autoincrement": false
-				}
-			},
-			"indexes": {
-				"uniq_customer_push_devices_token": {
-					"name": "uniq_customer_push_devices_token",
-					"columns": ["push_token"],
-					"isUnique": true
-				},
-				"idx_customer_push_devices_customer": {
-					"name": "idx_customer_push_devices_customer",
-					"columns": ["customer_id"],
-					"isUnique": false
-				}
-			},
-			"foreignKeys": {
-				"customer_push_devices_customer_id_customers_id_fk": {
-					"name": "customer_push_devices_customer_id_customers_id_fk",
-					"tableFrom": "customer_push_devices",
-					"tableTo": "customers",
-					"columnsFrom": ["customer_id"],
-					"columnsTo": ["id"],
-					"onDelete": "cascade",
-					"onUpdate": "no action"
-				}
-			},
-			"compositePrimaryKeys": {},
-			"uniqueConstraints": {},
-			"checkConstraints": {}
-		},
-		"customer_push_preferences": {
-			"name": "customer_push_preferences",
-			"columns": {
-				"customer_id": {
-					"name": "customer_id",
-					"type": "text",
-					"primaryKey": true,
-					"notNull": true,
-					"autoincrement": false
-				},
-				"marketing": {
-					"name": "marketing",
-					"type": "integer",
-					"primaryKey": false,
-					"notNull": true,
-					"autoincrement": false,
-					"default": false
-				},
-				"marketing_changed_at": {
-					"name": "marketing_changed_at",
-					"type": "integer",
-					"primaryKey": false,
-					"notNull": false,
-					"autoincrement": false
-				},
-				"updated_at": {
-					"name": "updated_at",
-					"type": "integer",
-					"primaryKey": false,
-					"notNull": true,
-					"autoincrement": false
-				}
-			},
-			"indexes": {},
-			"foreignKeys": {
-				"customer_push_preferences_customer_id_customers_id_fk": {
-					"name": "customer_push_preferences_customer_id_customers_id_fk",
-					"tableFrom": "customer_push_preferences",
 					"tableTo": "customers",
 					"columnsFrom": ["customer_id"],
 					"columnsTo": ["id"],
@@ -2272,6 +2142,259 @@
 			"compositePrimaryKeys": {},
 			"uniqueConstraints": {},
 			"checkConstraints": {}
+		},
+		"loyalty_accounts": {
+			"name": "loyalty_accounts",
+			"columns": {
+				"customer_id": {
+					"name": "customer_id",
+					"type": "text",
+					"primaryKey": true,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"balance": {
+					"name": "balance",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false,
+					"default": 0
+				},
+				"lifetime_earned": {
+					"name": "lifetime_earned",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false,
+					"default": 0
+				},
+				"updated_at": {
+					"name": "updated_at",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false,
+					"default": "(cast(strftime('%s', 'now') as integer) * 1000)"
+				}
+			},
+			"indexes": {
+				"idx_loyalty_accounts_balance": {
+					"name": "idx_loyalty_accounts_balance",
+					"columns": ["balance"],
+					"isUnique": false
+				}
+			},
+			"foreignKeys": {
+				"loyalty_accounts_customer_id_customers_id_fk": {
+					"name": "loyalty_accounts_customer_id_customers_id_fk",
+					"tableFrom": "loyalty_accounts",
+					"tableTo": "customers",
+					"columnsFrom": ["customer_id"],
+					"columnsTo": ["id"],
+					"onDelete": "cascade",
+					"onUpdate": "no action"
+				}
+			},
+			"compositePrimaryKeys": {},
+			"uniqueConstraints": {},
+			"checkConstraints": {
+				"chk_loyalty_accounts_balance": {
+					"name": "chk_loyalty_accounts_balance",
+					"value": "\"loyalty_accounts\".\"balance\" >= 0"
+				},
+				"chk_loyalty_accounts_lifetime": {
+					"name": "chk_loyalty_accounts_lifetime",
+					"value": "\"loyalty_accounts\".\"lifetime_earned\" >= 0"
+				}
+			}
+		},
+		"loyalty_erasure_window": {
+			"name": "loyalty_erasure_window",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "text",
+					"primaryKey": true,
+					"notNull": true,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {},
+			"compositePrimaryKeys": {},
+			"uniqueConstraints": {},
+			"checkConstraints": {}
+		},
+		"loyalty_ledger": {
+			"name": "loyalty_ledger",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "text",
+					"primaryKey": true,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"customer_id": {
+					"name": "customer_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"type": {
+					"name": "type",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"points": {
+					"name": "points",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"balance_after": {
+					"name": "balance_after",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"reason": {
+					"name": "reason",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"idempotency_key": {
+					"name": "idempotency_key",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"actor": {
+					"name": "actor",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"created_at": {
+					"name": "created_at",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false,
+					"default": "(cast(strftime('%s', 'now') as integer) * 1000)"
+				}
+			},
+			"indexes": {
+				"uq_loyalty_ledger_idempotency": {
+					"name": "uq_loyalty_ledger_idempotency",
+					"columns": ["idempotency_key"],
+					"isUnique": true
+				},
+				"idx_loyalty_ledger_customer": {
+					"name": "idx_loyalty_ledger_customer",
+					"columns": ["customer_id", "created_at", "id"],
+					"isUnique": false
+				}
+			},
+			"foreignKeys": {
+				"loyalty_ledger_customer_id_customers_id_fk": {
+					"name": "loyalty_ledger_customer_id_customers_id_fk",
+					"tableFrom": "loyalty_ledger",
+					"tableTo": "customers",
+					"columnsFrom": ["customer_id"],
+					"columnsTo": ["id"],
+					"onDelete": "cascade",
+					"onUpdate": "no action"
+				}
+			},
+			"compositePrimaryKeys": {},
+			"uniqueConstraints": {},
+			"checkConstraints": {
+				"chk_loyalty_ledger_points": {
+					"name": "chk_loyalty_ledger_points",
+					"value": "\"loyalty_ledger\".\"points\" <> 0"
+				},
+				"chk_loyalty_ledger_balance_after": {
+					"name": "chk_loyalty_ledger_balance_after",
+					"value": "\"loyalty_ledger\".\"balance_after\" >= 0"
+				},
+				"chk_loyalty_ledger_type": {
+					"name": "chk_loyalty_ledger_type",
+					"value": "\"loyalty_ledger\".\"type\" IN ('adjustment')"
+				}
+			}
+		},
+		"loyalty_program": {
+			"name": "loyalty_program",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "text",
+					"primaryKey": true,
+					"notNull": true,
+					"autoincrement": false,
+					"default": "'default'"
+				},
+				"status": {
+					"name": "status",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false,
+					"default": "'paused'"
+				},
+				"unit_label": {
+					"name": "unit_label",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false,
+					"default": "'points'"
+				},
+				"updated_at": {
+					"name": "updated_at",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false,
+					"default": "(cast(strftime('%s', 'now') as integer) * 1000)"
+				},
+				"updated_by": {
+					"name": "updated_by",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {},
+			"compositePrimaryKeys": {},
+			"uniqueConstraints": {},
+			"checkConstraints": {
+				"chk_loyalty_program_singleton": {
+					"name": "chk_loyalty_program_singleton",
+					"value": "\"loyalty_program\".\"id\" = 'default'"
+				},
+				"chk_loyalty_program_status": {
+					"name": "chk_loyalty_program_status",
+					"value": "\"loyalty_program\".\"status\" IN ('paused', 'active')"
+				},
+				"chk_loyalty_program_unit": {
+					"name": "chk_loyalty_program_unit",
+					"value": "\"loyalty_program\".\"unit_label\" IN ('points', 'stars')"
+				}
+			}
 		},
 		"mailbox_read_receipts": {
 			"name": "mailbox_read_receipts",

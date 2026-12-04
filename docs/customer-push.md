@@ -12,7 +12,7 @@ follows the same residency rule as everything else the customer app stores
 
 - The **device registry and the sender are in the regional tenant-api** and the
   regional per-organization SQLite (`customer_push_devices`,
-  `customer_push_preferences`, migration `0029_customer_push`). Nothing is
+  `customer_push_preferences`, migration `0030_customer_push`). Nothing is
   stored in, or proxied through, the US control plane.
 - The app calls tenant-api **directly** with the customer's access token
   (`/push/*`). Sites is not involved.
