@@ -3,6 +3,7 @@ import {
 	localDay,
 	LOYALTY_HISTORY_LIMIT,
 	LOYALTY_MAX_BALANCE,
+	LOYALTY_MAX_EVENT_MINOR,
 	type LoyaltyLedgerType,
 	type LoyaltySkipReason,
 	type LoyaltyAdjustmentReason,
@@ -438,21 +439,34 @@ export async function earnFromSource(
 			if (facts.state === 'cancelled') return skipped('cancelled')
 			if (!facts.customerId) return skipped('no_customer')
 			const customerId = facts.customerId
-			const program = await readProgram(db)
-			if (program.status !== 'active') return skipped('program_inactive')
 			if (
-				program.earnMethod === 'spend' &&
-				(program.currency === null || program.currency !== facts.currency)
+				!Number.isFinite(facts.occurredAt) ||
+				!Number.isSafeInteger(facts.amountMinor) ||
+				facts.amountMinor < 0 ||
+				facts.amountMinor > LOYALTY_MAX_EVENT_MINOR
 			) {
-				return skipped('currency_mismatch')
+				return skipped('invalid_event')
 			}
-			const points = earnedPoints(program, facts.amountMinor)
-			if (points <= 0) return skipped('below_minimum')
-			if (!Number.isFinite(facts.occurredAt)) return skipped('invalid_event')
-			const earnDay =
-				program.earnMethod === 'visit'
-					? safeLocalDay(facts.occurredAt, program.timeZone)
-					: undefined
+			// The rule is read again inside every transaction attempt, so a busy
+			// retry never works from a program that was saved in the meantime.
+			const evaluate = (program: LoyaltyProgramView) => {
+				if (program.status !== 'active') return skipped('program_inactive')
+				if (
+					program.earnMethod === 'spend' &&
+					(program.currency === null || program.currency !== facts.currency)
+				) {
+					return skipped('currency_mismatch')
+				}
+				const points = earnedPoints(program, facts.amountMinor)
+				if (points <= 0) return skipped('below_minimum')
+				const earnDay =
+					program.earnMethod === 'visit'
+						? safeLocalDay(facts.occurredAt, program.timeZone)
+						: undefined
+				return { points, earnDay }
+			}
+			const early = evaluate(await readProgram(db))
+			if ('ok' in early) return early as LoyaltyResult<EarnOutcome>
 
 			return await retryOnSqliteBusy(() =>
 				runTenantTransaction(
@@ -466,6 +480,10 @@ export async function earnFromSource(
 							.where(eq(loyaltyLedger.idempotencyKey, key))
 							.limit(1)
 						if (again) return ok(await replayedEarn(tx, again))
+						const program = await readProgram(tx)
+						const verdict = evaluate(program)
+						if ('ok' in verdict) return verdict as LoyaltyResult<EarnOutcome>
+						const { points, earnDay } = verdict
 						const [customer] = await tx
 							.select({ id: customers.id })
 							.from(customers)

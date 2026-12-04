@@ -156,6 +156,7 @@ export function LoyaltyPage(props: Props) {
 	const [welcomePoints, setWelcomePoints] = useState('0')
 	// What the server holds. The welcome button grants this, not the draft.
 	const [savedWelcomePoints, setSavedWelcomePoints] = useState(0)
+	const [savedStatus, setSavedStatus] = useState<LoyaltyProgramStatus>('paused')
 	const [fieldErrors, setFieldErrors] = useState<
 		Partial<Record<RuleField, string>>
 	>({})
@@ -189,6 +190,7 @@ export function LoyaltyPage(props: Props) {
 			if (!res.ok || !parsed.success) throw new Error('program')
 			if (mine !== programRequest.current) return
 			setStatus(parsed.data.program.status)
+			setSavedStatus(parsed.data.program.status)
 			setUnitLabel(parsed.data.program.unitLabel)
 			setEarnMethod(parsed.data.program.earnMethod)
 			setEarnPoints(String(parsed.data.program.earnPoints))
@@ -298,8 +300,15 @@ export function LoyaltyPage(props: Props) {
 				body: JSON.stringify(candidate.data),
 			})
 			if (!res.ok) throw new Error('program')
-			setCurrency(candidate.data.currency ?? '')
+			// Write the normalized values back, so the form shows what is stored.
+			setSavedStatus(candidate.data.status)
 			setSavedWelcomePoints(candidate.data.welcomePoints)
+			setEarnPoints(String(candidate.data.earnPoints))
+			setEarnPerMinor(String(candidate.data.earnPerMinor))
+			setCurrency(candidate.data.currency ?? '')
+			setMinimumSpend(String(candidate.data.minimumSpendMinor))
+			setTimeZone(candidate.data.timeZone)
+			setWelcomePoints(String(candidate.data.welcomePoints))
 			toast.success(_(t`Program saved.`))
 		} catch {
 			setProgramError(_(t`The program could not be saved. Try again.`))
@@ -601,7 +610,7 @@ export function LoyaltyPage(props: Props) {
 					member={adjusting}
 					unitName={unitName}
 					canUpdate={canUpdate}
-					programOn={status === 'active'}
+					programOn={savedStatus === 'active'}
 					welcomePoints={savedWelcomePoints}
 					request={request}
 					onClose={() => setAdjusting(null)}

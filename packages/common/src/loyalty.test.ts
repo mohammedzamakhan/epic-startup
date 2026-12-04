@@ -34,6 +34,12 @@ describe('earnedPoints', () => {
 		expect(earnedPoints(rule, 1_000_000)).toBe(4)
 	})
 
+	it('earns nothing for an amount that is not a safe integer', () => {
+		for (const bad of [12.5, Number.NaN, -1, Number.POSITIVE_INFINITY]) {
+			expect(earnedPoints(spend, bad)).toBe(0)
+		}
+	})
+
 	it('is capped for huge amounts', () => {
 		expect(
 			earnedPoints({ ...spend, earnPoints: 99_999 }, 1_000_000_000_000),

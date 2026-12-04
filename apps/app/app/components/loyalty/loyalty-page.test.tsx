@@ -451,4 +451,17 @@ describe('LoyaltyPage', () => {
 			}),
 		)
 	})
+
+	it('blocks the welcome action when the saved program is paused, even if the draft is on', async () => {
+		stub({ status: 'paused', program: { welcomePoints: 50 } })
+		renderStaff(<LoyaltyPage {...props} />)
+		await screen.findByText('Ada Lovelace')
+		fireEvent.click(screen.getByRole('combobox', { name: /^Program/ }))
+		fireEvent.click(await screen.findByRole('option', { name: 'On' }))
+		fireEvent.click(await screen.findByRole('button', { name: 'Adjust' }))
+		const button = await screen.findByRole('button', {
+			name: /welcome bonus \(50\)/i,
+		})
+		expect(button).toBeDisabled()
+	})
 })

@@ -115,6 +115,8 @@ export function earnedPoints(
 	amountMinor: number,
 ): number {
 	if (rule.earnMethod === 'visit') return rule.earnPoints
+	// BigInt throws on a fraction or NaN: refuse anything but a safe integer.
+	if (!Number.isSafeInteger(amountMinor) || amountMinor < 0) return 0
 	if (amountMinor < rule.minimumSpendMinor) return 0
 	// BigInt keeps `amount * points` exact for any amount the contract allows.
 	const raw =

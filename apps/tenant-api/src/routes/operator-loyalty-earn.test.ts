@@ -503,4 +503,22 @@ describe('loyalty earning rules and sources', () => {
 			welcomePoints: 0,
 		})
 	})
+
+	it('skips, without throwing, an event whose amount is not a safe integer', async () => {
+		for (const [ref, amountMinor] of [
+			['frac', 12.5],
+			['nan', Number.NaN],
+			['neg', -5],
+			['huge', Number.MAX_SAFE_INTEGER],
+		] as const) {
+			sale(ref, { amountMinor })
+			const res = await earn(ref)
+			expect(res.status).toBe(200)
+			expect(await res.json()).toEqual({
+				outcome: 'skipped',
+				reason: 'invalid_event',
+			})
+		}
+		expect(await ledger()).toHaveLength(0)
+	})
 })
