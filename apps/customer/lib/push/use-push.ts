@@ -1,0 +1,84 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useAppSnapshot } from '../app/use-app'
+import { PushManager, type PushState } from './push-manager'
+
+/**
+ * The push manager for the signed-in customer's session, or null while signed
+ * out. A new manager follows every new session, so one customer's device
+ * registration is never used for the next.
+ */
+export function usePushManager(): PushManager | null {
+	const { session, isSignedIn, language } = useAppSnapshot()
+	const languageCode = useRef(language.code)
+	languageCode.current = language.code
+	return useMemo(
+		() =>
+			session && isSignedIn
+				? new PushManager({
+						session,
+						language: () => languageCode.current,
+					})
+				: null,
+		[session, isSignedIn],
+	)
+}
+
+export type PushScreenState =
+	{ kind: 'loading' } | PushState | { kind: 'failed' }
+
+/** The notification settings the profile screen shows. */
+export function usePushSettings() {
+	const manager = usePushManager()
+	const [state, setState] = useState<PushScreenState>({ kind: 'loading' })
+	const [busy, setBusy] = useState(false)
+	const [denied, setDenied] = useState(false)
+
+	const refresh = useCallback(async () => {
+		if (!manager) return
+		try {
+			setState(await manager.state())
+		} catch {
+			setState({ kind: 'failed' })
+		}
+	}, [manager])
+
+	useEffect(() => {
+		setState({ kind: 'loading' })
+		setDenied(false)
+		void refresh()
+	}, [refresh])
+
+	const enable = useCallback(async () => {
+		if (!manager || busy) return
+		setBusy(true)
+		try {
+			const result = await manager.enable()
+			setDenied(result.kind === 'denied')
+			await refresh()
+		} catch {
+			setState({ kind: 'failed' })
+		} finally {
+			setBusy(false)
+		}
+	}, [manager, busy, refresh])
+
+	const setMarketing = useCallback(
+		async (marketing: boolean) => {
+			if (!manager || busy) return
+			setBusy(true)
+			try {
+				const preferences = await manager.setPreferences({ marketing })
+				setState((current) =>
+					current.kind === 'ready' ? { ...current, preferences } : current,
+				)
+			} catch {
+				setState({ kind: 'failed' })
+			} finally {
+				setBusy(false)
+			}
+		},
+		[manager, busy],
+	)
+
+	return { state, busy, denied, enable, setMarketing, retry: refresh, manager }
+}

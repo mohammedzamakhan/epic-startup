@@ -1,5 +1,7 @@
 import {
 	customerPaymentMethods,
+	customerPushDevices,
+	customerPushPreferences,
 	customerRefreshTokens,
 	customers,
 	customerSubscriptions,
@@ -392,6 +394,12 @@ export async function erasePerson(
 				await tx
 					.delete(customerPaymentMethods)
 					.where(inArray(customerPaymentMethods.customerId, chunk))
+				await tx
+					.delete(customerPushDevices)
+					.where(inArray(customerPushDevices.customerId, chunk))
+				await tx
+					.delete(customerPushPreferences)
+					.where(inArray(customerPushPreferences.customerId, chunk))
 				await tx
 					.update(shopOrders)
 					.set({ customerId: null })
