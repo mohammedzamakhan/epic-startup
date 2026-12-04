@@ -6,6 +6,8 @@ import {
 	getTenantDbOrgId,
 	journeyRuns,
 	journeyStepExecutions,
+	loyaltyAccounts,
+	loyaltyLedger,
 	marketingMessages,
 	marketingTriggerEmissions,
 	personErasureLog,
@@ -371,6 +373,13 @@ export async function erasePerson(
 			// Deleted explicitly, not only by FK cascade, so a missing foreign-key
 			// pragma can never leave a token, subscription or journey behind.
 			await forEachInChunks(customerIds, async (chunk) => {
+				// Points: the ledger and the running balance belong to the person.
+				await tx
+					.delete(loyaltyLedger)
+					.where(inArray(loyaltyLedger.customerId, chunk))
+				await tx
+					.delete(loyaltyAccounts)
+					.where(inArray(loyaltyAccounts.customerId, chunk))
 				await tx
 					.delete(marketingMessages)
 					.where(inArray(marketingMessages.customerId, chunk))
