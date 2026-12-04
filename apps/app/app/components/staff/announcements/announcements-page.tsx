@@ -1,6 +1,9 @@
 import { Trans, t } from '@lingui/macro'
 import { useLingui } from '@lingui/react'
-import { STAFFING_PERMISSIONS as P } from '@repo/staffing'
+import {
+	ANNOUNCEMENT_MAX_DAYS,
+	STAFFING_PERMISSIONS as P,
+} from '@repo/staffing'
 import { Alert, AlertDescription } from '@repo/ui/alert'
 import { Badge } from '@repo/ui/badge'
 import { Button } from '@repo/ui/button'
@@ -36,6 +39,15 @@ import {
 } from '#app/utils/staffing/announcement-types.ts'
 import { positionsSchema } from '#app/utils/staffing/staff-types.ts'
 
+const DAY_MS = 24 * 60 * 60 * 1000
+
+/** A date input value (local day) this many days from today. */
+function dateInput(days: number) {
+	const day = new Date(Date.now() + days * DAY_MS)
+	const pad = (n: number) => String(n).padStart(2, '0')
+	return `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`
+}
+
 type Props = {
 	orgSlug: string
 	scopes: ReadonlyArray<{ id: string; name: string }>
@@ -58,7 +70,7 @@ export function AnnouncementsPage({ orgSlug, scopes }: Props) {
 	)
 	const positions = useStaffQuery(
 		client,
-		ready && canWrite ? '/positions' : null,
+		ready ? '/positions' : null,
 		positionsSchema,
 	)
 	const [writing, setWriting] = useState(false)
@@ -148,15 +160,17 @@ export function AnnouncementsPage({ orgSlug, scopes }: Props) {
 								key={row.id}
 								variant="outline"
 								size="sm"
-								role="listitem"
-								className="cursor-pointer"
-								onClick={() => setOpenId(row.id)}
+								className="relative"
 							>
 								<div className="flex w-full flex-col gap-1">
 									<div className="flex flex-wrap items-center gap-2">
-										<span className="text-sm font-medium wrap-anywhere">
+										<button
+											type="button"
+											className="text-start text-sm font-medium wrap-anywhere after:absolute after:inset-0"
+											onClick={() => setOpenId(row.id)}
+										>
 											{row.title}
-										</span>
+										</button>
 										<Badge variant="secondary">{audienceLabel(row)}</Badge>
 										<Badge variant={row.state === 'live' ? 'outline' : 'ghost'}>
 											{stateLabel[row.state]}
@@ -231,6 +245,7 @@ function WriteDialog({
 		body.trim() !== '' &&
 		expiresAt !== null &&
 		expiresAt > Date.now() &&
+		expiresAt <= Date.now() + ANNOUNCEMENT_MAX_DAYS * DAY_MS &&
 		(audience === 'everyone' || audienceId !== '')
 
 	function close() {
@@ -324,6 +339,8 @@ function WriteDialog({
 				<TextField
 					label={<Trans>Stops showing after</Trans>}
 					type="date"
+					min={dateInput(0)}
+					max={dateInput(ANNOUNCEMENT_MAX_DAYS - 1)}
 					value={until}
 					onChange={(event) => setUntil(event.target.value)}
 				/>
@@ -452,7 +469,9 @@ function DetailDialog({
 							</Alert>
 						) : null}
 						<DialogFooter>
-							{canWrite && detail.announcement.state === 'live' ? (
+							{canWrite &&
+							(detail.announcement.state === 'live' ||
+								detail.announcement.state === 'scheduled') ? (
 								<Button
 									type="button"
 									variant="outline"

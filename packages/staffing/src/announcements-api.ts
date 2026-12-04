@@ -120,6 +120,7 @@ export const ANNOUNCEMENT_ERROR_CODES = [
 	'expiry_too_far',
 	'starts_after_expiry',
 	'unknown_position',
+	'unknown_scope',
 	'scope_out_of_scope',
 	'unrestricted_scope_required',
 	'too_many_active',

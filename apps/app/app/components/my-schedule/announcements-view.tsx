@@ -28,8 +28,16 @@ export function AnnouncementsView({
 	const { _ } = useLingui()
 	const [busy, setBusy] = useState<string | null>(null)
 	const [error, setError] = useState<string | null>(null)
+	const [done, setDone] = useState(false)
 	const unread = announcements.filter((item) => item.readAt === null)
-	if (unread.length === 0) return null
+	if (unread.length === 0 && !error) {
+		// The card that had focus is gone: say what happened.
+		return done ? (
+			<p role="status" className="text-muted-foreground text-sm">
+				<Trans>Marked as read.</Trans>
+			</p>
+		) : null
+	}
 	const shownUntil = (ms: number) =>
 		new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(ms)
 
@@ -38,9 +46,12 @@ export function AnnouncementsView({
 		setError(null)
 		try {
 			await api.readAnnouncement(id)
+			setDone(true)
 			onChanged()
 		} catch (failure) {
 			setError(describeMyScheduleError(failure, _))
+			// It may have been taken down or expired meanwhile: show the real list.
+			onChanged()
 		} finally {
 			setBusy(null)
 		}
@@ -55,7 +66,7 @@ export function AnnouncementsView({
 			{unread.map((item) => {
 				const until = shownUntil(item.expiresAt)
 				return (
-					<Alert key={item.id}>
+					<Alert key={item.id} role="status">
 						<AlertTitle className="wrap-anywhere">{item.title}</AlertTitle>
 						<AlertDescription>
 							<div className="flex flex-col gap-3">
@@ -70,7 +81,6 @@ export function AnnouncementsView({
 									</span>
 									<Button
 										type="button"
-										className="h-11 px-5"
 										disabled={busy === item.id}
 										onClick={() => void gotIt(item.id)}
 									>

@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, isNull, lte } from 'drizzle-orm'
+import { and, count, desc, eq, gt, isNull, lte } from 'drizzle-orm'
 import {
 	ANNOUNCEMENT_MAX_ACTIVE,
 	ANNOUNCEMENT_MAX_DAYS,
@@ -21,6 +21,7 @@ import {
 	runTenantTransaction,
 } from '@repo/tenant-db'
 import { inJsonList } from '../lib/chunked-in.ts'
+import { getScopeFacts } from '../lib/scope-context.ts'
 import { type ScopeAccess, type StaffAuth } from '../lib/staff-auth.ts'
 import { retryOnSqliteBusy } from '../lib/sqlite-retry.ts'
 import {
@@ -125,34 +126,101 @@ async function eligibleStaff(
 	return members.filter((member) => wanted.has(member.id))
 }
 
+/**
+ * Views for several announcements with a fixed number of queries: the active
+ * roster, the open jobs and scope assignments, and the reads of these rows.
+ */
+async function toViews(
+	db: StaffDb,
+	rows: readonly StaffAnnouncement[],
+	now: number,
+): Promise<AnnouncementView[]> {
+	if (rows.length === 0) return []
+	const [members, jobs, assignments, reads] = await Promise.all([
+		db
+			.select({ id: staffMembers.id })
+			.from(staffMembers)
+			.where(eq(staffMembers.status, 'active')),
+		db
+			.select({ staffId: staffJobs.staffId, positionId: staffJobs.positionId })
+			.from(staffJobs)
+			.where(isNull(staffJobs.effectiveTo)),
+		db
+			.select({
+				staffId: staffScopeAssignments.staffId,
+				scopeId: staffScopeAssignments.scopeId,
+			})
+			.from(staffScopeAssignments)
+			.where(eq(staffScopeAssignments.active, true)),
+		db
+			.select({
+				announcementId: staffAnnouncementReads.announcementId,
+				staffId: staffAnnouncementReads.staffId,
+			})
+			.from(staffAnnouncementReads)
+			.where(
+				inJsonList(
+					staffAnnouncementReads.announcementId,
+					rows.map((row) => row.id),
+				),
+			),
+	])
+	const active = new Set(members.map((member) => member.id))
+	const byPosition = new Map<string, Set<string>>()
+	for (const job of jobs) {
+		if (!active.has(job.staffId)) continue
+		const set = byPosition.get(job.positionId) ?? new Set<string>()
+		set.add(job.staffId)
+		byPosition.set(job.positionId, set)
+	}
+	const byScope = new Map<string, Set<string>>()
+	for (const assignment of assignments) {
+		if (!active.has(assignment.staffId)) continue
+		const set = byScope.get(assignment.scopeId) ?? new Set<string>()
+		set.add(assignment.staffId)
+		byScope.set(assignment.scopeId, set)
+	}
+	const readsBy = new Map<string, Set<string>>()
+	for (const read of reads) {
+		const set = readsBy.get(read.announcementId) ?? new Set<string>()
+		set.add(read.staffId)
+		readsBy.set(read.announcementId, set)
+	}
+	return rows.map((row) => {
+		const eligible =
+			row.audience === 'everyone' || row.audienceId === null
+				? active
+				: ((row.audience === 'position' ? byPosition : byScope).get(
+						row.audienceId,
+					) ?? new Set<string>())
+		let read = 0
+		// Someone who tapped it and has since left the audience is not counted.
+		for (const staffId of readsBy.get(row.id) ?? []) {
+			if (eligible.has(staffId)) read += 1
+		}
+		return {
+			id: row.id,
+			title: row.title,
+			body: row.body,
+			audience: row.audience,
+			audienceId: row.audienceId,
+			startsAt: row.startsAt,
+			expiresAt: row.expiresAt,
+			createdAt: row.createdAt,
+			withdrawnAt: row.withdrawnAt,
+			state: stateOf(row, now),
+			recipients: eligible.size,
+			read,
+		}
+	})
+}
+
 async function toView(
 	db: StaffDb,
 	row: StaffAnnouncement,
 	now: number,
 ): Promise<AnnouncementView> {
-	const [recipients, reads] = await Promise.all([
-		eligibleStaff(db, row),
-		db
-			.select({ staffId: staffAnnouncementReads.staffId })
-			.from(staffAnnouncementReads)
-			.where(eq(staffAnnouncementReads.announcementId, row.id)),
-	])
-	const eligible = new Set(recipients.map((member) => member.id))
-	return {
-		id: row.id,
-		title: row.title,
-		body: row.body,
-		audience: row.audience,
-		audienceId: row.audienceId,
-		startsAt: row.startsAt,
-		expiresAt: row.expiresAt,
-		createdAt: row.createdAt,
-		withdrawnAt: row.withdrawnAt,
-		state: stateOf(row, now),
-		recipients: recipients.length,
-		// Someone who tapped it and has since left the audience is not counted.
-		read: reads.filter((read) => eligible.has(read.staffId)).length,
-	}
+	return (await toViews(db, [row], now))[0]!
 }
 
 /** Announcements a token may see: a limited token sees only its scopes'. */
@@ -167,25 +235,29 @@ export async function listAnnouncements(
 	ctx: AnnouncementContext,
 	options: { includeExpired: boolean },
 ): Promise<AnnouncementResult<{ announcements: AnnouncementView[] }>> {
+	// A limited token's visibility is applied in SQL, before the row limit, so
+	// other workplaces' newer notices cannot push its own out of the window.
+	const scopePredicate = ctx.scope.where(staffAnnouncements.audienceId)
 	const rows = await ctx.db
 		.select()
 		.from(staffAnnouncements)
 		.where(
-			options.includeExpired
-				? undefined
-				: and(
-						isNull(staffAnnouncements.withdrawnAt),
-						gt(staffAnnouncements.expiresAt, ctx.now),
-					),
+			and(
+				options.includeExpired
+					? undefined
+					: and(
+							isNull(staffAnnouncements.withdrawnAt),
+							gt(staffAnnouncements.expiresAt, ctx.now),
+						),
+				scopePredicate
+					? and(eq(staffAnnouncements.audience, 'scope'), scopePredicate)
+					: undefined,
+			),
 		)
 		.orderBy(desc(staffAnnouncements.createdAt))
 		.limit(200)
-	const views: AnnouncementView[] = []
-	for (const row of rows) {
-		if (visibleTo(ctx.scope, row))
-			views.push(await toView(ctx.db, row, ctx.now))
-	}
-	return ok({ announcements: views })
+	const visible = rows.filter((row) => visibleTo(ctx.scope, row))
+	return ok({ announcements: await toViews(ctx.db, visible, ctx.now) })
 }
 
 export async function getAnnouncement(
@@ -245,6 +317,14 @@ export async function createAnnouncement(
 		return fail(403, 'scope_out_of_scope')
 	}
 
+	// A workplace that does not exist would make a notice that reaches nobody.
+	if (
+		input.audience === 'scope' &&
+		!(await getScopeFacts(ctx.auth.orgId, input.audienceId!, ctx.now))
+	) {
+		return fail(422, 'unknown_scope')
+	}
+
 	return retryOnSqliteBusy(() =>
 		runTenantTransaction(
 			ctx.db,
@@ -259,8 +339,8 @@ export async function createAnnouncement(
 						.limit(1)
 					if (!position) return fail(422, 'unknown_position')
 				}
-				const active = await tx
-					.select({ id: staffAnnouncements.id })
+				const [{ total } = { total: 0 }] = await tx
+					.select({ total: count() })
 					.from(staffAnnouncements)
 					.where(
 						and(
@@ -268,7 +348,7 @@ export async function createAnnouncement(
 							gt(staffAnnouncements.expiresAt, ctx.now),
 						),
 					)
-				if (active.length >= ANNOUNCEMENT_MAX_ACTIVE) {
+				if (total >= ANNOUNCEMENT_MAX_ACTIVE) {
 					return fail(409, 'too_many_active')
 				}
 				const [row] = await tx
@@ -405,7 +485,10 @@ export async function loadMyAnnouncements(
 			),
 		)
 		.orderBy(desc(staffAnnouncements.createdAt))
-		.limit(100)
+		// Every row here is live, and at most `ANNOUNCEMENT_MAX_ACTIVE` can be, so
+		// this window always holds all of them: the audience filter below cannot
+		// lose one to the limit.
+		.limit(ANNOUNCEMENT_MAX_ACTIVE * 2)
 	const audience = await audienceOf(reader.db, reader.staffId)
 	const mine = rows.filter((row) => isForPerson(row, audience))
 	const reads = mine.length
@@ -479,7 +562,7 @@ export async function markAnnouncementRead(
 					)
 					.limit(1)
 				if (existing) return ok({ readAt: existing.readAt })
-				await tx
+				const inserted = await tx
 					.insert(staffAnnouncementReads)
 					.values({
 						announcementId: row.id,
@@ -488,6 +571,22 @@ export async function markAnnouncementRead(
 						readAt: reader.now,
 					})
 					.onConflictDoNothing()
+					.returning({ readAt: staffAnnouncementReads.readAt })
+				if (inserted.length === 0) {
+					// Lost a race with the same person: keep the first time and
+					// write no second audit row.
+					const [first] = await tx
+						.select({ readAt: staffAnnouncementReads.readAt })
+						.from(staffAnnouncementReads)
+						.where(
+							and(
+								eq(staffAnnouncementReads.announcementId, row.id),
+								eq(staffAnnouncementReads.staffId, reader.staffId),
+							),
+						)
+						.limit(1)
+					return ok({ readAt: first?.readAt ?? reader.now })
+				}
 				await reader.audit(tx, {
 					action: 'announcement.read',
 					entityType: 'announcement',

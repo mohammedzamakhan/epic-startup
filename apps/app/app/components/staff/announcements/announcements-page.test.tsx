@@ -144,6 +144,18 @@ describe('announcements for managers', () => {
 		expect(screen.getByText(/1 of 3 have read it/)).toBeTruthy()
 	})
 
+	it('opens an announcement from a real button, reachable by keyboard', async () => {
+		stub()
+		page()
+		const open = await screen.findByRole('button', {
+			name: 'New menu tomorrow',
+		})
+		open.focus()
+		expect(open).toHaveFocus()
+		fireEvent.click(open)
+		expect(await screen.findByRole('dialog')).toBeTruthy()
+	})
+
 	it('shows who read it and who has not, and takes it down', async () => {
 		const calls = stub()
 		page()
@@ -188,7 +200,11 @@ describe('announcements for managers', () => {
 			target: { value: '<b>Label everything</b>' },
 		})
 		fireEvent.change(within(dialog).getByLabelText('Stops showing after'), {
-			target: { value: '2999-01-01' },
+			target: {
+				value: new Date(Date.now() + 30 * 86_400_000).toLocaleDateString(
+					'en-CA',
+				),
+			},
 		})
 		expect(send).toBeEnabled()
 		fireEvent.click(send)
@@ -208,6 +224,25 @@ describe('announcements for managers', () => {
 		expect(post.body.audienceId).toBeUndefined()
 		expect(typeof post.body.expiresAt).toBe('number')
 		await settleReload(calls, (c) => c.method === 'POST')
+	})
+
+	it('does not allow an expiry further out than the server accepts', async () => {
+		stub()
+		page()
+		fireEvent.click(
+			await screen.findByRole('button', { name: 'New announcement' }),
+		)
+		const dialog = await screen.findByRole('dialog')
+		fireEvent.change(within(dialog).getByLabelText('Title'), {
+			target: { value: 'Far away' },
+		})
+		fireEvent.change(within(dialog).getByLabelText('Message'), {
+			target: { value: 'Words' },
+		})
+		fireEvent.change(within(dialog).getByLabelText('Stops showing after'), {
+			target: { value: '2999-01-01' },
+		})
+		expect(within(dialog).getByRole('button', { name: 'Send' })).toBeDisabled()
 	})
 
 	it('offers no way to write without the roster grant', async () => {

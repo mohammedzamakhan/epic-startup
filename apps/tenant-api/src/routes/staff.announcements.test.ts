@@ -236,6 +236,11 @@ describe('announcements to staff', () => {
 					422,
 					'unknown_position',
 				],
+				[
+					{ audience: 'scope', audienceId: 'no-such-scope' },
+					422,
+					'unknown_scope',
+				],
 			]
 			for (const [patch, status, code] of bad) {
 				const response = await create(patch)
@@ -342,6 +347,35 @@ describe('announcements to staff', () => {
 						.status,
 				).toBe(404)
 			}
+		})
+
+		it('keeps the own history of a limited token in the list window', async () => {
+			const own = await create(
+				{ audience: 'scope', audienceId: LOC_1 },
+				{ scopeIds: [LOC_1] },
+			)
+			const db = await h.db(ORG_A)
+			// Many newer notices for another workplace must not push it out.
+			await db.insert(staffAnnouncements).values(
+				Array.from({ length: 210 }, (_, i) => ({
+					title: `Other ${i}`,
+					body: 'Other words',
+					audience: 'scope' as const,
+					audienceId: LOC_2,
+					startsAt: NOW - DAY,
+					expiresAt: NOW - 1000,
+					createdBy: 'operator-2',
+					createdAt: NOW + 1000 + i,
+				})),
+			)
+			const list = await staffCall(
+				'GET',
+				'/announcements?includeExpired=true',
+				{ scopeIds: [LOC_1] },
+			)
+			expect(list.body.announcements.map((a: any) => a.id)).toEqual([
+				own.body.announcement.id,
+			])
 		})
 
 		it('counts only active staff in the audience', async () => {
