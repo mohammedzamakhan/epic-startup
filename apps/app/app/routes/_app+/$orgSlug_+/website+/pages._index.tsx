@@ -55,7 +55,7 @@ import {
 	TableRow,
 } from '@repo/ui/table'
 import { formatDistanceToNow } from 'date-fns'
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
 	type ActionFunctionArgs,
 	type LoaderFunctionArgs,
@@ -64,6 +64,7 @@ import {
 	useLoaderData,
 	useSearchParams,
 } from 'react-router'
+import { toast } from 'sonner'
 import { z } from 'zod'
 import { EmptyState } from '#app/components/empty-state.tsx'
 import { CreatePageDialog } from '#app/components/website/create-page-dialog.tsx'
@@ -83,6 +84,10 @@ import {
 } from '#app/utils/website/block-types.ts'
 import { HOME_PAGE_SLUG } from '#app/utils/website/home-page.ts'
 import { ensureSiteChrome } from '#app/utils/website/locked-chrome.server.ts'
+import {
+	PAGE_TRANSFER_MAX_BYTES,
+	parsePageTransfer,
+} from '#app/utils/website/page-transfer.server.ts'
 import { publishWebsitePage } from '#app/utils/website/publish-page.server.ts'
 import {
 	automaticRedirectStatements,
@@ -97,6 +102,7 @@ const createPageIntent = 'create-page'
 const publishPageIntent = 'publish-page'
 const unpublishPageIntent = 'unpublish-page'
 const deletePageIntent = 'delete-page'
+const importPagesIntent = 'import-pages'
 
 // --- Schemas ---
 const CreatePageSchema = z.object({
@@ -312,6 +318,78 @@ export async function action({ request, params, context }: ActionFunctionArgs) {
 		return Response.json({
 			status: 'success' as const,
 			pageId: page.id,
+		})
+	}
+
+	if (intent === importPagesIntent) {
+		const file = formData.get('file')
+		if (!(file instanceof File) || file.size === 0) {
+			return Response.json(
+				{ status: 'error' as const, error: 'invalid' },
+				{ status: 400 },
+			)
+		}
+		if (file.size > PAGE_TRANSFER_MAX_BYTES) {
+			return Response.json(
+				{ status: 'error' as const, error: 'too_large' },
+				{ status: 400 },
+			)
+		}
+		const existing = await db
+			.select({ slug: WebsitePage.slug })
+			.from(WebsitePage)
+			.where(eq(WebsitePage.organizationId, organization.id))
+		const parsed = parsePageTransfer(
+			await file.text(),
+			existing.map((row) => row.slug),
+		)
+		if (!parsed.ok) {
+			return Response.json(
+				{ status: 'error' as const, error: parsed.error },
+				{ status: 400 },
+			)
+		}
+		const [last] = await db
+			.select({ position: WebsitePage.position })
+			.from(WebsitePage)
+			.where(eq(WebsitePage.organizationId, organization.id))
+			.orderBy(desc(WebsitePage.position))
+			.limit(1)
+		let position = last?.position ?? 0
+		await ensureSiteChrome(organization.id)
+		let skipped = 0
+		for (const page of parsed.pages) {
+			position += 1
+			skipped += page.skippedSections
+			await db.transaction(async (tx) => {
+				const [created] = await tx
+					.insert(WebsitePage)
+					.values({
+						organizationId: organization.id,
+						title: page.title,
+						slug: page.slug,
+						status: 'draft',
+						isHomePage: false,
+						position,
+						createdById: userId,
+					})
+					.returning({ id: WebsitePage.id })
+				if (created && page.sections.length > 0) {
+					await tx.insert(WebsitePageSection).values(
+						page.sections.map((section, index) => ({
+							pageId: created.id,
+							type: section.type,
+							position: index,
+							config: section.config,
+						})),
+					)
+				}
+			})
+		}
+		return Response.json({
+			status: 'success' as const,
+			imported: parsed.pages.length,
+			skipped,
 		})
 	}
 
@@ -693,6 +771,76 @@ function PageRow({
 }
 
 // --- Main Page Component ---
+function ImportExportButtons() {
+	const { _ } = useLingui()
+	const fetcher = useFetcher<{
+		status: string
+		error?: string
+		imported?: number
+		skipped?: number
+	}>()
+	const inputRef = useRef<HTMLInputElement>(null)
+	const handled = useRef<unknown>(null)
+	useEffect(() => {
+		const data = fetcher.data
+		if (!data || handled.current === data) return
+		handled.current = data
+		if (data.status === 'success') {
+			const imported = data.imported ?? 0
+			const skipped = data.skipped ?? 0
+			toast.success(
+				_(
+					t`Imported ${imported} pages as drafts. ${skipped} sections were skipped.`,
+				),
+			)
+		} else {
+			toast.error(
+				data.error === 'too_large'
+					? _(t`That file is too large.`)
+					: _(t`That is not a valid pages export.`),
+			)
+		}
+	}, [fetcher.data, _])
+	return (
+		<>
+			<input
+				ref={inputRef}
+				type="file"
+				accept="application/json,.json"
+				className="hidden"
+				aria-label={_(t`Pages export file`)}
+				onChange={(event) => {
+					const file = event.target.files?.[0]
+					event.target.value = ''
+					if (!file) return
+					const form = new FormData()
+					form.set('intent', importPagesIntent)
+					form.set('file', file)
+					void fetcher.submit(form, {
+						method: 'POST',
+						encType: 'multipart/form-data',
+					})
+				}}
+			/>
+			<Button
+				variant="outline"
+				className="shrink-0"
+				disabled={fetcher.state !== 'idle'}
+				onClick={() => inputRef.current?.click()}
+			>
+				<Trans>Import pages</Trans>
+			</Button>
+			<Button
+				variant="outline"
+				className="shrink-0"
+				render={<a href="pages/export" download />}
+			>
+				<Trans>Export pages</Trans>
+			</Button>
+		</>
+	)
+}
+
 export default function WebsitePagesRoute() {
 	const { pages, publishedDestinations, search } =
 		useLoaderData<typeof loader>()
@@ -727,16 +875,19 @@ export default function WebsitePagesRoute() {
 				headingLevel="h2"
 				size="section"
 				actions={
-					<CreatePageDialog
-						open={createOpen}
-						onOpenChange={setCreateOpen}
-						trigger={
-							<Button className="shrink-0">
-								<Icon name="plus" className="size-4" />
-								<Trans>New Page</Trans>
-							</Button>
-						}
-					/>
+					<div className="flex flex-wrap items-center gap-2">
+						<ImportExportButtons />
+						<CreatePageDialog
+							open={createOpen}
+							onOpenChange={setCreateOpen}
+							trigger={
+								<Button className="shrink-0">
+									<Icon name="plus" className="size-4" />
+									<Trans>New Page</Trans>
+								</Button>
+							}
+						/>
+					</div>
 				}
 			/>
 
