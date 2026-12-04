@@ -13,7 +13,7 @@ CREATE TABLE `loyalty_redemptions` (
 	`decided_at` integer,
 	FOREIGN KEY (`customer_id`) REFERENCES `customers`(`id`) ON UPDATE no action ON DELETE cascade,
 	FOREIGN KEY (`reward_id`) REFERENCES `loyalty_rewards`(`id`) ON UPDATE no action ON DELETE no action,
-	CONSTRAINT "chk_loyalty_redemptions_points" CHECK("loyalty_redemptions"."points" >= 1),
+	CONSTRAINT "chk_loyalty_redemptions_points" CHECK(typeof("loyalty_redemptions"."points") = 'integer' AND "loyalty_redemptions"."points" >= 1),
 	CONSTRAINT "chk_loyalty_redemptions_state" CHECK("loyalty_redemptions"."state" IN ('held', 'confirmed', 'cancelled')),
 	CONSTRAINT "chk_loyalty_redemptions_initiator" CHECK("loyalty_redemptions"."initiator" IN ('operator', 'member'))
 );
@@ -30,7 +30,7 @@ CREATE TABLE `loyalty_rewards` (
 	`created_at` integer DEFAULT (cast(strftime('%s', 'now') as integer) * 1000) NOT NULL,
 	`updated_at` integer DEFAULT (cast(strftime('%s', 'now') as integer) * 1000) NOT NULL,
 	`updated_by` text,
-	CONSTRAINT "chk_loyalty_rewards_cost" CHECK("loyalty_rewards"."points_cost" BETWEEN 1 AND 10000000),
+	CONSTRAINT "chk_loyalty_rewards_cost" CHECK(typeof("loyalty_rewards"."points_cost") = 'integer' AND "loyalty_rewards"."points_cost" BETWEEN 1 AND 10000000),
 	CONSTRAINT "chk_loyalty_rewards_status" CHECK("loyalty_rewards"."status" IN ('active', 'archived'))
 );
 --> statement-breakpoint
@@ -61,7 +61,8 @@ ALTER TABLE `__new_loyalty_ledger` RENAME TO `loyalty_ledger`;--> statement-brea
 PRAGMA foreign_keys=ON;--> statement-breakpoint
 CREATE UNIQUE INDEX `uq_loyalty_ledger_idempotency` ON `loyalty_ledger` (`idempotency_key`);--> statement-breakpoint
 CREATE UNIQUE INDEX `uq_loyalty_ledger_visit_day` ON `loyalty_ledger` (`customer_id`,`earn_day`) WHERE "loyalty_ledger"."earn_day" IS NOT NULL;--> statement-breakpoint
-CREATE INDEX `idx_loyalty_ledger_customer` ON `loyalty_ledger` (`customer_id`,`created_at`,`id`);--> statement-breakpoint
+CREATE INDEX `idx_loyalty_ledger_customer` ON `loyalty_ledger` (`customer_id`,`created_at`,`id`);
+--> statement-breakpoint
 -- Rebuilding the ledger (to widen its type CHECK) dropped its append-only
 -- triggers with it; they are recreated here exactly as in 0029 and 0031.
 -- loyalty-schema.test.ts asserts each one.
@@ -82,6 +83,8 @@ END;
 CREATE TRIGGER `loyalty_redemptions_guard` BEFORE UPDATE ON `loyalty_redemptions`
 WHEN OLD.`state` <> 'held'
 	OR NEW.`state` = 'held'
+	OR NEW.`decided_by` IS NULL
+	OR NEW.`decided_at` IS NULL
 	OR NEW.`id` <> OLD.`id`
 	OR NEW.`customer_id` <> OLD.`customer_id`
 	OR NEW.`reward_id` <> OLD.`reward_id`
@@ -99,4 +102,12 @@ CREATE TRIGGER `loyalty_redemptions_no_delete` BEFORE DELETE ON `loyalty_redempt
 WHEN NOT EXISTS (SELECT 1 FROM `loyalty_erasure_window`)
 BEGIN
 	SELECT RAISE(ABORT, 'loyalty_redemptions are never deleted');
+END;
+--> statement-breakpoint
+-- A redemption starts held: the hold is what takes the points, so a row
+-- cannot be inserted already decided.
+CREATE TRIGGER `loyalty_redemptions_insert_held` BEFORE INSERT ON `loyalty_redemptions`
+WHEN NEW.`state` <> 'held' OR NEW.`decided_by` IS NOT NULL OR NEW.`decided_at` IS NOT NULL
+BEGIN
+	SELECT RAISE(ABORT, 'loyalty_redemptions: a redemption starts held');
 END;

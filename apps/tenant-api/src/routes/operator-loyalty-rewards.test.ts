@@ -552,6 +552,63 @@ describe('operator loyalty rewards and redemptions', () => {
 		expect(((await res.json()) as any).error).toBe('reward_limit')
 	})
 
+	it('a retried create with the same id is one reward', async () => {
+		const body = { id: 'reward-0001', name: 'Mug', pointsCost: 90 }
+		const first = await addReward(body)
+		expect(first.status).toBe(201)
+		const again = await addReward(body)
+		expect(again.status).toBe(200)
+		expect(((await again.json()) as any).reward.id).toBe('reward-0001')
+		const clash = await addReward({ ...body, pointsCost: 91 })
+		expect(clash.status).toBe(409)
+		expect(((await clash.json()) as any).error).toBe('idempotency_conflict')
+		const both = await Promise.all([
+			addReward({ id: 'reward-0002' }),
+			addReward({ id: 'reward-0002' }),
+		])
+		expect(both.map((r) => r.status).sort()).toEqual([200, 201])
+		const list = (await (await call('GET', '/rewards', reader)).json()) as any
+		expect(list.rewards).toHaveLength(2)
+	})
+
+	it('can hold points from a balance above the limit', async () => {
+		const id = await rewardId({ pointsCost: 100 })
+		await give('c1', 100, 'give-00001')
+		const db = await getTenantDb(ORG_A)
+		await db
+			.update(loyaltyAccounts)
+			.set({ balance: 10_000_500 })
+			.where(eq(loyaltyAccounts.customerId, 'c1'))
+		const res = await redeem('c1', id, 'redeem-0001')
+		expect(res.status).toBe(201)
+		expect((await balance('c1'))?.balance).toBe(10_000_400)
+	})
+
+	it('keeps an old held redemption on the customer beyond the recent cap', async () => {
+		const id = await rewardId({ pointsCost: 1 })
+		await give('c1', 100, 'give-00001')
+		const first = (await (await redeem('c1', id, 'redeem-0001')).json()) as any
+		const db = await getTenantDb(ORG_A)
+		await db.insert(loyaltyRedemptions).values(
+			Array.from({ length: 60 }, (_, i) => ({
+				customerId: 'c1',
+				rewardId: id,
+				rewardName: 'Free drink',
+				points: 1,
+				initiator: 'operator' as const,
+				idempotencyKey: `bulk-${String(i).padStart(4, '0')}`,
+				createdBy: 'user-1',
+				createdAt: Date.now() + 1000 + i,
+			})),
+		)
+		const member = (await (
+			await call('GET', '/members/c1', reader)
+		).json()) as any
+		expect(
+			member.member.redemptions.some((r: any) => r.id === first.redemption.id),
+		).toBe(true)
+	})
+
 	it('erases a customer redemptions with the customer', async () => {
 		const id = await rewardId()
 		await give('c1', 100, 'give-00001')

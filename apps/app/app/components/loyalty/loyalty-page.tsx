@@ -160,6 +160,8 @@ export function LoyaltyPage(props: Props) {
 	const membersLoaded = useRef(false)
 	const [listError, setListError] = useState(false)
 	const [adjusting, setAdjusting] = useState<MemberRow | null>(null)
+	// Bumped when a customer window changes holds, so the queue reloads.
+	const [queueVersion, setQueueVersion] = useState(0)
 
 	const programRequest = useRef(0)
 	const loadProgram = useCallback(async () => {
@@ -471,6 +473,7 @@ export function LoyaltyPage(props: Props) {
 				request={request}
 				canUpdate={canUpdate}
 				unitName={unitName}
+				refreshKey={queueVersion}
 				onChanged={() => void loadMembers()}
 			/>
 
@@ -603,7 +606,10 @@ export function LoyaltyPage(props: Props) {
 					welcomePoints={savedWelcomePoints}
 					request={request}
 					onClose={() => setAdjusting(null)}
-					onChanged={() => void loadMembers()}
+					onChanged={() => {
+						void loadMembers()
+						setQueueVersion((version) => version + 1)
+					}}
 				/>
 			) : null}
 		</WorkspacePage>

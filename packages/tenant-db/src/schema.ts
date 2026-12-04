@@ -3230,7 +3230,7 @@ export const loyaltyRewards = sqliteTable(
 	(table) => [
 		check(
 			'chk_loyalty_rewards_cost',
-			sql`${table.pointsCost} BETWEEN 1 AND 10000000`,
+			sql`typeof(${table.pointsCost}) = 'integer' AND ${table.pointsCost} BETWEEN 1 AND 10000000`,
 		),
 		check(
 			'chk_loyalty_rewards_status',
@@ -3275,7 +3275,10 @@ export const loyaltyRedemptions = sqliteTable(
 		decidedAt: integer('decided_at'),
 	},
 	(table) => [
-		check('chk_loyalty_redemptions_points', sql`${table.points} >= 1`),
+		check(
+			'chk_loyalty_redemptions_points',
+			sql`typeof(${table.points}) = 'integer' AND ${table.points} >= 1`,
+		),
 		check(
 			'chk_loyalty_redemptions_state',
 			sql`${table.state} IN ('held', 'confirmed', 'cancelled')`,

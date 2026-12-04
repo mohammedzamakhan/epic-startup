@@ -63,3 +63,23 @@ export async function countRedemptions(
 		.where(state ? eq(loyaltyRedemptions.state, state) : undefined)
 	return row?.value ?? 0
 }
+
+/**
+ * A customer's newest redemptions, plus every one still held however old: the
+ * customer window is where a hold is decided, so a hold must never drop off it
+ * behind newer rows.
+ */
+export async function readMemberRedemptionViews(
+	db: Reader,
+	customerId: string,
+	limit: number,
+): Promise<LoyaltyRedemptionView[]> {
+	const [recent, held] = await Promise.all([
+		readRedemptionViews(db, { customerId, limit }),
+		readRedemptionViews(db, { customerId, state: 'held', limit: 200 }),
+	])
+	const seen = new Set(recent.map((row) => row.id))
+	return [...recent, ...held.filter((row) => !seen.has(row.id))].sort(
+		(a, b) => b.createdAt - a.createdAt || (a.id < b.id ? 1 : -1),
+	)
+}

@@ -172,6 +172,11 @@ export const loyaltyAdjustmentSchema = z.object({
 })
 
 export const loyaltyRewardInputSchema = z.object({
+	/** On create only: a client-chosen id, so a retried create is one reward. */
+	id: z
+		.string()
+		.regex(/^[A-Za-z0-9_-]{8,64}$/)
+		.optional(),
 	name: z
 		.string()
 		.trim()

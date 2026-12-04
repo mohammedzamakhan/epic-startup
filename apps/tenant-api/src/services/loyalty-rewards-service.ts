@@ -75,6 +75,8 @@ export async function listRewards(db: Reader): Promise<LoyaltyRewardView[]> {
 }
 
 export type RewardInput = {
+	/** Create only: a repeat of the same id with the same fields is a replay. */
+	id?: string
 	name: string
 	description: string | null
 	pointsCost: number
@@ -86,29 +88,60 @@ export async function createReward(
 	input: RewardInput,
 	actor: string,
 	now: number,
-): Promise<LoyaltyResult<LoyaltyRewardView>> {
-	return retryOnSqliteBusy(() =>
-		runTenantTransaction(
-			db,
-			async (tx): Promise<LoyaltyResult<LoyaltyRewardView>> => {
-				// Counted inside the transaction, so two creates cannot both pass.
-				const [total] = await tx.select({ value: count() }).from(loyaltyRewards)
-				if ((total?.value ?? 0) >= LOYALTY_MAX_REWARDS) {
-					return fail(409, 'reward_limit')
-				}
-				const [row] = await tx
-					.insert(loyaltyRewards)
-					.values({
-						...input,
-						createdAt: now,
-						updatedAt: now,
-						updatedBy: actor,
-					})
-					.returning()
-				return ok(toReward(row!))
-			},
-		),
-	)
+): Promise<LoyaltyResult<{ reward: LoyaltyRewardView; replayed: boolean }>> {
+	const { id, ...fields } = input
+	try {
+		return await withRaceRetry(() =>
+			retryOnSqliteBusy(() =>
+				runTenantTransaction(
+					db,
+					async (
+						tx,
+					): Promise<
+						LoyaltyResult<{ reward: LoyaltyRewardView; replayed: boolean }>
+					> => {
+						if (id) {
+							const [existing] = await tx
+								.select()
+								.from(loyaltyRewards)
+								.where(eq(loyaltyRewards.id, id))
+							if (existing) {
+								const same =
+									existing.name === fields.name &&
+									existing.description === fields.description &&
+									existing.pointsCost === fields.pointsCost &&
+									existing.status === fields.status
+								return same
+									? ok({ reward: toReward(existing), replayed: true })
+									: fail(409, 'idempotency_conflict')
+							}
+						}
+						// Counted inside the transaction, so two creates cannot both pass.
+						const [total] = await tx
+							.select({ value: count() })
+							.from(loyaltyRewards)
+						if ((total?.value ?? 0) >= LOYALTY_MAX_REWARDS) {
+							return fail(409, 'reward_limit')
+						}
+						const [row] = await tx
+							.insert(loyaltyRewards)
+							.values({
+								...(id ? { id } : {}),
+								...fields,
+								createdAt: now,
+								updatedAt: now,
+								updatedBy: actor,
+							})
+							.returning()
+						return ok({ reward: toReward(row!), replayed: false })
+					},
+				),
+			),
+		)
+	} catch (error) {
+		if (error instanceof Refusal) return error.failure
+		throw error
+	}
 }
 
 /** Edits or archives a reward. Held redemptions keep the name and cost they had. */
@@ -119,10 +152,11 @@ export async function updateReward(
 	actor: string,
 	now: number,
 ): Promise<LoyaltyResult<LoyaltyRewardView>> {
+	const { id: ignoredId, ...fields } = input
 	const [row] = await retryOnSqliteBusy(() =>
 		db
 			.update(loyaltyRewards)
-			.set({ ...input, updatedAt: now, updatedBy: actor })
+			.set({ ...fields, updatedAt: now, updatedBy: actor })
 			.where(eq(loyaltyRewards.id, rewardId))
 			.returning(),
 	)

@@ -177,6 +177,16 @@ Spending points is three steps, each one transaction:
   waiting for approval. `redeemReward` already takes `initiator: 'member'`, so
   the customer-facing wallet (slice 4) adds a browser-direct member route
   without changing the ledger rules.
+- **Database guards.** A redemption can only be inserted `held`; the one update
+  that is allowed must set who decided and when; reward costs and redemption
+  points must be stored as integers. A debit (hold) is never refused because the
+  balance is above the 10,000,000 limit; only credits are.
+- **Creating a reward** may carry a client-chosen `id`; a retry with the same id
+  and fields returns the same reward (`200`), different fields are
+  `409 idempotency_conflict`. Archived rewards count toward the 200 limit.
+- **Screens.** The approval queue pages ("Show more") and reloads when a
+  customer window changes a hold; the customer window always lists a customer's
+  held redemptions, however old.
 - **No timers.** A held redemption never expires on its own, because a timeout
   is not proof that the reward was not handed over. Operators decide them.
 - Redemption rows hold ids, the reward name and points, never free text from a

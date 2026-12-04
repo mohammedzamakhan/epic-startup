@@ -24,7 +24,7 @@ import {
 import { and, count, desc, eq, or, sql } from 'drizzle-orm'
 import { retryOnSqliteBusy } from '../lib/sqlite-retry.ts'
 import { getLoyaltyEarnSource } from './loyalty-earn-sources.ts'
-import { readRedemptionViews } from './loyalty-redemption-views.ts'
+import { readMemberRedemptionViews } from './loyalty-redemption-views.ts'
 
 /**
  * Loyalty points, slices 1 and 2: one program per organization, a points
@@ -183,10 +183,11 @@ export async function readMember(
 		.where(eq(loyaltyLedger.customerId, customerId))
 		.orderBy(desc(loyaltyLedger.createdAt), desc(loyaltyLedger.id))
 		.limit(LOYALTY_HISTORY_LIMIT)
-	const redemptions = await readRedemptionViews(db, {
+	const redemptions = await readMemberRedemptionViews(
+		db,
 		customerId,
-		limit: LOYALTY_HISTORY_LIMIT,
-	})
+		LOYALTY_HISTORY_LIMIT,
+	)
 	return ok({ ...row, history, redemptions })
 }
 
@@ -226,7 +227,7 @@ export function isIdempotencyRace(error: unknown): boolean {
 		e = (e as { cause?: unknown }).cause
 	) {
 		if (
-			/UNIQUE constraint failed: loyalty_(ledger\.(idempotency_key|customer_id, loyalty_ledger\.earn_day)|redemptions\.idempotency_key)/i.test(
+			/UNIQUE constraint failed: loyalty_(ledger\.(idempotency_key|customer_id, loyalty_ledger\.earn_day)|redemptions\.idempotency_key|rewards\.id)/i.test(
 				e.message,
 			)
 		) {
@@ -366,7 +367,9 @@ export async function postToLedger(
 			and(
 				eq(loyaltyAccounts.customerId, posting.customerId),
 				sql`${loyaltyAccounts.balance} + ${posting.points} >= 0`,
-				returned
+				// Only a credit is held to the limit. A debit always lowers the
+				// balance, so it must pass even from a balance above the cap.
+				returned || posting.points < 0
 					? undefined
 					: sql`${loyaltyAccounts.balance} + ${posting.points} <= ${LOYALTY_MAX_BALANCE}`,
 			),

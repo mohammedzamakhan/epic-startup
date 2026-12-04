@@ -63,6 +63,11 @@ function makeRequest(
 
 afterEach(cleanup)
 
+/** A request whose answer never arrives. */
+function lose(): never {
+	throw new Error('network')
+}
+
 function renderPanel(
 	request: ReturnType<typeof makeRequest>['request'],
 	options: { canUpdate?: boolean; onChanged?: () => void } = {},
@@ -87,7 +92,7 @@ describe('RewardsPanel', () => {
 		expect(await screen.findByText('Free drink')).toBeTruthy()
 		expect(screen.getByText('Any size')).toBeTruthy()
 		expect(await screen.findByText(/Waiting for approval \(1\)/)).toBeTruthy()
-		expect(screen.getByRole('button', { name: 'Confirm' })).toBeTruthy()
+		expect(screen.getByRole('button', { name: /^Confirm/ })).toBeTruthy()
 	})
 
 	it('hides the write controls without update access', async () => {
@@ -99,7 +104,7 @@ describe('RewardsPanel', () => {
 		await screen.findByText('Free drink')
 		expect(screen.queryByRole('button', { name: 'Add reward' })).toBeNull()
 		expect(screen.queryByRole('button', { name: /^Edit/ })).toBeNull()
-		expect(screen.queryByRole('button', { name: 'Confirm' })).toBeNull()
+		expect(screen.queryByRole('button', { name: /^Confirm/ })).toBeNull()
 	})
 
 	it('marks each invalid field, focuses the first and sends nothing', async () => {
@@ -145,6 +150,7 @@ describe('RewardsPanel', () => {
 		fireEvent.click(screen.getByRole('button', { name: 'Save reward' }))
 		await waitFor(() =>
 			expect(calls.find((c) => c.method === 'POST')?.body).toEqual({
+				id: expect.stringMatching(/^[A-Za-z0-9_-]{8,64}$/),
 				name: 'Sticker',
 				description: null,
 				pointsCost: 5,
@@ -194,10 +200,10 @@ describe('RewardsPanel', () => {
 		)
 		const onChanged = vi.fn()
 		renderPanel(request, { onChanged })
-		fireEvent.click(await screen.findByRole('button', { name: 'Confirm' }))
+		fireEvent.click(await screen.findByRole('button', { name: /^Confirm/ }))
 		await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1))
 		expect(calls.some((c) => c.route === '/redemptions/d1/confirm')).toBe(true)
-		fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+		fireEvent.click(screen.getByRole('button', { name: /^Cancel/ }))
 		await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(2))
 		expect(calls.some((c) => c.route === '/redemptions/d1/cancel')).toBe(true)
 	})
@@ -211,7 +217,7 @@ describe('RewardsPanel', () => {
 			{ rewards: [REWARD], held: [HELD] },
 		)
 		renderPanel(request)
-		fireEvent.click(await screen.findByRole('button', { name: 'Confirm' }))
+		fireEvent.click(await screen.findByRole('button', { name: /^Confirm/ }))
 		expect(await screen.findByText(/already decided/)).toBeTruthy()
 	})
 
@@ -219,6 +225,71 @@ describe('RewardsPanel', () => {
 		const request = vi.fn(async () => new Response('{}', { status: 500 }))
 		renderPanel(request)
 		expect(await screen.findByText('Rewards could not be loaded.')).toBeTruthy()
+	})
+})
+
+describe('RewardsPanel paging and ids', () => {
+	it('shows more held redemptions with a page request', async () => {
+		const pages: string[] = []
+		const request = vi.fn(async (route: string) => {
+			if (route === '/rewards') return Response.json({ rewards: [REWARD] })
+			pages.push(route)
+			const page = Number(new URL(`http://x${route}`).searchParams.get('page'))
+			return Response.json({
+				redemptions: [
+					{ ...HELD, id: `d${page}`, customerName: `Cust ${page}` },
+				],
+				total: 2,
+				page,
+				limit: 1,
+			})
+		})
+		renderPanel(request)
+		fireEvent.click(await screen.findByRole('button', { name: /Show more/ }))
+		expect(await screen.findByText(/Cust 2/)).toBeTruthy()
+		expect(screen.getByText(/Cust 1/)).toBeTruthy()
+		expect(pages).toContain('/redemptions?state=held&page=2')
+		expect(screen.queryByRole('button', { name: /Show more/ })).toBeNull()
+	})
+
+	it('names each action by reward and customer', async () => {
+		const { request } = makeRequest(undefined, {
+			rewards: [REWARD],
+			held: [HELD],
+		})
+		renderPanel(request)
+		expect(
+			await screen.findByRole('button', {
+				name: 'Confirm Free drink for Ada Lovelace',
+			}),
+		).toBeTruthy()
+	})
+
+	it('sends one client id for a create and reuses it on retry', async () => {
+		let fail = true
+		const { request, calls } = makeRequest((call) =>
+			call.method === 'POST'
+				? fail
+					? new Response('{}', { status: 500 })
+					: Response.json({ reward: REWARD }, { status: 200 })
+				: undefined,
+		)
+		renderPanel(request)
+		fireEvent.click(await screen.findByRole('button', { name: 'Add reward' }))
+		fireEvent.change(await screen.findByLabelText('Name'), {
+			target: { value: 'Mug' },
+		})
+		fireEvent.change(screen.getByLabelText('Cost'), { target: { value: '9' } })
+		fireEvent.click(screen.getByRole('button', { name: 'Save reward' }))
+		await screen.findByText('The reward could not be saved. Try again.')
+		fail = false
+		fireEvent.click(screen.getByRole('button', { name: 'Save reward' }))
+		await waitFor(() =>
+			expect(calls.filter((c) => c.method === 'POST')).toHaveLength(2),
+		)
+		const ids = calls.filter((c) => c.method === 'POST').map((c) => c.body.id)
+		expect(ids[0]).toMatch(/^[A-Za-z0-9_-]{8,64}$/)
+		expect(ids[1]).toBe(ids[0])
 	})
 })
 
@@ -339,9 +410,42 @@ describe('MemberRewards', () => {
 			/>,
 		)
 		expect(await screen.findByText(/Confirmed/)).toBeTruthy()
-		fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+		fireEvent.click(screen.getByRole('button', { name: /^Cancel/ }))
 		await waitFor(() => expect(onChanged).toHaveBeenCalled())
 		expect(calls.some((c) => c.route === '/redemptions/d1/cancel')).toBe(true)
+	})
+
+	it('reloads after a lost answer so an existing hold shows', async () => {
+		const { request } = makeRequest((call) =>
+			call.method === 'POST' ? lose() : undefined,
+		)
+		const onChanged = vi.fn()
+		renderStaff(
+			<MemberRewards
+				{...baseProps}
+				balance={70}
+				request={request}
+				onChanged={onChanged}
+			/>,
+		)
+		await choose('Free drink (50)')
+		fireEvent.click(screen.getByRole('button', { name: 'Hold the points' }))
+		await waitFor(() => expect(onChanged).toHaveBeenCalled())
+	})
+
+	it('says why the button is off while the program is paused', async () => {
+		const { request } = makeRequest()
+		renderStaff(
+			<MemberRewards
+				{...baseProps}
+				programOn={false}
+				balance={70}
+				request={request}
+				onChanged={() => {}}
+			/>,
+		)
+		await choose('Free drink (50)')
+		expect(screen.getByText(/The program is paused, so points/)).toBeTruthy()
 	})
 
 	it('is read-only without update access', async () => {
@@ -358,6 +462,6 @@ describe('MemberRewards', () => {
 		)
 		await screen.findByText(/Free drink/)
 		expect(screen.queryByRole('combobox')).toBeNull()
-		expect(screen.queryByRole('button', { name: 'Confirm' })).toBeNull()
+		expect(screen.queryByRole('button', { name: /^Confirm/ })).toBeNull()
 	})
 })

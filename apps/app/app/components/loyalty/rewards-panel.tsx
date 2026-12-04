@@ -68,6 +68,9 @@ function useDecide(request: Request, onDecided: () => void) {
 	const [error, setError] = useState<string | null>(null)
 	const decide = useCallback(
 		async (redemption: RedemptionRow, decision: 'confirm' | 'cancel') => {
+			// Buttons stay focusable while a request runs (aria-disabled), so
+			// the guard lives here.
+			if (busyId !== null) return
 			setBusyId(redemption.id)
 			setError(null)
 			try {
@@ -100,7 +103,7 @@ function useDecide(request: Request, onDecided: () => void) {
 				setBusyId(null)
 			}
 		},
-		[request, onDecided, _],
+		[request, onDecided, busyId, _],
 	)
 	return { busyId, error, decide }
 }
@@ -114,11 +117,16 @@ function RedemptionActions({
 	busyId: string | null
 	decide: (r: RedemptionRow, d: 'confirm' | 'cancel') => Promise<void>
 }) {
+	const { _ } = useLingui()
+	const rewardName = redemption.rewardName
+	const customerName = redemption.customerName
+	const busy = busyId !== null
 	return (
-		<span className="flex gap-2">
+		<span className="flex gap-2" aria-busy={busyId === redemption.id}>
 			<Button
 				size="sm"
-				disabled={busyId !== null}
+				aria-disabled={busy}
+				aria-label={_(t`Confirm ${rewardName} for ${customerName}`)}
 				onClick={() => void decide(redemption, 'confirm')}
 			>
 				<Trans>Confirm</Trans>
@@ -126,7 +134,10 @@ function RedemptionActions({
 			<Button
 				size="sm"
 				variant="outline"
-				disabled={busyId !== null}
+				aria-disabled={busy}
+				aria-label={_(
+					t`Cancel ${rewardName} for ${customerName} and return the points`,
+				)}
 				onClick={() => void decide(redemption, 'cancel')}
 			>
 				<Trans>Cancel</Trans>
@@ -143,17 +154,22 @@ export function RewardsPanel({
 	request,
 	canUpdate,
 	unitName,
+	refreshKey = 0,
 	onChanged,
 }: {
 	request: Request
 	canUpdate: boolean
 	unitName: string
+	/** Bump to reload, for example after a change in a customer window. */
+	refreshKey?: number
 	onChanged: () => void
 }) {
 	const { _ } = useLingui()
 	const [rewards, setRewards] = useState<RewardRow[] | null>(null)
 	const [held, setHeld] = useState<RedemptionRow[]>([])
 	const [heldTotal, setHeldTotal] = useState(0)
+	const [heldPages, setHeldPages] = useState(1)
+	const [loadingMore, setLoadingMore] = useState(false)
 	const [loadError, setLoadError] = useState(false)
 	const [editing, setEditing] = useState<RewardRow | 'new' | null>(null)
 	const latest = useRef(0)
@@ -161,34 +177,50 @@ export function RewardsPanel({
 	const load = useCallback(async () => {
 		const mine = ++latest.current
 		try {
-			const [rewardsRes, heldRes] = await Promise.all([
+			// Reload every page already shown, so a decision does not collapse
+			// the list back to its first page.
+			const [rewardsRes, ...heldResponses] = await Promise.all([
 				request('/rewards'),
-				request('/redemptions?state=held'),
+				...Array.from({ length: heldPages }, (_unused, index) =>
+					request(`/redemptions?state=held&page=${index + 1}`),
+				),
 			])
 			const rewardsBody = rewardsSchema.safeParse(await rewardsRes.json())
-			const heldBody = redemptionsSchema.safeParse(await heldRes.json())
+			const heldBodies = await Promise.all(
+				heldResponses.map(async (res) =>
+					redemptionsSchema.safeParse(await res.json()),
+				),
+			)
 			if (
 				!rewardsRes.ok ||
-				!heldRes.ok ||
+				!heldResponses.every((res) => res.ok) ||
 				!rewardsBody.success ||
-				!heldBody.success
+				!heldBodies.every((body) => body.success)
 			) {
 				throw new Error('rewards')
 			}
 			if (mine !== latest.current) return
+			const rows = heldBodies.flatMap((body) =>
+				body.success ? body.data.redemptions : [],
+			)
+			// Rows can shift between pages while loading: keep each id once.
+			const unique = [...new Map(rows.map((row) => [row.id, row])).values()]
 			setRewards(rewardsBody.data.rewards)
-			setHeld(heldBody.data.redemptions)
-			setHeldTotal(heldBody.data.total)
+			setHeld(unique)
+			setHeldTotal(heldBodies[0]!.success ? heldBodies[0]!.data.total : 0)
 			setLoadError(false)
 		} catch {
 			if (mine === latest.current) setLoadError(true)
+		} finally {
+			if (mine === latest.current) setLoadingMore(false)
 		}
-	}, [request])
+	}, [request, heldPages])
 
 	useEffect(() => {
 		void load()
-	}, [load])
+	}, [load, refreshKey])
 
+	const shownCount = held.length
 	const afterDecision = useCallback(() => {
 		void load()
 		onChanged()
@@ -254,7 +286,7 @@ export function RewardsPanel({
 								const rewardName = reward.name
 								return (
 									<TableRow key={reward.id}>
-										<TableCell className="font-medium">
+										<TableCell className="font-medium wrap-anywhere whitespace-normal">
 											{reward.name}
 											{reward.description ? (
 												<span className="text-muted-foreground block text-xs font-normal">
@@ -317,7 +349,7 @@ export function RewardsPanel({
 									key={redemption.id}
 									className="flex flex-wrap items-center justify-between gap-2"
 								>
-									<span>
+									<span className="wrap-anywhere">
 										{redemption.customerName} · {redemption.rewardName} ·{' '}
 										<span className="tabular-nums">{redemption.points}</span>
 									</span>
@@ -331,6 +363,23 @@ export function RewardsPanel({
 								</li>
 							))}
 						</ul>
+						{held.length < heldTotal ? (
+							<div>
+								<Button
+									variant="outline"
+									size="sm"
+									disabled={loadingMore}
+									onClick={() => {
+										setLoadingMore(true)
+										setHeldPages((pages) => pages + 1)
+									}}
+								>
+									<Trans>
+										Show more ({shownCount} of {heldTotal})
+									</Trans>
+								</Button>
+							</div>
+						) : null}
 						{decideError ? (
 							<p role="alert" className="text-destructive text-sm">
 								{decideError}
@@ -379,6 +428,9 @@ function RewardDialog({
 	// The id of the reward being edited; set after a create, so a second save
 	// edits the reward instead of adding another.
 	const [savedId, setSavedId] = useState(reward?.id ?? null)
+	// One id per dialog open: a create whose answer was lost is retried as the
+	// same reward, never a second one.
+	const [createId] = useState(() => crypto.randomUUID())
 	const [name, setName] = useState(reward?.name ?? '')
 	const [description, setDescription] = useState(reward?.description ?? '')
 	const [cost, setCost] = useState(reward ? String(reward.pointsCost) : '')
@@ -426,7 +478,9 @@ function RewardDialog({
 		try {
 			const res = await request(savedId ? `/rewards/${savedId}` : '/rewards', {
 				method: savedId ? 'PUT' : 'POST',
-				body: JSON.stringify(candidate.data),
+				body: JSON.stringify(
+					savedId ? candidate.data : { ...candidate.data, id: createId },
+				),
 			})
 			const body: unknown = await res.json().catch(() => null)
 			const parsed = rewardResultSchema.safeParse(body)
@@ -454,7 +508,7 @@ function RewardDialog({
 	}
 
 	return (
-		<Dialog open onOpenChange={(open) => !open && onClose()}>
+		<Dialog open onOpenChange={(open) => !open && !saving && onClose()}>
 			<DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
 				<DialogHeader>
 					<DialogTitle>
@@ -513,7 +567,12 @@ function RewardDialog({
 						</p>
 					) : null}
 					<DialogFooter>
-						<Button type="button" variant="ghost" onClick={onClose}>
+						<Button
+							type="button"
+							variant="ghost"
+							disabled={saving}
+							onClick={onClose}
+						>
 							<Trans>Close</Trans>
 						</Button>
 						<Button type="submit" disabled={saving}>
@@ -603,6 +662,12 @@ export function MemberRewards({
 						_,
 					),
 				)
+				// A key that clashes can never succeed: start a fresh attempt and
+				// show what the server really holds.
+				if (knownErrorCode(body) === 'idempotency_conflict') {
+					setIdempotencyKey(crypto.randomUUID())
+					onChanged()
+				}
 				return
 			}
 			toast.success(_(t`Points are on hold for this reward.`))
@@ -610,7 +675,11 @@ export function MemberRewards({
 			setIdempotencyKey(crypto.randomUUID())
 			onChanged()
 		} catch {
+			// The hold may have been written even though the answer was lost:
+			// keep the key for a retry of the same reward, and reload so the
+			// list shows any hold that exists.
 			setError(_(t`The reward could not be redeemed. Try again.`))
+			onChanged()
 		} finally {
 			setSaving(false)
 		}
@@ -636,11 +705,16 @@ export function MemberRewards({
 						placeholder={_(t`Choose a reward`)}
 						error={error}
 						hint={
-							selected && !affordable ? (
+							!programOn ? (
+								<Trans>The program is paused, so points cannot be held.</Trans>
+							) : selected && !affordable ? (
 								<Trans>Not enough {unitName} for this reward.</Trans>
 							) : undefined
 						}
 						onValueChange={(value) => {
+							// The key belongs to one reward: a different choice is a
+							// new attempt.
+							if (value !== rewardId) setIdempotencyKey(crypto.randomUUID())
 							setRewardId(value)
 							setError(null)
 						}}

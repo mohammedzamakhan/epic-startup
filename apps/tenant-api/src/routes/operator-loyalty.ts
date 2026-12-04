@@ -224,7 +224,11 @@ loyaltyOperatorRoutes.post('/rewards', async (c) => {
 	if (!result.ok) {
 		return c.json({ error: result.code }, result.status, NO_STORE)
 	}
-	return c.json({ reward: result.value }, 201, NO_STORE)
+	return c.json(
+		{ reward: result.value.reward },
+		result.value.replayed ? 200 : 201,
+		NO_STORE,
+	)
 })
 
 loyaltyOperatorRoutes.put('/rewards/:rewardId', async (c) => {

@@ -320,11 +320,20 @@ describe('loyalty schema', () => {
 			type: 'redeem_release',
 			idempotencyKey: 'redeem:r1:release',
 		})
-		for (const bad of [{ pointsCost: 0 }, { pointsCost: 10_000_001 }]) {
+		for (const bad of [
+			{ pointsCost: 0 },
+			{ pointsCost: 10_000_001 },
+			{ pointsCost: 1.5 },
+		]) {
 			await rejectsWith(
 				db.insert(loyaltyRewards).values({ name: 'Free drink', ...bad }),
 				/CHECK|constraint/i,
 			)
+		}
+		for (const cost of [1, 10_000_000]) {
+			await db
+				.insert(loyaltyRewards)
+				.values({ name: `ok ${cost}`, pointsCost: cost })
 		}
 		await rejectsWith(
 			db.run(
@@ -353,17 +362,43 @@ describe('loyalty schema', () => {
 			db.insert(loyaltyRedemptions).values({ ...base, id: 'd2' }),
 			/UNIQUE|constraint/i,
 		)
-		// Nothing but the decision may change.
+		// A row cannot start decided.
 		await rejectsWith(
-			db.update(loyaltyRedemptions).set({ points: 1 }),
+			db.insert(loyaltyRedemptions).values({
+				...base,
+				id: 'd3',
+				idempotencyKey: 'k-red-3',
+				state: 'confirmed',
+			}),
+			/starts held/,
+		)
+		await db
+			.insert(customers)
+			.values({ id: 'c2', name: 'B', phone: '+15550002' })
+		const decision = {
+			state: 'confirmed' as const,
+			decidedBy: 'u2',
+			decidedAt: 5,
+		}
+		// Nothing but the decision may change, even in an otherwise valid one.
+		for (const change of [
+			{ points: 1 },
+			{ customerId: 'c2' },
+			{ rewardName: 'Other' },
+			{ initiator: 'member' as const },
+		]) {
+			await rejectsWith(
+				db.update(loyaltyRedemptions).set({ ...decision, ...change }),
+				/decided once/,
+			)
+		}
+		// Staying held, or deciding without who and when, is refused.
+		await rejectsWith(
+			db.update(loyaltyRedemptions).set({ state: 'held', decidedBy: 'u2' }),
 			/decided once/,
 		)
 		await rejectsWith(
-			db.update(loyaltyRedemptions).set({ customerId: 'c2' }),
-			/decided once|FOREIGN|constraint/i,
-		)
-		await rejectsWith(
-			db.update(loyaltyRedemptions).set({ state: 'held', decidedBy: 'u2' }),
+			db.update(loyaltyRedemptions).set({ state: 'cancelled' }),
 			/decided once/,
 		)
 		await db
@@ -432,6 +467,10 @@ describe('loyalty schema', () => {
 					earn_day: '2026-06-01',
 				},
 			])
+			// The widened type CHECK is live after the upgrade.
+			await old.run(
+				sql`INSERT INTO loyalty_ledger (id, customer_id, type, points, balance_after, idempotency_key, actor) VALUES ('l3', 'c1', 'redeem_hold', -1, 4, 'redeem:x:hold', 'u')`,
+			)
 			await rejectsWith(
 				old.run(sql`UPDATE loyalty_ledger SET points = 9`),
 				/append-only/,

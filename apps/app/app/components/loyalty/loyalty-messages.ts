@@ -26,7 +26,7 @@ export const ERROR_MESSAGES = {
 	welcome_off: msg`Set welcome bonus points above zero and save the program first.`,
 	reward_not_found: msg`That reward no longer exists.`,
 	reward_archived: msg`That reward is archived and cannot be redeemed.`,
-	reward_limit: msg`The catalog is full. Archive rewards you no longer use first.`,
+	reward_limit: msg`The catalog is full. Archived rewards still count toward the limit.`,
 	redemption_not_found: msg`That redemption no longer exists.`,
 	redemption_decided: msg`This redemption was already decided. Reload to see its state.`,
 } as const satisfies Record<LoyaltyErrorCode, unknown>

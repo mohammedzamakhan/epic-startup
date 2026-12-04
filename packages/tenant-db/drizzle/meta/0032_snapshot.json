@@ -1,7 +1,7 @@
 {
 	"version": "6",
 	"dialect": "sqlite",
-	"id": "585c57e0-8cc3-4c34-8103-cbdf92a41145",
+	"id": "138a263a-c194-4d24-aabf-6f1b2a69d5c4",
 	"prevId": "e0f7fdbe-9dbe-4c69-91c4-2ea067b8612a",
 	"tables": {
 		"customer_payment_methods": {
@@ -2760,7 +2760,7 @@
 			"checkConstraints": {
 				"chk_loyalty_redemptions_points": {
 					"name": "chk_loyalty_redemptions_points",
-					"value": "\"loyalty_redemptions\".\"points\" >= 1"
+					"value": "typeof(\"loyalty_redemptions\".\"points\") = 'integer' AND \"loyalty_redemptions\".\"points\" >= 1"
 				},
 				"chk_loyalty_redemptions_state": {
 					"name": "chk_loyalty_redemptions_state",
@@ -2848,7 +2848,7 @@
 			"checkConstraints": {
 				"chk_loyalty_rewards_cost": {
 					"name": "chk_loyalty_rewards_cost",
-					"value": "\"loyalty_rewards\".\"points_cost\" BETWEEN 1 AND 10000000"
+					"value": "typeof(\"loyalty_rewards\".\"points_cost\") = 'integer' AND \"loyalty_rewards\".\"points_cost\" BETWEEN 1 AND 10000000"
 				},
 				"chk_loyalty_rewards_status": {
 					"name": "chk_loyalty_rewards_status",
