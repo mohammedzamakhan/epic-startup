@@ -122,6 +122,42 @@ describe('ReportSchedulesScreen (#121)', () => {
 		)
 	})
 
+	it('drops recipients who are no longer members when editing, so they cannot be resubmitted', async () => {
+		renderStaff(
+			<ReportSchedulesScreen
+				{...base}
+				schedules={[
+					schedule({
+						recipients: [
+							{
+								userId: 'usr_gone',
+								name: null,
+								email: 'gone@example.com',
+								unsubscribed: false,
+								lastStatus: null,
+							},
+							{
+								userId: 'usr_1',
+								name: 'Owner One',
+								email: 'owner@example.com',
+								unsubscribed: false,
+								lastStatus: 'sent',
+							},
+						],
+					}),
+				]}
+			/>,
+		)
+		fireEvent.click(screen.getByTestId('schedule-edit-sch_1'))
+		const owner = await screen.findByTestId('schedule-recipient-usr_1')
+		expect(owner).toBeChecked()
+		fireEvent.click(owner)
+		// Only the departed member was left: nothing valid remains to send to.
+		await waitFor(() =>
+			expect(screen.getByTestId('schedule-save')).toBeDisabled(),
+		)
+	})
+
 	it('disables changes on a schedule the caller cannot manage', () => {
 		renderStaff(
 			<ReportSchedulesScreen

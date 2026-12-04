@@ -22,7 +22,7 @@ import {
 	TableRow,
 } from '@repo/ui/table'
 import { WorkspacePage } from '@repo/ui/workspace'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useFetcher } from 'react-router'
 import { EmptyState } from '#app/components/empty-state.tsx'
 import { SelectField, TextField } from '#app/components/staff/controls.tsx'
@@ -126,11 +126,33 @@ export function ReportSchedulesScreen({
 	const [form, setForm] = useState<FormState | null>(
 		initialReport ? empty : null,
 	)
+	// True only between pressing Save in the dialog and its answer, so an older
+	// result from a row action never closes or taints a freshly opened dialog.
+	const [awaitingSave, setAwaitingSave] = useState(false)
 	const busy = fetcher.state !== 'idle'
 	const failed =
-		fetcher.state === 'idle' && fetcher.data && fetcher.data.ok === false
+		awaitingSave &&
+		fetcher.state === 'idle' &&
+		fetcher.data &&
+		fetcher.data.ok === false
 			? fetcher.data
 			: null
+	const saved =
+		awaitingSave && fetcher.state === 'idle' && fetcher.data?.ok === true
+	useEffect(() => {
+		if (!saved) return
+		setAwaitingSave(false)
+		setForm(null)
+	}, [saved])
+	const openForm = (next: FormState) => {
+		setAwaitingSave(false)
+		setForm(next)
+	}
+	const closeForm = () => {
+		setAwaitingSave(false)
+		setForm(null)
+	}
+	const memberIds = new Set(members.map((member) => member.id))
 
 	const errorText = (code: string | undefined) => {
 		switch (code) {
@@ -223,7 +245,7 @@ export function ReportSchedulesScreen({
 							<Trans>Back to reports</Trans>
 						</Button>
 						<Button
-							onClick={() => setForm(empty)}
+							onClick={() => openForm(empty)}
 							disabled={schedules.length >= limits.schedules}
 							data-testid="schedule-new"
 						>
@@ -346,7 +368,7 @@ export function ReportSchedulesScreen({
 												variant="outline"
 												disabled={busy || !s.canManage}
 												onClick={() =>
-													setForm({
+													openForm({
 														id: s.id,
 														report: s.builtIn
 															? DAILY_SUMMARY
@@ -356,7 +378,9 @@ export function ReportSchedulesScreen({
 														hour: String(s.hour),
 														timeZone: s.timeZone,
 														locale: s.locale === 'ar' ? 'ar' : 'en',
-														recipients: s.recipients.map((r) => r.userId),
+														recipients: s.recipients
+															.map((r) => r.userId)
+															.filter((id) => memberIds.has(id)),
 													})
 												}
 												data-testid={`schedule-edit-${s.id}`}
@@ -383,7 +407,7 @@ export function ReportSchedulesScreen({
 
 			<Dialog
 				open={form !== null}
-				onOpenChange={(open) => !open && setForm(null)}
+				onOpenChange={(open) => !open && closeForm()}
 			>
 				<DialogContent data-testid="schedule-dialog">
 					{form ? (
@@ -544,7 +568,7 @@ export function ReportSchedulesScreen({
 								) : null}
 							</div>
 							<DialogFooter>
-								<Button variant="outline" onClick={() => setForm(null)}>
+								<Button variant="outline" onClick={closeForm}>
 									<Trans>Cancel</Trans>
 								</Button>
 								<Button
@@ -552,6 +576,7 @@ export function ReportSchedulesScreen({
 										busy || selectedPersonal || form.recipients.length === 0
 									}
 									onClick={() => {
+										setAwaitingSave(true)
 										submit({
 											intent: form.id ? 'update' : 'create',
 											id: form.id,
@@ -575,20 +600,8 @@ export function ReportSchedulesScreen({
 					) : null}
 				</DialogContent>
 			</Dialog>
-			{fetcher.state === 'idle' && fetcher.data?.ok && form !== null ? (
-				<CloseOnSuccess onClose={() => setForm(null)} />
-			) : null}
 		</WorkspacePage>
 	)
-}
-
-function CloseOnSuccess({ onClose }: { onClose: () => void }) {
-	// Runs once when the action answered ok while the dialog is still open.
-	useState(() => {
-		queueMicrotask(onClose)
-		return null
-	})
-	return null
 }
 
 function LastError({ message }: { message: string }) {
