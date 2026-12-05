@@ -193,6 +193,21 @@ export async function retargetCampaign(
 	return { ok: true, value: { campaignId } }
 }
 
+/** True when something unreadable is stored (not absent, not an object). */
+function rulesDamaged(value: unknown): boolean {
+	let rules = value
+	if (typeof rules === 'string') {
+		if (rules.trim() === '') return false
+		try {
+			rules = JSON.parse(rules)
+		} catch {
+			return true
+		}
+	}
+	if (rules === null || rules === undefined) return false
+	return typeof rules !== 'object' || Array.isArray(rules)
+}
+
 /** The stored audience rules as an object, whichever shape the row holds. */
 function storedRules(value: unknown): Record<string, unknown> {
 	let rules = value
@@ -292,7 +307,15 @@ export async function updateCampaign(
 		const { loyalty: ignoredLoyalty, ...kept } = storedRules(
 			row.segmentationRules,
 		)
-		const loyalty = patch.loyalty === undefined ? ignoredLoyalty : patch.loyalty
+		// A damaged container sends to nobody; an edit that leaves the rule
+		// alone must not turn it into a valid, wider audience, so keep it
+		// damaged (an unreadable `loyalty` marker) unless the rule is replaced.
+		const loyalty =
+			patch.loyalty !== undefined
+				? patch.loyalty
+				: rulesDamaged(row.segmentationRules)
+					? false
+					: ignoredLoyalty
 		set.segmentationRules = {
 			...kept,
 			...(patch.audience !== undefined ? { audience: patch.audience } : {}),

@@ -185,4 +185,25 @@ describe('broadcast loyalty audience rule', () => {
 			(await patch(id, { loyalty: { minBalance: 2 }, name: 'Renamed' })).status,
 		).toBe(403)
 	})
+
+	it('an edit never turns a damaged stored rule into a wider audience', async () => {
+		for (const damaged of ['[]', '42', 'not json']) {
+			const id = randomUUID()
+			await db.insert(marketingCampaigns).values({
+				id,
+				name: 'Promo',
+				channel: 'email',
+				subject: 'Hi',
+				content: 'Hello',
+				status: 'Draft',
+				segmentationRules: damaged,
+			})
+			await patch(id, { audience: 'verified' })
+			const kept = await rules(id)
+			expect(kept).toMatchObject({ audience: 'verified', loyalty: false })
+			// Explicitly replacing the rule is allowed.
+			await patch(id, { loyalty: null })
+			expect(await rules(id)).toEqual({ audience: 'verified' })
+		}
+	})
 })

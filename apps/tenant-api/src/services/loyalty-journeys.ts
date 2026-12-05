@@ -258,6 +258,7 @@ async function runExists(
 		.select({
 			contextData: journeyRuns.contextData,
 			status: journeyRuns.status,
+			errorMessage: journeyRuns.errorMessage,
 			instanceId: journeyRuns.workflowInstanceId,
 		})
 		.from(journeyRuns)
@@ -269,10 +270,12 @@ async function runExists(
 			),
 		)
 	return runs.some((run) => {
-		// A run the worker never accepted (refused dispatch, closed as failed) is
-		// retried by design, like birthdays. One it accepted counts even if it
+		// A run the worker never accepted (no instance id and an error or failed,
+		// whether or not the refusal was marked yet) is retried by design, like birthdays. One it accepted counts even if it
 		// failed later: a failed journey is not re-sent automatically.
-		if (run.status === 'failed' && !run.instanceId) return false
+		if (!run.instanceId && (run.status === 'failed' || run.errorMessage)) {
+			return false
+		}
 		try {
 			let value: unknown = run.contextData
 			if (typeof value === 'string') value = JSON.parse(value)
