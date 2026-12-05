@@ -245,10 +245,6 @@ msgid "First name"
 msgstr "Vorname"
 
 #: src/pages/profile/rewards.astro.ts:3
-msgid "Friend's code"
-msgstr "Code eines Freundes"
-
-#: src/pages/profile/rewards.astro.ts:3
 msgid "Friends rewarded: {credited}. Waiting for their first purchase or visit: {pending}."
 msgstr "Belohnte Freunde: {credited}. Warten auf den ersten Einkauf oder Besuch: {pending}."
 

@@ -293,6 +293,7 @@ describe('referral client', () => {
 
 	it('cleans a typed code like the server does', () => {
 		expect(cleanReferralCode(' abcd-2345 ')).toBe('ABCD2345')
+		expect(cleanReferralCode('abcd23ß')).toBe('abcd23ß')
 	})
 
 	it('keeps a code from a share link for this tab only when it looks right', () => {

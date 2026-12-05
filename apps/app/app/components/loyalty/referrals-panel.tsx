@@ -74,6 +74,9 @@ export function ReferralsPanel({
 	const load = useCallback(async () => {
 		const mine = ++latest.current
 		setFormError(null)
+		// Until this organization's settings arrive the form must not show, or
+		// save, the previous organization's.
+		setLoaded(false)
 		try {
 			const res = await request('/referrals')
 			const parsed = referralsSchema.safeParse(await res.json())
@@ -116,6 +119,7 @@ export function ReferralsPanel({
 		setErrors({})
 		setSaving(true)
 		setFormError(null)
+		const owner = latest.current
 		try {
 			const res = await request('/referrals', {
 				method: 'PUT',
@@ -125,9 +129,12 @@ export function ReferralsPanel({
 				await res.json().catch(() => null),
 			)
 			if (!res.ok || !parsed.success) throw new Error('referrals')
+			// A newer load (another organization) owns the form now.
+			if (owner !== latest.current) return
 			apply(parsed.data.referrals)
 			toast.success(_(t`Referral settings saved.`))
 		} catch {
+			if (owner !== latest.current) return
 			setFormError(_(t`The referral settings could not be saved. Try again.`))
 		} finally {
 			setSaving(false)
@@ -149,13 +156,13 @@ export function ReferralsPanel({
 		<Frame className="w-full">
 			<form
 				className="flex flex-col gap-4 p-4"
-				aria-label={_(t`Referrals`)}
+				aria-labelledby="loyalty-referrals-title"
 				onSubmit={(event: FormEvent) => {
 					event.preventDefault()
 					void save()
 				}}
 			>
-				<h2 className="text-base font-medium">
+				<h2 id="loyalty-referrals-title" className="text-base font-medium">
 					<Trans>Referrals</Trans>
 				</h2>
 				<p className="text-muted-foreground text-sm">
@@ -214,8 +221,8 @@ export function ReferralsPanel({
 						/>
 					</div>
 				)}
-				{loaded && summary && !off ? (
-					<p className="text-muted-foreground text-sm" role="status">
+				{loaded && summary && (!off || credited + waiting > 0) ? (
+					<p className="text-muted-foreground text-sm">
 						<Trans>
 							Friends rewarded: {credited}. Waiting for their first purchase or
 							visit: {waiting}. {unitName} paid out: {sharerTotal} to customers
@@ -228,7 +235,11 @@ export function ReferralsPanel({
 						<AlertDescription>
 							{formError}{' '}
 							{!loaded ? (
-								<Button variant="link" onClick={() => void load()}>
+								<Button
+									type="button"
+									variant="link"
+									onClick={() => void load()}
+								>
 									<Trans>Try again</Trans>
 								</Button>
 							) : null}

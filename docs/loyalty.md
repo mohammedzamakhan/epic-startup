@@ -357,20 +357,31 @@ rest (migration `0034_loyalty_referrals`; ledger type `referral`).
   `uq_loyalty_referrals_referee` makes one referrer per customer a fact), and
   once you have an `earn` row (`referral_not_new`). An unknown code, and a
   referrer who already brought in 100 friends, both answer 404
-  `referral_code_invalid`, so a code cannot be probed. The same code entered
-  again is the same claim (200). The customer id always comes from the token.
-  Rate limits: per address (60 per hour) and per customer (10 per hour), on top
-  of the usual customer limits.
+  `referral_code_invalid`, so a probe cannot tell an unknown code from a full
+  one (a valid code still succeeds, so the claim limits are what slow guessing).
+  A trigger also holds the cap of 100 against racing claims. The same code
+  entered again is the same claim (200). The customer id always comes from the
+  token. Rate limits: per address (60 per hour) and per customer (10 per hour),
+  on top of the usual customer limits.
 - **Payment**: the claim pays nothing. When the friend first earns, the earn's
   own transaction calls `creditReferralInTx`: it re-reads the program, the
   settings and both balances, flips the row `pending` to `credited` with one
   conditional UPDATE, and posts one `referral` ledger row per side with the keys
   `referral:<id>:referrer` and `referral:<id>:referee`. A second event, a replay
   or a racing transaction pays nothing more. A side whose balance would pass the
-  account limit is paid 0 and never blocks the earn or the other side. Referrals
-  switched off at that moment leave the row `pending`; it pays on a later earn
-  once they are on again. A manual adjustment or welcome bonus does not count as
-  an earn.
+  account limit is paid 0 (the limit is enforced by the posting itself, not an
+  earlier read) and never blocks the earn or the other side; if neither side can
+  be paid the row stays `pending` for a later earn. Referrals switched off at
+  that moment leave the row `pending`; it pays on a later earn once they are on
+  again. A manual adjustment or welcome bonus does not count as an earn.
+  Referral points count toward `lifetime_earned` (so toward tiers), like the
+  welcome bonus, but are not multiplied by a tier.
+- **Known limits**: any first earn, however small, pays the bonus, and there is
+  no hold period, so a customer with a second phone number could refer
+  themselves. The per-referrer cap (100), the claim limits and phone OTP only
+  slow that down; an operator-set minimum qualifying earn or a hold is the
+  intended follow-up. The per-customer claim limit is in memory per isolate,
+  like the other customer limits.
 - **No leakage**: a customer's card (`GET /loyalty/referral`) holds their own
   code, the offer and counts of friends by state, never a name, phone or id of
   the other person. A friend learns only that they have a referrer.

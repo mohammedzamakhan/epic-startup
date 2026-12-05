@@ -16,6 +16,7 @@ import { eq } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { SignJWT } from 'jose'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { retryOnSqliteBusy } from '../lib/sqlite-retry.ts'
 import { syncEnvFromProcess } from '../lib/secrets.ts'
 import {
 	clearLoyaltyEarnSources,
@@ -491,7 +492,7 @@ describe('loyalty referrals', () => {
 		})
 	})
 
-	it('pays once even when two transactions race for the same referral', async () => {
+	it('pays once when two transactions race for the same referral', async () => {
 		await configure()
 		const db = await getTenantDb(ORG)
 		await saveReferralSettings(
@@ -509,16 +510,89 @@ describe('loyalty referrals', () => {
 		expect(claimed.ok).toBe(true)
 		const { postToLedger } = await import('../services/loyalty-service.ts')
 		const { runTenantTransaction } = await import('@repo/tenant-db')
+		// Busy retry is what the service does around every transaction.
 		const pay = () =>
-			runTenantTransaction(db, (tx) =>
-				creditReferralInTx(tx, postToLedger, {
-					refereeCustomerId: ids.bob,
-					now: Date.now(),
-				}),
+			retryOnSqliteBusy(() =>
+				runTenantTransaction(db, (tx) =>
+					creditReferralInTx(tx, postToLedger, {
+						refereeCustomerId: ids.bob,
+						now: Date.now(),
+					}),
+				),
 			)
-		const paid = [await pay(), await pay()]
-		expect(paid).toEqual([9, 0])
+		// Both attempts start before either finishes.
+		const paid = await Promise.all([pay(), pay()])
+		expect(paid.sort()).toEqual([0, 9])
 		expect(await balance(ids.ann)).toBe(9)
+		expect(await balance(ids.bob)).toBe(9)
+		const rows = await db
+			.select()
+			.from(loyaltyLedger)
+			.where(eq(loyaltyLedger.type, 'referral'))
+		expect(rows.map((r) => r.idempotencyKey).sort()).toHaveLength(2)
+		// A later, sequential attempt is only a replay.
+		expect(await pay()).toBe(0)
+		expect(await balance(ids.ann)).toBe(9)
+	})
+
+	it('keeps the referral pending, not credited, when neither side can be paid', async () => {
+		await configure()
+		const db = await getTenantDb(ORG)
+		const code = await codeOf('ann')
+		await call('bob', 'POST', '/referral/claim', { code })
+		await db
+			.insert(loyaltyAccounts)
+			.values({ customerId: ids.ann, balance: 10_000_000 })
+		await db
+			.insert(loyaltyAccounts)
+			.values({ customerId: ids.bob, balance: 9_999_990 })
+		sale('o1', ids.bob)
+		// The earn itself passes the limit, so give the friend room for it only.
+		await db
+			.update(loyaltyAccounts)
+			.set({ balance: 9_999_970 })
+			.where(eq(loyaltyAccounts.customerId, ids.bob))
+		await earn('o1')
+		const [row] = await db.select().from(loyaltyReferrals)
+		expect(row).toMatchObject({
+			status: 'pending',
+			referrerPoints: 0,
+			refereePoints: 0,
+		})
+		expect(await balance(ids.ann)).toBe(10_000_000)
+		// Room appears: the next earn pays it.
+		await db
+			.update(loyaltyAccounts)
+			.set({ balance: 0 })
+			.where(eq(loyaltyAccounts.customerId, ids.ann))
+		sale('o2', ids.bob)
+		await db
+			.update(loyaltyAccounts)
+			.set({ balance: 0 })
+			.where(eq(loyaltyAccounts.customerId, ids.bob))
+		await earn('o2')
+		const [after] = await db.select().from(loyaltyReferrals)
+		expect(after).toMatchObject({
+			status: 'credited',
+			referrerPoints: 50,
+			refereePoints: 20,
+		})
+	})
+
+	it('reports the same balance on the first earn and on its replay', async () => {
+		await configure()
+		const code = await codeOf('ann')
+		await call('bob', 'POST', '/referral/claim', { code })
+		sale('o1', ids.bob)
+		const first = await earn('o1')
+		const again = await earn('o1')
+		if (!first.ok || !again.ok) throw new Error('earn')
+		expect(first.value).toMatchObject({ outcome: 'earned', balance: 45 })
+		expect(again.value).toMatchObject({
+			outcome: 'earned',
+			balance: 45,
+			replayed: true,
+		})
 	})
 
 	it('erases a referral with either person', async () => {

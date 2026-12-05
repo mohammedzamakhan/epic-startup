@@ -325,8 +325,22 @@ export async function claimReferral(
 		)
 	} catch (error) {
 		if (error instanceof Refusal) return error.failure
+		// The table's own limit (a trigger) closes the window between the count
+		// above and the insert; it answers like the count does.
+		if (isReferrerCapError(error)) return fail(404, 'referral_code_invalid')
 		throw error
 	}
+}
+
+function isReferrerCapError(error: unknown): boolean {
+	for (
+		let e = error;
+		e instanceof Error;
+		e = (e as { cause?: unknown }).cause
+	) {
+		if (/loyalty_referrals: referrer at limit/i.test(e.message)) return true
+	}
+	return false
 }
 
 /**
@@ -357,31 +371,15 @@ export async function creditReferralInTx(
 	const settings = await readReferralSettings(tx)
 	if (program.status !== 'active' || !referralsOn(settings)) return 0
 
-	const fits = async (customerId: string, points: number) => {
-		if (points <= 0) return 0
-		const [account] = await tx
-			.select({ balance: loyaltyAccounts.balance })
-			.from(loyaltyAccounts)
-			.where(eq(loyaltyAccounts.customerId, customerId))
-			.limit(1)
-		return (account?.balance ?? 0) + points <= LOYALTY_MAX_BALANCE ? points : 0
-	}
-	const referrerPoints = await fits(
-		referral.referrerCustomerId,
-		settings.referrerPoints,
-	)
-	const refereePoints = await fits(
-		referral.refereeCustomerId,
-		settings.refereePoints,
-	)
+	// Claim the row first (one conditional UPDATE: only one writer can win), then
+	// post each side. A side that would pass the account limit is refused by
+	// `postToLedger` before anything is written for it, so that refusal is caught
+	// and paid as 0; it never fails the earn or the other side. The limit is
+	// therefore enforced by the same atomic statement that posts, not by an
+	// earlier read that a second earn could outrun.
 	const [claimed] = await tx
 		.update(loyaltyReferrals)
-		.set({
-			status: 'credited',
-			referrerPoints,
-			refereePoints,
-			creditedAt: input.now,
-		})
+		.set({ status: 'credited', creditedAt: input.now })
 		.where(
 			and(
 				eq(loyaltyReferrals.id, referral.id),
@@ -390,21 +388,43 @@ export async function creditReferralInTx(
 		)
 		.returning({ id: loyaltyReferrals.id })
 	if (!claimed) return 0
+	const paid = { referrer: 0, referee: 0 }
 	for (const [customerId, points, side] of [
-		[referral.referrerCustomerId, referrerPoints, 'referrer'],
-		[referral.refereeCustomerId, refereePoints, 'referee'],
+		[referral.referrerCustomerId, settings.referrerPoints, 'referrer'],
+		[referral.refereeCustomerId, settings.refereePoints, 'referee'],
 	] as const) {
 		if (points <= 0) continue
-		await post(tx, {
-			customerId,
-			type: 'referral',
-			points,
-			source: 'referral',
-			sourceRef: referral.id,
-			idempotencyKey: `referral:${referral.id}:${side}`,
-			actor: SYSTEM_ACTOR,
-			now: input.now,
-		})
+		try {
+			await post(tx, {
+				customerId,
+				type: 'referral',
+				points,
+				source: 'referral',
+				sourceRef: referral.id,
+				idempotencyKey: `referral:${referral.id}:${side}`,
+				actor: SYSTEM_ACTOR,
+				now: input.now,
+			})
+			paid[side] = points
+		} catch (error) {
+			if (error instanceof Refusal && error.failure.code === 'balance_limit') {
+				continue
+			}
+			throw error
+		}
 	}
-	return refereePoints
+	if (paid.referrer === 0 && paid.referee === 0) {
+		// Nothing could be paid (both accounts full): stay pending so a later
+		// earn tries again, instead of recording a reward nobody received.
+		await tx
+			.update(loyaltyReferrals)
+			.set({ status: 'pending', creditedAt: null })
+			.where(eq(loyaltyReferrals.id, referral.id))
+		return 0
+	}
+	await tx
+		.update(loyaltyReferrals)
+		.set({ referrerPoints: paid.referrer, refereePoints: paid.referee })
+		.where(eq(loyaltyReferrals.id, referral.id))
+	return paid.referee
 }

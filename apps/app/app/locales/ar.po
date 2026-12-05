@@ -3990,11 +3990,11 @@ msgstr "غامق"
 msgid "Bold color"
 msgstr "ألوان جريئة"
 
-#: app/components/loyalty/referrals-panel.tsx:178
+#: app/components/loyalty/referrals-panel.tsx:185
 msgid "Bonus for the customer who shares"
 msgstr "مكافأة العميل الذي يشارك الرمز"
 
-#: app/components/loyalty/referrals-panel.tsx:198
+#: app/components/loyalty/referrals-panel.tsx:205
 msgid "Bonus for the friend"
 msgstr "مكافأة الصديق"
 
@@ -9348,7 +9348,7 @@ msgstr "تمت الموافقة على كل البطاقات. هذه الفتر�
 msgid "Every change to a record is logged under Website, Activity."
 msgstr "يُسجَّل كل تغيير على السجلات ضمن الموقع، النشاط."
 
-#: app/components/loyalty/referrals-panel.tsx:162
+#: app/components/loyalty/referrals-panel.tsx:169
 msgid "Every customer gets a share code. A friend who is new to the program enters it once. When the friend first earns {unitName}, both get the bonus below, once. Set both to 0 to turn referrals off. A customer can bring in up to {maxFriends} friends, and a friend who has already earned {unitName} cannot enter a code. Referrals only work while the program is on."
 msgstr "يحصل كل عميل على رمز للمشاركة. يدخل الصديق الجديد في البرنامج الرمز مرة واحدة. عندما يكسب الصديق {unitName} لأول مرة، يحصل الاثنان على المكافأة أدناه مرة واحدة. اضبط القيمتين على 0 لإيقاف الدعوات. يمكن للعميل دعوة ما يصل إلى {maxFriends} صديقاً، ولا يمكن للصديق الذي سبق أن كسب {unitName} إدخال رمز. تعمل الدعوات فقط أثناء تشغيل البرنامج."
 
@@ -9920,7 +9920,7 @@ msgid "Fix before publishing"
 msgstr "أصلح قبل النشر"
 
 #: app/components/loyalty/loyalty-page.tsx:275
-#: app/components/loyalty/referrals-panel.tsx:112
+#: app/components/loyalty/referrals-panel.tsx:115
 #: app/components/loyalty/rewards-panel.tsx:470
 #: app/components/loyalty/tiers-panel.tsx:176
 #: app/components/loyalty/tiers-panel.tsx:217
@@ -10141,7 +10141,7 @@ msgstr "الأسئلة الشائعة"
 msgid "Friday"
 msgstr "الجمعة"
 
-#: app/components/loyalty/referrals-panel.tsx:219
+#: app/components/loyalty/referrals-panel.tsx:226
 msgid "Friends rewarded: {credited}. Waiting for their first purchase or visit: {waiting}. {unitName} paid out: {sharerTotal} to customers who shared and {friendTotal} to friends."
 msgstr "الأصدقاء الذين حصلوا على مكافأة: {credited}. بانتظار أول عملية شراء أو زيارة: {waiting}. {unitName} الممنوحة: {sharerTotal} للعملاء الذين شاركوا الرمز و{friendTotal} للأصدقاء."
 
@@ -18398,16 +18398,15 @@ msgstr "مكافأة الدعوة"
 msgid "Referral codes only work before a customer first earns."
 msgstr "تعمل رموز الدعوة فقط قبل أن يكسب العميل لأول مرة."
 
-#: app/components/loyalty/referrals-panel.tsx:87
+#: app/components/loyalty/referrals-panel.tsx:90
 msgid "Referral settings could not be loaded."
 msgstr "تعذر تحميل إعدادات الدعوات."
 
-#: app/components/loyalty/referrals-panel.tsx:129
+#: app/components/loyalty/referrals-panel.tsx:135
 msgid "Referral settings saved."
 msgstr "تم حفظ إعدادات الدعوات."
 
-#: app/components/loyalty/referrals-panel.tsx:152
-#: app/components/loyalty/referrals-panel.tsx:159
+#: app/components/loyalty/referrals-panel.tsx:166
 msgid "Referrals"
 msgstr "الدعوات"
 
@@ -19786,7 +19785,7 @@ msgstr "حفظ الأجر"
 msgid "Save record"
 msgstr "حفظ السجل"
 
-#: app/components/loyalty/referrals-panel.tsx:241
+#: app/components/loyalty/referrals-panel.tsx:252
 msgid "Save referrals"
 msgstr "حفظ الدعوات"
 
@@ -23789,7 +23788,7 @@ msgstr "تعذّر التحقق من رموز QR الآن. حاول مرة أخ�
 msgid "The redemption could not be updated. Try again."
 msgstr "تعذر تحديث عملية الاستبدال. حاول مرة أخرى."
 
-#: app/components/loyalty/referrals-panel.tsx:131
+#: app/components/loyalty/referrals-panel.tsx:138
 msgid "The referral settings could not be saved. Try again."
 msgstr "تعذر حفظ إعدادات الدعوات. حاول مرة أخرى."
 
@@ -25644,7 +25643,7 @@ msgstr "جرّب تعديل البحث أو الفلتر."
 #: app/components/hiring/candidate-sheet.tsx:113
 #: app/components/loyalty/loyalty-page.tsx:466
 #: app/components/loyalty/loyalty-page.tsx:523
-#: app/components/loyalty/referrals-panel.tsx:232
+#: app/components/loyalty/referrals-panel.tsx:243
 #: app/components/loyalty/rewards-panel.tsx:252
 #: app/components/loyalty/tiers-panel.tsx:382
 #: app/components/loyalty/tiers-panel.tsx:435
@@ -26132,8 +26131,8 @@ msgstr "غير المترجم فقط"
 msgid "Up"
 msgstr "للأعلى"
 
-#: app/components/loyalty/referrals-panel.tsx:180
-#: app/components/loyalty/referrals-panel.tsx:200
+#: app/components/loyalty/referrals-panel.tsx:187
+#: app/components/loyalty/referrals-panel.tsx:207
 msgid "Up to {maxPoints} {unitName}."
 msgstr "حتى {maxPoints} {unitName}."
 

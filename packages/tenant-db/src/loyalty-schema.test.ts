@@ -700,16 +700,44 @@ describe('loyalty schema', () => {
 
 	it('deletes referral rows and codes with either customer', async () => {
 		await db.insert(customers).values({ id: 'c2', name: 'B', phone: '+1556' })
+		await db.insert(customers).values({ id: 'c3', name: 'C', phone: '+1557' })
 		await db
 			.insert(loyaltyReferralCodes)
 			.values({ customerId: 'c1', code: 'ABCD2345' })
 		await db
 			.insert(loyaltyReferrals)
 			.values({ referrerCustomerId: 'c1', refereeCustomerId: 'c2' })
+		// The friend side.
 		await db.delete(customers).where(eq(customers.id, 'c2'))
 		expect(await db.select().from(loyaltyReferrals)).toHaveLength(0)
+		// The referrer side, with a fresh referral.
+		await db
+			.insert(loyaltyReferrals)
+			.values({ referrerCustomerId: 'c1', refereeCustomerId: 'c3' })
+		expect(await db.select().from(loyaltyReferrals)).toHaveLength(1)
 		await db.delete(customers).where(eq(customers.id, 'c1'))
+		expect(await db.select().from(loyaltyReferrals)).toHaveLength(0)
 		expect(await db.select().from(loyaltyReferralCodes)).toHaveLength(0)
+	})
+
+	it('refuses a referrer past 100 friends', async () => {
+		const friends = Array.from({ length: 101 }, (_, i) => ({
+			id: `f${i}`,
+			name: `F${i}`,
+			phone: `+1558${String(i).padStart(4, '0')}`,
+		}))
+		await db.insert(customers).values(friends)
+		for (const friend of friends.slice(0, 100)) {
+			await db
+				.insert(loyaltyReferrals)
+				.values({ referrerCustomerId: 'c1', refereeCustomerId: friend.id })
+		}
+		await rejectsWith(
+			db
+				.insert(loyaltyReferrals)
+				.values({ referrerCustomerId: 'c1', refereeCustomerId: 'f100' }),
+			/referrer at limit/,
+		)
 	})
 
 	it('widens the ledger type and keeps the append-only triggers across migration 0034', async () => {

@@ -31,7 +31,7 @@ msgstr "再获得 {count} {unit} 即可达到 {tier}。"
 
 #: src/pages/profile/rewards.astro.ts:3
 msgid "A code can only be used before you first earn."
-msgstr "代码只能在你首次获得积分之前使用。"
+msgstr "代码只能在你首次获得奖励之前使用。"
 
 #: src/components/ConsentBanner.astro.ts:3
 msgid "Accept all"
@@ -150,11 +150,11 @@ msgstr "关闭"
 
 #: src/pages/profile/rewards.astro.ts:3
 msgid "Code applied. You will get {points} {unit} when you first earn."
-msgstr "代码已使用。你首次获得积分时将获得 {points} {unit}。"
+msgstr "代码已使用。你首次获得{unit}时将获得 {points} {unit}。"
 
 #: src/pages/profile/rewards.astro.ts:3
 msgid "Code applied. Your friend gets a bonus when you first earn."
-msgstr "代码已使用。你首次获得积分时，你的朋友将获得奖励。"
+msgstr "代码已使用。你首次获得奖励时，你的朋友将获得奖励。"
 
 #: src/components/careers/ApplyPanel.astro.ts:3
 msgid "Complete the verification check before sending."
@@ -243,10 +243,6 @@ msgstr "有效期"
 #: src/components/careers/ApplyPanel.astro.ts:3
 msgid "First name"
 msgstr "名"
-
-#: src/pages/profile/rewards.astro.ts:3
-msgid "Friend's code"
-msgstr "朋友的代码"
 
 #: src/pages/profile/rewards.astro.ts:3
 msgid "Friends rewarded: {credited}. Waiting for their first purchase or visit: {pending}."

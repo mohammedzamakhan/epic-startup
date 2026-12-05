@@ -100,7 +100,10 @@ const REFERRAL_CODE_SHAPE = /^[2-9A-HJKMNP-Z]{8}$/
 
 /** Upper-cases and drops spaces and dashes, like the server does. */
 export function cleanReferralCode(raw: string): string {
-	return raw.toUpperCase().replace(/[\s-]/g, '')
+	const typed = raw.replace(/[\s-]/g, '')
+	// Only plain letters and digits are upper-cased (`ß` would become `SS`);
+	// anything else goes to the server as typed, which refuses it.
+	return /^[A-Za-z0-9]*$/.test(typed) ? typed.toUpperCase() : typed
 }
 
 /**

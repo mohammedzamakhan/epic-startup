@@ -113,7 +113,6 @@ const labels = {
 }
 const referralTitle = i18n._(msg`Refer a friend`)
 const referralCodeLabel = i18n._(msg`Your code`)
-const referralInputLabel = i18n._(msg`Friend's code`)
 const referralApply = i18n._(msg`Apply code`)
 const referralHaveCode = i18n._(msg`Have a friend's code?`)
 
@@ -198,7 +197,6 @@ if (!organization) {
 									autocomplete="off"
 									autocapitalize="characters"
 									maxlength="20"
-									aria-label={referralInputLabel}
 									aria-describedby="loyalty-referral-error"
 									class="focus-ring min-h-11 flex-1 rounded-[var(--radius)] border border-border bg-background px-3 font-mono text-sm uppercase tracking-widest text-foreground"
 								/>

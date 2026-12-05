@@ -246,6 +246,11 @@ export async function adjustPoints(
 	}
 }
 
+/**
+ * The `referrals.referee_customer_id` branch is for `claimReferral` (a lost race
+ * on a friend's single referral row is retried and then replays); earns never
+ * insert referral rows.
+ */
 export function isIdempotencyRace(error: unknown): boolean {
 	for (
 		let e = error;
@@ -574,7 +579,7 @@ export async function earnFromSource(
 						})
 						// A friend's first earn pays the referral bonus to both sides, in
 						// this same transaction (settings and balances read here again).
-						await creditReferralInTx(tx, postToLedger, {
+						const referralBonus = await creditReferralInTx(tx, postToLedger, {
 							refereeCustomerId: customerId,
 							now: input.now,
 						})
@@ -582,7 +587,9 @@ export async function earnFromSource(
 							outcome: 'earned',
 							points,
 							welcomePoints: welcome,
-							balance: posted.balance,
+							// The friend's referral bonus is already in the account, so the
+							// balance reported is the one a replay would read.
+							balance: posted.balance + referralBonus,
 							entry: posted.entry,
 							replayed: false,
 						})

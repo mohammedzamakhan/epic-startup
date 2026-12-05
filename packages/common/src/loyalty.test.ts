@@ -413,6 +413,8 @@ describe('referrals', () => {
 			'ABCD234O',
 			'ABCD2341',
 			'ABCD234!',
+			'ABCD23ß',
+			'ＡＢＣＤ２３４５',
 			'',
 			'x'.repeat(41),
 			null,

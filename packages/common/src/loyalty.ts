@@ -674,10 +674,16 @@ export type LoyaltyReferralStatus = (typeof LOYALTY_REFERRAL_STATUSES)[number]
  */
 export function normalizeReferralCode(raw: unknown): string | null {
 	if (typeof raw !== 'string' || raw.length > 40) return null
-	const code = raw.toUpperCase().replace(/[\s-]/g, '')
-	if (code.length !== LOYALTY_REFERRAL_CODE_LENGTH) return null
-	for (const ch of code) {
-		if (!LOYALTY_REFERRAL_CODE_ALPHABET.includes(ch)) return null
+	const typed = raw.replace(/[\s-]/g, '')
+	if (typed.length !== LOYALTY_REFERRAL_CODE_LENGTH) return null
+	let code = ''
+	for (const ch of typed) {
+		// Only ASCII letters and digits may be upper-cased: `ß` would become `SS`
+		// and could match a different code.
+		if (!/^[A-Za-z0-9]$/.test(ch)) return null
+		const upper = ch.toUpperCase()
+		if (!LOYALTY_REFERRAL_CODE_ALPHABET.includes(upper)) return null
+		code += upper
 	}
 	return code
 }

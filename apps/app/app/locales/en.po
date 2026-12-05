@@ -3992,11 +3992,11 @@ msgstr "Bold"
 msgid "Bold color"
 msgstr "Bold color"
 
-#: app/components/loyalty/referrals-panel.tsx:178
+#: app/components/loyalty/referrals-panel.tsx:185
 msgid "Bonus for the customer who shares"
 msgstr "Bonus for the customer who shares"
 
-#: app/components/loyalty/referrals-panel.tsx:198
+#: app/components/loyalty/referrals-panel.tsx:205
 msgid "Bonus for the friend"
 msgstr "Bonus for the friend"
 
@@ -9350,7 +9350,7 @@ msgstr "Every card is approved. This period is ready for payroll."
 msgid "Every change to a record is logged under Website, Activity."
 msgstr "Every change to a record is logged under Website, Activity."
 
-#: app/components/loyalty/referrals-panel.tsx:162
+#: app/components/loyalty/referrals-panel.tsx:169
 msgid "Every customer gets a share code. A friend who is new to the program enters it once. When the friend first earns {unitName}, both get the bonus below, once. Set both to 0 to turn referrals off. A customer can bring in up to {maxFriends} friends, and a friend who has already earned {unitName} cannot enter a code. Referrals only work while the program is on."
 msgstr "Every customer gets a share code. A friend who is new to the program enters it once. When the friend first earns {unitName}, both get the bonus below, once. Set both to 0 to turn referrals off. A customer can bring in up to {maxFriends} friends, and a friend who has already earned {unitName} cannot enter a code. Referrals only work while the program is on."
 
@@ -9922,7 +9922,7 @@ msgid "Fix before publishing"
 msgstr "Fix before publishing"
 
 #: app/components/loyalty/loyalty-page.tsx:275
-#: app/components/loyalty/referrals-panel.tsx:112
+#: app/components/loyalty/referrals-panel.tsx:115
 #: app/components/loyalty/rewards-panel.tsx:470
 #: app/components/loyalty/tiers-panel.tsx:176
 #: app/components/loyalty/tiers-panel.tsx:217
@@ -10143,7 +10143,7 @@ msgstr "Frequently asked questions"
 msgid "Friday"
 msgstr "Friday"
 
-#: app/components/loyalty/referrals-panel.tsx:219
+#: app/components/loyalty/referrals-panel.tsx:226
 msgid "Friends rewarded: {credited}. Waiting for their first purchase or visit: {waiting}. {unitName} paid out: {sharerTotal} to customers who shared and {friendTotal} to friends."
 msgstr "Friends rewarded: {credited}. Waiting for their first purchase or visit: {waiting}. {unitName} paid out: {sharerTotal} to customers who shared and {friendTotal} to friends."
 
@@ -18400,16 +18400,15 @@ msgstr "Referral bonus"
 msgid "Referral codes only work before a customer first earns."
 msgstr "Referral codes only work before a customer first earns."
 
-#: app/components/loyalty/referrals-panel.tsx:87
+#: app/components/loyalty/referrals-panel.tsx:90
 msgid "Referral settings could not be loaded."
 msgstr "Referral settings could not be loaded."
 
-#: app/components/loyalty/referrals-panel.tsx:129
+#: app/components/loyalty/referrals-panel.tsx:135
 msgid "Referral settings saved."
 msgstr "Referral settings saved."
 
-#: app/components/loyalty/referrals-panel.tsx:152
-#: app/components/loyalty/referrals-panel.tsx:159
+#: app/components/loyalty/referrals-panel.tsx:166
 msgid "Referrals"
 msgstr "Referrals"
 
@@ -19788,7 +19787,7 @@ msgstr "Save rate"
 msgid "Save record"
 msgstr "Save record"
 
-#: app/components/loyalty/referrals-panel.tsx:241
+#: app/components/loyalty/referrals-panel.tsx:252
 msgid "Save referrals"
 msgstr "Save referrals"
 
@@ -23791,7 +23790,7 @@ msgstr "The QR codes could not be checked right now. Try again in a minute."
 msgid "The redemption could not be updated. Try again."
 msgstr "The redemption could not be updated. Try again."
 
-#: app/components/loyalty/referrals-panel.tsx:131
+#: app/components/loyalty/referrals-panel.tsx:138
 msgid "The referral settings could not be saved. Try again."
 msgstr "The referral settings could not be saved. Try again."
 
@@ -25646,7 +25645,7 @@ msgstr ""
 #: app/components/hiring/candidate-sheet.tsx:113
 #: app/components/loyalty/loyalty-page.tsx:466
 #: app/components/loyalty/loyalty-page.tsx:523
-#: app/components/loyalty/referrals-panel.tsx:232
+#: app/components/loyalty/referrals-panel.tsx:243
 #: app/components/loyalty/rewards-panel.tsx:252
 #: app/components/loyalty/tiers-panel.tsx:382
 #: app/components/loyalty/tiers-panel.tsx:435
@@ -26134,8 +26133,8 @@ msgstr ""
 msgid "Up"
 msgstr "Up"
 
-#: app/components/loyalty/referrals-panel.tsx:180
-#: app/components/loyalty/referrals-panel.tsx:200
+#: app/components/loyalty/referrals-panel.tsx:187
+#: app/components/loyalty/referrals-panel.tsx:207
 msgid "Up to {maxPoints} {unitName}."
 msgstr "Up to {maxPoints} {unitName}."
 

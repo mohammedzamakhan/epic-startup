@@ -65,7 +65,7 @@ describe('ReferralsPanel', () => {
 		renderStaff(<ReferralsPanel {...props} />)
 		expect(await screen.findByDisplayValue('50')).toBeTruthy()
 		expect(screen.getByDisplayValue('20')).toBeTruthy()
-		expect(screen.getByRole('status').textContent).toMatch(
+		expect(screen.getByText(/Friends rewarded/).textContent).toMatch(
 			/Friends rewarded: 3.*first purchase or visit: 2/,
 		)
 	})
@@ -138,5 +138,12 @@ describe('ReferralsPanel', () => {
 		const field = await screen.findByDisplayValue('50')
 		expect(field).toBeDisabled()
 		expect(screen.queryByRole('button', { name: 'Save referrals' })).toBeNull()
+	})
+
+	it('keeps the totals visible after both bonuses are set to 0', async () => {
+		stub({ load: () => Response.json(summary(0, 0)) })
+		renderStaff(<ReferralsPanel {...props} />)
+		await screen.findAllByDisplayValue('0')
+		expect(screen.getByText(/Friends rewarded: 3/)).toBeTruthy()
 	})
 })

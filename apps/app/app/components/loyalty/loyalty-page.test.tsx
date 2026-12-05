@@ -432,6 +432,12 @@ describe('LoyaltyPage', () => {
 
 	it('does not flash the empty state while retrying a failed list', async () => {
 		let fail = true
+		// The retry's answer is held until the test lets it go, so the check for
+		// a flashed empty state does not depend on how fast the machine is.
+		let release: () => void = () => {}
+		const gate = new Promise<void>((resolve) => {
+			release = resolve
+		})
 		vi.stubGlobal(
 			'fetch',
 			vi.fn(async (input: RequestInfo | URL) => {
@@ -444,7 +450,7 @@ describe('LoyaltyPage', () => {
 					})
 				}
 				if (fail) return new Response('{}', { status: 500 })
-				await new Promise((resolve) => setTimeout(resolve, 30))
+				await gate
 				return Response.json({ members: [], total: 0, page: 1, limit: 25 })
 			}),
 		)
@@ -456,6 +462,7 @@ describe('LoyaltyPage', () => {
 			expect(screen.queryByText('Customers could not be loaded.')).toBeNull(),
 		)
 		expect(screen.queryByText('No customers found')).toBeNull()
+		release()
 		expect(await screen.findByText('No customers found')).toBeTruthy()
 	})
 

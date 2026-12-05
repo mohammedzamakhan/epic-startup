@@ -76,3 +76,13 @@ WHEN NOT EXISTS (SELECT 1 FROM `loyalty_erasure_window`)
 BEGIN
 	SELECT RAISE(ABORT, 'loyalty_ledger is append-only');
 END;
+
+--> statement-breakpoint
+-- A referrer brings in at most 100 friends. The service checks the count first;
+-- this trigger makes the limit hold even when two claims race between that
+-- count and the insert.
+CREATE TRIGGER `loyalty_referrals_max` BEFORE INSERT ON `loyalty_referrals`
+WHEN (SELECT count(*) FROM `loyalty_referrals` WHERE `referrer_customer_id` = NEW.`referrer_customer_id`) >= 100
+BEGIN
+	SELECT RAISE(ABORT, 'loyalty_referrals: referrer at limit');
+END;

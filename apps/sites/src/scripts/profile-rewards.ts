@@ -96,6 +96,17 @@ export function initProfileRewardsPage() {
 	const referralStore =
 		typeof sessionStorage === 'undefined' ? null : sessionStorage
 	const linkedCode = captureReferralCode(window.location.search, referralStore)
+	// The code is kept for this tab; drop it from the address bar so it does not
+	// travel in history, screenshots or a Referer header.
+	if (new URLSearchParams(window.location.search).has('ref')) {
+		try {
+			const clean = new URL(window.location.href)
+			clean.searchParams.delete('ref')
+			window.history.replaceState(window.history.state, '', clean.toString())
+		} catch {
+			// Not critical.
+		}
+	}
 
 	const claims = getAccessTokenClaims()
 	const keys = createClaimKeys(
@@ -637,20 +648,24 @@ export function initProfileRewardsPage() {
 			rewards = r.data
 			entries = h.data.entries
 			historyTotal = h.data.total
-			// The referral card is extra: when it cannot load, the rest still works.
-			try {
-				const ref = await loadReferral()
-				if (ref.kind === 'ok') referral = ref.data
-			} catch {
-				referral = null
-			}
 			renderAll()
-			renderReferral()
-			if (referral?.canClaim && linkedCode && referralInput) {
-				referralInput.value = linkedCode
-			}
 			loading.classList.add('hidden')
 			content.classList.remove('hidden')
+			// The referral card is extra and loads on its own: a slow or failed
+			// request never keeps the balance or the rewards from showing.
+			void (async () => {
+				try {
+					const ref = await loadReferral()
+					if (ref.kind !== 'ok') return
+					referral = ref.data
+					renderReferral()
+					if (referral.canClaim && linkedCode && referralInput) {
+						referralInput.value = linkedCode
+					}
+				} catch {
+					referral = null
+				}
+			})()
 		} catch (error) {
 			loading.classList.add('hidden')
 			content.classList.remove('hidden')
