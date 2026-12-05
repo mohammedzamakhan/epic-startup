@@ -2346,7 +2346,7 @@ msgstr ""
 msgid "Add meal break"
 msgstr "Add meal break"
 
-#: app/components/app-sidebar.tsx:658
+#: app/components/app-sidebar.tsx:663
 msgid "Add members"
 msgstr ""
 
@@ -3070,6 +3070,7 @@ msgstr "Always"
 msgid "Amber"
 msgstr "Amber"
 
+#: app/routes/_app+/$orgSlug_+/settings+/payouts.tsx:198
 #: app/routes/mock-payments+/checkout-com.dashboard.tsx:225
 #: app/routes/mock-payments+/stripe.connect.dashboard.$accountId.tsx:89
 msgid "Amount"
@@ -3279,7 +3280,7 @@ msgstr ""
 msgid "API Keys"
 msgstr ""
 
-#: app/components/app-sidebar.tsx:685
+#: app/components/app-sidebar.tsx:690
 msgid "App header"
 msgstr "App header"
 
@@ -3525,6 +3526,10 @@ msgstr "Area"
 msgid "Arrangement"
 msgstr ""
 
+#: app/routes/_app+/$orgSlug_+/settings+/payouts.tsx:189
+msgid "Arrival date"
+msgstr "Arrival date"
+
 #: app/components/staff/timesheets/card-history.tsx:188
 msgid "As punched"
 msgstr "As punched"
@@ -3756,6 +3761,7 @@ msgstr "Availability saved."
 
 #: app/components/staff/schedule/availability-page.tsx:256
 #: app/components/staff/schedule/availability-sheet.tsx:301
+#: app/routes/_app+/$orgSlug_+/settings+/payouts.tsx:87
 msgid "Available"
 msgstr "Available"
 
@@ -3902,6 +3908,14 @@ msgstr ""
 msgid "Backup downloaded."
 msgstr "Backup downloaded."
 
+#: app/routes/_app+/$orgSlug_+/settings+/payouts.tsx:74
+msgid "Balance and payouts"
+msgstr "Balance and payouts"
+
+#: app/routes/_app+/$orgSlug_+/settings+/payouts.tsx:98
+msgid "Balance and payouts are available for US shops that use Stripe payouts."
+msgstr "Balance and payouts are available for US shops that use Stripe payouts."
+
 #: app/components/loyalty/loyalty-page.tsx:736
 msgid "Balance updated."
 msgstr "Balance updated."
@@ -3943,7 +3957,7 @@ msgstr ""
 msgid "Billed monthly"
 msgstr ""
 
-#: app/components/app-sidebar.tsx:545
+#: app/components/app-sidebar.tsx:550
 #: app/components/command-menu.tsx:366
 #: app/components/workspace-breadcrumb.tsx:67
 msgid "Billing"
@@ -4694,6 +4708,10 @@ msgstr "Cancel this order?"
 msgid "Cancel time off"
 msgstr "Cancel time off"
 
+#: app/routes/_app+/$orgSlug_+/settings+/payouts.tsx:228
+msgid "Canceled"
+msgstr "Canceled"
+
 #: ../../packages/marketing/src/i18n/campaign-labels.ts:11
 #: app/components/hiring/applicant-labels.ts:42
 #: app/components/loyalty/loyalty-messages.ts:56
@@ -5154,7 +5172,7 @@ msgstr "Checklists for new hires. Pick one to add automatically when you hire so
 msgid "Checkout payout not connected"
 msgstr "Checkout payout not connected"
 
-#: app/components/settings/cards/organization/shop-card.tsx:283
+#: app/components/settings/cards/organization/shop-card.tsx:293
 msgid "Checkout processor"
 msgstr "Checkout processor"
 
@@ -6115,6 +6133,10 @@ msgstr "Connect a Facebook Page or an Instagram account to publish. You can stil
 #: app/routes/_app+/$orgSlug_+/marketing+/social._index.tsx:158
 msgid "Connect a Facebook Page or an Instagram professional account to start publishing."
 msgstr "Connect a Facebook Page or an Instagram professional account to start publishing."
+
+#: app/routes/_app+/$orgSlug_+/settings+/payouts.tsx:103
+msgid "Connect a payout account before payouts can be shown."
+msgstr "Connect a payout account before payouts can be shown."
 
 #: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:296
 msgid "Connect a phone number"
@@ -7160,7 +7182,7 @@ msgstr "Customers appear here after they sign up on your site."
 msgid "Customers could not be loaded."
 msgstr "Customers could not be loaded."
 
-#: app/components/settings/cards/organization/shop-card.tsx:351
+#: app/components/settings/cards/organization/shop-card.tsx:361
 msgid "Customers pay this amount. You receive {orgSharePercent}% after the platform fee."
 msgstr ""
 
@@ -7259,6 +7281,7 @@ msgstr ""
 #: app/components/staff/schedule/availability-sheet.tsx:289
 #: app/components/staff/timesheets/card-fields.tsx:101
 #: app/components/staff/timesheets/timesheet-table.tsx:209
+#: app/routes/_app+/$orgSlug_+/settings+/payouts.tsx:183
 msgid "Date"
 msgstr "Date"
 
@@ -7777,7 +7800,7 @@ msgstr "Describe when the agent should transfer to a specific contact. For examp
 #: app/components/roles/tenant-role-access-manager.tsx:997
 #: app/components/roles/tenant-role-access-manager.tsx:1145
 #: app/components/roles/tenant-role-access-manager.tsx:1279
-#: app/components/settings/cards/organization/shop-card.tsx:323
+#: app/components/settings/cards/organization/shop-card.tsx:333
 #: app/components/website/create-form-dialog.tsx:124
 #: app/components/website/form-builder-sidebar.tsx:976
 #: app/routes/_app+/$orgSlug_+/settings+/chat.tsx:297
@@ -8836,7 +8859,7 @@ msgstr ""
 msgid "Enable Custom S3 Storage"
 msgstr ""
 
-#: app/components/settings/cards/organization/shop-card.tsx:245
+#: app/components/settings/cards/organization/shop-card.tsx:255
 msgid "Enable hosted checkout"
 msgstr "Enable hosted checkout"
 
@@ -9678,6 +9701,7 @@ msgstr "Fail authentication"
 #: app/components/website/domain/buy-card.tsx:135
 #: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.runs.tsx:152
 #: app/routes/_app+/$orgSlug_+/marketing+/campaigns._index.tsx:69
+#: app/routes/_app+/$orgSlug_+/settings+/payouts.tsx:226
 msgid "Failed"
 msgstr ""
 
@@ -10355,12 +10379,12 @@ msgstr "Get a domain"
 msgid "Get a new price"
 msgstr "Get a new price"
 
-#: app/components/app-sidebar.tsx:650
+#: app/components/app-sidebar.tsx:655
 msgid "Get chrome extension"
 msgstr ""
 
 #: app/components/app-sidebar.tsx:167
-#: app/components/app-sidebar.tsx:665
+#: app/components/app-sidebar.tsx:670
 #: app/components/help/help-context.tsx:52
 msgid "Get help"
 msgstr ""
@@ -10413,7 +10437,7 @@ msgstr "Give extra {unitName} for a limited time: a multiplier on what a purchas
 #~ msgstr "Give extra {unitName} for a limited time: a multiplier on what a purchase or visit earns, or a flat bonus. The bonus appears as its own line in the customer's history. When several promotions are running, the one with the largest bonus applies; they never add up. A promotion works from the {unitName} an event earned (after the tier multiplier) and never changes the welcome bonus, referral bonuses or manual changes. Times use your browser's time zone."
 
 #: app/components/app-sidebar.tsx:175
-#: app/components/app-sidebar.tsx:673
+#: app/components/app-sidebar.tsx:678
 #: app/components/core/feedback-modal.tsx:69
 msgid "Give feedback"
 msgstr ""
@@ -10606,7 +10630,7 @@ msgstr "Groups"
 msgid "Guest"
 msgstr "Guest"
 
-#: app/components/settings/cards/organization/shop-card.tsx:451
+#: app/components/settings/cards/organization/shop-card.tsx:461
 msgid "Guest checkout"
 msgstr ""
 
@@ -10686,6 +10710,10 @@ msgstr "Height in pixels"
 #: app/components/loyalty/loyalty-messages.ts:54
 msgid "Held"
 msgstr "Held"
+
+#: app/routes/_app+/$orgSlug_+/settings+/payouts.tsx:90
+msgid "Held in reserve"
+msgstr "Held in reserve"
 
 #: ../../packages/ai/src/components/ai-chat.tsx:460
 msgid "Help me get started"
@@ -10943,7 +10971,7 @@ msgstr "Home page"
 msgid "Host a birthday, wedding, corporate or fundraising event with us."
 msgstr "Host a birthday, wedding, corporate or fundraising event with us."
 
-#: app/components/settings/cards/organization/shop-card.tsx:262
+#: app/components/settings/cards/organization/shop-card.tsx:272
 msgid "Hosted checkout becomes available once the platform configures a merchant-of-record processor."
 msgstr "Hosted checkout becomes available once the platform configures a merchant-of-record processor."
 
@@ -11375,6 +11403,10 @@ msgstr "In person"
 msgid "In progress"
 msgstr "In progress"
 
+#: app/routes/_app+/$orgSlug_+/settings+/payouts.tsx:224
+msgid "In transit"
+msgstr "In transit"
+
 #: app/components/website/hero-video-maker.tsx:450
 msgid "In use. Publish your page to make it live."
 msgstr "In use. Publish your page to make it live."
@@ -11590,7 +11622,7 @@ msgstr "Invitations are not available for this organization."
 msgid "Invite by email"
 msgstr ""
 
-#: app/components/settings/cards/organization/shop-card.tsx:214
+#: app/components/settings/cards/organization/shop-card.tsx:224
 msgid "Invite Checkout payout contact"
 msgstr "Invite Checkout payout contact"
 
@@ -12361,7 +12393,7 @@ msgstr "Left on {leftOn}"
 msgid "Left the team"
 msgstr "Left the team"
 
-#: app/components/app-sidebar.tsx:536
+#: app/components/app-sidebar.tsx:541
 #: app/routes/_app+/$orgSlug_+/settings+/legal.tsx:172
 msgid "Legal"
 msgstr "Legal"
@@ -13225,7 +13257,7 @@ msgstr ""
 msgid "MCP server"
 msgstr "MCP server"
 
-#: app/components/app-sidebar.tsx:526
+#: app/components/app-sidebar.tsx:531
 #: app/routes/_app+/$orgSlug_+/mcp.tsx:1369
 msgid "MCP Server"
 msgstr ""
@@ -14668,6 +14700,10 @@ msgstr "No pay is set yet."
 msgid "No payments yet."
 msgstr "No payments yet."
 
+#: app/routes/_app+/$orgSlug_+/settings+/payouts.tsx:172
+msgid "No payouts yet."
+msgstr "No payouts yet."
+
 #: app/components/staff/timesheets/payroll-summary.tsx:366
 msgid "No payroll ID"
 msgstr "No payroll ID"
@@ -15462,7 +15498,7 @@ msgstr "Notice only"
 msgid "Notification Preferences"
 msgstr ""
 
-#: app/components/app-sidebar.tsx:531
+#: app/components/app-sidebar.tsx:536
 #: app/components/workspace-breadcrumb.tsx:66
 msgid "Notifications"
 msgstr ""
@@ -15567,6 +15603,10 @@ msgstr "On exit (desktop)"
 #: app/components/print/print-order-labels.ts:18
 msgid "On hold"
 msgstr "On hold"
+
+#: app/routes/_app+/$orgSlug_+/settings+/payouts.tsx:88
+msgid "On its way to the bank"
+msgstr "On its way to the bank"
 
 #: app/components/staff/details-tab.tsx:266
 #: app/components/staff/schedule/week-grid.tsx:294
@@ -15917,7 +15957,7 @@ msgstr "Open and view notes created by this user."
 msgid "Open checklist"
 msgstr "Open checklist"
 
-#: app/components/settings/cards/organization/shop-card.tsx:225
+#: app/components/settings/cards/organization/shop-card.tsx:235
 msgid "Open Checkout dashboard"
 msgstr "Open Checkout dashboard"
 
@@ -15941,7 +15981,7 @@ msgstr "Open details for {name}"
 msgid "Open Graph image"
 msgstr ""
 
-#: app/components/settings/cards/organization/shop-card.tsx:256
+#: app/components/settings/cards/organization/shop-card.tsx:266
 msgid "Open hosted dashboard"
 msgstr "Open hosted dashboard"
 
@@ -16039,6 +16079,10 @@ msgstr "Open shifts"
 #: app/components/staff/schedule/copy-week-dialog.tsx:219
 msgid "Open shifts are left out when you copy only some people."
 msgstr "Open shifts are left out when you copy only some people."
+
+#: app/routes/_app+/$orgSlug_+/settings+/payouts.tsx:117
+msgid "Open shop settings"
+msgstr "Open shop settings"
 
 #: app/utils/support-alerts.ts:22
 msgid "Open Support to read the reply and answer."
@@ -16229,7 +16273,7 @@ msgstr "Ordering this print also needs permission to see its QR codes."
 msgid "orders"
 msgstr "orders"
 
-#: app/components/settings/cards/organization/shop-card.tsx:427
+#: app/components/settings/cards/organization/shop-card.tsx:437
 msgid "Orders are unavailable right now. Your shop settings are still saved; try again later."
 msgstr "Orders are unavailable right now. Your shop settings are still saved; try again later."
 
@@ -16237,7 +16281,7 @@ msgstr "Orders are unavailable right now. Your shop settings are still saved; tr
 msgid "Orders one person handles in an hour"
 msgstr "Orders one person handles in an hour"
 
-#: app/components/settings/cards/organization/shop-card.tsx:421
+#: app/components/settings/cards/organization/shop-card.tsx:431
 msgid "Orders placed on your public site."
 msgstr ""
 
@@ -16513,6 +16557,7 @@ msgstr "Pages export file"
 
 #: app/components/print/print-order-labels.ts:11
 #: app/components/settings/cards/organization/shop-card.tsx:45
+#: app/routes/_app+/$orgSlug_+/settings+/payouts.tsx:222
 msgid "Paid"
 msgstr "Paid"
 
@@ -16822,9 +16867,15 @@ msgstr "Payments"
 msgid "Payments enabled"
 msgstr ""
 
+#: app/components/app-sidebar.tsx:526
+#: app/routes/_app+/$orgSlug_+/settings+/payouts.tsx:166
 #: app/routes/mock-payments+/checkout-com.dashboard.tsx:128
 msgid "Payouts"
 msgstr "Payouts"
+
+#: app/routes/_app+/$orgSlug_+/settings+/payouts.tsx:107
+msgid "Payouts could not be loaded right now. Try again in a minute."
+msgstr "Payouts could not be loaded right now. Try again in a minute."
 
 #: app/routes/mock-payments+/stripe.connect.dashboard.$accountId.tsx:146
 msgid "Payouts disabled"
@@ -16862,6 +16913,8 @@ msgstr "pending"
 #: app/components/settings/cards/organization/email-sending-card.tsx:80
 #: app/components/settings/cards/organization/shop-card.tsx:47
 #: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.runs.tsx:490
+#: app/routes/_app+/$orgSlug_+/settings+/payouts.tsx:89
+#: app/routes/_app+/$orgSlug_+/settings+/payouts.tsx:230
 msgid "Pending"
 msgstr ""
 
@@ -17770,7 +17823,7 @@ msgstr "Previous period"
 msgid "Previous week"
 msgstr "Previous week"
 
-#: app/components/settings/cards/organization/shop-card.tsx:339
+#: app/components/settings/cards/organization/shop-card.tsx:349
 msgid "Price (USD)"
 msgstr ""
 
@@ -17913,7 +17966,7 @@ msgstr ""
 msgid "Processing…"
 msgstr "Processing…"
 
-#: app/components/settings/cards/organization/shop-card.tsx:309
+#: app/components/settings/cards/organization/shop-card.tsx:319
 msgid "Product name"
 msgstr ""
 
@@ -18085,7 +18138,7 @@ msgstr "Publish this week"
 msgid "Publish updates"
 msgstr ""
 
-#: app/components/settings/cards/organization/shop-card.tsx:385
+#: app/components/settings/cards/organization/shop-card.tsx:395
 msgid "Publish your site before sharing the shop link with customers."
 msgstr ""
 
@@ -18328,6 +18381,10 @@ msgstr "Read-only"
 msgid "Read-only access to organization notes"
 msgstr "Read-only access to organization notes"
 
+#: app/routes/_app+/$orgSlug_+/settings+/payouts.tsx:77
+msgid "Read-only view of your shop balance and bank deposits."
+msgstr "Read-only view of your shop balance and bank deposits."
+
 #: ../../packages/ai/src/components/ai-chat.tsx:172
 msgid "Reading page details"
 msgstr "Reading page details"
@@ -18375,11 +18432,11 @@ msgstr ""
 msgid "Recent changes"
 msgstr "Recent changes"
 
-#: app/components/settings/cards/organization/shop-card.tsx:418
+#: app/components/settings/cards/organization/shop-card.tsx:428
 msgid "Recent orders"
 msgstr ""
 
-#: app/components/settings/cards/organization/shop-card.tsx:407
+#: app/components/settings/cards/organization/shop-card.tsx:417
 msgid "Recent orders include customer contact details, so only people who can view settings see them."
 msgstr "Recent orders include customer contact details, so only people who can view settings see them."
 
@@ -18588,7 +18645,7 @@ msgstr "Refresh"
 msgid "Refresh calls"
 msgstr "Refresh calls"
 
-#: app/components/settings/cards/organization/shop-card.tsx:212
+#: app/components/settings/cards/organization/shop-card.tsx:222
 msgid "Refresh Checkout setup"
 msgstr "Refresh Checkout setup"
 
@@ -20470,7 +20527,7 @@ msgstr "Search your Canva designs"
 msgid "Search..."
 msgstr ""
 
-#: app/components/app-sidebar.tsx:724
+#: app/components/app-sidebar.tsx:729
 msgid "Search…"
 msgstr "Search…"
 
@@ -21417,7 +21474,7 @@ msgstr "Show more"
 msgid "Show more ({shownCount} of {heldTotal})"
 msgstr "Show more ({shownCount} of {heldTotal})"
 
-#: app/components/settings/cards/organization/shop-card.tsx:365
+#: app/components/settings/cards/organization/shop-card.tsx:375
 msgid "Show product on your public site"
 msgstr ""
 
@@ -22188,6 +22245,7 @@ msgstr "Stats"
 #: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.runs.tsx:355
 #: app/routes/_app+/$orgSlug_+/mcp.tsx:973
 #: app/routes/_app+/$orgSlug_+/phone-agent+/calls.tsx:514
+#: app/routes/_app+/$orgSlug_+/settings+/payouts.tsx:195
 #: app/routes/_app+/$orgSlug_+/staff+/team.tsx:236
 #: app/routes/_app+/$orgSlug_+/website+/forms.tsx:217
 #: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:1053
@@ -22499,7 +22557,7 @@ msgstr "Switch the Instagram account to a business or creator account, link it t
 msgid "Switching from {currentRegionLabel} to {pendingRegionLabel} permanently deletes every visitor account in the current region — names, phone numbers, emails, and login sessions. This cannot be undone. New sign-ins will start from an empty database in the new region."
 msgstr ""
 
-#: app/components/settings/cards/organization/shop-card.tsx:243
+#: app/components/settings/cards/organization/shop-card.tsx:253
 msgid "Sync hosted product"
 msgstr "Sync hosted product"
 
@@ -26975,6 +27033,10 @@ msgstr "View announcements"
 msgid "View automations"
 msgstr "View automations"
 
+#: app/components/settings/cards/organization/shop-card.tsx:204
+msgid "View balance and payouts"
+msgstr "View balance and payouts"
+
 #: app/components/roles/tenant-role-access-manager.tsx:222
 msgid "View broadcasts"
 msgstr "View broadcasts"
@@ -28786,7 +28848,7 @@ msgstr "You no longer have access to this chat. Reload the page to check your ch
 msgid "You reached the hourly limit for AI photos. Try again later."
 msgstr "You reached the hourly limit for AI photos. Try again later."
 
-#: app/components/settings/cards/organization/shop-card.tsx:468
+#: app/components/settings/cards/organization/shop-card.tsx:478
 msgid "You receive"
 msgstr ""
 
@@ -28926,7 +28988,7 @@ msgstr "Your changes are saved, but the QR codes could not be loaded to approve 
 #~ msgid "Your changes to this job will be lost."
 #~ msgstr "Your changes to this job will be lost."
 
-#: app/components/settings/cards/organization/shop-card.tsx:377
+#: app/components/settings/cards/organization/shop-card.tsx:387
 msgid "Your customers can buy at <0>/shop</0> on your published site once payments are enabled."
 msgstr ""
 

@@ -2344,7 +2344,7 @@ msgstr "إضافة رابط"
 msgid "Add meal break"
 msgstr "إضافة استراحة وجبة"
 
-#: app/components/app-sidebar.tsx:658
+#: app/components/app-sidebar.tsx:663
 msgid "Add members"
 msgstr "إضافة أعضاء"
 
@@ -3068,6 +3068,7 @@ msgstr "دائماً"
 msgid "Amber"
 msgstr "كهرماني"
 
+#: app/routes/_app+/$orgSlug_+/settings+/payouts.tsx:198
 #: app/routes/mock-payments+/checkout-com.dashboard.tsx:225
 #: app/routes/mock-payments+/stripe.connect.dashboard.$accountId.tsx:89
 msgid "Amount"
@@ -3277,7 +3278,7 @@ msgstr "تم إنشاء مفتاح API"
 msgid "API Keys"
 msgstr "مفاتيح API"
 
-#: app/components/app-sidebar.tsx:685
+#: app/components/app-sidebar.tsx:690
 msgid "App header"
 msgstr "ترويسة التطبيق"
 
@@ -3523,6 +3524,10 @@ msgstr "القسم"
 msgid "Arrangement"
 msgstr "الترتيب"
 
+#: app/routes/_app+/$orgSlug_+/settings+/payouts.tsx:189
+msgid "Arrival date"
+msgstr "تاريخ الوصول"
+
 #: app/components/staff/timesheets/card-history.tsx:188
 msgid "As punched"
 msgstr "كما سُجّلت"
@@ -3754,6 +3759,7 @@ msgstr "تم حفظ التوفر."
 
 #: app/components/staff/schedule/availability-page.tsx:256
 #: app/components/staff/schedule/availability-sheet.tsx:301
+#: app/routes/_app+/$orgSlug_+/settings+/payouts.tsx:87
 msgid "Available"
 msgstr "متوفر"
 
@@ -3900,6 +3906,14 @@ msgstr "رموز احتياطية"
 msgid "Backup downloaded."
 msgstr "تم تنزيل النسخة الاحتياطية."
 
+#: app/routes/_app+/$orgSlug_+/settings+/payouts.tsx:74
+msgid "Balance and payouts"
+msgstr "الرصيد والمدفوعات"
+
+#: app/routes/_app+/$orgSlug_+/settings+/payouts.tsx:98
+msgid "Balance and payouts are available for US shops that use Stripe payouts."
+msgstr "الرصيد والمدفوعات متاحان للمتاجر الأمريكية التي تستخدم مدفوعات Stripe."
+
 #: app/components/loyalty/loyalty-page.tsx:736
 msgid "Balance updated."
 msgstr "تم تحديث الرصيد."
@@ -3941,7 +3955,7 @@ msgstr "الوصول التجريبي"
 msgid "Billed monthly"
 msgstr "الفوترة الشهرية"
 
-#: app/components/app-sidebar.tsx:545
+#: app/components/app-sidebar.tsx:550
 #: app/components/command-menu.tsx:366
 #: app/components/workspace-breadcrumb.tsx:67
 msgid "Billing"
@@ -4692,6 +4706,10 @@ msgstr "إلغاء هذا الطلب؟"
 msgid "Cancel time off"
 msgstr "إلغاء الإجازة"
 
+#: app/routes/_app+/$orgSlug_+/settings+/payouts.tsx:228
+msgid "Canceled"
+msgstr "ملغاة"
+
 #: ../../packages/marketing/src/i18n/campaign-labels.ts:11
 #: app/components/hiring/applicant-labels.ts:42
 #: app/components/loyalty/loyalty-messages.ts:56
@@ -5152,7 +5170,7 @@ msgstr "قوائم مهام للموظفين الجدد. اختر واحدة ل�
 msgid "Checkout payout not connected"
 msgstr "دفعات الخروج غير متصلة"
 
-#: app/components/settings/cards/organization/shop-card.tsx:283
+#: app/components/settings/cards/organization/shop-card.tsx:293
 msgid "Checkout processor"
 msgstr "معالج الدفع عند الخروج"
 
@@ -6113,6 +6131,10 @@ msgstr "اربط صفحة فيسبوك أو حساب إنستغرام للنشر
 #: app/routes/_app+/$orgSlug_+/marketing+/social._index.tsx:158
 msgid "Connect a Facebook Page or an Instagram professional account to start publishing."
 msgstr "اربط صفحة فيسبوك أو حساب إنستغرام احترافيًا لبدء النشر."
+
+#: app/routes/_app+/$orgSlug_+/settings+/payouts.tsx:103
+msgid "Connect a payout account before payouts can be shown."
+msgstr "اربط حساب صرف قبل أن يمكن عرض المدفوعات."
 
 #: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:296
 msgid "Connect a phone number"
@@ -7158,7 +7180,7 @@ msgstr "يظهر العملاء هنا بعد تسجيلهم في موقعك."
 msgid "Customers could not be loaded."
 msgstr "تعذّر تحميل العملاء."
 
-#: app/components/settings/cards/organization/shop-card.tsx:351
+#: app/components/settings/cards/organization/shop-card.tsx:361
 msgid "Customers pay this amount. You receive {orgSharePercent}% after the platform fee."
 msgstr "يدفع العملاء هذا المبلغ. تستلم {orgSharePercent}% بعد رسوم المنصة."
 
@@ -7257,6 +7279,7 @@ msgstr "خطأ في الاتصال بقاعدة البيانات"
 #: app/components/staff/schedule/availability-sheet.tsx:289
 #: app/components/staff/timesheets/card-fields.tsx:101
 #: app/components/staff/timesheets/timesheet-table.tsx:209
+#: app/routes/_app+/$orgSlug_+/settings+/payouts.tsx:183
 msgid "Date"
 msgstr "التاريخ"
 
@@ -7775,7 +7798,7 @@ msgstr "صف متى يجب على الوكيل التحويل إلى جهة ات
 #: app/components/roles/tenant-role-access-manager.tsx:997
 #: app/components/roles/tenant-role-access-manager.tsx:1145
 #: app/components/roles/tenant-role-access-manager.tsx:1279
-#: app/components/settings/cards/organization/shop-card.tsx:323
+#: app/components/settings/cards/organization/shop-card.tsx:333
 #: app/components/website/create-form-dialog.tsx:124
 #: app/components/website/form-builder-sidebar.tsx:976
 #: app/routes/_app+/$orgSlug_+/settings+/chat.tsx:297
@@ -8834,7 +8857,7 @@ msgstr "موضوع فارغ"
 msgid "Enable Custom S3 Storage"
 msgstr "تفعيل تخزين S3 مخصص"
 
-#: app/components/settings/cards/organization/shop-card.tsx:245
+#: app/components/settings/cards/organization/shop-card.tsx:255
 msgid "Enable hosted checkout"
 msgstr "تمكين الدفع المستضاف"
 
@@ -9676,6 +9699,7 @@ msgstr "فشل المصادقة"
 #: app/components/website/domain/buy-card.tsx:135
 #: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.runs.tsx:152
 #: app/routes/_app+/$orgSlug_+/marketing+/campaigns._index.tsx:69
+#: app/routes/_app+/$orgSlug_+/settings+/payouts.tsx:226
 msgid "Failed"
 msgstr "فشل"
 
@@ -10353,12 +10377,12 @@ msgstr "احصل على نطاق"
 msgid "Get a new price"
 msgstr "الحصول على سعر جديد"
 
-#: app/components/app-sidebar.tsx:650
+#: app/components/app-sidebar.tsx:655
 msgid "Get chrome extension"
 msgstr "احصل على إضافة كروم"
 
 #: app/components/app-sidebar.tsx:167
-#: app/components/app-sidebar.tsx:665
+#: app/components/app-sidebar.tsx:670
 #: app/components/help/help-context.tsx:52
 msgid "Get help"
 msgstr "احصل على المساعدة"
@@ -10411,7 +10435,7 @@ msgstr "امنح {unitName} إضافية لفترة محدودة: مضاعف ل�
 #~ msgstr "امنح {unitName} إضافية لفترة محدودة: مضاعف لما تكسبه عملية الشراء أو الزيارة، أو مكافأة ثابتة. تظهر المكافأة في سطر مستقل في سجل العميل. عند تشغيل عدة عروض يُطبَّق العرض ذو المكافأة الأكبر فقط، ولا تُجمع العروض. يعمل العرض على {unitName} التي كسبتها العملية (بعد مضاعف المستوى) ولا يغيّر مكافأة الترحيب أو مكافآت الدعوة أو التعديلات اليدوية. تستخدم الأوقات المنطقة الزمنية لمتصفحك."
 
 #: app/components/app-sidebar.tsx:175
-#: app/components/app-sidebar.tsx:673
+#: app/components/app-sidebar.tsx:678
 #: app/components/core/feedback-modal.tsx:69
 msgid "Give feedback"
 msgstr "إرسال ملاحظات"
@@ -10604,7 +10628,7 @@ msgstr "مجموعات"
 msgid "Guest"
 msgstr "ضيف"
 
-#: app/components/settings/cards/organization/shop-card.tsx:451
+#: app/components/settings/cards/organization/shop-card.tsx:461
 msgid "Guest checkout"
 msgstr "الدفع كضيف"
 
@@ -10684,6 +10708,10 @@ msgstr "الارتفاع بالبكسل"
 #: app/components/loyalty/loyalty-messages.ts:54
 msgid "Held"
 msgstr "محجوزة"
+
+#: app/routes/_app+/$orgSlug_+/settings+/payouts.tsx:90
+msgid "Held in reserve"
+msgstr "محتجز كاحتياطي"
 
 #: ../../packages/ai/src/components/ai-chat.tsx:460
 msgid "Help me get started"
@@ -10941,7 +10969,7 @@ msgstr "الصفحة الرئيسية"
 msgid "Host a birthday, wedding, corporate or fundraising event with us."
 msgstr "أقم معنا حفل عيد ميلاد أو زفاف أو مناسبة شركات أو حملة تبرعات."
 
-#: app/components/settings/cards/organization/shop-card.tsx:262
+#: app/components/settings/cards/organization/shop-card.tsx:272
 msgid "Hosted checkout becomes available once the platform configures a merchant-of-record processor."
 msgstr "يصبح الدفع المستضاف متاحاً بمجرد قيام المنصة بتهيئة معالج التاجر المسجل."
 
@@ -11373,6 +11401,10 @@ msgstr "حضوريًا"
 msgid "In progress"
 msgstr "قيد المعالجة"
 
+#: app/routes/_app+/$orgSlug_+/settings+/payouts.tsx:224
+msgid "In transit"
+msgstr "في الطريق"
+
 #: app/components/website/hero-video-maker.tsx:450
 msgid "In use. Publish your page to make it live."
 msgstr "قيد الاستخدام. انشر صفحتك ليظهر للجميع."
@@ -11588,7 +11620,7 @@ msgstr "الدعوات غير متاحة لهذه المؤسسة."
 msgid "Invite by email"
 msgstr "الدعوة عبر البريد الإلكتروني"
 
-#: app/components/settings/cards/organization/shop-card.tsx:214
+#: app/components/settings/cards/organization/shop-card.tsx:224
 msgid "Invite Checkout payout contact"
 msgstr "دعوة جهة اتصال دفعات الخروج"
 
@@ -12359,7 +12391,7 @@ msgstr "غادر في {leftOn}"
 msgid "Left the team"
 msgstr "غادر الفريق"
 
-#: app/components/app-sidebar.tsx:536
+#: app/components/app-sidebar.tsx:541
 #: app/routes/_app+/$orgSlug_+/settings+/legal.tsx:172
 msgid "Legal"
 msgstr "قانوني"
@@ -13223,7 +13255,7 @@ msgstr "تعليمات إعداد MCP OAuth"
 msgid "MCP server"
 msgstr "خادم MCP"
 
-#: app/components/app-sidebar.tsx:526
+#: app/components/app-sidebar.tsx:531
 #: app/routes/_app+/$orgSlug_+/mcp.tsx:1369
 msgid "MCP Server"
 msgstr "خادم MCP"
@@ -14666,6 +14698,10 @@ msgstr "لم يتم تحديد أي أجر بعد."
 msgid "No payments yet."
 msgstr "لا توجد مدفوعات بعد."
 
+#: app/routes/_app+/$orgSlug_+/settings+/payouts.tsx:172
+msgid "No payouts yet."
+msgstr "لا توجد مدفوعات بعد."
+
 #: app/components/staff/timesheets/payroll-summary.tsx:366
 msgid "No payroll ID"
 msgstr "لا يوجد رقم رواتب"
@@ -15460,7 +15496,7 @@ msgstr "إشعار فقط"
 msgid "Notification Preferences"
 msgstr "تفضيلات الإشعارات"
 
-#: app/components/app-sidebar.tsx:531
+#: app/components/app-sidebar.tsx:536
 #: app/components/workspace-breadcrumb.tsx:66
 msgid "Notifications"
 msgstr "الإشعارات"
@@ -15565,6 +15601,10 @@ msgstr "عند المغادرة (سطح المكتب)"
 #: app/components/print/print-order-labels.ts:18
 msgid "On hold"
 msgstr "معلّق"
+
+#: app/routes/_app+/$orgSlug_+/settings+/payouts.tsx:88
+msgid "On its way to the bank"
+msgstr "في طريقه إلى البنك"
 
 #: app/components/staff/details-tab.tsx:266
 #: app/components/staff/schedule/week-grid.tsx:294
@@ -15915,7 +15955,7 @@ msgstr "فتح وعرض الملاحظات التي أنشأها هذا المس
 msgid "Open checklist"
 msgstr "فتح قائمة المهام"
 
-#: app/components/settings/cards/organization/shop-card.tsx:225
+#: app/components/settings/cards/organization/shop-card.tsx:235
 msgid "Open Checkout dashboard"
 msgstr "فتح لوحة تحكم الدفع"
 
@@ -15939,7 +15979,7 @@ msgstr "فتح تفاصيل {name}"
 msgid "Open Graph image"
 msgstr "صورة Open Graph"
 
-#: app/components/settings/cards/organization/shop-card.tsx:256
+#: app/components/settings/cards/organization/shop-card.tsx:266
 msgid "Open hosted dashboard"
 msgstr "فتح لوحة التحكم المستضافة"
 
@@ -16037,6 +16077,10 @@ msgstr "ورديات شاغرة"
 #: app/components/staff/schedule/copy-week-dialog.tsx:219
 msgid "Open shifts are left out when you copy only some people."
 msgstr "تُترك الورديات الشاغرة عند نسخ بعض الأشخاص فقط."
+
+#: app/routes/_app+/$orgSlug_+/settings+/payouts.tsx:117
+msgid "Open shop settings"
+msgstr "فتح إعدادات المتجر"
 
 #: app/utils/support-alerts.ts:22
 msgid "Open Support to read the reply and answer."
@@ -16227,7 +16271,7 @@ msgstr "يتطلب طلب هذه المطبوعة أيضًا صلاحية رؤي
 msgid "orders"
 msgstr "طلبات"
 
-#: app/components/settings/cards/organization/shop-card.tsx:427
+#: app/components/settings/cards/organization/shop-card.tsx:437
 msgid "Orders are unavailable right now. Your shop settings are still saved; try again later."
 msgstr "الطلبات غير متاحة حاليًا. إعدادات المتجر محفوظة؛ حاول مرة أخرى لاحقًا."
 
@@ -16235,7 +16279,7 @@ msgstr "الطلبات غير متاحة حاليًا. إعدادات المتج
 msgid "Orders one person handles in an hour"
 msgstr "الطلبات التي يتولاها شخص واحد في الساعة"
 
-#: app/components/settings/cards/organization/shop-card.tsx:421
+#: app/components/settings/cards/organization/shop-card.tsx:431
 msgid "Orders placed on your public site."
 msgstr "الطلبات المقدمة على موقعك العام."
 
@@ -16511,6 +16555,7 @@ msgstr "ملف تصدير الصفحات"
 
 #: app/components/print/print-order-labels.ts:11
 #: app/components/settings/cards/organization/shop-card.tsx:45
+#: app/routes/_app+/$orgSlug_+/settings+/payouts.tsx:222
 msgid "Paid"
 msgstr "مدفوع"
 
@@ -16820,9 +16865,15 @@ msgstr "المدفوعات"
 msgid "Payments enabled"
 msgstr "المدفوعات مفعّلة"
 
+#: app/components/app-sidebar.tsx:526
+#: app/routes/_app+/$orgSlug_+/settings+/payouts.tsx:166
 #: app/routes/mock-payments+/checkout-com.dashboard.tsx:128
 msgid "Payouts"
 msgstr "التحويلات"
+
+#: app/routes/_app+/$orgSlug_+/settings+/payouts.tsx:107
+msgid "Payouts could not be loaded right now. Try again in a minute."
+msgstr "تعذر تحميل المدفوعات الآن. حاول مرة أخرى بعد دقيقة."
 
 #: app/routes/mock-payments+/stripe.connect.dashboard.$accountId.tsx:146
 msgid "Payouts disabled"
@@ -16860,6 +16911,8 @@ msgstr "قيد الانتظار"
 #: app/components/settings/cards/organization/email-sending-card.tsx:80
 #: app/components/settings/cards/organization/shop-card.tsx:47
 #: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.runs.tsx:490
+#: app/routes/_app+/$orgSlug_+/settings+/payouts.tsx:89
+#: app/routes/_app+/$orgSlug_+/settings+/payouts.tsx:230
 msgid "Pending"
 msgstr "قيد الانتظار"
 
@@ -17768,7 +17821,7 @@ msgstr "الفترة السابقة"
 msgid "Previous week"
 msgstr "الأسبوع السابق"
 
-#: app/components/settings/cards/organization/shop-card.tsx:339
+#: app/components/settings/cards/organization/shop-card.tsx:349
 msgid "Price (USD)"
 msgstr "السعر (USD)"
 
@@ -17911,7 +17964,7 @@ msgstr "قيد المعالجة"
 msgid "Processing…"
 msgstr "جارٍ المعالجة…"
 
-#: app/components/settings/cards/organization/shop-card.tsx:309
+#: app/components/settings/cards/organization/shop-card.tsx:319
 msgid "Product name"
 msgstr "اسم المنتج"
 
@@ -18083,7 +18136,7 @@ msgstr "نشر هذا الأسبوع"
 msgid "Publish updates"
 msgstr "نشر التحديثات"
 
-#: app/components/settings/cards/organization/shop-card.tsx:385
+#: app/components/settings/cards/organization/shop-card.tsx:395
 msgid "Publish your site before sharing the shop link with customers."
 msgstr "انشر موقعك قبل مشاركة رابط المتجر مع العملاء."
 
@@ -18326,6 +18379,10 @@ msgstr "قراءة فقط"
 msgid "Read-only access to organization notes"
 msgstr "وصول للقراءة فقط إلى ملاحظات المؤسسة"
 
+#: app/routes/_app+/$orgSlug_+/settings+/payouts.tsx:77
+msgid "Read-only view of your shop balance and bank deposits."
+msgstr "عرض للقراءة فقط لرصيد متجرك وإيداعاتك المصرفية."
+
 #: ../../packages/ai/src/components/ai-chat.tsx:172
 msgid "Reading page details"
 msgstr "قراءة تفاصيل الصفحة"
@@ -18373,11 +18430,11 @@ msgstr "الحملات الأخيرة"
 msgid "Recent changes"
 msgstr "التغييرات الأخيرة"
 
-#: app/components/settings/cards/organization/shop-card.tsx:418
+#: app/components/settings/cards/organization/shop-card.tsx:428
 msgid "Recent orders"
 msgstr "الطلبات الأخيرة"
 
-#: app/components/settings/cards/organization/shop-card.tsx:407
+#: app/components/settings/cards/organization/shop-card.tsx:417
 msgid "Recent orders include customer contact details, so only people who can view settings see them."
 msgstr "تتضمن الطلبات الأخيرة بيانات اتصال العملاء، لذا لا يراها إلا من يمكنه عرض الإعدادات."
 
@@ -18586,7 +18643,7 @@ msgstr "تحديث"
 msgid "Refresh calls"
 msgstr "تحديث المكالمات"
 
-#: app/components/settings/cards/organization/shop-card.tsx:212
+#: app/components/settings/cards/organization/shop-card.tsx:222
 msgid "Refresh Checkout setup"
 msgstr "تحديث إعدادات الدفع"
 
@@ -20468,7 +20525,7 @@ msgstr "ابحث في تصاميمك على Canva"
 msgid "Search..."
 msgstr "البحث..."
 
-#: app/components/app-sidebar.tsx:724
+#: app/components/app-sidebar.tsx:729
 msgid "Search…"
 msgstr "بحث…"
 
@@ -21415,7 +21472,7 @@ msgstr "عرض المزيد"
 msgid "Show more ({shownCount} of {heldTotal})"
 msgstr "عرض المزيد ({shownCount} من {heldTotal})"
 
-#: app/components/settings/cards/organization/shop-card.tsx:365
+#: app/components/settings/cards/organization/shop-card.tsx:375
 msgid "Show product on your public site"
 msgstr "إظهار المنتج على موقعك العام"
 
@@ -22186,6 +22243,7 @@ msgstr "الإحصائيات"
 #: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.runs.tsx:355
 #: app/routes/_app+/$orgSlug_+/mcp.tsx:973
 #: app/routes/_app+/$orgSlug_+/phone-agent+/calls.tsx:514
+#: app/routes/_app+/$orgSlug_+/settings+/payouts.tsx:195
 #: app/routes/_app+/$orgSlug_+/staff+/team.tsx:236
 #: app/routes/_app+/$orgSlug_+/website+/forms.tsx:217
 #: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:1053
@@ -22497,7 +22555,7 @@ msgstr "حوّل حساب إنستغرام إلى حساب تجاري أو حس�
 msgid "Switching from {currentRegionLabel} to {pendingRegionLabel} permanently deletes every visitor account in the current region — names, phone numbers, emails, and login sessions. This cannot be undone. New sign-ins will start from an empty database in the new region."
 msgstr "التبديل من {currentRegionLabel} إلى {pendingRegionLabel} يحذف نهائياً كل حساب زائر في المنطقة الحالية — الأسماء وأرقام الهواتف والبريد الإلكتروني وجلسات تسجيل الدخول. لا يمكن التراجع عن هذا الإجراء. ستبدأ عمليات تسجيل الدخول الجديدة من قاعدة بيانات فارغة في المنطقة الجديدة."
 
-#: app/components/settings/cards/organization/shop-card.tsx:243
+#: app/components/settings/cards/organization/shop-card.tsx:253
 msgid "Sync hosted product"
 msgstr "مزامنة المنتج المستضاف"
 
@@ -26973,6 +27031,10 @@ msgstr "عرض الإعلانات"
 msgid "View automations"
 msgstr "عرض الأتمتة"
 
+#: app/components/settings/cards/organization/shop-card.tsx:204
+msgid "View balance and payouts"
+msgstr "عرض الرصيد والمدفوعات"
+
 #: app/components/roles/tenant-role-access-manager.tsx:222
 msgid "View broadcasts"
 msgstr "عرض البثّات"
@@ -28784,7 +28846,7 @@ msgstr "لم يعد لديك حق الوصول إلى هذه الدردشة. أ�
 msgid "You reached the hourly limit for AI photos. Try again later."
 msgstr "وصلت إلى الحد الساعي لصور الذكاء الاصطناعي. حاول مرة أخرى لاحقًا."
 
-#: app/components/settings/cards/organization/shop-card.tsx:468
+#: app/components/settings/cards/organization/shop-card.tsx:478
 msgid "You receive"
 msgstr "تستلم"
 
@@ -28924,7 +28986,7 @@ msgstr "تم حفظ تغييراتك، لكن تعذّر تحميل رموز QR 
 #~ msgid "Your changes to this job will be lost."
 #~ msgstr "ستفقد تغييراتك على هذه الوظيفة."
 
-#: app/components/settings/cards/organization/shop-card.tsx:377
+#: app/components/settings/cards/organization/shop-card.tsx:387
 msgid "Your customers can buy at <0>/shop</0> on your published site once payments are enabled."
 msgstr "يمكن لعملائك الشراء من <0>/shop</0> على موقعك المنشور بعد تفعيل المدفوعات."
 

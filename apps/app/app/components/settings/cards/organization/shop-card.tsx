@@ -12,7 +12,7 @@ import { Input } from '@repo/ui/input'
 import { Label } from '@repo/ui/label'
 import { Textarea } from '@repo/ui/textarea'
 import { useRef } from 'react'
-import { Form, useFetcher } from 'react-router'
+import { Form, Link, useFetcher } from 'react-router'
 import {
 	MockPaymentsPanel,
 	type PaymentsMockUiState,
@@ -193,6 +193,16 @@ export function ShopCard({
 											<Trans>Open payout dashboard</Trans>
 										</Button>
 									</Form>
+								) : null}
+								{connectReady && processor === 'connect' ? (
+									<Button
+										variant="outline"
+										render={
+											<Link to={`/${organization.slug}/settings/payouts`} />
+										}
+									>
+										<Trans>View balance and payouts</Trans>
+									</Button>
 								) : null}
 								{configuredProcessors.includes('checkout') ? (
 									<>
