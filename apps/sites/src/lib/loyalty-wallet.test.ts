@@ -7,6 +7,7 @@ import {
 	claimReward,
 	cleanReferralCode,
 	forgetReferralCode,
+	referralCodeIsStored,
 	loadReferral,
 	referralErrorKey,
 	createClaimKeys,
@@ -304,6 +305,7 @@ describe('referral client', () => {
 			removeItem: (key: string) => void data.delete(key),
 		}
 		expect(captureReferralCode('?ref=abcd-2345', store)).toBe('ABCD2345')
+		expect(referralCodeIsStored(store, 'ABCD2345')).toBe(true)
 		// A later visit without the link still finds it.
 		expect(captureReferralCode('', store)).toBe('ABCD2345')
 		forgetReferralCode(store)
@@ -328,5 +330,11 @@ describe('referral client', () => {
 		}
 		expect(captureReferralCode('?ref=ABCD2345', broken)).toBe('ABCD2345')
 		expect(captureReferralCode('', broken)).toBeNull()
+		// So the page can tell it must keep the code in the address bar.
+		expect(referralCodeIsStored(broken, 'ABCD2345')).toBe(false)
+		const silent = { getItem: () => null, setItem: () => {} }
+		expect(captureReferralCode('?ref=ABCD2345', silent)).toBe('ABCD2345')
+		expect(referralCodeIsStored(silent, 'ABCD2345')).toBe(false)
+		expect(referralCodeIsStored(null, 'ABCD2345')).toBe(false)
 	})
 })

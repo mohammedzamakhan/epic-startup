@@ -17,6 +17,7 @@ import {
 	cleanReferralCode,
 	forgetReferralCode,
 	loadReferral,
+	referralCodeIsStored,
 	referralErrorKey,
 	createClaimKeys,
 	formatPoints,
@@ -98,7 +99,12 @@ export function initProfileRewardsPage() {
 	const linkedCode = captureReferralCode(window.location.search, referralStore)
 	// The code is kept for this tab; drop it from the address bar so it does not
 	// travel in history, screenshots or a Referer header.
-	if (new URLSearchParams(window.location.search).has('ref')) {
+	// Only when the store really kept it: otherwise the link is the only copy.
+	if (
+		linkedCode &&
+		new URLSearchParams(window.location.search).has('ref') &&
+		referralCodeIsStored(referralStore, linkedCode)
+	) {
 		try {
 			const clean = new URL(window.location.href)
 			clean.searchParams.delete('ref')

@@ -135,6 +135,18 @@ export function captureReferralCode(
 	}
 }
 
+/** True when the tab's store really holds this code (writes can fail silently in private mode). */
+export function referralCodeIsStored(
+	store: Pick<Storage, 'getItem'> | null,
+	code: string,
+): boolean {
+	try {
+		return store?.getItem(REFERRAL_STORAGE_KEY) === code
+	} catch {
+		return false
+	}
+}
+
 export function forgetReferralCode(store: Pick<Storage, 'removeItem'> | null) {
 	try {
 		store?.removeItem(REFERRAL_STORAGE_KEY)
