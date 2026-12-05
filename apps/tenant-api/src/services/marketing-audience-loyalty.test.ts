@@ -62,18 +62,22 @@ describe('broadcast audience by loyalty standing', () => {
 		process.env.TENANT_DB_DIR = dir
 		await provisionTenantDb(ORG)
 		db = await getTenantDb(ORG)
-		await saveProgram(db, {
-			status: 'active',
-			unitLabel: 'points',
-			earnMethod: 'visit',
-			earnPoints: 1,
-			earnPerMinor: 100,
-			currency: null,
-			minimumSpendMinor: 0,
-			timeZone: 'UTC',
-			welcomePoints: 0,
-			actor: 'op',
-		} as never)
+		await saveProgram(
+			db,
+			{
+				status: 'active',
+				unitLabel: 'points',
+				earnMethod: 'visit',
+				earnPoints: 1,
+				earnPerMinor: 100,
+				currency: null,
+				minimumSpendMinor: 0,
+				timeZone: 'UTC',
+				welcomePoints: 0,
+			} as never,
+			'op',
+			Date.now(),
+		)
 		await db.insert(loyaltyTiers).values([
 			{ name: 'Silver', threshold: 10, multiplierBp: 10000 },
 			{ name: 'Gold', threshold: 50, multiplierBp: 10000 },

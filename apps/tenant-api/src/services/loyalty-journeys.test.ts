@@ -4,6 +4,7 @@ import path from 'node:path'
 import {
 	customers,
 	destroyTenantDb,
+	journeyRuns,
 	getTenantDb,
 	loyaltyReferrals,
 	loyaltyRedemptions,
@@ -81,7 +82,7 @@ describe('loyalty journey triggers', () => {
 		process.env.TENANT_DB_DIR = dir
 		await provisionTenantDb(ORG)
 		db = await getTenantDb(ORG)
-		await saveProgram(db, { ...PROGRAM, actor: 'op' } as never)
+		await saveProgram(db, PROGRAM as never, 'op', NOW)
 		const [row] = await db
 			.insert(customers)
 			.values({ name: 'Sam', phone: '+15550000001' })
@@ -133,7 +134,11 @@ describe('loyalty journey triggers', () => {
 			'loyalty_reward_redeemed',
 			sam,
 			undefined,
-			{ redemptionId: confirmed!.id, rewardId: reward!.id },
+			{
+				redemptionId: confirmed!.id,
+				rewardId: reward!.id,
+				event: confirmed!.id,
+			},
 			{ journeyId: id },
 		)
 		// A second pass starts nothing.
@@ -195,18 +200,14 @@ describe('loyalty journey triggers', () => {
 			'loyalty_referral_credited',
 			sam,
 			undefined,
-			{ referralId: referral!.id },
+			{ referralId: referral!.id, event: referral!.id },
 			expect.anything(),
 		)
 	})
 
 	it('welcome paid: starts for the welcome ledger row only', async () => {
 		await journey('loyalty_welcome_paid')
-		await saveProgram(db, {
-			...PROGRAM,
-			welcomePoints: 10,
-			actor: 'op',
-		} as never)
+		await saveProgram(db, { ...PROGRAM, welcomePoints: 10 } as never, 'op', NOW)
 		const { grantWelcomeBonus } = await import('./loyalty-service.ts')
 		await give(sam, 3, 'adj-1')
 		const granted = await grantWelcomeBonus(db, {
@@ -234,11 +235,13 @@ describe('loyalty journey triggers', () => {
 		expect(await runLoyaltyJourneys(ORG, { now: NOW })).toEqual({ started: 1 })
 		expect(vi.mocked(evaluateAndSpawnTriggers).mock.calls[0]?.[4]).toEqual({
 			tierId: silver.id,
+			event: silver.id,
 		})
 		await give(sam, 45, 'e2')
 		expect(await runLoyaltyJourneys(ORG, { now: NOW })).toEqual({ started: 1 })
 		expect(vi.mocked(evaluateAndSpawnTriggers).mock.calls[1]?.[4]).toEqual({
 			tierId: gold.id,
+			event: gold.id,
 		})
 		expect(await runLoyaltyJourneys(ORG, { now: NOW })).toEqual({ started: 0 })
 	})
@@ -261,11 +264,7 @@ describe('loyalty journey triggers', () => {
 
 	it('releases the claim when nothing started so a later pass retries', async () => {
 		await journey('loyalty_welcome_paid')
-		await saveProgram(db, {
-			...PROGRAM,
-			welcomePoints: 10,
-			actor: 'op',
-		} as never)
+		await saveProgram(db, { ...PROGRAM, welcomePoints: 10 } as never, 'op', NOW)
 		const { grantWelcomeBonus } = await import('./loyalty-service.ts')
 		await grantWelcomeBonus(db, {
 			customerId: sam,
@@ -298,7 +297,11 @@ describe('loyalty journey triggers', () => {
 			'loyalty_points_expiring',
 			sam,
 			undefined,
-			{ expiresAt: input.expiresAt, stage: 30 },
+			{
+				expiresAt: input.expiresAt,
+				stage: 30,
+				event: String(input.expiresAt),
+			},
 			{ journeyId: id },
 		)
 		// A later lot (another date) starts again.
@@ -308,5 +311,123 @@ describe('loyalty journey triggers', () => {
 				expiresAt: input.expiresAt + 86_400_000,
 			}),
 		).toBe(1)
+	})
+
+	it('tier reached: a jump over several thresholds starts every tier crossed', async () => {
+		await db.insert(loyaltyTiers).values([
+			{ name: 'Silver', threshold: 10, multiplierBp: 10000 },
+			{ name: 'Gold', threshold: 50, multiplierBp: 10000 },
+		] as never)
+		await journey('loyalty_tier_reached')
+		await give(sam, 60, 'big')
+		expect(await runLoyaltyJourneys(ORG, { now: NOW })).toEqual({ started: 2 })
+		expect(await runLoyaltyJourneys(ORG, { now: NOW })).toEqual({ started: 0 })
+	})
+
+	it('tier reached: returned hold points are not earnings', async () => {
+		await db
+			.insert(loyaltyTiers)
+			.values({ name: 'Silver', threshold: 10, multiplierBp: 10000 } as never)
+		await adjustPoints(db, {
+			customerId: sam,
+			points: 20,
+			reason: 'goodwill',
+			idempotencyKey: 'old2',
+			actor: 'op',
+			now: NOW - 3_600_000,
+		})
+		await journey('loyalty_tier_reached')
+		const { loyaltyLedger, loyaltyAccounts } = await import('@repo/tenant-db')
+		await db.insert(loyaltyLedger).values({
+			customerId: sam,
+			type: 'redeem_release',
+			points: 15,
+			balanceAfter: 35,
+			idempotencyKey: 'rel',
+			actor: 'op',
+			createdAt: NOW - 1000,
+		} as never)
+		await db
+			.update(loyaltyAccounts)
+			.set({ balance: 35, updatedAt: NOW - 1000 })
+			.where(eq(loyaltyAccounts.customerId, sam))
+		expect(await runLoyaltyJourneys(ORG, { now: NOW })).toEqual({ started: 0 })
+	})
+
+	it('referral credited: a friend-only bonus does not start the referrer', async () => {
+		await journey('loyalty_referral_credited')
+		const [friend] = await db
+			.insert(customers)
+			.values({ name: 'Friend', phone: '+15550000002' })
+			.returning()
+		await db.insert(loyaltyReferrals).values({
+			referrerCustomerId: sam,
+			refereeCustomerId: friend!.id,
+			status: 'credited',
+			referrerPoints: 0,
+			refereePoints: 5,
+			creditedAt: NOW - 1000,
+		})
+		expect(await runLoyaltyJourneys(ORG, { now: NOW })).toEqual({ started: 0 })
+	})
+
+	it('a retaken claim does not dispatch again once a run exists', async () => {
+		const id = await journey('loyalty_points_expiring')
+		const input = {
+			customerId: sam,
+			expiresAt: NOW + 86_400_000,
+			stage: 30,
+			now: NOW,
+		}
+		vi.mocked(evaluateAndSpawnTriggers).mockImplementation((async (
+			_org: string,
+			trigger: string,
+			customerId: string,
+			_url: unknown,
+			context: Record<string, unknown>,
+		) => {
+			await db.insert(journeyRuns).values({
+				journeyId: id,
+				customerId,
+				triggerEvent: trigger,
+				contextData: JSON.stringify(context),
+				status: 'running',
+			})
+			return STARTED
+		}) as never)
+		expect(await emitPointsExpiring(db, ORG, input)).toBe(1)
+		// The settle was lost: the claim is pending again and stale.
+		await db
+			.update(marketingTriggerEmissions)
+			.set({ status: 'pending', claimedAt: 0 })
+		expect(await emitPointsExpiring(db, ORG, input)).toBe(0)
+		expect(evaluateAndSpawnTriggers).toHaveBeenCalledTimes(1)
+	})
+
+	it('refused dispatches count toward the batch', async () => {
+		await journey('loyalty_welcome_paid')
+		await saveProgram(db, { ...PROGRAM, welcomePoints: 10 } as never, 'op', NOW)
+		const { grantWelcomeBonus } = await import('./loyalty-service.ts')
+		for (let i = 0; i < 52; i += 1) {
+			const [c] = await db
+				.insert(customers)
+				.values({
+					name: `C${i}`,
+					phone: `+1555010${String(i).padStart(4, '0')}`,
+				})
+				.returning()
+			await grantWelcomeBonus(db, {
+				customerId: c!.id,
+				actor: 'op',
+				now: NOW - 500,
+			} as never)
+		}
+		vi.mocked(evaluateAndSpawnTriggers).mockResolvedValue({
+			success: true,
+			spawnedCount: 0,
+			runs: [],
+		} as never)
+		await runLoyaltyJourneys(ORG, { now: NOW })
+		expect(evaluateAndSpawnTriggers).toHaveBeenCalledTimes(50)
 	})
 })

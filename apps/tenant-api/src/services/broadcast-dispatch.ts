@@ -99,7 +99,11 @@ function loyaltyRule(segmentationRules: unknown) {
 			typeof segmentationRules === 'string'
 				? JSON.parse(segmentationRules)
 				: segmentationRules
-		if (!rules || typeof rules !== 'object') return null
+		if (rules === null || rules === undefined) return null
+		// Only an absent rule means no restriction; any other shape is damaged.
+		if (typeof rules !== 'object' || Array.isArray(rules)) {
+			return 'invalid' as const
+		}
 		const read = readLoyaltyAudience((rules as { loyalty?: unknown }).loyalty)
 		if (read.status === 'filter') return read.filter
 		return read.status === 'invalid' ? ('invalid' as const) : null

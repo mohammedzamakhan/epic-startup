@@ -1,4 +1,4 @@
-import { tierStanding, type LoyaltyJourneyTrigger } from '@repo/common/loyalty'
+import { type LoyaltyJourneyTrigger } from '@repo/common/loyalty'
 import {
 	getTenantDb,
 	journeyRuns,
@@ -11,8 +11,9 @@ import {
 	marketingTriggerEmissions,
 	type TenantDatabase,
 } from '@repo/tenant-db'
-import { and, asc, eq, gt, gte, inArray, isNotNull, sql } from 'drizzle-orm'
+import { and, asc, eq, gt, gte, inArray, isNotNull, ne, sql } from 'drizzle-orm'
 import { isLoyaltyEnabled } from '../lib/loyalty-flag.ts'
+import { retryOnSqliteBusy } from '../lib/sqlite-retry.ts'
 import { evaluateAndSpawnTriggers } from './journey-service.ts'
 import {
 	claimEmission,
@@ -42,8 +43,6 @@ import {
 
 const LOOKBACK_MS = 7 * 24 * 60 * 60 * 1000
 const PAGE = 200
-/** Account pages one tier scan reads per journey and pass. */
-const MAX_TIER_PAGES = 10
 
 type Journey = { id: string; since: number }
 type Candidate = { customerId: string; ref: string; context: object }
@@ -142,6 +141,8 @@ const finders: Record<
 			.where(
 				and(
 					eq(loyaltyReferrals.status, 'credited'),
+					// the trigger is about being paid; a friend-only bonus is not
+					gt(loyaltyReferrals.referrerPoints, 0),
 					gte(loyaltyReferrals.creditedAt, journey.since),
 					gt(loyaltyReferrals.id, after),
 					notFired(
@@ -166,60 +167,58 @@ const finders: Record<
 }
 
 /**
- * Accounts that earned since the journey began and now stand in a higher tier
- * than they did before those earnings. The ref is the tier id, so a customer
- * enters once per tier (falling and rising again does not repeat it).
+ * Ledger types that raise `lifetime_earned` (every positive row except the
+ * return of a cancelled hold, see `postToLedger`).
+ */
+const NON_LIFETIME_TYPES = ['redeem_release']
+
+/**
+ * Accounts that crossed at least one tier threshold since the journey began
+ * and have not been started for every crossed tier. One statement decides it
+ * (lifetime and the earnings since are read together, and customers already in
+ * their tier, or already started, are never returned), so a pass converges
+ * however many accounts exist. The ref is the tier id: a customer enters once
+ * per tier crossed, and a jump over several thresholds starts each of them.
  */
 const findTierReached: Finder = async (db, journey, after) => {
 	const tiers = await db
-		.select({
-			id: loyaltyTiers.id,
-			name: loyaltyTiers.name,
-			threshold: loyaltyTiers.threshold,
-			multiplierBp: loyaltyTiers.multiplierBp,
-		})
+		.select({ id: loyaltyTiers.id, threshold: loyaltyTiers.threshold })
 		.from(loyaltyTiers)
 		.orderBy(asc(loyaltyTiers.threshold), asc(loyaltyTiers.id))
 	if (tiers.length === 0) return { rows: [], last: null }
+	const nonLifetime = sql.join(
+		NON_LIFETIME_TYPES.map((type) => sql`${type}`),
+		sql`, `,
+	)
+	const recent = sql<number>`COALESCE((SELECT SUM(l.points) FROM ${loyaltyLedger} l WHERE l.customer_id = ${loyaltyAccounts.customerId} AND l.points > 0 AND l.type NOT IN (${nonLifetime}) AND l.created_at >= ${journey.since}), 0)`
 	const accounts = await db
 		.select({
 			customerId: loyaltyAccounts.customerId,
 			lifetime: loyaltyAccounts.lifetimeEarned,
+			recent,
 		})
 		.from(loyaltyAccounts)
 		.where(
 			and(
 				gt(loyaltyAccounts.customerId, after),
 				gte(loyaltyAccounts.updatedAt, journey.since),
-				gte(loyaltyAccounts.lifetimeEarned, tiers[0]!.threshold),
+				sql`EXISTS (SELECT 1 FROM ${loyaltyTiers} t WHERE t.threshold <= ${loyaltyAccounts.lifetimeEarned} AND t.threshold > ${loyaltyAccounts.lifetimeEarned} - ${recent} AND NOT EXISTS (SELECT 1 FROM ${marketingTriggerEmissions} e WHERE e.customer_id = ${loyaltyAccounts.customerId} AND e.trigger = 'loyalty_tier_reached' AND e.status = 'fired' AND e.ref = t.id || ':' || ${journey.id}))`,
 			),
 		)
 		.orderBy(asc(loyaltyAccounts.customerId))
 		.limit(PAGE)
 	const rows: Candidate[] = []
 	for (const account of accounts) {
-		const [recent] = await db
-			.select({ total: sql<number>`COALESCE(SUM(${loyaltyLedger.points}), 0)` })
-			.from(loyaltyLedger)
-			.where(
-				and(
-					eq(loyaltyLedger.customerId, account.customerId),
-					gt(loyaltyLedger.points, 0),
-					gte(loyaltyLedger.createdAt, journey.since),
-				),
-			)
-		const before = Math.max(0, account.lifetime - Number(recent?.total ?? 0))
-		const nowTier = tierStanding(tiers, account.lifetime).current
-		if (!nowTier) continue
-		const beforeTier = tierStanding(tiers, before).current
-		if (beforeTier && beforeTier.name === nowTier.name) continue
-		const tier = tiers.find((t) => t.name === nowTier.name)
-		if (!tier) continue
-		rows.push({
-			customerId: account.customerId,
-			ref: tier.id,
-			context: { tierId: tier.id },
-		})
+		const before = account.lifetime - Number(account.recent)
+		for (const tier of tiers) {
+			if (tier.threshold > before && tier.threshold <= account.lifetime) {
+				rows.push({
+					customerId: account.customerId,
+					ref: tier.id,
+					context: { tierId: tier.id },
+				})
+			}
+		}
 	}
 	return { rows, last: accounts.at(-1)?.customerId ?? null }
 }
@@ -248,10 +247,46 @@ async function activeJourneys(
 	})
 }
 
+/** A run already started for this exact event (a retaken claim must not start a second). */
+async function runExists(
+	db: TenantDatabase,
+	trigger: LoyaltyJourneyTrigger,
+	journeyId: string,
+	candidate: Candidate,
+): Promise<boolean> {
+	const runs = await db
+		.select({ contextData: journeyRuns.contextData })
+		.from(journeyRuns)
+		.where(
+			and(
+				eq(journeyRuns.journeyId, journeyId),
+				eq(journeyRuns.customerId, candidate.customerId),
+				eq(journeyRuns.triggerEvent, trigger),
+				ne(journeyRuns.status, 'failed'),
+			),
+		)
+	return runs.some((run) => {
+		try {
+			let value: unknown = run.contextData
+			if (typeof value === 'string') value = JSON.parse(value)
+			if (typeof value === 'string') value = JSON.parse(value)
+			return (
+				!!value &&
+				typeof value === 'object' &&
+				(value as { event?: unknown }).event === candidate.ref
+			)
+		} catch {
+			return false
+		}
+	})
+}
+
 /**
  * Starts one journey for one customer under a claim, and settles the claim:
  * fired when a run started, released when nothing did or the dispatch threw
  * (a stale claim is retaken a few times at most, see `trigger-emissions`).
+ * `claimed` tells the caller an attempt was made (it counts toward the batch
+ * even when the worker refuses); `started` that a run is under way.
  */
 async function startOne(
 	db: TenantDatabase,
@@ -260,14 +295,40 @@ async function startOne(
 	journeyId: string,
 	candidate: Candidate,
 	now: number,
-): Promise<boolean> {
+): Promise<{ claimed: boolean; started: boolean }> {
 	const emission = {
 		customerId: candidate.customerId,
 		trigger,
 		ref: `${candidate.ref}:${journeyId}`,
 	}
 	const claimedAt = Math.max(now, Date.now())
-	if (!(await claimEmission(db, emission, claimedAt))) return false
+	if (!(await claimEmission(db, emission, claimedAt))) {
+		return { claimed: false, started: false }
+	}
+	const fire = async () => {
+		try {
+			await retryOnSqliteBusy(() =>
+				settleEmission(db, emission, true, claimedAt),
+			)
+		} catch (error) {
+			// The run is under way: leave the claim, never abort the pass. The
+			// retake finds the run (`runExists`) and does not dispatch again.
+			console.error('Loyalty journey claim could not be settled', {
+				orgId,
+				trigger,
+				error: error instanceof Error ? error.name : 'unknown',
+			})
+		}
+	}
+	try {
+		if (await runExists(db, trigger, journeyId, candidate)) {
+			await fire()
+			return { claimed: true, started: false }
+		}
+	} catch {
+		await settleEmission(db, emission, false, claimedAt).catch(() => {})
+		return { claimed: true, started: false }
+	}
 	let result: Awaited<ReturnType<typeof evaluateAndSpawnTriggers>>
 	try {
 		result = await evaluateAndSpawnTriggers(
@@ -275,7 +336,10 @@ async function startOne(
 			trigger,
 			candidate.customerId,
 			undefined,
-			candidate.context as Record<string, unknown>,
+			{
+				...(candidate.context as Record<string, unknown>),
+				event: candidate.ref,
+			},
 			{ journeyId },
 		)
 	} catch (error) {
@@ -285,11 +349,11 @@ async function startOne(
 			error: error instanceof Error ? error.name : 'unknown',
 		})
 		await settleEmission(db, emission, false, claimedAt).catch(() => {})
-		return false
+		return { claimed: true, started: false }
 	}
 	if (result.runs.length === 0) {
 		await settleEmission(db, emission, false, claimedAt).catch(() => {})
-		return false
+		return { claimed: true, started: false }
 	}
 	const runIds = result.runs.map((run) => run.runId)
 	const failed = await db
@@ -310,19 +374,16 @@ async function startOne(
 			.update(journeyRuns)
 			.set({ status: 'failed', updatedAt: new Date() })
 			.where(
+				// bounded: one journey is started per call, so one run
 				inArray(
 					journeyRuns.id,
 					failed.map((run) => run.id),
 				),
 			)
-		return false
+		return { claimed: true, started: false }
 	}
-	try {
-		await settleEmission(db, emission, true, claimedAt)
-	} catch {
-		await settleEmission(db, emission, true, claimedAt)
-	}
-	return true
+	await fire()
+	return { claimed: true, started: true }
 }
 
 export async function runLoyaltyJourneys(
@@ -336,33 +397,44 @@ export async function runLoyaltyJourneys(
 			return { started: 0 }
 		}
 		const db = options.db ?? (await getTenantDb(orgId))
-		const jobs: [LoyaltyJourneyTrigger, Finder, number][] = [
-			['loyalty_welcome_paid', finders.loyalty_welcome_paid, Infinity],
-			['loyalty_reward_redeemed', finders.loyalty_reward_redeemed, Infinity],
-			[
-				'loyalty_referral_credited',
-				finders.loyalty_referral_credited,
-				Infinity,
-			],
-			['loyalty_tier_reached', findTierReached, MAX_TIER_PAGES],
+		const jobs: [LoyaltyJourneyTrigger, Finder][] = [
+			['loyalty_welcome_paid', finders.loyalty_welcome_paid],
+			['loyalty_reward_redeemed', finders.loyalty_reward_redeemed],
+			['loyalty_referral_credited', finders.loyalty_referral_credited],
+			['loyalty_tier_reached', findTierReached],
 		]
-		for (const [trigger, find, maxPages] of jobs) {
+		for (const [trigger, find] of jobs) {
 			for (const journey of await activeJourneys(db, trigger, now)) {
-				let after = ''
-				let startedHere = 0
-				for (let page = 0; page < maxPages; page += 1) {
-					const { rows, last } = await find(db, journey, after)
-					for (const candidate of rows) {
-						if (startedHere >= TRIGGER_BATCH) break
-						if (
-							await startOne(db, orgId, trigger, journey.id, candidate, now)
-						) {
-							startedHere += 1
-							started += 1
+				try {
+					let after = ''
+					// Every attempt counts toward the batch, so a worker that refuses
+					// everything cannot make one pass dispatch the whole backlog.
+					let attempted = 0
+					while (attempted < TRIGGER_BATCH) {
+						const { rows, last } = await find(db, journey, after)
+						for (const candidate of rows) {
+							if (attempted >= TRIGGER_BATCH) break
+							const result = await startOne(
+								db,
+								orgId,
+								trigger,
+								journey.id,
+								candidate,
+								now,
+							)
+							if (result.claimed) attempted += 1
+							if (result.started) started += 1
 						}
+						if (last === null) break
+						after = last
 					}
-					if (last === null || startedHere >= TRIGGER_BATCH) break
-					after = last
+				} catch (error) {
+					// One journey's failure must not hide the others.
+					console.error('Loyalty journey pass failed', {
+						orgId,
+						trigger,
+						error: error instanceof Error ? error.name : 'unknown',
+					})
 				}
 			}
 		}
@@ -408,20 +480,19 @@ export async function emitPointsExpiring(
 				)
 				.limit(1)
 			if (fired) continue
-			if (
-				await startOne(
-					db,
-					orgId,
-					'loyalty_points_expiring',
-					journey.id,
-					{
-						customerId: input.customerId,
-						ref: String(input.expiresAt),
-						context: { expiresAt: input.expiresAt, stage: input.stage },
-					},
-					input.now,
-				)
-			) {
+			const result = await startOne(
+				db,
+				orgId,
+				'loyalty_points_expiring',
+				journey.id,
+				{
+					customerId: input.customerId,
+					ref: String(input.expiresAt),
+					context: { expiresAt: input.expiresAt, stage: input.stage },
+				},
+				input.now,
+			)
+			if (result.started) {
 				started += 1
 			}
 		}

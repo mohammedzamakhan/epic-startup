@@ -545,8 +545,11 @@ operatorRoutes.get('/marketing/campaigns/:campaignId', async (c) => {
 			)
 			.limit(1)
 
-		const segmentationRules = campaign.segmentationRules as
-			{ audience?: string; loyalty?: unknown } | null | undefined
+		const segmentationRules = (
+			typeof campaign.segmentationRules === 'string'
+				? safeJson(campaign.segmentationRules)
+				: campaign.segmentationRules
+		) as { audience?: string; loyalty?: unknown } | null | undefined
 
 		return c.json({
 			campaign: {
@@ -589,8 +592,13 @@ async function loyaltyAudienceProblem(
 	c: Context,
 	orgId: string,
 	rule: LoyaltyAudienceFilter | null | undefined,
+	/** The rule already stored: saving it unchanged never needs the flag. */
+	stored?: unknown,
 ) {
 	if (!rule) return null
+	if (stored !== undefined && JSON.stringify(stored) === JSON.stringify(rule)) {
+		return null
+	}
 	if ((await isLoyaltyEnabled(orgId)) !== true) {
 		return c.json({ error: 'loyalty_off' }, 403)
 	}
@@ -858,9 +866,6 @@ operatorRoutes.patch('/marketing/campaigns/:campaignId', async (c) => {
 		return c.json({ error: 'Invalid request body' }, 400)
 	}
 
-	const loyaltyProblem = await loyaltyAudienceProblem(c, orgId, body.loyalty)
-	if (loyaltyProblem) return loyaltyProblem
-
 	try {
 		const db = await getTenantDb(orgId)
 		const current = await db
@@ -887,6 +892,18 @@ operatorRoutes.patch('/marketing/campaigns/:campaignId', async (c) => {
 				return c.json({ error: 'message_parts_incomplete' }, 400)
 			}
 		}
+
+		const loyaltyProblem = await loyaltyAudienceProblem(
+			c,
+			orgId,
+			body.loyalty,
+			(
+				(typeof current.segmentationRules === 'string'
+					? safeJson(current.segmentationRules)
+					: current.segmentationRules) as { loyalty?: unknown } | null
+			)?.loyalty,
+		)
+		if (loyaltyProblem) return loyaltyProblem
 
 		// Judge the audience as it will be after the edit.
 		const stored =

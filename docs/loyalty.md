@@ -406,13 +406,13 @@ tier label). See [platform-marketing-email.md](./platform-marketing-email.md).
 **Triggers** (`LOYALTY_JOURNEY_TRIGGERS` in `@repo/common/loyalty`, found by
 `runLoyaltyJourneys` on the same regional tick as birthday journeys):
 
-| Trigger                     | Fires for                                                   | Context                          |
-| --------------------------- | ----------------------------------------------------------- | -------------------------------- |
-| `loyalty_welcome_paid`      | A `welcome` ledger row                                      | `ledgerId`                       |
-| `loyalty_tier_reached`      | A customer whose lifetime earned crossed into a higher tier | `tierId`                         |
-| `loyalty_reward_redeemed`   | A redemption that was confirmed                             | `redemptionId`, `rewardId`       |
-| `loyalty_referral_credited` | A credited referral; the referrer starts it                 | `referralId`                     |
-| `loyalty_points_expiring`   | A customer's next lot nearing its date (30 or 7 days)       | `expiresAt` (ms), `stage` (30/7) |
+| Trigger                     | Fires for                                                          | Context                          |
+| --------------------------- | ------------------------------------------------------------------ | -------------------------------- |
+| `loyalty_welcome_paid`      | A `welcome` ledger row                                             | `ledgerId`                       |
+| `loyalty_tier_reached`      | A customer whose lifetime earned crossed into a higher tier        | `tierId`                         |
+| `loyalty_reward_redeemed`   | A redemption that was confirmed                                    | `redemptionId`, `rewardId`       |
+| `loyalty_referral_credited` | A credited referral that paid the referrer; the referrer starts it | `referralId`                     |
+| `loyalty_points_expiring`   | A customer's next lot nearing its date (30 or 7 days)              | `expiresAt` (ms), `stage` (30/7) |
 
 - **Once**: each event starts a journey at most once, through the same claim
   table as birthdays (`marketing_trigger_emissions`, ref `<event>:<journey>`;
@@ -422,10 +422,15 @@ tier label). See [platform-marketing-email.md](./platform-marketing-email.md).
 - **No replay**: a journey only hears events from its own publication on, never
   older than 7 days, so turning one on does not message history. Tier reached
   looks at accounts that earned since then and compares the standing before
-  those earnings with now; it scans up to 2,000 recently active accounts per
-  journey and pass.
+  those earnings with now; one SQL statement picks only accounts that crossed a
+  threshold since then and have not been started for it, so a pass converges at
+  any size; a jump over several thresholds starts each tier crossed. Returned
+  hold points (cancelled redemptions) do not count as earnings.
 - **Latency**: the tick runs every few minutes (Node) or hourly (Workers
-  fan-out), so a journey starts within one tick of the event, not at once.
+  fan-out), so a journey starts within a tick or two of the event, not at once;
+  a backlog is started in batches of 50 per journey per pass, the rest on the
+  next passes. Points expiring is slower: it rides the expiry sweep, which waits
+  at least 55 minutes after a completed sweep.
 - **Expiring** is raised by the expiry pass itself (`onExpiring`), so it covers
   customers without a push device, once per customer and expiry date; it fires
   at the first of the 30 and 7 day stages that sees the lot.

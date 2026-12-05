@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { and, eq, inArray, notInArray } from 'drizzle-orm'
+import { and, eq, inArray, notInArray, sql } from 'drizzle-orm'
 import { RETARGET_MIN_AGE_MS } from '@repo/common/broadcast-checks'
 import { type LoyaltyAudienceFilter } from '@repo/common/loyalty'
 import { marketingCampaigns, type TenantDatabase } from '@repo/tenant-db'
@@ -243,11 +243,14 @@ export async function updateCampaign(
 		/** Test seam: runs between the read and the write, where the tick can strike. */
 		afterRead?: () => Promise<void>
 	} = {},
+	attempt = 0,
 ): Promise<ActionResult<UpdatedCampaign>> {
 	const row = await db
 		.select({
 			status: marketingCampaigns.status,
 			segmentationRules: marketingCampaigns.segmentationRules,
+			// The stored text, to make a rules edit a compare-and-set on it.
+			rawRules: sql<string | null>`${marketingCampaigns.segmentationRules}`,
 		})
 		.from(marketingCampaigns)
 		.where(eq(marketingCampaigns.id, id))
@@ -293,9 +296,12 @@ export async function updateCampaign(
 		set.segmentationRules = {
 			...kept,
 			...(patch.audience !== undefined ? { audience: patch.audience } : {}),
-			...(loyalty ? { loyalty } : {}),
+			// Only null and undefined drop the rule: anything else stored, even a
+			// damaged value, stays so sending can refuse it.
+			...(loyalty !== null && loyalty !== undefined ? { loyalty } : {}),
 		}
 	}
+	const mergesRules = set.segmentationRules !== undefined
 	if (patch.sendNow) set.scheduledAt = null
 	else if (patch.scheduledAt !== undefined) set.scheduledAt = patch.scheduledAt
 
@@ -307,10 +313,19 @@ export async function updateCampaign(
 				eq(marketingCampaigns.id, id),
 				// Compare-and-set: still the status we read.
 				eq(marketingCampaigns.status, row.status),
+				// A rules edit also needs the rules we merged into: a concurrent edit
+				// of the other key would otherwise be overwritten from a stale read.
+				mergesRules
+					? sql`${marketingCampaigns.segmentationRules} IS ${row.rawRules}`
+					: undefined,
 			),
 		)
 		.returning({ id: marketingCampaigns.id })
 	if (rows.length === 0) {
+		const current = await statusOf(db, id)
+		if (mergesRules && current === row.status && attempt < 3) {
+			return updateCampaign(db, id, patch, now, {}, attempt + 1)
+		}
 		return fail(refusal(await statusOf(db, id), 'campaign_not_editable'))
 	}
 	return { ok: true, value: { status, lease } }

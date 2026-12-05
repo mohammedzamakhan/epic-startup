@@ -150,4 +150,39 @@ describe('broadcast loyalty audience rule', () => {
 		expect((await patch(id, { loyalty: { name: 'Sam' } })).status).toBe(400)
 		expect(await rules(id)).toEqual({ audience: 'verified' })
 	})
+
+	it('keeps a damaged stored rule on an audience-only edit, and returns the rule on read', async () => {
+		const id = randomUUID()
+		await db.insert(marketingCampaigns).values({
+			id,
+			name: 'Promo',
+			channel: 'email',
+			subject: 'Hi',
+			content: 'Hello',
+			status: 'Draft',
+			segmentationRules: JSON.stringify({ audience: 'all', loyalty: false }),
+		})
+		await patch(id, { audience: 'verified' })
+		expect(await rules(id)).toEqual({ audience: 'verified', loyalty: false })
+		const ok = await draft()
+		await patch(ok, { loyalty: { minBalance: 1 } })
+		const res = await app.request(`/operator/marketing/campaigns/${ok}`, {
+			headers: { Authorization: `Bearer ${await mint()}` },
+		})
+		expect(((await res.json()) as any).campaign.loyalty).toEqual({
+			minBalance: 1,
+		})
+	})
+
+	it('an unchanged rule can be saved after the flag goes off', async () => {
+		const id = await draft()
+		await patch(id, { loyalty: { minBalance: 1 } })
+		flag.mockResolvedValue(false)
+		expect(
+			(await patch(id, { loyalty: { minBalance: 1 }, name: 'Renamed' })).status,
+		).toBe(200)
+		expect(
+			(await patch(id, { loyalty: { minBalance: 2 }, name: 'Renamed' })).status,
+		).toBe(403)
+	})
 })

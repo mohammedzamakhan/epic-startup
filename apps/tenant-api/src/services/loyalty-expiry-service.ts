@@ -382,7 +382,11 @@ export async function runLoyaltyExpiry(
 			if (stage === null) continue
 			await options
 				.onExpiring?.({ customerId, expiresAt: left.nextExpiryAt, stage })
-				.catch(() => {})
+				.catch((error) => {
+					console.error('Expiring journey hook failed', {
+						error: error instanceof Error ? error.name : 'unknown',
+					})
+				})
 			const sent = await sendExpiryNotice(db, {
 				customerId,
 				stage,
