@@ -23,7 +23,11 @@ export type InboundSmsProviderName = 'twilio' | 'mock'
 
 function isExplicitLocalRuntime() {
 	syncEnvFromProcess()
-	const env = ENV.NODE_ENV
+	// The live environment wins: an unset NODE_ENV is production.
+	const env =
+		typeof process !== 'undefined' && process.env
+			? process.env.NODE_ENV
+			: ENV.NODE_ENV
 	return env === 'development' || env === 'test'
 }
 
@@ -75,6 +79,8 @@ export function verifyInboundSms(
 	const token = authToken()
 	if (token.length < 8) return { ok: false, reason: 'unconfigured' }
 	const presented = input.signature ?? ''
+	// Duplicate keys collapse here while Twilio signs every pair; Twilio never
+	// repeats a key in an SMS webhook, and a repeated one fails the signature.
 	const params = Object.fromEntries(
 		new URLSearchParams(input.rawBody),
 	) as Record<string, string>

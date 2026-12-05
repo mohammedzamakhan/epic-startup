@@ -1,7 +1,6 @@
 import { Hono, type Context } from 'hono'
 import { z } from 'zod'
 import { listTenantOrgIds, TENANT_ORG_ID_PATTERN } from '@repo/tenant-db'
-import { rateLimit } from '../lib/rate-limit.ts'
 import {
 	getBearerToken,
 	getInternalCommandToken,
@@ -18,11 +17,11 @@ import { handleInboundSmsWebhook } from '../services/sms-inbound-webhook.ts'
  */
 export const smsWebhookRoutes = new Hono()
 
-// A reply is a few per second at most; the signature check is the real gate.
-smsWebhookRoutes.use(
-	'*',
-	rateLimit('sms-webhook', { windowMs: 60 * 1000, maxRequests: 300 }),
-)
+// No rate limiter in front of the signature check: a flood from other IPs must
+// never 429 a real STOP. The signature, body cap and per-message-id dedupe are
+// the gates. Cost note: every verified keyword fans out to each organization on
+// the node (O(orgs)); an index of phone hash to organizations is the fix if a
+// node grows past a few hundred organizations.
 
 smsWebhookRoutes.post('/:provider', (c) =>
 	handleInboundSmsWebhook(c.req.raw, c.req.param('provider'), async () => ({

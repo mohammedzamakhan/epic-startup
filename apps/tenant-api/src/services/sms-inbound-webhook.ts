@@ -7,8 +7,11 @@ import {
 	verifyInboundSms,
 } from '../lib/sms-inbound-provider.ts'
 import { isSmsInboundEnabled } from '../lib/sms-inbound-switch.ts'
-import { isValidPhone, normalizePhone } from '../lib/phone.ts'
-import { applyInboundSms, type InboundFanOut } from './sms-inbound.ts'
+import {
+	applyInboundSms,
+	safeNormalizePhone,
+	type InboundFanOut,
+} from './sms-inbound.ts'
 
 /** Longest webhook body read. A reply is a few hundred bytes. */
 const MAX_BODY_BYTES = 16 * 1024
@@ -62,6 +65,11 @@ export async function handleInboundSmsWebhook(
 				: request.headers.get('X-Mock-Signature'),
 	})
 	if (!verified.ok) {
+		// The signed URL is `TENANT_API_URL` + path: if the provider console URL
+		// differs (trailing slash, custom domain) every request lands here.
+		if (verified.reason === 'bad_signature') {
+			console.warn('Inbound text refused: signature mismatch', { provider })
+		}
 		if (verified.reason === 'unconfigured') {
 			return Response.json({ error: 'not_configured' }, { status: 503 })
 		}
@@ -79,8 +87,8 @@ export async function handleInboundSmsWebhook(
 
 	// The US node never handles a KSA number: those belong to the in-kingdom
 	// provider. Answered with nothing, logged by message id only.
-	const phone = normalizePhone(message.from)
-	if (!isValidPhone(phone) || phone.startsWith('+966')) {
+	const phone = safeNormalizePhone(message.from)
+	if (!phone || phone.startsWith('+966')) {
 		console.info('Inbound text ignored: number not handled on this node', {
 			providerMessageId: message.providerMessageId,
 		})

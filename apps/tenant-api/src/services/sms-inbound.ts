@@ -54,7 +54,31 @@ export type OrgSmsOutcome =
 			customers: number
 	  }
 
-/** The customers of one organization that carry this phone. */
+/** Normalised E.164, or null for a number the normaliser rejects (never throws). */
+export function safeNormalizePhone(raw: string): string | null {
+	try {
+		const phone = normalizePhone(raw)
+		return isValidPhone(phone) ? phone : null
+	} catch {
+		return null
+	}
+}
+
+/** Operator-written name for a text body: no control characters, short. */
+export function replyOrganizationName(name: string | null | undefined) {
+	const clean = (name ?? '')
+		// eslint-disable-next-line no-control-regex
+		.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, ' ')
+		.replace(/\s+/g, ' ')
+		.trim()
+	return clean.length > 40 ? `${clean.slice(0, 39).trimEnd()}…` : clean
+}
+
+/**
+ * The customers of one organization that carry this phone. An exact match is
+ * enough: `customers.phone` is only ever written after `normalizePhone`
+ * (sign-in, popup signup), so stored values are E.164.
+ */
 async function customersWithPhone(
 	db: Awaited<ReturnType<typeof getTenantDb>>,
 	phone: string,
@@ -102,9 +126,39 @@ export async function applyInboundSmsForOrg(
 	orgId: string,
 	input: InboundSmsInput,
 ): Promise<OrgSmsOutcome> {
+	try {
+		return await applyInboundSmsForOrgOnce(orgId, input)
+	} catch (error) {
+		// Two deliveries of one reply racing: the loser hits the unique message
+		// id and rolls back. That is a duplicate, not a failure to retry.
+		if (/unique|constraint/i.test(String((error as Error)?.message ?? error))) {
+			const db = await getTenantDb(orgId)
+			const seen = await db
+				.select({ id: smsInboundEvents.id })
+				.from(smsInboundEvents)
+				.where(eq(smsInboundEvents.providerMessageId, input.providerMessageId))
+				.get()
+			if (seen) return duplicateOutcome(orgId)
+		}
+		throw error
+	}
+}
+
+async function duplicateOutcome(orgId: string): Promise<OrgSmsOutcome> {
+	const organization = await findActiveOrganizationById(orgId).catch(() => null)
+	return {
+		status: 'duplicate',
+		organizationName: replyOrganizationName(organization?.name) || null,
+	}
+}
+
+async function applyInboundSmsForOrgOnce(
+	orgId: string,
+	input: InboundSmsInput,
+): Promise<OrgSmsOutcome> {
 	const now = input.now ?? Date.now()
-	const phone = normalizePhone(input.from)
-	if (!isValidPhone(phone)) return { status: 'no_match' }
+	const phone = safeNormalizePhone(input.from)
+	if (!phone) return { status: 'no_match' }
 	const db = await getTenantDb(orgId)
 
 	const seen = await db
@@ -112,17 +166,12 @@ export async function applyInboundSmsForOrg(
 		.from(smsInboundEvents)
 		.where(eq(smsInboundEvents.providerMessageId, input.providerMessageId))
 		.get()
-	if (seen) {
-		// Named so a retry after a partial failure can still build the complete
-		// confirmation (see `applyInboundSms`).
-		const organization = await findActiveOrganizationById(orgId).catch(
-			() => null,
-		)
-		return { status: 'duplicate', organizationName: organization?.name ?? null }
-	}
+	if (seen) return duplicateOutcome(orgId)
 
 	const people = await customersWithPhone(db, phone)
 	const ids = people.map((person) => person.id)
+	// A phone this organization has no customer for writes no event row, so a
+	// retry runs the lookup again; cheap and harmless.
 	if (ids.length === 0) return { status: 'no_match' }
 
 	let changed = 0
@@ -195,7 +244,7 @@ export async function applyInboundSmsForOrg(
 	const organization = await findActiveOrganizationById(orgId).catch(() => null)
 	return {
 		status: 'applied',
-		organizationName: organization?.name ?? null,
+		organizationName: replyOrganizationName(organization?.name) || null,
 		customers: changed,
 	}
 }
@@ -257,6 +306,8 @@ export type InboundResult = {
 	matched: number
 	duplicates: number
 	failed: number
+	/** Listed organizations that no longer exist or are inactive. */
+	skipped: number
 }
 
 /** Names of the organizations in a sentence: up to three, then "and others". */
@@ -286,6 +337,7 @@ export async function applyInboundSms(
 		matched: 0,
 		duplicates: 0,
 		failed: 0,
+		skipped: 0,
 	}
 	const names: string[] = []
 	const duplicateNames: string[] = []
@@ -302,6 +354,15 @@ export async function applyInboundSms(
 						duplicateNames.push(outcome.organizationName ?? '')
 					}
 				} catch (error) {
+					// An organization that is gone or deprovisioned but still listed
+					// must not make the provider retry this message for ever.
+					const active = await findActiveOrganizationById(orgId).catch(
+						() => undefined,
+					)
+					if (active === null) {
+						result.skipped++
+						return
+					}
 					result.failed++
 					console.error('Inbound text could not be applied', {
 						orgId,

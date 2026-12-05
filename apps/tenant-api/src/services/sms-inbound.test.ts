@@ -24,6 +24,9 @@ import {
 	joinOrganizationNames,
 } from './sms-inbound.ts'
 import { handleInboundSmsWebhook } from './sms-inbound-webhook.ts'
+import { isInboundProvider } from '../lib/sms-inbound-provider.ts'
+import { findActiveOrganizationById } from '../lib/origin.ts'
+import { replyOrganizationName, safeNormalizePhone } from './sms-inbound.ts'
 
 const orgId = 'clw9x0a12000008l00test08'
 const otherOrgId = 'clw9x0a12000008l00test09'
@@ -302,6 +305,64 @@ describe('inbound text replies', () => {
 		expect(retry.reply).toMatch(/(a and b|b and a):/)
 		// A further retry with everything done answers nothing new.
 		expect((await applyInboundSms(fanOut, input)).reply).toBeNull()
+	})
+
+	it('never throws on a number the normaliser rejects', async () => {
+		expect(safeNormalizePhone('+0000000')).toBeNull()
+		const seeded = await seed(orgId)
+		customerId = seeded.customerId
+		expect(
+			await applyInboundSmsForOrg(orgId, {
+				providerMessageId: 'SM0000030',
+				from: '+0000000',
+				keyword: 'stop',
+			}),
+		).toEqual({ status: 'no_match' })
+	})
+
+	it('matches a sender written without the plus sign', async () => {
+		const seeded = await seed(orgId)
+		customerId = seeded.customerId
+		const outcome = await applyInboundSmsForOrg(orgId, {
+			providerMessageId: 'SM0000031',
+			from: PHONE.slice(1),
+			keyword: 'stop',
+		})
+		expect(outcome).toMatchObject({ status: 'applied' })
+	})
+
+	it('cleans the organization name for a text body', () => {
+		expect(replyOrganizationName('Cafe\n\u0007  Corner')).toBe('Cafe Corner')
+		expect(replyOrganizationName('x'.repeat(100)).length).toBeLessThanOrEqual(
+			40,
+		)
+	})
+
+	it('does not fail the message for an organization that is gone', async () => {
+		vi.mocked(findActiveOrganizationById).mockResolvedValueOnce(null)
+		const result = await applyInboundSms(
+			{
+				orgIds: ['gone'],
+				applyToOrg: async () => {
+					throw new Error('no such database')
+				},
+			},
+			{ providerMessageId: 'SM0000033', from: PHONE, keyword: 'stop' },
+		)
+		expect(result).toMatchObject({ failed: 0, skipped: 1 })
+	})
+
+	it('refuses the mock provider unless NODE_ENV is explicit', () => {
+		expect(isInboundProvider('mock')).toBe(true)
+		const saved = process.env.NODE_ENV
+		delete process.env.NODE_ENV
+		syncEnvFromProcess()
+		try {
+			expect(isInboundProvider('mock')).toBe(false)
+		} finally {
+			process.env.NODE_ENV = saved
+			syncEnvFromProcess()
+		}
 	})
 
 	it('HELP changes nothing but is recorded', async () => {

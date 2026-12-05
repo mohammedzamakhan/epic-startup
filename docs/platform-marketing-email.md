@@ -284,6 +284,14 @@ blocked for KSA customer data, and a `+966` sender is ignored on the US node.
   read. The body is capped at 16 KB while streaming. A `mock` provider
   (HMAC-SHA256 of the raw body) works only when `NODE_ENV` is `development` or
   `test`.
+- **No pre-signature rate limit, and a scaling limit.** A limiter in front of
+  the signature check could 429 a real STOP, so none is applied. Each verified
+  keyword fans out to every organization on the node (O(orgs)); organizations
+  that are gone or inactive are skipped, not retried. If a node grows past a few
+  hundred organizations, add a phone-hash to organizations index. The signed URL
+  is `TENANT_API_URL` + `/webhooks/sms/<provider>`: the provider console URL
+  must match it exactly, or every request is refused (logged as a signature
+  mismatch).
 - **Keywords.** Only a whole trimmed body matches (`matchSmsKeyword` in
   `@repo/common/sms-compliance`); "please stop" is not a keyword.
 - **Matching.** Each organization on the node checks its own regional database.
