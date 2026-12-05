@@ -108,4 +108,28 @@ describe('LoyaltyCard', () => {
 		await waitFor(() => expect(calls).toBeGreaterThan(before))
 		spy.mockRestore()
 	})
+
+	it('keeps the wallet on screen when a foreground refresh fails', async () => {
+		const handlers: Array<(status: string) => void> = []
+		const spy = jest
+			.spyOn(AppState, 'addEventListener')
+			.mockImplementation((_type, listener) => {
+				handlers.push(listener as (status: string) => void)
+				return { remove: () => {} } as never
+			})
+		let calls = 0
+		await profile({
+			'/loyalty/wallet': () => {
+				calls += 1
+				return calls === 1
+					? { json: WALLET }
+					: { status: 500, raw: '{"error":"boom"}' }
+			},
+		})
+		await screen.findByText('120 points')
+		for (const handler of handlers) handler('active')
+		await waitFor(() => expect(calls).toBeGreaterThan(1))
+		expect(screen.getByText('120 points')).toBeTruthy()
+		spy.mockRestore()
+	})
 })

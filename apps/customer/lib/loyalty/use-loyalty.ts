@@ -27,19 +27,33 @@ export function useLoyaltyWallet(): LoyaltyState {
 			return
 		}
 		let current = true
-		const load = () =>
-			client
+		// Only the newest request may write: a slow older answer must not
+		// overwrite newer data.
+		let latest = 0
+		let hasWallet = false
+		const load = () => {
+			latest += 1
+			const request = latest
+			return client
 				.wallet()
 				.then((wallet) => {
-					if (current) {
-						setState(
-							wallet ? { kind: 'ready', wallet } : { kind: 'unavailable' },
-						)
+					if (!current || request !== latest) return
+					if (wallet) {
+						hasWallet = true
+						setState({ kind: 'ready', wallet })
+					} else if (!hasWallet) {
+						// A refresh that finds nothing keeps what is on screen.
+						setState({ kind: 'unavailable' })
 					}
 				})
 				.catch(() => {
-					if (current) setState({ kind: 'unavailable' })
+					// A failed refresh keeps the last good wallet; only the first
+					// load may hide the card.
+					if (current && request === latest && !hasWallet) {
+						setState({ kind: 'unavailable' })
+					}
 				})
+		}
 		setState({ kind: 'loading' })
 		void load()
 		// Points change while the app is in the background (a visit, a redemption

@@ -497,7 +497,9 @@ operatorRoutes.get('/marketing/campaigns/:campaignId/message', async (c) => {
 				// The stored narrowing, so the editor can prefill it: a filter, null
 				// when there is none, or 'invalid' when what is stored cannot be read
 				// (the editor must keep it as it is, never show it as empty).
-				loyalty: storedLoyaltyView(rules),
+				// The raw stored value: parsing it first would turn damaged text into
+				// null, which reads as no rule.
+				loyalty: storedLoyaltyView(campaign.segmentationRules),
 				scheduledAt: campaign.scheduledAt,
 			},
 		})

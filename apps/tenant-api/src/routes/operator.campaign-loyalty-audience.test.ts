@@ -198,6 +198,17 @@ describe('broadcast loyalty audience rule', () => {
 			segmentationRules: JSON.stringify({ audience: 'all', loyalty: false }),
 		})
 		expect(await read(damaged)).toBe('invalid')
+		const unparseable = randomUUID()
+		await db.insert(marketingCampaigns).values({
+			id: unparseable,
+			name: 'Promo',
+			channel: 'email',
+			subject: 'Hi',
+			content: 'Hello',
+			status: 'Draft',
+			segmentationRules: '{not json' as never,
+		})
+		expect(await read(unparseable)).toBe('invalid')
 	})
 
 	it('an unchanged rule can be saved after the flag goes off', async () => {
