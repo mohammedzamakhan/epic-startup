@@ -1,6 +1,7 @@
 import {
 	type LoyaltyWallet,
 	type LoyaltyWalletEntry,
+	type LoyaltyWalletReferral,
 	type LoyaltyWalletReward,
 } from '@repo/common/loyalty'
 import {
@@ -10,7 +11,13 @@ import {
 import { browserLocaleHref } from '~/lib/locale'
 import {
 	cancelClaim,
+	captureReferralCode,
+	claimReferral,
 	claimReward,
+	cleanReferralCode,
+	forgetReferralCode,
+	loadReferral,
+	referralErrorKey,
 	createClaimKeys,
 	formatPoints,
 	isDefinitive,
@@ -84,6 +91,11 @@ export function initProfileRewardsPage() {
 	) {
 		return
 	}
+
+	// A share link's code is kept before anything can send the visitor to sign in.
+	const referralStore =
+		typeof sessionStorage === 'undefined' ? null : sessionStorage
+	const linkedCode = captureReferralCode(window.location.search, referralStore)
 
 	const claims = getAccessTokenClaims()
 	const keys = createClaimKeys(
@@ -283,6 +295,8 @@ export function initProfileRewardsPage() {
 				return t('entryRelease')
 			case 'expire':
 				return t('entryExpire')
+			case 'referral':
+				return t('entryReferral')
 			default:
 				return t('entryOther')
 		}
@@ -321,6 +335,154 @@ export function initProfileRewardsPage() {
 		}
 		moreButton!.hidden = entries.length >= historyTotal
 	}
+
+	let referral: LoyaltyWalletReferral | null = null
+	const referralSection = document.getElementById('loyalty-referral-section')
+	const referralOffer = document.getElementById('loyalty-referral-offer')
+	const referralCode = document.getElementById('loyalty-referral-code')
+	const referralCopy = document.getElementById(
+		'loyalty-referral-copy',
+	) as HTMLButtonElement | null
+	const referralStats = document.getElementById('loyalty-referral-stats')
+	const referralForm = document.getElementById(
+		'loyalty-referral-claim',
+	) as HTMLFormElement | null
+	const referralInput = document.getElementById(
+		'loyalty-referral-input',
+	) as HTMLInputElement | null
+	const referralApply = document.getElementById(
+		'loyalty-referral-apply',
+	) as HTMLButtonElement | null
+	const referralError = document.getElementById('loyalty-referral-error')
+	const referralClaimed = document.getElementById('loyalty-referral-claimed')
+
+	function referralLink(code: string) {
+		const url = new URL(window.location.href)
+		url.search = ''
+		url.hash = ''
+		url.searchParams.set('ref', code)
+		return url.toString()
+	}
+
+	function renderReferral() {
+		if (
+			!referralSection ||
+			!referralOffer ||
+			!referralCode ||
+			!referralStats ||
+			!referralForm ||
+			!referralClaimed
+		) {
+			return
+		}
+		if (!referral?.enabled || !referral.code) {
+			referralSection.classList.add('hidden')
+			return
+		}
+		const values = {
+			unit: unit(),
+			referrer: num(referral.referrerPoints),
+			referee: num(referral.refereePoints),
+		}
+		const offer =
+			referral.referrerPoints > 0 && referral.refereePoints > 0
+				? 'referralBoth'
+				: referral.referrerPoints > 0
+					? 'referralYouOnly'
+					: 'referralFriendOnly'
+		referralOffer.textContent = fillTemplate(t(offer), values)
+		referralCode.textContent = referral.code
+		referralStats.textContent = fillTemplate(t('referralStats'), {
+			credited: num(referral.credited),
+			pending: num(referral.pending),
+		})
+		referralForm.classList.toggle('hidden', !referral.canClaim)
+		if (referral.hasReferrer && !referralClaimed.textContent) {
+			referralClaimed.textContent = t('referralAlready')
+		}
+		referralClaimed.classList.toggle('hidden', !referral.hasReferrer)
+		referralSection.classList.remove('hidden')
+	}
+
+	function showReferralError(message: string | null) {
+		if (!referralError || !referralInput) return
+		referralError.textContent = message ?? ''
+		referralError.classList.toggle('hidden', !message)
+		if (message) {
+			referralInput.setAttribute('aria-invalid', 'true')
+			referralInput.focus()
+		} else {
+			referralInput.removeAttribute('aria-invalid')
+		}
+	}
+
+	referralCopy?.addEventListener('click', () => {
+		void (async () => {
+			if (!referral?.code) return
+			try {
+				await navigator.clipboard.writeText(referralLink(referral.code))
+				say(t('referralCopied'), 'ok')
+			} catch {
+				say(t('referralCopyFailed'), 'error')
+			}
+		})()
+	})
+
+	referralForm?.addEventListener('submit', (event) => {
+		event.preventDefault()
+		void (async () => {
+			if (!referralInput || !referralApply || referralApply.disabled) return
+			const code = cleanReferralCode(referralInput.value)
+			if (code === '') {
+				showReferralError(t('referral_invalid'))
+				return
+			}
+			showReferralError(null)
+			referralApply.disabled = true
+			try {
+				const result = await claimReferral(code)
+				if (result.kind === 'signed_out') {
+					goToSignIn()
+					return
+				}
+				if (result.kind === 'unavailable') {
+					referralSection?.classList.add('hidden')
+					return
+				}
+				if (result.kind === 'ok') {
+					forgetReferralCode(referralStore)
+					referralInput.value = ''
+					if (referral) {
+						referral = { ...referral, hasReferrer: true, canClaim: false }
+					}
+					referralClaimed!.textContent =
+						result.data.refereePoints > 0
+							? fillTemplate(t('referralApplied'), {
+									points: num(result.data.refereePoints),
+									unit: unit(),
+								})
+							: t('referralAppliedNoBonus')
+					renderReferral()
+					return
+				}
+				// A code the server refused for good is not kept for a later visit.
+				if (
+					result.status >= 400 &&
+					result.status < 500 &&
+					result.status !== 429
+				) {
+					forgetReferralCode(referralStore)
+				}
+				showReferralError(
+					t(`referral_${referralErrorKey(result.status, result.code)}`),
+				)
+			} catch {
+				showReferralError(t('network'))
+			} finally {
+				referralApply.disabled = false
+			}
+		})()
+	})
 
 	function renderAll() {
 		renderBalance()
@@ -475,7 +637,18 @@ export function initProfileRewardsPage() {
 			rewards = r.data
 			entries = h.data.entries
 			historyTotal = h.data.total
+			// The referral card is extra: when it cannot load, the rest still works.
+			try {
+				const ref = await loadReferral()
+				if (ref.kind === 'ok') referral = ref.data
+			} catch {
+				referral = null
+			}
 			renderAll()
+			renderReferral()
+			if (referral?.canClaim && linkedCode && referralInput) {
+				referralInput.value = linkedCode
+			}
 			loading.classList.add('hidden')
 			content.classList.remove('hidden')
 		} catch (error) {

@@ -28,6 +28,7 @@ import { and, count, desc, eq, or, sql } from 'drizzle-orm'
 import { retryOnSqliteBusy } from '../lib/sqlite-retry.ts'
 import { getLoyaltyEarnSource } from './loyalty-earn-sources.ts'
 import { readMemberRedemptionViews } from './loyalty-redemption-views.ts'
+import { creditReferralInTx } from './loyalty-referral-service.ts'
 import { listTiers, readStandingInTx } from './loyalty-tiers-service.ts'
 
 /**
@@ -252,7 +253,7 @@ export function isIdempotencyRace(error: unknown): boolean {
 		e = (e as { cause?: unknown }).cause
 	) {
 		if (
-			/UNIQUE constraint failed: loyalty_(ledger\.(idempotency_key|customer_id, loyalty_ledger\.earn_day)|redemptions\.idempotency_key|rewards\.id)/i.test(
+			/UNIQUE constraint failed: loyalty_(ledger\.(idempotency_key|customer_id, loyalty_ledger\.earn_day)|redemptions\.idempotency_key|rewards\.id|referrals\.referee_customer_id)/i.test(
 				e.message,
 			)
 		) {
@@ -569,6 +570,12 @@ export async function earnFromSource(
 							earnDay,
 							idempotencyKey: key,
 							actor: SYSTEM_ACTOR,
+							now: input.now,
+						})
+						// A friend's first earn pays the referral bonus to both sides, in
+						// this same transaction (settings and balances read here again).
+						await creditReferralInTx(tx, postToLedger, {
+							refereeCustomerId: customerId,
 							now: input.now,
 						})
 						return ok<EarnOutcome>({
