@@ -1,7 +1,7 @@
 {
 	"version": "6",
 	"dialect": "sqlite",
-	"id": "0172c151-7701-47a4-b5b9-bcc6911646cf",
+	"id": "8337df3f-99ae-40d1-8ee8-56c86d2c744d",
 	"prevId": "527fafb5-c776-475b-8568-c1de294a9783",
 	"tables": {
 		"customer_payment_methods": {
@@ -5599,6 +5599,14 @@
 					"primaryKey": false,
 					"notNull": true,
 					"autoincrement": false
+				},
+				"applied": {
+					"name": "applied",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false,
+					"default": true
 				},
 				"received_at": {
 					"name": "received_at",

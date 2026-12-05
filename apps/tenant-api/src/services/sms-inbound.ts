@@ -60,7 +60,12 @@ export type InboundSmsInput = {
 
 export type OrgSmsOutcome =
 	| { status: 'no_match' }
-	| { status: 'duplicate'; organizationName: string | null }
+	| {
+			status: 'duplicate'
+			organizationName: string | null
+			/** False when the first delivery changed nothing: left out of confirmations. */
+			applied: boolean
+	  }
 	| {
 			status: 'applied'
 			organizationName: string | null
@@ -117,12 +122,16 @@ async function messagedRecently(
 			.where(
 				and(
 					eq(marketingMessages.channel, 'sms'),
-					// Not Failed. Sent and Unknown count (they may have gone out). A
+					// Not Failed or Cancelled (skipped, never sent). Sent and Unknown count (they may have gone out). A
 					// Processing row is a send in flight (claimed, text not yet marked
 					// Sent): it counts only while recent, so a STOP mid-batch is
 					// honoured, while one stuck for a day (never went out) does not.
 					or(
-						notInArray(marketingMessages.status, ['Failed', 'Processing']),
+						notInArray(marketingMessages.status, [
+							'Failed',
+							'Cancelled',
+							'Processing',
+						]),
 						and(
 							eq(marketingMessages.status, 'Processing'),
 							gte(
@@ -161,21 +170,25 @@ export async function applyInboundSmsForOrg(
 		if (/unique|constraint/i.test(String((error as Error)?.message ?? error))) {
 			const db = await getTenantDb(orgId)
 			const seen = await db
-				.select({ id: smsInboundEvents.id })
+				.select({ applied: smsInboundEvents.applied })
 				.from(smsInboundEvents)
 				.where(eq(smsInboundEvents.providerMessageId, input.providerMessageId))
 				.get()
-			if (seen) return duplicateOutcome(orgId)
+			if (seen) return duplicateOutcome(orgId, seen.applied)
 		}
 		throw error
 	}
 }
 
-async function duplicateOutcome(orgId: string): Promise<OrgSmsOutcome> {
+async function duplicateOutcome(
+	orgId: string,
+	applied: boolean,
+): Promise<OrgSmsOutcome> {
 	const organization = await findActiveOrganizationById(orgId).catch(() => null)
 	return {
 		status: 'duplicate',
 		organizationName: replyOrganizationName(organization?.name) || null,
+		applied,
 	}
 }
 
@@ -189,11 +202,11 @@ async function applyInboundSmsForOrgOnce(
 	const db = await getTenantDb(orgId)
 
 	const seen = await db
-		.select({ id: smsInboundEvents.id })
+		.select({ applied: smsInboundEvents.applied })
 		.from(smsInboundEvents)
 		.where(eq(smsInboundEvents.providerMessageId, input.providerMessageId))
 		.get()
-	if (seen) return duplicateOutcome(orgId)
+	if (seen) return duplicateOutcome(orgId, seen.applied)
 
 	const people = await customersWithPhone(db, phone)
 	const ids = people.map((person) => person.id)
@@ -253,7 +266,7 @@ async function applyInboundSmsForOrgOnce(
 			}
 			// The event is kept even when nothing was restored, so a provider
 			// retry of this START is a duplicate and cannot undo a later STOP.
-			await recordEvent(tx, input, phone, now)
+			await recordEvent(tx, input, phone, now, restored.size > 0)
 		})
 		// No confirmation text when nothing was restored.
 		if (restored.size === 0) return { status: 'no_match' }
@@ -294,29 +307,28 @@ async function applyInboundSmsForOrgOnce(
 	}
 }
 
-/** Remembers a START that changed nothing, so its retry is a duplicate. */
+/**
+ * Remembers a START that changed nothing, so its retry is a duplicate and cannot
+ * undo a later STOP. Required idempotency state: a write failure propagates (the
+ * org counts as failed and the provider retries). A unique conflict is a no-op.
+ */
 async function recordIgnoredStart(
 	db: TenantDatabase,
 	input: InboundSmsInput,
 	phone: string,
 	now: number,
 ) {
-	try {
-		await db
-			.insert(smsInboundEvents)
-			.values({
-				providerMessageId: input.providerMessageId,
-				phoneHash: inboundPhoneHash(phone),
-				keyword: input.keyword,
-				receivedAt: new Date(now),
-			})
-			.onConflictDoNothing()
-			.run()
-	} catch (error) {
-		console.error('SMS inbound event could not be recorded', {
-			reason: error instanceof Error ? error.name : 'unknown',
+	await db
+		.insert(smsInboundEvents)
+		.values({
+			providerMessageId: input.providerMessageId,
+			phoneHash: inboundPhoneHash(phone),
+			keyword: input.keyword,
+			applied: false,
+			receivedAt: new Date(now),
 		})
-	}
+		.onConflictDoNothing()
+		.run()
 }
 
 async function recordEvent(
@@ -324,6 +336,7 @@ async function recordEvent(
 	input: InboundSmsInput,
 	phone: string,
 	now: number,
+	applied = true,
 ) {
 	// The unique provider message id is the backstop for two deliveries of the
 	// same reply racing each other: the loser rolls the whole write back.
@@ -331,6 +344,7 @@ async function recordEvent(
 		providerMessageId: input.providerMessageId,
 		phoneHash: inboundPhoneHash(phone),
 		keyword: input.keyword,
+		applied,
 		receivedAt: new Date(now),
 	})
 }
@@ -445,7 +459,9 @@ export async function applyInboundSms(
 						names.push(outcome.organizationName ?? '')
 					} else if (outcome.status === 'duplicate') {
 						result.duplicates++
-						duplicateNames.push(outcome.organizationName ?? '')
+						// A first delivery that changed nothing is not named in the confirmation.
+						if (outcome.applied)
+							duplicateNames.push(outcome.organizationName ?? '')
 					}
 				} catch (error) {
 					// An organization that is gone or deprovisioned but still listed

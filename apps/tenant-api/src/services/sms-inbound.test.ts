@@ -141,6 +141,7 @@ describe('inbound text replies', () => {
 		expect(await applyInboundSmsForOrg(orgId, input)).toEqual({
 			status: 'duplicate',
 			organizationName: 'Corner Cafe',
+			applied: true,
 		})
 		expect(await seeded.db.select().from(smsInboundEvents)).toHaveLength(1)
 	})
@@ -292,7 +293,11 @@ describe('inbound text replies', () => {
 			applyToOrg: async (id: string) => {
 				if (id === 'b' && fail) throw new Error('boom')
 				if (applied.has(id))
-					return { status: 'duplicate' as const, organizationName: id }
+					return {
+						status: 'duplicate' as const,
+						organizationName: id,
+						applied: true,
+					}
 				applied.add(id)
 				return {
 					status: 'applied' as const,
@@ -619,6 +624,62 @@ describe('inbound text replies', () => {
 		const retry = await applyInboundSmsForOrg(orgId, start)
 		expect(retry.status).toBe('duplicate')
 		expect((await subscription(seeded.db))?.unsubscribedAt).not.toBeNull()
+	})
+
+	it('a retry confirmation leaves out an org whose first START changed nothing', async () => {
+		const input = {
+			providerMessageId: 'SM0000070',
+			from: PHONE,
+			keyword: 'start' as const,
+		}
+		let bFails = true
+		const result = await applyInboundSms(
+			{
+				orgIds: ['a', 'b'],
+				applyToOrg: async (id) => {
+					if (id === 'a')
+						return {
+							status: 'duplicate',
+							organizationName: 'A',
+							applied: false,
+						}
+					if (bFails) throw new Error('boom')
+					return { status: 'applied', organizationName: 'B', customers: 1 }
+				},
+			},
+			input,
+		)
+		expect(result.failed).toBe(1)
+		bFails = false
+		const retry = await applyInboundSms(
+			{
+				orgIds: ['a', 'b'],
+				applyToOrg: async (id) =>
+					id === 'a'
+						? { status: 'duplicate', organizationName: 'A', applied: false }
+						: { status: 'applied', organizationName: 'B', customers: 1 },
+			},
+			input,
+		)
+		expect(retry.reply).toContain('B:')
+		expect(retry.reply).not.toContain('A')
+	})
+
+	it('stores applied=false for a no-op START and a duplicate reports it', async () => {
+		const seeded = await seed(orgId)
+		customerId = seeded.customerId
+		const start = {
+			providerMessageId: 'SM0000071',
+			from: PHONE,
+			keyword: 'start' as const,
+		}
+		await applyInboundSmsForOrg(orgId, start)
+		const [row] = await seeded.db.select().from(smsInboundEvents)
+		expect(row?.applied).toBe(false)
+		expect(await applyInboundSmsForOrg(orgId, start)).toMatchObject({
+			status: 'duplicate',
+			applied: false,
+		})
 	})
 
 	it('HELP changes nothing but is recorded', async () => {

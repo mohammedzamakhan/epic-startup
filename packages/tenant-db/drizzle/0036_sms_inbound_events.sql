@@ -3,6 +3,7 @@ CREATE TABLE `sms_inbound_events` (
 	`provider_message_id` text NOT NULL,
 	`phone_hash` text NOT NULL,
 	`keyword` text NOT NULL,
+	`applied` integer DEFAULT true NOT NULL,
 	`received_at` integer NOT NULL
 );
 --> statement-breakpoint

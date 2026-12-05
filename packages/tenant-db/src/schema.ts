@@ -274,6 +274,9 @@ export const smsInboundEvents = sqliteTable(
 		providerMessageId: text('provider_message_id').notNull(),
 		phoneHash: text('phone_hash').notNull(),
 		keyword: text('keyword', { enum: ['stop', 'start', 'help'] }).notNull(),
+		// False for a reply that changed nothing (a START with nothing to
+		// restore): kept so a retry is a duplicate, left out of confirmations.
+		applied: integer('applied', { mode: 'boolean' }).notNull().default(true),
 		receivedAt: integer('received_at', { mode: 'timestamp_ms' }).notNull(),
 	},
 	(table) => [
