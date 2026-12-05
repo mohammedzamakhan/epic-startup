@@ -34,6 +34,8 @@ type ShopCardProps = {
 	ordersUnavailable?: boolean
 	/** The viewer may not see customer details, so orders were not loaded. */
 	ordersHidden?: boolean
+	/** The viewer holds update:settings:any, which the payouts page needs. */
+	canViewPayouts?: boolean
 	configuredProcessors?: ShopProcessorId[]
 	/** Dev and CI only; always off in a production build. */
 	paymentsMock?: PaymentsMockUiState
@@ -68,6 +70,7 @@ export function ShopCard({
 	orders,
 	ordersUnavailable = false,
 	ordersHidden = false,
+	canViewPayouts = false,
 	configuredProcessors = [],
 	paymentsMock,
 }: ShopCardProps) {
@@ -194,7 +197,10 @@ export function ShopCard({
 										</Button>
 									</Form>
 								) : null}
-								{connectReady && processor === 'connect' ? (
+								{canViewPayouts &&
+								connectReady &&
+								processor === 'connect' &&
+								isUsRegion ? (
 									<Button
 										variant="outline"
 										render={

@@ -10,7 +10,12 @@ import {
 	CardHeader,
 	CardTitle,
 } from '@repo/ui/card'
-import { type LoaderFunctionArgs, Link, useLoaderData } from 'react-router'
+import {
+	type LoaderFunctionArgs,
+	Link,
+	useLoaderData,
+	useRevalidator,
+} from 'react-router'
 import { GeneralErrorBoundary } from '#app/components/error-boundary.tsx'
 import { requireUserOrganization } from '#app/utils/organization/loader.server.ts'
 import {
@@ -31,17 +36,17 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 		shopPaymentProvider: true,
 		stripeConnectAccountId: true,
 	})
-	await requireUserWithOrganizationPermission(
+	const userId = await requireUserWithOrganizationPermission(
 		request,
 		organization.id,
 		ORG_PERMISSIONS.UPDATE_SETTINGS_ANY,
 	)
 	const limit = await checkRateLimit(
-		{ type: 'token', value: organization.id },
+		{ type: 'token', value: `${organization.id}:${userId}` },
 		PAYOUTS_VIEW_RATE_LIMIT,
 	)
 	if (!limit.allowed) {
-		throw new Response('Too many requests', { status: 429 })
+		return { slug: organization.slug, view: { state: 'rate-limited' } as const }
 	}
 	return {
 		slug: organization.slug,
@@ -50,10 +55,18 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 }
 
 function formatMoney(cents: number, currency: string, locale: string) {
-	return new Intl.NumberFormat(locale, {
-		style: 'currency',
-		currency: currency.toUpperCase(),
-	}).format(cents / 100)
+	const code = currency.toUpperCase()
+	try {
+		const format = new Intl.NumberFormat(locale, {
+			style: 'currency',
+			currency: code,
+		})
+		// Zero-decimal (JPY) and three-decimal (KWD) currencies differ from 100.
+		const digits = format.resolvedOptions().maximumFractionDigits ?? 2
+		return format.format(cents / 10 ** digits)
+	} catch {
+		return `${cents / 100} ${code}`
+	}
 }
 
 // UTC keeps server and browser output identical (no hydration mismatch).
@@ -64,6 +77,8 @@ function formatDate(iso: string, locale: string) {
 export default function PayoutsRoute() {
 	const { slug, view } = useLoaderData<typeof loader>()
 	const { _, i18n } = useLingui()
+	const revalidator = useRevalidator()
+	const failed = view.state === 'unavailable' || view.state === 'rate-limited'
 
 	return (
 		<AnnotatedLayout>
@@ -93,15 +108,20 @@ export default function PayoutsRoute() {
 					) : (
 						<Card>
 							<CardContent className="flex flex-col items-start gap-3 pt-6">
-								<p role="status" className="text-sm">
+								<p role={failed ? 'alert' : undefined} className="text-sm">
 									{view.state === 'unsupported' ? (
 										<Trans>
-											Balance and payouts are available for US shops that use
-											Stripe payouts.
+											Balance and payouts are only available for shops in the US
+											that take payments through Stripe. This shop is in another
+											region or uses another payment processor.
 										</Trans>
 									) : view.state === 'not-connected' ? (
 										<Trans>
 											Connect a payout account before payouts can be shown.
+										</Trans>
+									) : view.state === 'rate-limited' ? (
+										<Trans>
+											Too many refreshes. Wait a minute, then try again.
 										</Trans>
 									) : (
 										<Trans>
@@ -110,6 +130,15 @@ export default function PayoutsRoute() {
 										</Trans>
 									)}
 								</p>
+								{failed ? (
+									<Button
+										variant="outline"
+										onClick={() => revalidator.revalidate()}
+										disabled={revalidator.state !== 'idle'}
+									>
+										<Trans>Try again</Trans>
+									</Button>
+								) : null}
 								<Button
 									variant="outline"
 									render={<Link to={`/${slug}/settings/shop`} />}
@@ -151,20 +180,30 @@ function PayoutsReady({
 			<div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
 				{cards.map(([key, label, cents]) => (
 					<Card key={key} data-testid={`balance-${key}`}>
-						<CardHeader className="pb-2">
-							<CardDescription>{label}</CardDescription>
-							<CardTitle className="text-xl tabular-nums">
-								<bdi>{formatMoney(cents, balance.currency, locale)}</bdi>
-							</CardTitle>
-						</CardHeader>
+						<CardContent className="pt-6">
+							<dl>
+								<dt className="text-muted-foreground text-sm">{label}</dt>
+								<dd className="text-xl font-semibold tabular-nums">
+									<bdi>{formatMoney(cents, balance.currency, locale)}</bdi>
+								</dd>
+							</dl>
+						</CardContent>
 					</Card>
 				))}
 			</div>
 			<Card>
 				<CardHeader>
-					<CardTitle>
+					<CardTitle id="payouts-heading">
 						<Trans>Payouts</Trans>
 					</CardTitle>
+					{payouts.length >= 30 ? (
+						<CardDescription>
+							<Trans>
+								Showing the latest 30 payouts. The on-its-way figure counts only
+								these.
+							</Trans>
+						</CardDescription>
+					) : null}
 				</CardHeader>
 				<CardContent>
 					{payouts.length === 0 ? (
@@ -172,8 +211,16 @@ function PayoutsReady({
 							<Trans>No payouts yet.</Trans>
 						</p>
 					) : (
-						<div className="overflow-x-auto">
+						<div
+							className="overflow-x-auto"
+							role="region"
+							aria-labelledby="payouts-heading"
+							tabIndex={0}
+						>
 							<table className="w-full text-sm">
+								<caption className="sr-only">
+									<Trans>Recent payouts</Trans>
+								</caption>
 								<thead>
 									<tr className="text-muted-foreground border-b">
 										<th

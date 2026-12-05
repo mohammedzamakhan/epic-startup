@@ -9,16 +9,37 @@ import { loader } from './payouts.tsx'
 const providerMocks = vi.hoisted(() => ({
 	fetchSnapshot: vi.fn(),
 	mockEnabled: { value: false },
+	rateAllowed: { value: true },
 }))
 
-vi.mock('@repo/payments', async (importOriginal) => ({
+vi.mock(import('@repo/payments'), async (importOriginal) => ({
 	...(await importOriginal()),
 	fetchStripeConnectPayoutsSnapshot: providerMocks.fetchSnapshot,
 }))
-vi.mock('#app/utils/payments-mock/gate.server.ts', async (importOriginal) => ({
-	...(await importOriginal()),
-	getPaymentsMockStatus: () => ({ enabled: providerMocks.mockEnabled.value }),
-}))
+vi.mock(
+	import('#app/utils/payments-mock/gate.server.ts'),
+	async (importOriginal) => ({
+		...(await importOriginal()),
+		getPaymentsMockStatus: () => ({
+			enabled: providerMocks.mockEnabled.value,
+			stripe: providerMocks.mockEnabled.value,
+			checkout: false,
+		}),
+	}),
+)
+
+vi.mock(import('#app/utils/rate-limit.server.ts'), async (importOriginal) => {
+	const actual = await importOriginal()
+	return {
+		...actual,
+		checkRateLimit: async (
+			...args: Parameters<typeof actual.checkRateLimit>
+		) =>
+			providerMocks.rateAllowed.value
+				? actual.checkRateLimit(...args)
+				: { allowed: false, remaining: 0, resetAt: new Date() },
+	}
+})
 
 async function load(
 	role: 'admin' | 'member' | 'viewer' | 'guest',
@@ -51,6 +72,7 @@ const connected = {
 afterEach(() => {
 	providerMocks.fetchSnapshot.mockReset()
 	providerMocks.mockEnabled.value = false
+	providerMocks.rateAllowed.value = true
 })
 
 describe('settings payouts loader', () => {
@@ -125,6 +147,13 @@ describe('settings payouts loader', () => {
 			stripeConnectAccountId: null,
 		})
 		expect(data.view).toMatchObject({ state: 'ready' })
+		expect(providerMocks.fetchSnapshot).not.toHaveBeenCalled()
+	})
+
+	it('degrades inline instead of throwing when rate limited', async () => {
+		providerMocks.rateAllowed.value = false
+		const data = await load('admin', connected)
+		expect(data.view).toEqual({ state: 'rate-limited' })
 		expect(providerMocks.fetchSnapshot).not.toHaveBeenCalled()
 	})
 })

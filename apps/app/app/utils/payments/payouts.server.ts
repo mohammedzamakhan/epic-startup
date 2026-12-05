@@ -1,3 +1,4 @@
+import { logger } from '@repo/observability'
 import {
 	buildMockPayoutsSnapshot,
 	fetchStripeConnectPayoutsSnapshot,
@@ -11,6 +12,7 @@ export type PayoutsView =
 	| { state: 'unsupported' }
 	| { state: 'not-connected' }
 	| { state: 'unavailable' }
+	| { state: 'rate-limited' }
 	| { state: 'ready'; snapshot: ProviderPayoutsSnapshot }
 
 /**
@@ -21,6 +23,7 @@ export type PayoutsView =
  */
 export async function getPayoutsView(
 	organization: {
+		id: string
 		dataRegion: string | null
 		shopPaymentProvider: string | null
 		stripeConnectAccountId: string | null
@@ -49,9 +52,23 @@ export async function getPayoutsView(
 			),
 		}
 	} catch (error) {
-		console.error(
-			'Failed to load payouts:',
-			error instanceof Error ? error.name : 'unknown error',
+		// Stripe error metadata carries no customer data; the message is left out.
+		const detail = error as {
+			type?: string
+			code?: string
+			statusCode?: number
+			requestId?: string
+		}
+		logger.error(
+			{
+				organizationId: organization.id,
+				name: error instanceof Error ? error.name : 'unknown',
+				type: detail?.type,
+				code: detail?.code,
+				statusCode: detail?.statusCode,
+				requestId: detail?.requestId,
+			},
+			'Failed to load payouts',
 		)
 		return { state: 'unavailable' }
 	}

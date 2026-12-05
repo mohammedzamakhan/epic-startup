@@ -523,11 +523,6 @@ function OrganizationSidebar({
 					isActive: location.pathname === `/${orgSlug}/settings/shop`,
 				},
 				{
-					title: _(msg`Payouts`),
-					url: `/${orgSlug}/settings/payouts`,
-					isActive: location.pathname === `/${orgSlug}/settings/payouts`,
-				},
-				{
 					title: _(msg`MCP Server`),
 					url: `/${orgSlug}/mcp`,
 					isActive: location.pathname.includes(`/${orgSlug}/mcp`),
