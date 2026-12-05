@@ -2,7 +2,13 @@
  * Read-only provider payout & balance queries (#168).
  *
  * On a Stripe Connect Express account, balance transactions are listed with
- * `expand: ['data.source']` (1 call per 100 rows).
+ * `expand: ['data.source']` (1 call per 100 rows). Stripe caps expansion depth
+ * and cannot expand a platform Charge across the connected-account boundary in
+ * the same call, so when the expanded source carries no `orderId` metadata we
+ * fall back to retrieving the charge (`source_transaction`) or the transfer
+ * and its charge. This module does not cache or deduplicate those retrieves
+ * (callers may), so the worst case per page is 1 + K calls, where K is the
+ * number of rows whose expanded source lacks the metadata.
  *
  * Never moves money. Returns opaque provider ids and minor-unit amounts only.
  */

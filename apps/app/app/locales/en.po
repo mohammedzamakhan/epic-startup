@@ -2249,7 +2249,7 @@ msgstr "Add another team member to start a conversation."
 msgid "Add answers"
 msgstr "Add answers"
 
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:186
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:203
 #: app/routes/_app+/$orgSlug_+/marketing+/campaigns.new.tsx:174
 msgid "Add at least one email block"
 msgstr "Add at least one email block"
@@ -3240,7 +3240,7 @@ msgstr "Any language"
 msgid "Any status"
 msgstr "Any status"
 
-#: app/components/loyalty/loyalty-audience-field.tsx:48
+#: app/components/loyalty/loyalty-audience-field.tsx:76
 msgid "Any tier"
 msgstr "Any tier"
 
@@ -5103,7 +5103,7 @@ msgstr "Check the highlighted fields and try again."
 msgid "Check the highlighted fields."
 msgstr "Check the highlighted fields."
 
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:161
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:178
 #: app/routes/_app+/$orgSlug_+/marketing+/campaigns.new.tsx:208
 msgid "Check the loyalty audience numbers and try again."
 msgstr "Check the loyalty audience numbers and try again."
@@ -8542,7 +8542,7 @@ msgstr "Edit {rewardName}"
 msgid "Edit announcement"
 msgstr ""
 
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:262
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:279
 msgid "Edit broadcast"
 msgstr "Edit broadcast"
 
@@ -9822,7 +9822,7 @@ msgstr ""
 msgid "Failed to save automation"
 msgstr ""
 
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:237
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:254
 msgid "Failed to save the broadcast"
 msgstr "Failed to save the broadcast"
 
@@ -11738,7 +11738,7 @@ msgstr "It has {responseCount} responses. Only members with the “Read restrict
 msgid "It has been a week. Open the checklist to see which records are missing."
 msgstr "It has been a week. Open the checklist to see which records are missing."
 
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:113
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:130
 #: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId.tsx:61
 msgid "It is already sending, so it can no longer be changed."
 msgstr "It is already sending, so it can no longer be changed."
@@ -12903,7 +12903,7 @@ msgstr "Low ratings"
 msgid "Loyalty"
 msgstr "Loyalty"
 
-#: app/components/loyalty/loyalty-audience-field.tsx:28
+#: app/components/loyalty/loyalty-audience-field.tsx:34
 msgid "Loyalty audience"
 msgstr "Loyalty audience"
 
@@ -13254,7 +13254,7 @@ msgstr "Marking…"
 msgid "Masculine"
 msgstr "Masculine"
 
-#: app/components/loyalty/loyalty-audience-field.tsx:61
+#: app/components/loyalty/loyalty-audience-field.tsx:93
 msgid "Maximum balance"
 msgstr "Maximum balance"
 
@@ -13423,7 +13423,7 @@ msgstr "Message actions"
 msgid "Message composer"
 msgstr "Message composer"
 
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:198
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:215
 #: app/routes/_app+/$orgSlug_+/marketing+/campaigns.new.tsx:188
 msgid "Message content is required"
 msgstr "Message content is required"
@@ -13489,11 +13489,11 @@ msgstr ""
 msgid "Minimal"
 msgstr "Minimal"
 
-#: app/components/loyalty/loyalty-audience-field.tsx:56
+#: app/components/loyalty/loyalty-audience-field.tsx:88
 msgid "Minimum balance"
 msgstr "Minimum balance"
 
-#: app/components/loyalty/loyalty-audience-field.tsx:66
+#: app/components/loyalty/loyalty-audience-field.tsx:98
 msgid "Minimum lifetime earned"
 msgstr "Minimum lifetime earned"
 
@@ -15896,7 +15896,7 @@ msgstr "Only scheduled people clock in. Missing breaks are taken off."
 msgid "Only selected roles and people"
 msgstr "Only selected roles and people"
 
-#: app/components/loyalty/loyalty-audience-field.tsx:31
+#: app/components/loyalty/loyalty-audience-field.tsx:37
 msgid "Only send to customers who match. Leave empty to send to everyone who agreed to hear from you."
 msgstr "Only send to customers who match. Leave empty to send to everyone who agreed to hear from you."
 
@@ -19035,6 +19035,10 @@ msgstr "Remove team members"
 msgid "Remove template {templateName}"
 msgstr "Remove template {templateName}"
 
+#: app/components/loyalty/loyalty-audience-field.tsx:61
+msgid "Remove the saved loyalty audience"
+msgstr "Remove the saved loyalty audience"
+
 #: app/components/staff/onboarding/certificates-tab.tsx:182
 msgid "Remove this certificate?"
 msgstr "Remove this certificate?"
@@ -19992,7 +19996,7 @@ msgstr "Save change"
 #: app/components/phone-agent/training-rules-section.tsx:645
 #: app/components/settings/cards/organization/announcement-sheet.tsx:551
 #: app/components/staff/timesheets/card-sheet.tsx:310
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:302
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:317
 #: app/routes/_app+/$orgSlug_+/media.tsx:2951
 #: app/routes/_app+/$orgSlug_+/notes-cards.tsx:446
 #: app/routes/_app+/$orgSlug_+/settings+/chat.tsx:432
@@ -20008,7 +20012,7 @@ msgstr "Save details"
 #: app/components/hiring/job-editor.tsx:411
 #: app/components/phone-agent/flow-editor/flow-canvas.tsx:695
 #: app/components/social/post-composer.tsx:437
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:313
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:328
 #: app/routes/_app+/$orgSlug_+/website+/forms.$formId.tsx:616
 msgid "Save draft"
 msgstr ""
@@ -20155,6 +20159,10 @@ msgstr "Saved on this tablet. It will be recorded when the connection is back."
 msgid "Saved reports"
 msgstr "Saved reports"
 
+#: app/components/loyalty/loyalty-audience-field.tsx:80
+msgid "Saved tier"
+msgstr "Saved tier"
+
 #: app/components/media-library/photo-studio-dialog.tsx:175
 msgid "Saved to your media library"
 msgstr "Saved to your media library"
@@ -20193,7 +20201,7 @@ msgstr ""
 
 #: ../../packages/marketing-workflow/src/workflow-toolbar.tsx:193
 #: app/components/hiring/job-editor.tsx:409
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:303
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:318
 msgid "Saving..."
 msgstr ""
 
@@ -20941,7 +20949,7 @@ msgid "Send message"
 msgstr ""
 
 #: ../../packages/marketing/src/components/campaign-form.tsx:136
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:302
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:317
 msgid "Send now"
 msgstr ""
 
@@ -21000,7 +21008,7 @@ msgid "Sending to the printer"
 msgstr "Sending to the printer"
 
 #: ../../packages/marketing/src/components/campaign-form.tsx:137
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:303
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:318
 msgid "Sending..."
 msgstr ""
 
@@ -21939,7 +21947,7 @@ msgstr "Something went wrong. Reload the page and try again."
 #: ../../packages/ai/src/components/ai-chat.tsx:237
 #: ../../packages/marketing/src/components/email/email-templates.tsx:59
 #: app/components/hiring/job-editor.tsx:486
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:145
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:162
 #: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId.tsx:98
 #: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId.tsx:151
 #: app/utils/marketing/campaign-test-send.server.ts:46
@@ -23127,7 +23135,7 @@ msgstr "That block is already on the dashboard."
 msgid "That break has not happened yet."
 msgstr "That break has not happened yet."
 
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:115
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:132
 #: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId.tsx:65
 msgid "That broadcast no longer exists."
 msgstr "That broadcast no longer exists."
@@ -24145,6 +24153,10 @@ msgstr "The root domain needs an ALIAS record your provider does not offer, so i
 msgid "The sales your team enters each day. Online orders are not added on top."
 msgstr "The sales your team enters each day. Online orders are not added on top."
 
+#: app/components/loyalty/loyalty-audience-field.tsx:53
+msgid "The saved loyalty audience cannot be read, so this broadcast reaches nobody until you change it. Set a new one below, or remove it."
+msgstr "The saved loyalty audience cannot be read, so this broadcast reaches nobody until you change it. Set a new one below, or remove it."
+
 #: app/utils/staffing/schedule-errors.ts:14
 msgid "The schedule changed since you opened it. It was reloaded, so check it and publish again."
 msgstr "The schedule changed since you opened it. It was reloaded, so check it and publish again."
@@ -24623,21 +24635,21 @@ msgstr "This block still has the text a new block starts with."
 msgid "This broadcast already has a re-send."
 msgstr "This broadcast already has a re-send."
 
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:114
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:131
 #: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId.tsx:62
 msgid "This broadcast can no longer be edited."
 msgstr "This broadcast can no longer be edited."
 
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:116
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:133
 #: app/routes/_app+/$orgSlug_+/marketing+/campaigns.new.tsx:233
 msgid "This broadcast has a problem that stops it from going out. Check the message and try again."
 msgstr "This broadcast has a problem that stops it from going out. Check the message and try again."
 
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:266
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:283
 msgid "This broadcast is a draft. Nothing is sent until you send it."
 msgstr "This broadcast is a draft. Nothing is sent until you send it."
 
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:268
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:285
 msgid "This broadcast is scheduled. Saving keeps it scheduled."
 msgstr "This broadcast is scheduled. Saving keeps it scheduled."
 
@@ -25329,7 +25341,7 @@ msgstr "Three letters, such as USD."
 msgid "Thursday"
 msgstr "Thursday"
 
-#: app/components/loyalty/loyalty-audience-field.tsx:44
+#: app/components/loyalty/loyalty-audience-field.tsx:72
 #: app/components/loyalty/loyalty-page.tsx:556
 msgid "Tier"
 msgstr "Tier"

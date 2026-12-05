@@ -13,11 +13,11 @@ msgstr ""
 "Language-Team: \n"
 "Plural-Forms: \n"
 
-#: components/loyalty/loyalty-card.tsx:43
+#: components/loyalty/loyalty-card.tsx:47
 msgid "{expiringPoints} {unit} expire on {expiryDate}"
 msgstr "{expiringPoints} {unit} تنتهي صلاحيتها في {expiryDate}"
 
-#: components/loyalty/loyalty-card.tsx:37
+#: components/loyalty/loyalty-card.tsx:41
 msgid "{pointsToGo} more to reach {nextName}"
 msgstr "بقي {pointsToGo} للوصول إلى {nextName}"
 
@@ -144,7 +144,7 @@ msgstr "الإشعارات"
 msgid "Notifications are off for this app. Turn them on in your phone's settings."
 msgstr "الإشعارات متوقفة لهذا التطبيق. فعّلها من إعدادات هاتفك."
 
-#: components/loyalty/loyalty-card.tsx:48
+#: components/loyalty/loyalty-card.tsx:52
 msgid "On hold"
 msgstr "قيد الحجز"
 
@@ -165,7 +165,7 @@ msgstr "رقم الهاتف"
 msgid "Please update the app"
 msgstr "يرجى تحديث التطبيق"
 
-#: components/loyalty/loyalty-card.tsx:16
+#: components/loyalty/loyalty-card.tsx:18
 msgid "points"
 msgstr "نقاط"
 
@@ -177,7 +177,7 @@ msgstr "الملف الشخصي"
 msgid "Profile saved."
 msgstr "تم حفظ الملف الشخصي."
 
-#: components/loyalty/loyalty-card.tsx:30
+#: components/loyalty/loyalty-card.tsx:34
 msgid "Rewards"
 msgstr "المكافآت"
 
@@ -213,7 +213,7 @@ msgstr "عنوان الموقع"
 msgid "Something went wrong. Please try again."
 msgstr "حدث خطأ ما. يرجى المحاولة مرة أخرى."
 
-#: components/loyalty/loyalty-card.tsx:16
+#: components/loyalty/loyalty-card.tsx:18
 msgid "stars"
 msgstr "نجوم"
 
@@ -245,7 +245,7 @@ msgstr "هذا الموقع غير متاح في هذا التطبيق بعد."
 msgid "This version is no longer supported. Update to keep using the app."
 msgstr "لم يعد هذا الإصدار مدعومًا. حدّث التطبيق لمواصلة استخدامه."
 
-#: components/loyalty/loyalty-card.tsx:34
+#: components/loyalty/loyalty-card.tsx:38
 msgid "Tier: {tierName}"
 msgstr "المستوى: {tierName}"
 

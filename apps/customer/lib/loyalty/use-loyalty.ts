@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { AppState } from 'react-native'
 import { useAppSnapshot } from '../app/use-app'
 import { LoyaltyClient, type LoyaltyWallet } from './loyalty-client'
 
@@ -26,19 +27,29 @@ export function useLoyaltyWallet(): LoyaltyState {
 			return
 		}
 		let current = true
+		const load = () =>
+			client
+				.wallet()
+				.then((wallet) => {
+					if (current) {
+						setState(
+							wallet ? { kind: 'ready', wallet } : { kind: 'unavailable' },
+						)
+					}
+				})
+				.catch(() => {
+					if (current) setState({ kind: 'unavailable' })
+				})
 		setState({ kind: 'loading' })
-		client
-			.wallet()
-			.then((wallet) => {
-				if (current) {
-					setState(wallet ? { kind: 'ready', wallet } : { kind: 'unavailable' })
-				}
-			})
-			.catch(() => {
-				if (current) setState({ kind: 'unavailable' })
-			})
+		void load()
+		// Points change while the app is in the background (a visit, a redemption
+		// the shop confirmed): read them again when the app returns.
+		const subscription = AppState.addEventListener('change', (status) => {
+			if (status === 'active') void load()
+		})
 		return () => {
 			current = false
+			subscription.remove()
 		}
 	}, [client])
 

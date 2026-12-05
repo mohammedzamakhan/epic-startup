@@ -57,4 +57,55 @@ describe('readLoyaltyAudienceForm', () => {
 			),
 		).toEqual({ status: 'invalid' })
 	})
+
+	describe('editing a saved broadcast', () => {
+		it('keeps the stored rule when the fields are unchanged', () => {
+			expect(
+				readLoyaltyAudienceForm(
+					form({
+						loyaltyAudience: '1',
+						loyaltyInitial: JSON.stringify({ tierId: 't1', minBalance: 5 }),
+						loyaltyTierId: 't1',
+						loyaltyMinBalance: '5',
+					}),
+				),
+			).toEqual({ status: 'untouched' })
+			expect(
+				readLoyaltyAudienceForm(
+					form({ loyaltyAudience: '1', loyaltyInitial: 'null' }),
+				),
+			).toEqual({ status: 'untouched' })
+		})
+
+		it('replaces or clears it only on an explicit change', () => {
+			const initial = JSON.stringify({ minBalance: 5 })
+			expect(
+				readLoyaltyAudienceForm(
+					form({
+						loyaltyAudience: '1',
+						loyaltyInitial: initial,
+						loyaltyMinBalance: '9',
+					}),
+				),
+			).toEqual({ status: 'set', filter: { minBalance: 9 } })
+			expect(
+				readLoyaltyAudienceForm(
+					form({ loyaltyAudience: '1', loyaltyInitial: initial }),
+				),
+			).toEqual({ status: 'set', filter: null })
+		})
+
+		it('keeps an unreadable rule unless it is replaced or explicitly removed', () => {
+			const base = { loyaltyAudience: '1', loyaltyInitial: 'invalid' }
+			expect(readLoyaltyAudienceForm(form(base))).toEqual({
+				status: 'untouched',
+			})
+			expect(
+				readLoyaltyAudienceForm(form({ ...base, loyaltyClear: '1' })),
+			).toEqual({ status: 'set', filter: null })
+			expect(
+				readLoyaltyAudienceForm(form({ ...base, loyaltyMinBalance: '2' })),
+			).toEqual({ status: 'set', filter: { minBalance: 2 } })
+		})
+	})
 })

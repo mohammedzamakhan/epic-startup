@@ -52,10 +52,27 @@ function count(value: FormDataEntryValue | null) {
 	return /^\d{1,9}$/.test(value.trim()) ? Number(value.trim()) : Number.NaN
 }
 
+const KEYS = [
+	'tierId',
+	'minBalance',
+	'maxBalance',
+	'minLifetimeEarned',
+] as const
+
+function sameFilter(a: unknown, b: Record<string, unknown>) {
+	if (!a || typeof a !== 'object') return false
+	const left = a as Record<string, unknown>
+	return KEYS.every((key) => left[key] === b[key])
+}
+
 /**
- * Reads the loyalty audience fields. `untouched` when the editor did not
- * render the control (flag off), so the stored rule is left alone; `set` with
- * `null` removes the rule.
+ * Reads the loyalty audience fields.
+ *
+ * - `untouched`: the control was not shown (flag off), or an edit left the
+ *   fields as the editor loaded them (`loyaltyInitial`), so the stored rule,
+ *   including one that cannot be read, is kept exactly as it is.
+ * - `set` with `null`: an explicit removal (every field emptied, or "remove"
+ *   ticked for an unreadable rule).
  */
 export function readLoyaltyAudienceForm(
 	formData: FormData,
@@ -71,9 +88,27 @@ export function readLoyaltyAudienceForm(
 		...(maxBalance !== undefined ? { maxBalance } : {}),
 		...(minLifetimeEarned !== undefined ? { minLifetimeEarned } : {}),
 	}
-	if (Object.keys(candidate).length === 0) {
-		return { status: 'set', filter: null }
+	const empty = Object.keys(candidate).length === 0
+
+	const initialRaw = formData.get('loyaltyInitial')
+	if (typeof initialRaw === 'string') {
+		if (initialRaw === 'invalid') {
+			if (formData.get('loyaltyClear') === '1') {
+				return { status: 'set', filter: null }
+			}
+			if (empty) return { status: 'untouched' }
+		} else {
+			let initial: unknown = null
+			try {
+				initial = JSON.parse(initialRaw)
+			} catch {
+				initial = null
+			}
+			if (sameFilter(initial ?? {}, candidate)) return { status: 'untouched' }
+		}
 	}
+
+	if (empty) return { status: 'set', filter: null }
 	const parsed = loyaltyAudienceSchema.safeParse(candidate)
 	return parsed.success
 		? { status: 'set', filter: parsed.data }

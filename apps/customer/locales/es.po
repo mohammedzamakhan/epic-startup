@@ -13,11 +13,11 @@ msgstr ""
 "Language-Team: \n"
 "Plural-Forms: \n"
 
-#: components/loyalty/loyalty-card.tsx:43
+#: components/loyalty/loyalty-card.tsx:47
 msgid "{expiringPoints} {unit} expire on {expiryDate}"
 msgstr "{expiringPoints} {unit} vencen el {expiryDate}"
 
-#: components/loyalty/loyalty-card.tsx:37
+#: components/loyalty/loyalty-card.tsx:41
 msgid "{pointsToGo} more to reach {nextName}"
 msgstr "Faltan {pointsToGo} para llegar a {nextName}"
 
@@ -144,7 +144,7 @@ msgstr "Notificaciones"
 msgid "Notifications are off for this app. Turn them on in your phone's settings."
 msgstr "Las notificaciones están desactivadas para esta app. Actívalas en los ajustes de tu teléfono."
 
-#: components/loyalty/loyalty-card.tsx:48
+#: components/loyalty/loyalty-card.tsx:52
 msgid "On hold"
 msgstr "En espera"
 
@@ -165,7 +165,7 @@ msgstr "Número de teléfono"
 msgid "Please update the app"
 msgstr "Actualiza la app"
 
-#: components/loyalty/loyalty-card.tsx:16
+#: components/loyalty/loyalty-card.tsx:18
 msgid "points"
 msgstr "puntos"
 
@@ -177,7 +177,7 @@ msgstr "Perfil"
 msgid "Profile saved."
 msgstr "Perfil guardado."
 
-#: components/loyalty/loyalty-card.tsx:30
+#: components/loyalty/loyalty-card.tsx:34
 msgid "Rewards"
 msgstr "Recompensas"
 
@@ -213,7 +213,7 @@ msgstr "Dirección del sitio"
 msgid "Something went wrong. Please try again."
 msgstr "Algo salió mal. Inténtalo de nuevo."
 
-#: components/loyalty/loyalty-card.tsx:16
+#: components/loyalty/loyalty-card.tsx:18
 msgid "stars"
 msgstr "estrellas"
 
@@ -245,7 +245,7 @@ msgstr "Este sitio aún no está disponible en esta aplicación."
 msgid "This version is no longer supported. Update to keep using the app."
 msgstr "Esta versión ya no es compatible. Actualiza para seguir usando la app."
 
-#: components/loyalty/loyalty-card.tsx:34
+#: components/loyalty/loyalty-card.tsx:38
 msgid "Tier: {tierName}"
 msgstr "Nivel: {tierName}"
 

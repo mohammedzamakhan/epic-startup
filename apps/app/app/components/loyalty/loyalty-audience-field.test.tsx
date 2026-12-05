@@ -26,4 +26,25 @@ describe('LoyaltyAudienceField', () => {
 			container.querySelector<HTMLInputElement>('[name=loyaltyTierId]')?.value,
 		).toBe('t1')
 	})
+
+	it('keeps a saved tier visible when the tier list failed to load', () => {
+		const { container } = renderStaff(
+			<LoyaltyAudienceField tiers={[]} defaults={{ tierId: 't9' }} editing />,
+		)
+		expect(screen.getByText('Saved tier')).toBeTruthy()
+		expect(
+			container.querySelector<HTMLInputElement>('[name=loyaltyTierId]')?.value,
+		).toBe('t9')
+		expect(
+			container.querySelector<HTMLInputElement>('[name=loyaltyInitial]')?.value,
+		).toBe(JSON.stringify({ tierId: 't9' }))
+	})
+
+	it('offers to remove an unreadable saved rule', () => {
+		renderStaff(<LoyaltyAudienceField tiers={[]} unreadable editing />)
+		expect(screen.getByRole('alert')).toBeTruthy()
+		expect(
+			screen.getByLabelText('Remove the saved loyalty audience'),
+		).toBeTruthy()
+	})
 })

@@ -2247,7 +2247,7 @@ msgstr "أضف عضوًا آخر إلى الفريق لبدء محادثة."
 msgid "Add answers"
 msgstr "إضافة إجابات"
 
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:186
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:203
 #: app/routes/_app+/$orgSlug_+/marketing+/campaigns.new.tsx:174
 msgid "Add at least one email block"
 msgstr "أضف كتلة بريد إلكتروني واحدة على الأقل"
@@ -3238,7 +3238,7 @@ msgstr "أي لغة"
 msgid "Any status"
 msgstr "أي حالة"
 
-#: app/components/loyalty/loyalty-audience-field.tsx:48
+#: app/components/loyalty/loyalty-audience-field.tsx:76
 msgid "Any tier"
 msgstr "أي مستوى"
 
@@ -5101,7 +5101,7 @@ msgstr "راجع الحقول المحددة وحاول مرة أخرى."
 msgid "Check the highlighted fields."
 msgstr "تحقق من الحقول المميزة."
 
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:161
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:178
 #: app/routes/_app+/$orgSlug_+/marketing+/campaigns.new.tsx:208
 msgid "Check the loyalty audience numbers and try again."
 msgstr "تحقق من أرقام جمهور الولاء وحاول مرة أخرى."
@@ -8540,7 +8540,7 @@ msgstr "تعديل {rewardName}"
 msgid "Edit announcement"
 msgstr "تعديل الإعلان"
 
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:262
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:279
 msgid "Edit broadcast"
 msgstr "تعديل الرسالة الجماعية"
 
@@ -9820,7 +9820,7 @@ msgstr "فشل نشر الرحلة"
 msgid "Failed to save automation"
 msgstr "فشل حفظ الأتمتة"
 
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:237
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:254
 msgid "Failed to save the broadcast"
 msgstr "تعذّر حفظ الرسالة الجماعية"
 
@@ -11736,7 +11736,7 @@ msgstr "لديه {responseCount} ردود. يمكن فقط للأعضاء الذ
 msgid "It has been a week. Open the checklist to see which records are missing."
 msgstr "مرّ أسبوع. افتح قائمة التحقق لترى السجلات الناقصة."
 
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:113
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:130
 #: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId.tsx:61
 msgid "It is already sending, so it can no longer be changed."
 msgstr "يجري إرسالها بالفعل، لذا لم يعد بالإمكان تغييرها."
@@ -12901,7 +12901,7 @@ msgstr "التقييمات المنخفضة"
 msgid "Loyalty"
 msgstr "الولاء"
 
-#: app/components/loyalty/loyalty-audience-field.tsx:28
+#: app/components/loyalty/loyalty-audience-field.tsx:34
 msgid "Loyalty audience"
 msgstr "جمهور الولاء"
 
@@ -13252,7 +13252,7 @@ msgstr "جارٍ التحديد…"
 msgid "Masculine"
 msgstr "ذكوري"
 
-#: app/components/loyalty/loyalty-audience-field.tsx:61
+#: app/components/loyalty/loyalty-audience-field.tsx:93
 msgid "Maximum balance"
 msgstr "الحد الأقصى للرصيد"
 
@@ -13421,7 +13421,7 @@ msgstr "إجراءات الرسالة"
 msgid "Message composer"
 msgstr "محرر الرسائل"
 
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:198
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:215
 #: app/routes/_app+/$orgSlug_+/marketing+/campaigns.new.tsx:188
 msgid "Message content is required"
 msgstr "محتوى الرسالة مطلوب"
@@ -13487,11 +13487,11 @@ msgstr "ترحيل وسائط المؤسسة الحالية بعد الحفظ"
 msgid "Minimal"
 msgstr "بسيط"
 
-#: app/components/loyalty/loyalty-audience-field.tsx:56
+#: app/components/loyalty/loyalty-audience-field.tsx:88
 msgid "Minimum balance"
 msgstr "الحد الأدنى للرصيد"
 
-#: app/components/loyalty/loyalty-audience-field.tsx:66
+#: app/components/loyalty/loyalty-audience-field.tsx:98
 msgid "Minimum lifetime earned"
 msgstr "الحد الأدنى للنقاط المكتسبة مدى الحياة"
 
@@ -15894,7 +15894,7 @@ msgstr "يسجّل الحضور المجدولون فقط. تُخصم الاست
 msgid "Only selected roles and people"
 msgstr "الأدوار والأشخاص المحددون فقط"
 
-#: app/components/loyalty/loyalty-audience-field.tsx:31
+#: app/components/loyalty/loyalty-audience-field.tsx:37
 msgid "Only send to customers who match. Leave empty to send to everyone who agreed to hear from you."
 msgstr "أرسل فقط إلى العملاء المطابقين. اتركه فارغاً للإرسال إلى كل من وافق على تلقي رسائلك."
 
@@ -19033,6 +19033,10 @@ msgstr "إزالة أعضاء الفريق"
 msgid "Remove template {templateName}"
 msgstr "إزالة القالب {templateName}"
 
+#: app/components/loyalty/loyalty-audience-field.tsx:61
+msgid "Remove the saved loyalty audience"
+msgstr "إزالة جمهور الولاء المحفوظ"
+
 #: app/components/staff/onboarding/certificates-tab.tsx:182
 msgid "Remove this certificate?"
 msgstr "إزالة هذه الشهادة؟"
@@ -19990,7 +19994,7 @@ msgstr "حفظ التغيير"
 #: app/components/phone-agent/training-rules-section.tsx:645
 #: app/components/settings/cards/organization/announcement-sheet.tsx:551
 #: app/components/staff/timesheets/card-sheet.tsx:310
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:302
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:317
 #: app/routes/_app+/$orgSlug_+/media.tsx:2951
 #: app/routes/_app+/$orgSlug_+/notes-cards.tsx:446
 #: app/routes/_app+/$orgSlug_+/settings+/chat.tsx:432
@@ -20006,7 +20010,7 @@ msgstr "حفظ البيانات"
 #: app/components/hiring/job-editor.tsx:411
 #: app/components/phone-agent/flow-editor/flow-canvas.tsx:695
 #: app/components/social/post-composer.tsx:437
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:313
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:328
 #: app/routes/_app+/$orgSlug_+/website+/forms.$formId.tsx:616
 msgid "Save draft"
 msgstr "حفظ المسودة"
@@ -20153,6 +20157,10 @@ msgstr "تم الحفظ على هذا الجهاز. سيُسجَّل عند عو
 msgid "Saved reports"
 msgstr "التقارير المحفوظة"
 
+#: app/components/loyalty/loyalty-audience-field.tsx:80
+msgid "Saved tier"
+msgstr "المستوى المحفوظ"
+
 #: app/components/media-library/photo-studio-dialog.tsx:175
 msgid "Saved to your media library"
 msgstr "تم الحفظ في مكتبة الوسائط"
@@ -20191,7 +20199,7 @@ msgstr "جارٍ حفظ مسودة الرحلة الجديدة..."
 
 #: ../../packages/marketing-workflow/src/workflow-toolbar.tsx:193
 #: app/components/hiring/job-editor.tsx:409
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:303
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:318
 msgid "Saving..."
 msgstr "جارٍ الحفظ..."
 
@@ -20939,7 +20947,7 @@ msgid "Send message"
 msgstr "إرسال رسالة"
 
 #: ../../packages/marketing/src/components/campaign-form.tsx:136
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:302
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:317
 msgid "Send now"
 msgstr "إرسال الآن"
 
@@ -20998,7 +21006,7 @@ msgid "Sending to the printer"
 msgstr "جارٍ الإرسال إلى المطبعة"
 
 #: ../../packages/marketing/src/components/campaign-form.tsx:137
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:303
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:318
 msgid "Sending..."
 msgstr "جارٍ الإرسال..."
 
@@ -21937,7 +21945,7 @@ msgstr "حدث خطأ ما. أعد تحميل الصفحة وحاول مرة أ�
 #: ../../packages/ai/src/components/ai-chat.tsx:237
 #: ../../packages/marketing/src/components/email/email-templates.tsx:59
 #: app/components/hiring/job-editor.tsx:486
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:145
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:162
 #: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId.tsx:98
 #: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId.tsx:151
 #: app/utils/marketing/campaign-test-send.server.ts:46
@@ -23125,7 +23133,7 @@ msgstr "هذه الكتلة موجودة بالفعل في لوحة التحكم
 msgid "That break has not happened yet."
 msgstr "هذه الاستراحة لم تحدث بعد."
 
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:115
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:132
 #: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId.tsx:65
 msgid "That broadcast no longer exists."
 msgstr "هذه الرسالة الجماعية لم تعد موجودة."
@@ -24143,6 +24151,10 @@ msgstr "يحتاج النطاق الجذر إلى سجل ALIAS لا يوفره �
 msgid "The sales your team enters each day. Online orders are not added on top."
 msgstr "المبيعات التي يُدخلها فريقك كل يوم. لا تُضاف الطلبات عبر الإنترنت فوقها."
 
+#: app/components/loyalty/loyalty-audience-field.tsx:53
+msgid "The saved loyalty audience cannot be read, so this broadcast reaches nobody until you change it. Set a new one below, or remove it."
+msgstr "تعذّرت قراءة جمهور الولاء المحفوظ، لذا لن يصل هذا البث إلى أحد حتى تغيّره. حدّد جمهوراً جديداً أدناه أو أزله."
+
 #: app/utils/staffing/schedule-errors.ts:14
 msgid "The schedule changed since you opened it. It was reloaded, so check it and publish again."
 msgstr "تغيّر الجدول منذ فتحته. أُعيد تحميله، فراجعه وانشر مرة أخرى."
@@ -24621,21 +24633,21 @@ msgstr "ما زالت هذه الكتلة تحتوي على النص الافت�
 msgid "This broadcast already has a re-send."
 msgstr "لهذا البث إعادة إرسال بالفعل."
 
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:114
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:131
 #: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId.tsx:62
 msgid "This broadcast can no longer be edited."
 msgstr "لم يعد بالإمكان تعديل هذه الرسالة الجماعية."
 
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:116
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:133
 #: app/routes/_app+/$orgSlug_+/marketing+/campaigns.new.tsx:233
 msgid "This broadcast has a problem that stops it from going out. Check the message and try again."
 msgstr "يوجد في هذا البث مشكلة تمنع إرساله. راجع الرسالة وحاول مرة أخرى."
 
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:266
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:283
 msgid "This broadcast is a draft. Nothing is sent until you send it."
 msgstr "هذه الرسالة الجماعية مسودة. لن يُرسل شيء حتى ترسلها."
 
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:268
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:285
 msgid "This broadcast is scheduled. Saving keeps it scheduled."
 msgstr "هذه الرسالة الجماعية مجدولة. الحفظ يُبقيها مجدولة."
 
@@ -25327,7 +25339,7 @@ msgstr "ثلاثة أحرف، مثل USD."
 msgid "Thursday"
 msgstr "الخميس"
 
-#: app/components/loyalty/loyalty-audience-field.tsx:44
+#: app/components/loyalty/loyalty-audience-field.tsx:72
 #: app/components/loyalty/loyalty-page.tsx:556
 msgid "Tier"
 msgstr "المستوى"

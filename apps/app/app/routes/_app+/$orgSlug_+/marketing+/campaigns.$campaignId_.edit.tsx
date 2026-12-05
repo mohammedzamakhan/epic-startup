@@ -4,7 +4,10 @@ import { useLingui } from '@lingui/react'
 import { requireUserId } from '@repo/auth'
 import { getDomainUrl } from '@repo/common'
 import { parseEmailBlocks, type EmailBlock } from '@repo/common/email-blocks'
-import { readLoyaltyAudience } from '@repo/common/loyalty'
+import {
+	loyaltyAudienceSchema,
+	type LoyaltyAudienceFilter,
+} from '@repo/common/loyalty'
 import { CampaignForm, EmailBlockEditor } from '@repo/marketing'
 import {
 	normalizeEmailBlocks,
@@ -56,7 +59,21 @@ type StoredMessage = {
 	subject: string | null
 	content: string
 	contentBlocks: string | null
+	/** The stored narrowing: a filter, null, or 'invalid' when unreadable. */
 	loyalty?: unknown
+}
+
+function readStoredLoyalty(value: unknown): {
+	filter: LoyaltyAudienceFilter | null
+	unreadable: boolean
+} {
+	if (value === null || value === undefined) {
+		return { filter: null, unreadable: false }
+	}
+	const parsed = loyaltyAudienceSchema.safeParse(value)
+	return parsed.success
+		? { filter: parsed.data, unreadable: false }
+		: { filter: null, unreadable: true }
 }
 
 async function readMessage(
@@ -102,7 +119,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 		loyalty: await loadLoyaltyAudienceOptions(request, orgSlug, orgId),
 		// Only a readable filter prefills; a damaged stored rule is left alone
 		// on save (the field is then not posted back as a change).
-		loyaltyDefaults: readLoyaltyAudience(campaign.loyalty),
+		loyaltyDefaults: readStoredLoyalty(campaign.loyalty),
 		blocks: parseEmailBlocks(campaign.contentBlocks),
 		// A plain-text email has no designer blocks and is edited as text.
 		hasBlocks: campaign.contentBlocks !== null,
@@ -275,11 +292,9 @@ export default function EditCampaignRoute() {
 						loyalty.enabled ? (
 							<LoyaltyAudienceField
 								tiers={loyalty.tiers}
-								defaults={
-									loyaltyDefaults.status === 'filter'
-										? loyaltyDefaults.filter
-										: null
-								}
+								defaults={loyaltyDefaults.filter}
+								unreadable={loyaltyDefaults.unreadable}
+								editing
 							/>
 						) : undefined
 					}

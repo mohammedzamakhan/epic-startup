@@ -9,15 +9,18 @@ import {
 import { StaffingAlertEmail, sendEmail } from '@repo/email'
 import {
 	MANAGER_ALERT_NOTIFICATION_TYPE,
-	MANAGER_ALERT_WORKFLOW,
 	managerAlertEventSchema,
 	managerAlertPath,
+	type ManagerAlertKind,
 	type ManagerAlertResult,
 } from '@repo/staffing'
 import { type ActionFunctionArgs } from 'react-router'
 import { ENV } from 'varlock/env'
 import { requireInternalCommandAuth } from '#app/utils/internal-command-auth.server.ts'
-import { pushNotification } from '#app/utils/push/notify.server.ts'
+import {
+	pushNotification,
+	type PushNotificationKind,
+} from '#app/utils/push/notify.server.ts'
 import { getStaffingFeatureState } from '#app/utils/staffing/access.server.ts'
 import { isStaffingEmailEnabled } from '#app/utils/staffing/email-switch.server.ts'
 import { describeManagerAlert } from '#app/utils/staffing/manager-alert-copy.ts'
@@ -27,6 +30,18 @@ import {
 	resolveAlertRecipients,
 } from '#app/utils/staffing/manager-alerts.server.ts'
 import { loadOrganizationScope } from '#app/utils/staffing/scope.server.ts'
+
+const STAFFING_PUSH_KIND: Record<ManagerAlertKind, PushNotificationKind> = {
+	no_clock_in: 'staffing-attendance',
+	missed_clock_out: 'staffing-attendance',
+	auto_clock_out: 'staffing-attendance',
+	overtime_approaching: 'staffing-overtime',
+	overtime_reached: 'staffing-overtime',
+	schedule_published: 'staffing-schedule',
+	new_applicant: 'staffing-hiring',
+	onboarding_due: 'staffing-hiring',
+	certificate_expiring: 'staffing-hiring',
+}
 
 /** Recipients handled at once: bounds the time spent on a long list. */
 const DELIVERY_CONCURRENCY = 8
@@ -170,6 +185,7 @@ export async function action({ request }: ActionFunctionArgs) {
 			email: true,
 		}
 
+		let notificationId: string | null = null
 		if (channels.inApp && !delivered?.has(type)) {
 			// Ids and counts only. The scope name and the people are looked up in
 			// the app when the manager opens it.
@@ -191,20 +207,12 @@ export async function action({ request }: ActionFunctionArgs) {
 				.returning({ id: Notification.id })
 			if (inserted.length > 0) {
 				inApp++
-				await pushNotification({
-					userId: recipient.userId,
-					organizationId: organization.id,
-					kind: MANAGER_ALERT_WORKFLOW[event.kind].replace(
-						/-workflow$/,
-						'',
-					) as 'staffing-attendance',
-					notificationId: inserted[0]!.id,
-					url: `/${organization.slug}${managerAlertPath(event.kind, event.scopeId)}`,
-				})
+				notificationId = inserted[0]!.id
 			}
 		}
 
-		if (channels.email && emailAllowed) {
+		const emailIfDue = async () => {
+			if (!channels.email || !emailAllowed) return
 			// Claimed before the send, whatever the member's in-app choice: a
 			// redelivered or concurrent event finds the row and sends nothing.
 			const claim = await db
@@ -248,7 +256,38 @@ export async function action({ request }: ActionFunctionArgs) {
 				console.error('Failed to send staffing alert email')
 			}
 		}
+		await emailIfDue()
+
+		// Phone push is its own channel: the in-app choice and whether a row was
+		// written do not decide it. The member's push switch for this workflow is
+		// applied by `pushNotification`. Once per event and member.
+		const claimed = await db
+			.insert(StaffingAlertEmailSent)
+			.values({
+				organizationId: organization.id,
+				// Reuses the per-event claim table under a distinct key.
+				eventId: `push:${event.eventId}`,
+				userId: recipient.userId,
+			})
+			.onConflictDoNothing()
+			.returning({ id: StaffingAlertEmailSent.id })
+		if (claimed.length === 0) return
+		const result = await pushNotification({
+			userId: recipient.userId,
+			organizationId: organization.id,
+			kind: STAFFING_PUSH_KIND[event.kind],
+			notificationId: notificationId ?? event.eventId,
+			url: `/${organization.slug}${managerAlertPath(event.kind, event.scopeId)}`,
+		})
+		// Nothing accepted (no phone, provider down): let a redelivery try again.
+		if (result.sent === 0) {
+			await db
+				.delete(StaffingAlertEmailSent)
+				.where(eq(StaffingAlertEmailSent.id, claimed[0]!.id))
+				.catch(() => {})
+		}
 	}
+
 	for (let i = 0; i < recipients.length; i += DELIVERY_CONCURRENCY) {
 		await Promise.all(
 			recipients.slice(i, i + DELIVERY_CONCURRENCY).map(deliver),

@@ -1,4 +1,5 @@
 import { screen, waitFor } from '@testing-library/react-native'
+import { AppState } from 'react-native'
 import { ProfileScreen } from '../profile/profile-screen'
 import {
 	makeApp,
@@ -65,5 +66,46 @@ describe('LoyaltyCard', () => {
 		})
 		await screen.findByText('Your profile')
 		expect(screen.queryByTestId('loyalty-card')).toBeNull()
+	})
+
+	it('describes the next batch to expire, with its own count', async () => {
+		await profile({
+			'/loyalty/wallet': {
+				json: {
+					wallet: {
+						...WALLET.wallet,
+						expiry: {
+							months: 12,
+							nextExpiryAt: Date.UTC(2030, 0, 15, 12),
+							nextExpiryPoints: 40,
+							expiringWithin30d: 70,
+						},
+					},
+				},
+			},
+		})
+		expect(await screen.findByText(/^40 points expire on /)).toBeTruthy()
+	})
+
+	it('reads the wallet again when the app returns to the foreground', async () => {
+		const handlers: Array<(status: string) => void> = []
+		const spy = jest
+			.spyOn(AppState, 'addEventListener')
+			.mockImplementation((_type, listener) => {
+				handlers.push(listener as (status: string) => void)
+				return { remove: () => {} } as never
+			})
+		let calls = 0
+		await profile({
+			'/loyalty/wallet': () => {
+				calls += 1
+				return { json: WALLET }
+			},
+		})
+		await screen.findByText('120 points')
+		const before = calls
+		for (const handler of handlers) handler('active')
+		await waitFor(() => expect(calls).toBeGreaterThan(before))
+		spy.mockRestore()
 	})
 })

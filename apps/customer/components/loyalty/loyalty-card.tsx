@@ -1,5 +1,6 @@
 import { useLingui } from '@lingui/react/macro'
 import { View } from 'react-native'
+import { useAppSnapshot } from '../../lib/app/use-app'
 import { useLoyaltyWallet } from '../../lib/loyalty/use-loyalty'
 import { Card, Text } from '../ui'
 
@@ -11,6 +12,7 @@ import { Card, Text } from '../ui'
 export function LoyaltyCard() {
 	const { t } = useLingui()
 	const state = useLoyaltyWallet()
+	const { language } = useAppSnapshot()
 	if (state.kind !== 'ready') return null
 	const { wallet } = state
 	const unit = wallet.program.unitLabel === 'stars' ? t`stars` : t`points`
@@ -20,9 +22,11 @@ export function LoyaltyCard() {
 	const next = wallet.tier?.next
 	const pointsToGo = next?.pointsToGo ?? 0
 	const nextName = next?.name ?? ''
-	const expiringPoints = expiry?.expiringWithin30d ?? 0
+	// The count and the date describe the same batch: the next one to expire.
+	const expiringPoints = expiry?.nextExpiryPoints ?? 0
+	const expiresSoon = (expiry?.expiringWithin30d ?? 0) > 0
 	const expiryDate = expiry?.nextExpiryAt
-		? new Date(expiry.nextExpiryAt).toLocaleDateString()
+		? new Date(expiry.nextExpiryAt).toLocaleDateString(language.code)
 		: ''
 	return (
 		<Card className="gap-3" testID="loyalty-card">
@@ -38,7 +42,7 @@ export function LoyaltyCard() {
 					</Text>
 				) : null}
 			</View>
-			{expiringPoints > 0 && expiryDate ? (
+			{expiresSoon && expiringPoints > 0 && expiryDate ? (
 				<Text variant="muted" accessibilityLiveRegion="polite">
 					{t`${expiringPoints} ${unit} expire on ${expiryDate}`}
 				</Text>

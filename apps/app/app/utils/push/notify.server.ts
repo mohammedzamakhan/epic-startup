@@ -103,8 +103,14 @@ const PUSH_KINDS = {
 	'staffing-schedule': {
 		workflow: 'staffing-schedule-workflow',
 		copy: {
-			en: { title: 'Schedule published', body: 'A schedule was published.' },
-			ar: { title: 'نشر الجدول', body: 'تم نشر جدول جديد.' },
+			en: {
+				title: 'Schedule published',
+				body: 'A new schedule is ready to view.',
+			},
+			ar: {
+				title: 'تم نشر الجدول',
+				body: 'جدول جديد جاهز للعرض.',
+			},
 		},
 	},
 	'staffing-hiring': {

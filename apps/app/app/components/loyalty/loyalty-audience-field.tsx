@@ -16,9 +16,15 @@ const ANY_TIER = 'any'
 export function LoyaltyAudienceField({
 	tiers,
 	defaults,
+	unreadable,
+	editing,
 }: {
 	tiers: ReadonlyArray<{ id: string; name: string }>
 	defaults?: LoyaltyAudienceFilter | null
+	/** The stored rule cannot be read: it is kept unless explicitly removed. */
+	unreadable?: boolean
+	/** Editing a saved broadcast: unchanged fields keep the stored rule. */
+	editing?: boolean
 }) {
 	const { _ } = useLingui()
 	const [tierId, setTierId] = useState(defaults?.tierId ?? ANY_TIER)
@@ -34,19 +40,45 @@ export function LoyaltyAudienceField({
 				</Trans>
 			</p>
 			<input type="hidden" name="loyaltyAudience" value="1" />
+			{editing ? (
+				<input
+					type="hidden"
+					name="loyaltyInitial"
+					value={unreadable ? 'invalid' : JSON.stringify(defaults ?? null)}
+				/>
+			) : null}
+			{unreadable ? (
+				<div className="space-y-2">
+					<p className="text-sm" role="alert">
+						<Trans>
+							The saved loyalty audience cannot be read, so this broadcast
+							reaches nobody until you change it. Set a new one below, or remove
+							it.
+						</Trans>
+					</p>
+					<label className="flex items-center gap-2 text-sm">
+						<input type="checkbox" name="loyaltyClear" value="1" />
+						<Trans>Remove the saved loyalty audience</Trans>
+					</label>
+				</div>
+			) : null}
 			<input
 				type="hidden"
 				name="loyaltyTierId"
 				value={tierId === ANY_TIER ? '' : tierId}
 			/>
-			{tiers.length > 0 ? (
+			{tiers.length > 0 || defaults?.tierId ? (
 				<SelectField
 					label={<Trans>Tier</Trans>}
 					value={tierId}
 					onValueChange={setTierId}
 					options={[
 						{ value: ANY_TIER, label: _(msg`Any tier`) },
-						...tiers.map((tier) => ({ value: tier.id, label: tier.name })),
+						// Tiers that failed to load: the saved one stays visible so it is
+						// not silently dropped; "Any tier" is the explicit way to clear it.
+						...(tiers.length === 0 && defaults?.tierId
+							? [{ value: defaults.tierId, label: _(msg`Saved tier`) }]
+							: tiers.map((tier) => ({ value: tier.id, label: tier.name }))),
 					]}
 				/>
 			) : null}

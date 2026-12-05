@@ -13,11 +13,11 @@ msgstr ""
 "Language-Team: \n"
 "Plural-Forms: \n"
 
-#: components/loyalty/loyalty-card.tsx:43
+#: components/loyalty/loyalty-card.tsx:47
 msgid "{expiringPoints} {unit} expire on {expiryDate}"
 msgstr "{expiringPoints} {unit}将于 {expiryDate} 到期"
 
-#: components/loyalty/loyalty-card.tsx:37
+#: components/loyalty/loyalty-card.tsx:41
 msgid "{pointsToGo} more to reach {nextName}"
 msgstr "再获得 {pointsToGo} 即可达到 {nextName}"
 
@@ -144,7 +144,7 @@ msgstr "通知"
 msgid "Notifications are off for this app. Turn them on in your phone's settings."
 msgstr "此应用的通知已关闭。请在手机设置中开启。"
 
-#: components/loyalty/loyalty-card.tsx:48
+#: components/loyalty/loyalty-card.tsx:52
 msgid "On hold"
 msgstr "已预留"
 
@@ -165,7 +165,7 @@ msgstr "手机号码"
 msgid "Please update the app"
 msgstr "请更新应用"
 
-#: components/loyalty/loyalty-card.tsx:16
+#: components/loyalty/loyalty-card.tsx:18
 msgid "points"
 msgstr "积分"
 
@@ -177,7 +177,7 @@ msgstr "个人资料"
 msgid "Profile saved."
 msgstr "个人资料已保存。"
 
-#: components/loyalty/loyalty-card.tsx:30
+#: components/loyalty/loyalty-card.tsx:34
 msgid "Rewards"
 msgstr "奖励"
 
@@ -213,7 +213,7 @@ msgstr "网站地址"
 msgid "Something went wrong. Please try again."
 msgstr "出了点问题，请重试。"
 
-#: components/loyalty/loyalty-card.tsx:16
+#: components/loyalty/loyalty-card.tsx:18
 msgid "stars"
 msgstr "星星"
 
@@ -245,7 +245,7 @@ msgstr "此网站暂不支持在本应用中使用。"
 msgid "This version is no longer supported. Update to keep using the app."
 msgstr "此版本已不再受支持。请更新以继续使用应用。"
 
-#: components/loyalty/loyalty-card.tsx:34
+#: components/loyalty/loyalty-card.tsx:38
 msgid "Tier: {tierName}"
 msgstr "等级：{tierName}"
 
