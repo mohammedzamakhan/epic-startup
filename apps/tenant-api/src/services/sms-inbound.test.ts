@@ -25,7 +25,7 @@ import {
 } from './sms-inbound.ts'
 import { handleInboundSmsWebhook } from './sms-inbound-webhook.ts'
 import { isInboundProvider } from '../lib/sms-inbound-provider.ts'
-import { findActiveOrganizationById } from '../lib/origin.ts'
+import { lookupActiveOrganizationById } from '../lib/origin.ts'
 import { replyOrganizationName, safeNormalizePhone } from './sms-inbound.ts'
 
 const orgId = 'clw9x0a12000008l00test08'
@@ -38,6 +38,10 @@ vi.mock('../lib/origin.ts', () => ({
 		id: 'clw9x0a12000008l00test08',
 		name: 'Corner Cafe',
 		dataRegion: 'us',
+	}),
+	lookupActiveOrganizationById: vi.fn().mockResolvedValue({
+		status: 'active',
+		organization: { id: 'clw9x0a12000008l00test08', name: 'Corner Cafe' },
 	}),
 }))
 
@@ -339,7 +343,9 @@ describe('inbound text replies', () => {
 	})
 
 	it('does not fail the message for an organization that is gone', async () => {
-		vi.mocked(findActiveOrganizationById).mockResolvedValueOnce(null)
+		vi.mocked(lookupActiveOrganizationById).mockResolvedValueOnce({
+			status: 'gone',
+		})
 		const result = await applyInboundSms(
 			{
 				orgIds: ['gone'],
@@ -350,6 +356,31 @@ describe('inbound text replies', () => {
 			{ providerMessageId: 'SM0000033', from: PHONE, keyword: 'stop' },
 		)
 		expect(result).toMatchObject({ failed: 0, skipped: 1 })
+	})
+
+	it('counts a failed organization lookup as a failure to retry', async () => {
+		for (const arrange of [
+			() =>
+				vi
+					.mocked(lookupActiveOrganizationById)
+					.mockResolvedValueOnce({ status: 'error' }),
+			() =>
+				vi
+					.mocked(lookupActiveOrganizationById)
+					.mockRejectedValueOnce(new Error('timeout')),
+		]) {
+			arrange()
+			const result = await applyInboundSms(
+				{
+					orgIds: ['x'],
+					applyToOrg: async () => {
+						throw new Error('db down')
+					},
+				},
+				{ providerMessageId: 'SM0000034', from: PHONE, keyword: 'stop' },
+			)
+			expect(result).toMatchObject({ failed: 1, skipped: 0 })
+		}
 	})
 
 	it('refuses the mock provider unless NODE_ENV is explicit', () => {

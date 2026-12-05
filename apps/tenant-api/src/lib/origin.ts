@@ -258,9 +258,30 @@ export async function resolvePublishedOrganization(data: {
 	return null
 }
 
+type ActiveOrganization =
+	PublishedOrganization | z.infer<typeof activeOrganizationSchema>
+
+/**
+ * Why a lookup found nothing. `gone` is a confirmed answer (the App says 404,
+ * or the id is malformed); `error` is every failure to get an answer (timeout,
+ * non-OK, short token, bad body). Callers that must not drop work on a failed
+ * lookup (an inbound STOP) retry on `error`.
+ */
+export type ActiveOrganizationLookup =
+	| { status: 'active'; organization: ActiveOrganization }
+	| { status: 'gone' }
+	| { status: 'error' }
+
 export async function findActiveOrganizationById(orgId: string) {
+	const lookup = await lookupActiveOrganizationById(orgId)
+	return lookup.status === 'active' ? lookup.organization : null
+}
+
+export async function lookupActiveOrganizationById(
+	orgId: string,
+): Promise<ActiveOrganizationLookup> {
 	if (!TENANT_ORG_ID_PATTERN.test(orgId)) {
-		return null
+		return { status: 'gone' }
 	}
 
 	const token = getInternalCommandToken()
@@ -275,7 +296,7 @@ export async function findActiveOrganizationById(orgId: string) {
 			logLookupFailure('error', 'internal_command_token_missing_or_short', {
 				appHost,
 			})
-			return null
+			return { status: 'error' }
 		}
 		try {
 			const params = new URLSearchParams({ orgId })
@@ -289,6 +310,7 @@ export async function findActiveOrganizationById(orgId: string) {
 					signal: AbortSignal.timeout(5_000),
 				},
 			)
+			if (response.status === 404) return { status: 'gone' }
 			if (!response.ok) {
 				// 401/403 is a token mismatch with the App; anything else is the App
 				// or the route misbehaving. They need different fixes.
@@ -299,14 +321,14 @@ export async function findActiveOrganizationById(orgId: string) {
 						: 'app_lookup_not_ok',
 					{ status: response.status, appHost },
 				)
-				return null
+				return { status: 'error' }
 			}
 			const parsed = activeOrganizationSchema.safeParse(await response.json())
 			if (!parsed.success || parsed.data.id !== orgId) {
 				logLookupFailure('warn', 'app_lookup_unexpected_body', { appHost })
-				return null
+				return { status: 'error' }
 			}
-			return parsed.data
+			return { status: 'active', organization: parsed.data }
 		} catch (error) {
 			// Fail closed: do not authorize from stale metadata after an outage.
 			const cause = (error as { cause?: { code?: unknown } } | null)?.cause
@@ -315,11 +337,12 @@ export async function findActiveOrganizationById(orgId: string) {
 				errorName: error instanceof Error ? error.name : typeof error,
 				errorCode: typeof cause?.code === 'string' ? cause.code : undefined,
 			})
-			return null
+			return { status: 'error' }
 		}
 	}
 
-	return lookupOrganizationFromDatabase({ id: orgId })
+	const organization = await lookupOrganizationFromDatabase({ id: orgId })
+	return organization ? { status: 'active', organization } : { status: 'gone' }
 }
 
 const activeOrganizationSchema = z.object({

@@ -12,7 +12,10 @@ import {
 	type TenantTransaction,
 } from '@repo/tenant-db'
 import { forEachInChunks, queryInChunks } from '../lib/chunked-in.ts'
-import { findActiveOrganizationById } from '../lib/origin.ts'
+import {
+	findActiveOrganizationById,
+	lookupActiveOrganizationById,
+} from '../lib/origin.ts'
 import { isValidPhone, normalizePhone } from '../lib/phone.ts'
 import { hmacHash } from '../lib/secrets.ts'
 import { setCustomerSubscription } from './marketing-audience.ts'
@@ -356,10 +359,13 @@ export async function applyInboundSms(
 				} catch (error) {
 					// An organization that is gone or deprovisioned but still listed
 					// must not make the provider retry this message for ever.
-					const active = await findActiveOrganizationById(orgId).catch(
-						() => undefined,
+					// Only a confirmed "gone" is skipped. A failed lookup (timeout,
+					// non-OK, token problem) counts as a failure so the provider
+					// retries: a missed STOP is the worst outcome.
+					const lookup = await lookupActiveOrganizationById(orgId).catch(
+						() => ({ status: 'error' as const }),
 					)
-					if (active === null) {
+					if (lookup.status === 'gone') {
 						result.skipped++
 						return
 					}
