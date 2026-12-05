@@ -46,7 +46,7 @@ export type InboundSmsInput = {
 
 export type OrgSmsOutcome =
 	| { status: 'no_match' }
-	| { status: 'duplicate' }
+	| { status: 'duplicate'; organizationName: string | null }
 	| {
 			status: 'applied'
 			organizationName: string | null
@@ -112,7 +112,14 @@ export async function applyInboundSmsForOrg(
 		.from(smsInboundEvents)
 		.where(eq(smsInboundEvents.providerMessageId, input.providerMessageId))
 		.get()
-	if (seen) return { status: 'duplicate' }
+	if (seen) {
+		// Named so a retry after a partial failure can still build the complete
+		// confirmation (see `applyInboundSms`).
+		const organization = await findActiveOrganizationById(orgId).catch(
+			() => null,
+		)
+		return { status: 'duplicate', organizationName: organization?.name ?? null }
+	}
 
 	const people = await customersWithPhone(db, phone)
 	const ids = people.map((person) => person.id)
@@ -281,6 +288,7 @@ export async function applyInboundSms(
 		failed: 0,
 	}
 	const names: string[] = []
+	const duplicateNames: string[] = []
 	await forEachInChunks([...fanOut.orgIds], async (chunk) => {
 		await Promise.all(
 			chunk.map(async (orgId) => {
@@ -291,6 +299,7 @@ export async function applyInboundSms(
 						names.push(outcome.organizationName ?? '')
 					} else if (outcome.status === 'duplicate') {
 						result.duplicates++
+						duplicateNames.push(outcome.organizationName ?? '')
 					}
 				} catch (error) {
 					result.failed++
@@ -303,7 +312,12 @@ export async function applyInboundSms(
 		)
 	})
 	if (result.matched > 0) {
-		result.reply = smsReplyText(input.keyword, joinOrganizationNames(names))
+		// Organizations that acted on an earlier delivery (a failed sibling made
+		// the provider retry) belong in the same complete confirmation.
+		result.reply = smsReplyText(
+			input.keyword,
+			joinOrganizationNames([...names, ...duplicateNames]),
+		)
 	}
 	return result
 }

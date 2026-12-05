@@ -274,7 +274,8 @@ export async function setCustomerSubscription(
 			unsubscribedAt: now,
 			updatedAt: now,
 			// A STOP reply is remembered as the source so a START reply can
-			// restore exactly what it took away, and no other opt-out.
+			// restore exactly what it took away. Only a row STOP actually ends
+			// (below) is relabelled: one already ended another way keeps its source.
 			...(params.source === 'sms_reply' ? { source: params.source } : {}),
 		})
 		.where(
@@ -282,6 +283,9 @@ export async function setCustomerSubscription(
 				eq(customerSubscriptions.customerId, params.customerId),
 				eq(customerSubscriptions.topic, params.topic),
 				eq(customerSubscriptions.channel, params.channel),
+				params.source === 'sms_reply'
+					? isNull(customerSubscriptions.unsubscribedAt)
+					: undefined,
 			),
 		)
 		.run()

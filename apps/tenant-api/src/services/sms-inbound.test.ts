@@ -129,6 +129,7 @@ describe('inbound text replies', () => {
 		await applyInboundSmsForOrg(orgId, input)
 		expect(await applyInboundSmsForOrg(orgId, input)).toEqual({
 			status: 'duplicate',
+			organizationName: 'Corner Cafe',
 		})
 		expect(await seeded.db.select().from(smsInboundEvents)).toHaveLength(1)
 	})
@@ -210,6 +211,97 @@ describe('inbound text replies', () => {
 			}),
 		).toEqual({ status: 'no_match' })
 		expect((await subscription(seeded.db))?.unsubscribedAt).not.toBeNull()
+	})
+
+	it('STOP does not relabel an opt-out made another way, so START leaves it out', async () => {
+		const seeded = await seed(orgId)
+		customerId = seeded.customerId
+		await setCustomerSubscription(seeded.db, {
+			customerId,
+			topic: 'marketing',
+			channel: 'sms',
+			subscribed: false,
+			source: 'profile',
+		})
+		await applyInboundSmsForOrg(orgId, {
+			providerMessageId: 'SM0000020',
+			from: PHONE,
+			keyword: 'stop',
+		})
+		expect((await subscription(seeded.db))?.source).toBe('signup')
+		expect(
+			await applyInboundSmsForOrg(orgId, {
+				providerMessageId: 'SM0000021',
+				from: PHONE,
+				keyword: 'start',
+			}),
+		).toEqual({ status: 'no_match' })
+		expect((await subscription(seeded.db))?.unsubscribedAt).not.toBeNull()
+	})
+
+	it('with mixed topics STOP then START restores only the topic STOP ended', async () => {
+		const seeded = await seed(orgId)
+		customerId = seeded.customerId
+		await setCustomerSubscription(seeded.db, {
+			customerId,
+			topic: 'product_updates',
+			channel: 'sms',
+			subscribed: true,
+			source: 'signup',
+		})
+		await setCustomerSubscription(seeded.db, {
+			customerId,
+			topic: 'product_updates',
+			channel: 'sms',
+			subscribed: false,
+			source: 'operator',
+		})
+		for (const [id, keyword] of [
+			['SM0000022', 'stop'],
+			['SM0000023', 'start'],
+		] as const) {
+			await applyInboundSmsForOrg(orgId, {
+				providerMessageId: id,
+				from: PHONE,
+				keyword,
+			})
+		}
+		const rows = await seeded.db.select().from(customerSubscriptions)
+		const byTopic = Object.fromEntries(rows.map((r) => [r.topic, r]))
+		expect(byTopic.marketing?.unsubscribedAt).toBeNull()
+		expect(byTopic.product_updates?.unsubscribedAt).not.toBeNull()
+		expect(byTopic.product_updates?.source).toBe('signup')
+	})
+
+	it('a retry after a partial failure builds the complete confirmation', async () => {
+		let fail = true
+		const applied = new Set<string>()
+		const fanOut = {
+			orgIds: ['a', 'b'],
+			applyToOrg: async (id: string) => {
+				if (id === 'b' && fail) throw new Error('boom')
+				if (applied.has(id))
+					return { status: 'duplicate' as const, organizationName: id }
+				applied.add(id)
+				return {
+					status: 'applied' as const,
+					organizationName: id,
+					customers: 1,
+				}
+			},
+		}
+		const input = {
+			providerMessageId: 'SM0000024',
+			from: PHONE,
+			keyword: 'stop' as const,
+		}
+		expect((await applyInboundSms(fanOut, input)).failed).toBe(1)
+		fail = false
+		const retry = await applyInboundSms(fanOut, input)
+		expect(retry.failed).toBe(0)
+		expect(retry.reply).toMatch(/(a and b|b and a):/)
+		// A further retry with everything done answers nothing new.
+		expect((await applyInboundSms(fanOut, input)).reply).toBeNull()
 	})
 
 	it('HELP changes nothing but is recorded', async () => {
