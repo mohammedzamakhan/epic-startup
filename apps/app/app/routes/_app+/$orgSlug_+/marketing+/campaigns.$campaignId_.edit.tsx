@@ -242,7 +242,9 @@ export async function action({ request, params }: ActionFunctionArgs) {
 				content,
 				contentHtml: clearDesign ? null : contentHtml,
 				contentBlocks: clearDesign ? null : contentBlocks,
-				...(loyalty.status === 'set' ? { loyalty: loyalty.filter } : {}),
+				// Left out (undefined) unless the member changed it: the stored rule
+				// is then kept as it is.
+				loyalty: loyalty.status === 'set' ? loyalty.filter : undefined,
 				sendNow,
 			}),
 		},
