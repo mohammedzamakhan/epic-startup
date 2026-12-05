@@ -95,8 +95,24 @@ async function lookupOrganizationFromDatabase(where: {
 	slug?: string
 	host?: string
 }): Promise<PublishedOrganization | null> {
+	const result = await queryOrganizationFromDatabase(where)
+	return result.status === 'found' ? result.organization : null
+}
+
+type DatabaseOrganizationQuery =
+	| { status: 'found'; organization: PublishedOrganization }
+	| { status: 'not_found' }
+	// The query threw, or this runtime has no control-plane database at all.
+	| { status: 'error' }
+
+/** Typed variant: a missing row is `not_found`, a failed or impossible query is `error`. */
+async function queryOrganizationFromDatabase(where: {
+	id?: string
+	slug?: string
+	host?: string
+}): Promise<DatabaseOrganizationQuery> {
 	if (ENV.TENANT_API_RUNTIME === 'workers') {
-		return null
+		return { status: 'error' }
 	}
 
 	try {
@@ -110,7 +126,7 @@ async function lookupOrganizationFromDatabase(where: {
 						? eq(Organization.customDomain, where.host.toLowerCase())
 						: undefined,
 				)
-		if (!identity) return null
+		if (!identity) return { status: 'not_found' }
 
 		const [organization] = await db
 			.select({
@@ -130,11 +146,13 @@ async function lookupOrganizationFromDatabase(where: {
 				),
 			)
 			.limit(1)
-		return organization ?? null
+		return organization
+			? { status: 'found', organization }
+			: { status: 'not_found' }
 	} catch (error) {
 		console.warn('Database org lookup failed; trying APP_URL', error)
 	}
-	return null
+	return { status: 'error' }
 }
 
 async function lookupOrganizationFromApp(query: {
@@ -341,8 +359,11 @@ export async function lookupActiveOrganizationById(
 		}
 	}
 
-	const organization = await lookupOrganizationFromDatabase({ id: orgId })
-	return organization ? { status: 'active', organization } : { status: 'gone' }
+	const result = await queryOrganizationFromDatabase({ id: orgId })
+	if (result.status === 'found') {
+		return { status: 'active', organization: result.organization }
+	}
+	return { status: result.status === 'not_found' ? 'gone' : 'error' }
 }
 
 const activeOrganizationSchema = z.object({
