@@ -537,6 +537,66 @@ describe('inbound text replies', () => {
 		expect(await seeded.db.select().from(smsInboundEvents)).toHaveLength(0)
 	})
 
+	it('STOP matches a text still in flight, not one stuck for days', async () => {
+		const seeded = await seed(orgId)
+		customerId = seeded.customerId
+		await seeded.db
+			.update(marketingMessages)
+			.set({ status: 'Processing', sentAt: new Date() })
+		expect(
+			await applyInboundSmsForOrg(orgId, {
+				providerMessageId: 'SM0000050',
+				from: PHONE,
+				keyword: 'stop',
+			}),
+		).toMatchObject({ status: 'applied' })
+		await setCustomerSubscription(seeded.db, {
+			customerId,
+			topic: 'marketing',
+			channel: 'sms',
+			subscribed: true,
+			source: 'profile',
+		})
+		await seeded.db.update(marketingMessages).set({
+			status: 'Processing',
+			sentAt: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000),
+		})
+		expect(
+			await applyInboundSmsForOrg(orgId, {
+				providerMessageId: 'SM0000051',
+				from: PHONE,
+				keyword: 'stop',
+			}),
+		).toEqual({ status: 'no_match' })
+	})
+
+	it('START that restores nothing is not applied and logs no event', async () => {
+		const seeded = await seed(orgId)
+		customerId = seeded.customerId
+		await applyInboundSmsForOrg(orgId, {
+			providerMessageId: 'SM0000052',
+			from: PHONE,
+			keyword: 'stop',
+		})
+		const before = (await seeded.db.select().from(smsInboundEvents)).length
+		// Another opt-out takes the row after STOP: START finds nothing to restore.
+		await setCustomerSubscription(seeded.db, {
+			customerId,
+			topic: 'marketing',
+			channel: 'sms',
+			subscribed: false,
+			source: 'operator',
+		})
+		const outcome = await applyInboundSmsForOrg(orgId, {
+			providerMessageId: 'SM0000053',
+			from: PHONE,
+			keyword: 'start',
+		})
+		expect(outcome).toEqual({ status: 'no_match' })
+		expect(await seeded.db.select().from(smsInboundEvents)).toHaveLength(before)
+		expect((await subscription(seeded.db))?.unsubscribedAt).not.toBeNull()
+	})
+
 	it('HELP changes nothing but is recorded', async () => {
 		const seeded = await seed(orgId)
 		customerId = seeded.customerId

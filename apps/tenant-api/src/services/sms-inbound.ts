@@ -1,4 +1,13 @@
-import { and, eq, gte, inArray, isNotNull, lt, notInArray } from 'drizzle-orm'
+import {
+	and,
+	eq,
+	gte,
+	inArray,
+	isNotNull,
+	lt,
+	notInArray,
+	or,
+} from 'drizzle-orm'
 import { type SmsKeyword, smsReplyText } from '@repo/common/sms-compliance'
 import {
 	customers,
@@ -33,6 +42,8 @@ import { setCustomerSubscription } from './marketing-audience.ts'
 
 /** An organization that sent a marketing text to the phone within this window is matched. */
 export const SMS_REPLY_MATCH_WINDOW_MS = 90 * 24 * 60 * 60 * 1000
+/** A `Processing` marketing text this recent may be sending right now. */
+export const SMS_IN_FLIGHT_WINDOW_MS = 24 * 60 * 60 * 1000
 /** `sms_inbound_events` rows are pruned after this long. */
 export const SMS_INBOUND_RETENTION_MS = 90 * 24 * 60 * 60 * 1000
 
@@ -106,9 +117,20 @@ async function messagedRecently(
 			.where(
 				and(
 					eq(marketingMessages.channel, 'sms'),
-					// Sent, or Unknown (it may have gone out: honour a STOP). Not Failed, and
-					// not Processing (claimed but not yet sent).
-					notInArray(marketingMessages.status, ['Failed', 'Processing']),
+					// Not Failed. Sent and Unknown count (they may have gone out). A
+					// Processing row is a send in flight (claimed, text not yet marked
+					// Sent): it counts only while recent, so a STOP mid-batch is
+					// honoured, while one stuck for a day (never went out) does not.
+					or(
+						notInArray(marketingMessages.status, ['Failed', 'Processing']),
+						and(
+							eq(marketingMessages.status, 'Processing'),
+							gte(
+								marketingMessages.sentAt,
+								new Date(now - SMS_IN_FLIGHT_WINDOW_MS),
+							),
+						),
+					),
 					gte(
 						marketingMessages.sentAt,
 						new Date(now - SMS_REPLY_MATCH_WINDOW_MS),
@@ -226,8 +248,11 @@ async function applyInboundSmsForOrgOnce(
 					.returning({ id: customerSubscriptions.id })
 				if (done.length > 0) restored.add(row.customerId)
 			}
-			await recordEvent(tx, input, phone, now)
+			// No false confirmation or event when nothing was restored (a retry,
+			// or an opt-out that took the row since the read).
+			if (restored.size > 0) await recordEvent(tx, input, phone, now)
 		})
+		if (restored.size === 0) return { status: 'no_match' }
 		changed = restored.size
 	} else {
 		// STOP and HELP need the organization to have texted this phone lately.
