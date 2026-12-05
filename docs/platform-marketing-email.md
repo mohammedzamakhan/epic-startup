@@ -305,7 +305,12 @@ blocked for KSA customer data, and a `+966` sender is ignored on the US node.
 - **Replay and consent log.** `sms_inbound_events` (migration `0036`) keeps one
   row per applied reply: provider message id (unique, so a retry changes nothing
   twice), keyword, time and a keyed HMAC of the phone. Never the number or the
-  body. Rows are pruned after 90 days and deleted by person erasure.
+  body. Rows are pruned after 90 days (by the hourly tick and opportunistically;
+  a prune failure never fails the webhook) and deleted by person erasure.
+  `source = sms_reply` on a subscription means "ended by STOP and untouched
+  since": every opt-out writer records its own source, and START restores a row
+  only by compare-and-set inside its transaction. Only sent messages (not failed
+  or still processing) count as "texted lately".
 - **Reply.** One TwiML text naming the organizations that acted. A retry gets an
   empty answer so the guest never sees two confirmations. If an organization
   fails, the webhook answers 500 and the provider retries; organizations that

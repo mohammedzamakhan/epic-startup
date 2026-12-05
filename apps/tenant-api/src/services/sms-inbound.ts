@@ -1,4 +1,4 @@
-import { and, eq, gte, inArray, isNotNull, lt, ne } from 'drizzle-orm'
+import { and, eq, gte, inArray, isNotNull, lt, notInArray } from 'drizzle-orm'
 import { type SmsKeyword, smsReplyText } from '@repo/common/sms-compliance'
 import {
 	customers,
@@ -106,7 +106,9 @@ async function messagedRecently(
 			.where(
 				and(
 					eq(marketingMessages.channel, 'sms'),
-					ne(marketingMessages.status, 'Failed'),
+					// Sent, or Unknown (it may have gone out: honour a STOP). Not Failed, and
+					// not Processing (claimed but not yet sent).
+					notInArray(marketingMessages.status, ['Failed', 'Processing']),
 					gte(
 						marketingMessages.sentAt,
 						new Date(now - SMS_REPLY_MATCH_WINDOW_MS),
@@ -186,6 +188,7 @@ async function applyInboundSmsForOrgOnce(
 				.select({
 					customerId: customerSubscriptions.customerId,
 					topic: customerSubscriptions.topic,
+					unsubscribedAt: customerSubscriptions.unsubscribedAt,
 				})
 				.from(customerSubscriptions)
 				.where(
@@ -198,20 +201,34 @@ async function applyInboundSmsForOrgOnce(
 				),
 		)
 		if (optedOut.length === 0) return { status: 'no_match' }
+		const restored = new Set<string>()
 		await runTenantTransaction(db, async (tx) => {
+			// Compare-and-set: `sms_reply` means "ended by STOP and untouched
+			// since" (every other opt-out writer sets its own source). A row an
+			// opt-out rewrote after the read above no longer matches and stays out.
 			for (const row of optedOut) {
-				await setCustomerSubscription(tx, {
-					customerId: row.customerId,
-					topic: row.topic,
-					channel: 'sms',
-					subscribed: true,
-					source: 'sms_reply',
-					now: new Date(now),
-				})
+				const done = await tx
+					.update(customerSubscriptions)
+					.set({
+						unsubscribedAt: null,
+						subscribedAt: new Date(now),
+						updatedAt: new Date(now),
+					})
+					.where(
+						and(
+							eq(customerSubscriptions.customerId, row.customerId),
+							eq(customerSubscriptions.topic, row.topic),
+							eq(customerSubscriptions.channel, 'sms'),
+							eq(customerSubscriptions.source, 'sms_reply'),
+							eq(customerSubscriptions.unsubscribedAt, row.unsubscribedAt!),
+						),
+					)
+					.returning({ id: customerSubscriptions.id })
+				if (done.length > 0) restored.add(row.customerId)
 			}
 			await recordEvent(tx, input, phone, now)
 		})
-		changed = new Set(optedOut.map((row) => row.customerId)).size
+		changed = restored.size
 	} else {
 		// STOP and HELP need the organization to have texted this phone lately.
 		if (!(await messagedRecently(db, ids, now))) return { status: 'no_match' }
@@ -236,13 +253,9 @@ async function applyInboundSmsForOrgOnce(
 		})
 	}
 
-	// Housekeeping: nothing older than the retention window is kept.
-	await db
-		.delete(smsInboundEvents)
-		.where(
-			lt(smsInboundEvents.receivedAt, new Date(now - SMS_INBOUND_RETENTION_MS)),
-		)
-		.run()
+	// Opportunistic prune; the hourly tick also runs it. It must never turn a
+	// committed STOP into a retryable failure.
+	await pruneSmsInboundEventsForOrg(orgId, now)
 
 	const organization = await findActiveOrganizationById(orgId).catch(() => null)
 	return {
@@ -262,10 +275,34 @@ async function recordEvent(
 	// same reply racing each other: the loser rolls the whole write back.
 	await tx.insert(smsInboundEvents).values({
 		providerMessageId: input.providerMessageId,
-		phoneHash: hmacHash(`sms-inbound:${phone}`),
+		phoneHash: inboundPhoneHash(phone),
 		keyword: input.keyword,
 		receivedAt: new Date(now),
 	})
+}
+
+/** Deletes inbound events past retention. Non-fatal: logs the org id and reason only. */
+export async function pruneSmsInboundEventsForOrg(
+	orgId: string,
+	now: number = Date.now(),
+) {
+	try {
+		const db = await getTenantDb(orgId)
+		await db
+			.delete(smsInboundEvents)
+			.where(
+				lt(
+					smsInboundEvents.receivedAt,
+					new Date(now - SMS_INBOUND_RETENTION_MS),
+				),
+			)
+			.run()
+	} catch (error) {
+		console.error('SMS inbound event prune failed', {
+			orgId,
+			reason: error instanceof Error ? error.name : 'unknown',
+		})
+	}
 }
 
 /** The HMAC an inbound event stores for a phone, so erasure can find it. */

@@ -104,9 +104,9 @@ export function verifyInboundSms(
 		message: {
 			providerMessageId,
 			from,
-			// Longer than any keyword is never one: the cap keeps a huge body
-			// out of memory without changing the answer.
-			body: (params.Body ?? '').slice(0, 64),
+			// The whole body (bounded by the 16 KiB request cap): a keyword padded
+			// with spaces and more text must not match on a prefix.
+			body: params.Body ?? '',
 		},
 	}
 }

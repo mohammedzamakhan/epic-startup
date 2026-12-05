@@ -26,7 +26,11 @@ import {
 import { handleInboundSmsWebhook } from './sms-inbound-webhook.ts'
 import { isInboundProvider } from '../lib/sms-inbound-provider.ts'
 import { lookupActiveOrganizationById } from '../lib/origin.ts'
-import { replyOrganizationName, safeNormalizePhone } from './sms-inbound.ts'
+import {
+	pruneSmsInboundEventsForOrg,
+	replyOrganizationName,
+	safeNormalizePhone,
+} from './sms-inbound.ts'
 
 const orgId = 'clw9x0a12000008l00test08'
 const otherOrgId = 'clw9x0a12000008l00test09'
@@ -235,7 +239,7 @@ describe('inbound text replies', () => {
 			from: PHONE,
 			keyword: 'stop',
 		})
-		expect((await subscription(seeded.db))?.source).toBe('signup')
+		expect((await subscription(seeded.db))?.source).toBe('profile')
 		expect(
 			await applyInboundSmsForOrg(orgId, {
 				providerMessageId: 'SM0000021',
@@ -277,7 +281,7 @@ describe('inbound text replies', () => {
 		const byTopic = Object.fromEntries(rows.map((r) => [r.topic, r]))
 		expect(byTopic.marketing?.unsubscribedAt).toBeNull()
 		expect(byTopic.product_updates?.unsubscribedAt).not.toBeNull()
-		expect(byTopic.product_updates?.source).toBe('signup')
+		expect(byTopic.product_updates?.source).toBe('operator')
 	})
 
 	it('a retry after a partial failure builds the complete confirmation', async () => {
@@ -394,6 +398,143 @@ describe('inbound text replies', () => {
 			process.env.NODE_ENV = saved
 			syncEnvFromProcess()
 		}
+	})
+
+	it('STOP, then a profile opt-out, then START stays out', async () => {
+		const seeded = await seed(orgId)
+		customerId = seeded.customerId
+		await applyInboundSmsForOrg(orgId, {
+			providerMessageId: 'SM0000040',
+			from: PHONE,
+			keyword: 'stop',
+		})
+		await setCustomerSubscription(seeded.db, {
+			customerId,
+			topic: 'marketing',
+			channel: 'sms',
+			subscribed: false,
+			source: 'profile',
+		})
+		expect((await subscription(seeded.db))?.source).toBe('profile')
+		expect(
+			await applyInboundSmsForOrg(orgId, {
+				providerMessageId: 'SM0000041',
+				from: PHONE,
+				keyword: 'start',
+			}),
+		).toEqual({ status: 'no_match' })
+		expect((await subscription(seeded.db))?.unsubscribedAt).not.toBeNull()
+	})
+
+	it('STOP, re-subscribe on the profile, then STOP again ends it again', async () => {
+		const seeded = await seed(orgId)
+		customerId = seeded.customerId
+		await applyInboundSmsForOrg(orgId, {
+			providerMessageId: 'SM0000042',
+			from: PHONE,
+			keyword: 'stop',
+		})
+		await setCustomerSubscription(seeded.db, {
+			customerId,
+			topic: 'marketing',
+			channel: 'sms',
+			subscribed: true,
+			source: 'profile',
+		})
+		await applyInboundSmsForOrg(orgId, {
+			providerMessageId: 'SM0000043',
+			from: PHONE,
+			keyword: 'stop',
+		})
+		const row = await subscription(seeded.db)
+		expect(row?.unsubscribedAt).not.toBeNull()
+		expect(row?.source).toBe('sms_reply')
+	})
+
+	it('an opt-out between START reading and writing stays out', async () => {
+		const seeded = await seed(orgId)
+		customerId = seeded.customerId
+		await applyInboundSmsForOrg(orgId, {
+			providerMessageId: 'SM0000044',
+			from: PHONE,
+			keyword: 'stop',
+		})
+		// Simulated deterministically (a real interleaving needs two writers): rewrite the row as the profile would,
+		// then run START's compare-and-set against the stale read.
+		const stale = await subscription(seeded.db)
+		await setCustomerSubscription(seeded.db, {
+			customerId,
+			topic: 'marketing',
+			channel: 'sms',
+			subscribed: false,
+			source: 'profile',
+			now: new Date(Date.now() + 1000),
+		})
+		const done = await seeded.db
+			.update(customerSubscriptions)
+			.set({ unsubscribedAt: null })
+			.where(
+				and(
+					eq(customerSubscriptions.customerId, customerId),
+					eq(customerSubscriptions.channel, 'sms'),
+					eq(customerSubscriptions.source, 'sms_reply'),
+					eq(customerSubscriptions.unsubscribedAt, stale!.unsubscribedAt!),
+				),
+			)
+			.returning({ id: customerSubscriptions.id })
+		expect(done).toHaveLength(0)
+		expect((await subscription(seeded.db))?.unsubscribedAt).not.toBeNull()
+	})
+
+	it('does not match a keyword padded past a prefix cut-off', async () => {
+		process.env.SMS_INBOUND_ENABLED = 'true'
+		const body = new URLSearchParams({
+			MessageSid: 'SM1000099',
+			From: PHONE,
+			Body: `START${' '.repeat(80)}do not subscribe me`,
+		}).toString()
+		const res = await handleInboundSmsWebhook(
+			new Request('http://localhost:3007/webhooks/sms/mock', {
+				method: 'POST',
+				headers: { 'X-Mock-Signature': mockSignature(TOKEN, body) },
+				body,
+			}),
+			'mock',
+			async () => ({ orgIds: [], applyToOrg: applyInboundSmsForOrg }),
+		)
+		expect(await res.text()).not.toContain('<Message>')
+	})
+
+	it('the app rejects an unknown-length oversized webhook body before buffering', async () => {
+		const { createTenantApiApp } = await import('../app.ts')
+		const app = createTenantApiApp()
+		const chunk = new TextEncoder().encode('x'.repeat(8 * 1024))
+		const stream = new ReadableStream({
+			start(controller) {
+				for (let n = 0; n < 5; n++) controller.enqueue(chunk)
+				controller.close()
+			},
+		})
+		const res = await app.request('/webhooks/sms/mock', {
+			method: 'POST',
+			body: stream,
+			// @ts-expect-error Node fetch needs duplex for a stream body
+			duplex: 'half',
+		})
+		expect(res.status).toBe(413)
+	})
+
+	it('prunes old inbound events independently of replies', async () => {
+		const seeded = await seed(orgId)
+		customerId = seeded.customerId
+		await seeded.db.insert(smsInboundEvents).values({
+			providerMessageId: 'SM-OLD-0001',
+			phoneHash: 'x',
+			keyword: 'stop',
+			receivedAt: new Date(Date.now() - 91 * 24 * 60 * 60 * 1000),
+		})
+		await pruneSmsInboundEventsForOrg(orgId)
+		expect(await seeded.db.select().from(smsInboundEvents)).toHaveLength(0)
 	})
 
 	it('HELP changes nothing but is recorded', async () => {
