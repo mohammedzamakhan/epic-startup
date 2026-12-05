@@ -1,0 +1,392 @@
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import {
+	customerSubscriptions,
+	customers,
+	destroyTenantDb,
+	getTenantDb,
+	marketingMessages,
+	provisionTenantDb,
+	smsInboundEvents,
+} from '@repo/tenant-db'
+import { and, eq } from 'drizzle-orm'
+import { Hono } from 'hono'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { syncEnvFromProcess } from '../lib/secrets.ts'
+import { mockSignature } from '../lib/sms-inbound-provider.ts'
+import { smsInboundInternalRoutes } from '../routes/sms-webhook.ts'
+import { setCustomerSubscription } from './marketing-audience.ts'
+import { eraseSmsInboundEvents } from './sms-inbound.ts'
+import {
+	applyInboundSms,
+	applyInboundSmsForOrg,
+	joinOrganizationNames,
+} from './sms-inbound.ts'
+import { handleInboundSmsWebhook } from './sms-inbound-webhook.ts'
+
+const orgId = 'clw9x0a12000008l00test08'
+const otherOrgId = 'clw9x0a12000008l00test09'
+const TOKEN = 'inbound-test-token-123'
+const PHONE = '+15555550123'
+
+vi.mock('../lib/origin.ts', () => ({
+	findActiveOrganizationById: vi.fn().mockResolvedValue({
+		id: 'clw9x0a12000008l00test08',
+		name: 'Corner Cafe',
+		dataRegion: 'us',
+	}),
+}))
+
+describe('inbound text replies', () => {
+	let tempDir: string
+	let customerId: string
+
+	async function seed(id: string, phone = PHONE) {
+		await provisionTenantDb(id)
+		const db = await getTenantDb(id)
+		const [customer] = await db
+			.insert(customers)
+			.values({ name: 'Sam', phone, phoneVerified: true })
+			.returning()
+		const now = new Date()
+		await setCustomerSubscription(db, {
+			customerId: customer!.id,
+			topic: 'marketing',
+			channel: 'sms',
+			subscribed: true,
+			source: 'signup',
+			now,
+		})
+		await db.insert(marketingMessages).values({
+			customerId: customer!.id,
+			channel: 'sms',
+			status: 'Sent',
+			sentAt: now,
+		})
+		return { db, customerId: customer!.id }
+	}
+
+	async function subscription(db: Awaited<ReturnType<typeof getTenantDb>>) {
+		return db
+			.select()
+			.from(customerSubscriptions)
+			.where(
+				and(
+					eq(customerSubscriptions.customerId, customerId),
+					eq(customerSubscriptions.channel, 'sms'),
+				),
+			)
+			.get()
+	}
+
+	beforeEach(async () => {
+		tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tenant-api-sms-in-'))
+		process.env.TENANT_DB_DIR = tempDir
+		process.env.DATA_REGION = 'us'
+		process.env.AUTH_HMAC_SECRET = 'test-hmac-secret-123456789'
+		process.env.TWILIO_AUTH_TOKEN = TOKEN
+		process.env.SMS_INBOUND_ENABLED = 'true'
+		process.env.NODE_ENV = 'test'
+		process.env.TENANT_API_URL = 'http://localhost:3007'
+		syncEnvFromProcess()
+	})
+
+	afterEach(async () => {
+		await destroyTenantDb(orgId).catch(() => undefined)
+		await destroyTenantDb(otherOrgId).catch(() => undefined)
+		fs.rmSync(tempDir, { recursive: true, force: true })
+		delete process.env.SMS_INBOUND_ENABLED
+	})
+
+	it('STOP opts the phone out of text consent and logs the event', async () => {
+		const seeded = await seed(orgId)
+		customerId = seeded.customerId
+		const outcome = await applyInboundSmsForOrg(orgId, {
+			providerMessageId: 'SM0000001',
+			from: PHONE,
+			keyword: 'stop',
+		})
+		expect(outcome).toMatchObject({ status: 'applied', customers: 1 })
+		const row = await subscription(seeded.db)
+		expect(row?.unsubscribedAt).not.toBeNull()
+		expect(row?.source).toBe('sms_reply')
+		const events = await seeded.db.select().from(smsInboundEvents)
+		expect(events).toHaveLength(1)
+		expect(events[0]).toMatchObject({ keyword: 'stop' })
+		// Only a hash: never the phone number.
+		expect(JSON.stringify(events[0])).not.toContain('5555550123')
+	})
+
+	it('processes a retried message once', async () => {
+		const seeded = await seed(orgId)
+		customerId = seeded.customerId
+		const input = {
+			providerMessageId: 'SM0000002',
+			from: PHONE,
+			keyword: 'stop' as const,
+		}
+		await applyInboundSmsForOrg(orgId, input)
+		expect(await applyInboundSmsForOrg(orgId, input)).toEqual({
+			status: 'duplicate',
+		})
+		expect(await seeded.db.select().from(smsInboundEvents)).toHaveLength(1)
+	})
+
+	it('writes nothing for a phone this organization never texted', async () => {
+		const seeded = await seed(orgId)
+		customerId = seeded.customerId
+		await seeded.db.delete(marketingMessages)
+		const outcome = await applyInboundSmsForOrg(orgId, {
+			providerMessageId: 'SM0000003',
+			from: PHONE,
+			keyword: 'stop',
+		})
+		expect(outcome).toEqual({ status: 'no_match' })
+		expect((await subscription(seeded.db))?.unsubscribedAt).toBeNull()
+		expect(await seeded.db.select().from(smsInboundEvents)).toHaveLength(0)
+	})
+
+	it('writes nothing for an unknown phone or an invalid sender', async () => {
+		const seeded = await seed(orgId)
+		customerId = seeded.customerId
+		expect(
+			await applyInboundSmsForOrg(orgId, {
+				providerMessageId: 'SM0000004',
+				from: '+15555559999',
+				keyword: 'stop',
+			}),
+		).toEqual({ status: 'no_match' })
+		expect(
+			await applyInboundSmsForOrg(orgId, {
+				providerMessageId: 'SM0000005',
+				from: 'abc',
+				keyword: 'stop',
+			}),
+		).toEqual({ status: 'no_match' })
+		expect(await seeded.db.select().from(smsInboundEvents)).toHaveLength(0)
+	})
+
+	it('START restores only what a STOP reply took away', async () => {
+		const seeded = await seed(orgId)
+		customerId = seeded.customerId
+		await applyInboundSmsForOrg(orgId, {
+			providerMessageId: 'SM0000006',
+			from: PHONE,
+			keyword: 'stop',
+		})
+		const started = await applyInboundSmsForOrg(orgId, {
+			providerMessageId: 'SM0000007',
+			from: PHONE,
+			keyword: 'start',
+		})
+		expect(started).toMatchObject({ status: 'applied' })
+		expect((await subscription(seeded.db))?.unsubscribedAt).toBeNull()
+		// A second START has nothing left to restore.
+		expect(
+			await applyInboundSmsForOrg(orgId, {
+				providerMessageId: 'SM0000008',
+				from: PHONE,
+				keyword: 'start',
+			}),
+		).toEqual({ status: 'no_match' })
+	})
+
+	it('START does not undo an opt-out made another way', async () => {
+		const seeded = await seed(orgId)
+		customerId = seeded.customerId
+		await setCustomerSubscription(seeded.db, {
+			customerId,
+			topic: 'marketing',
+			channel: 'sms',
+			subscribed: false,
+			source: 'profile',
+		})
+		expect(
+			await applyInboundSmsForOrg(orgId, {
+				providerMessageId: 'SM0000009',
+				from: PHONE,
+				keyword: 'start',
+			}),
+		).toEqual({ status: 'no_match' })
+		expect((await subscription(seeded.db))?.unsubscribedAt).not.toBeNull()
+	})
+
+	it('HELP changes nothing but is recorded', async () => {
+		const seeded = await seed(orgId)
+		customerId = seeded.customerId
+		const outcome = await applyInboundSmsForOrg(orgId, {
+			providerMessageId: 'SM0000010',
+			from: PHONE,
+			keyword: 'help',
+		})
+		expect(outcome).toMatchObject({ status: 'applied', customers: 0 })
+		expect((await subscription(seeded.db))?.unsubscribedAt).toBeNull()
+	})
+
+	it('erasure removes the inbound events of a phone', async () => {
+		const seeded = await seed(orgId)
+		customerId = seeded.customerId
+		await applyInboundSmsForOrg(orgId, {
+			providerMessageId: 'SM0000011',
+			from: PHONE,
+			keyword: 'stop',
+		})
+		await eraseSmsInboundEvents(seeded.db, [PHONE])
+		expect(await seeded.db.select().from(smsInboundEvents)).toHaveLength(0)
+	})
+
+	it('fans out across organizations and builds one reply', async () => {
+		const result = await applyInboundSms(
+			{
+				orgIds: ['a', 'b', 'c'],
+				applyToOrg: async (id) => {
+					if (id === 'a')
+						return { status: 'applied', organizationName: 'A', customers: 1 }
+					if (id === 'b') return { status: 'no_match' }
+					throw new Error('boom')
+				},
+			},
+			{ providerMessageId: 'SM0000012', from: PHONE, keyword: 'stop' },
+		)
+		expect(result).toMatchObject({ matched: 1, failed: 1 })
+		expect(result.reply).toContain('A:')
+		expect(joinOrganizationNames(['A', 'B', 'C', 'D'])).toBe(
+			'A, B, C and others',
+		)
+	})
+
+	describe('webhook', () => {
+		const url = 'http://localhost:3007/webhooks/sms/mock'
+
+		function post(fields: Record<string, string>, signature?: string) {
+			const body = new URLSearchParams(fields).toString()
+			return handleInboundSmsWebhook(
+				new Request(url, {
+					method: 'POST',
+					headers: {
+						'Content-Type': 'application/x-www-form-urlencoded',
+						'X-Mock-Signature': signature ?? mockSignature(TOKEN, body),
+					},
+					body,
+				}),
+				'mock',
+				async () => ({
+					orgIds: [orgId],
+					applyToOrg: applyInboundSmsForOrg,
+				}),
+			)
+		}
+
+		it('is 404 while the switch is off', async () => {
+			delete process.env.SMS_INBOUND_ENABLED
+			const res = await post({
+				MessageSid: 'SM1000001',
+				From: PHONE,
+				Body: 'STOP',
+			})
+			expect(res.status).toBe(404)
+		})
+
+		it('rejects a forged signature before reading the message', async () => {
+			const seeded = await seed(orgId)
+			customerId = seeded.customerId
+			const res = await post(
+				{ MessageSid: 'SM1000002', From: PHONE, Body: 'STOP' },
+				'deadbeef',
+			)
+			expect(res.status).toBe(401)
+			expect((await subscription(seeded.db))?.unsubscribedAt).toBeNull()
+		})
+
+		it('rejects an oversized body', async () => {
+			const res = await post({
+				MessageSid: 'SM1000003',
+				From: PHONE,
+				Body: 'x'.repeat(20 * 1024),
+			})
+			expect(res.status).toBe(413)
+		})
+
+		it('applies STOP and answers with TwiML once, even on a retry', async () => {
+			const seeded = await seed(orgId)
+			customerId = seeded.customerId
+			const fields = { MessageSid: 'SM1000004', From: PHONE, Body: ' stop ' }
+			const first = await post(fields)
+			expect(first.status).toBe(200)
+			expect(await first.text()).toContain('Corner Cafe')
+			expect((await subscription(seeded.db))?.unsubscribedAt).not.toBeNull()
+			const retry = await post(fields)
+			expect(retry.status).toBe(200)
+			expect(await retry.text()).not.toContain('<Message>')
+		})
+
+		it('ignores a body that is not a keyword and a KSA number', async () => {
+			const seeded = await seed(orgId)
+			customerId = seeded.customerId
+			const chat = await post({
+				MessageSid: 'SM1000005',
+				From: PHONE,
+				Body: 'please stop',
+			})
+			expect(await chat.text()).not.toContain('<Message>')
+			const ksa = await post({
+				MessageSid: 'SM1000006',
+				From: '+966500000000',
+				Body: 'STOP',
+			})
+			expect(await ksa.text()).not.toContain('<Message>')
+			expect((await subscription(seeded.db))?.unsubscribedAt).toBeNull()
+		})
+
+		it('is 404 on a KSA node', async () => {
+			process.env.DATA_REGION = 'ksa'
+			syncEnvFromProcess()
+			const res = await post({
+				MessageSid: 'SM1000007',
+				From: PHONE,
+				Body: 'STOP',
+			})
+			expect(res.status).toBe(404)
+		})
+	})
+
+	describe('internal apply route', () => {
+		const app = new Hono().route('/api/sms-inbound', smsInboundInternalRoutes)
+		const body = {
+			orgId,
+			providerMessageId: 'SM2000001',
+			from: PHONE,
+			keyword: 'stop',
+		}
+		const call = (token: string | null, payload: unknown = body) =>
+			app.request('/api/sms-inbound/apply', {
+				method: 'POST',
+				headers: {
+					'Content-Type': 'application/json',
+					...(token ? { Authorization: `Bearer ${token}` } : {}),
+				},
+				body: JSON.stringify(payload),
+			})
+
+		it('needs the internal token', async () => {
+			process.env.INTERNAL_COMMAND_TOKEN = 'internal-token-1234567890'
+			syncEnvFromProcess()
+			expect((await call(null)).status).toBe(401)
+			expect((await call('wrong-token-wrong-token')).status).toBe(401)
+		})
+
+		it('rejects unknown fields and applies with the token', async () => {
+			process.env.INTERNAL_COMMAND_TOKEN = 'internal-token-1234567890'
+			syncEnvFromProcess()
+			const seeded = await seed(orgId)
+			customerId = seeded.customerId
+			expect(
+				(await call('internal-token-1234567890', { ...body, extra: 1 })).status,
+			).toBe(400)
+			const ok = await call('internal-token-1234567890')
+			expect(ok.status).toBe(200)
+			expect(await ok.json()).toMatchObject({ status: 'applied' })
+		})
+	})
+})

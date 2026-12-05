@@ -8,6 +8,7 @@ import {
 	type CustomerSubscriptionSource,
 	type CustomerSubscriptionTopic,
 	type TenantDatabase,
+	type TenantTransaction,
 } from '@repo/tenant-db'
 import { type LoyaltyAudienceFilter } from '@repo/common/loyalty'
 import { hmacHash } from '../lib/secrets.ts'
@@ -199,7 +200,7 @@ export async function hasMarketingConsent(
  * from a previous mailing list); only import addresses whose owners agreed.
  */
 export async function setCustomerSubscription(
-	db: TenantDatabase,
+	db: TenantDatabase | TenantTransaction,
 	params: {
 		customerId: string
 		topic: CustomerSubscriptionTopic
@@ -269,7 +270,13 @@ export async function setCustomerSubscription(
 	}
 	await db
 		.update(customerSubscriptions)
-		.set({ unsubscribedAt: now, updatedAt: now })
+		.set({
+			unsubscribedAt: now,
+			updatedAt: now,
+			// A STOP reply is remembered as the source so a START reply can
+			// restore exactly what it took away, and no other opt-out.
+			...(params.source === 'sms_reply' ? { source: params.source } : {}),
+		})
 		.where(
 			and(
 				eq(customerSubscriptions.customerId, params.customerId),

@@ -28,6 +28,10 @@ import { careersRoutes } from './routes/careers.ts'
 import { hiringOperatorRoutes } from './routes/hiring.ts'
 import { staffInternalRoutes } from './routes/staff-internal.ts'
 import { staffTickRoutes } from './routes/staff-tick.ts'
+import {
+	smsInboundInternalRoutes,
+	smsWebhookRoutes,
+} from './routes/sms-webhook.ts'
 import { scheduleLinkRoutes } from './routes/schedule-link.ts'
 import { scheduleOperatorRoutes } from './routes/schedule.ts'
 import { timeclockOperatorRoutes } from './routes/timeclock.ts'
@@ -205,6 +209,8 @@ export function createTenantApiApp() {
 	app.route('/api/forms', formSystemRoutes)
 	app.route('/api/marketing', engagementSyncRoutes)
 	app.route('/api/staff', staffTickRoutes)
+	app.route('/api/sms-inbound', smsInboundInternalRoutes)
+	app.route('/webhooks/sms', smsWebhookRoutes)
 	app.route('/api/journeys', journeySystemRoutes)
 	app.route('/api/voice', voiceSystemRoutes)
 	app.route('/voice', publicVoiceRoutes)
