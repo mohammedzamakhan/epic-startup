@@ -4,6 +4,7 @@ import { useLingui } from '@lingui/react'
 import { requireUserId } from '@repo/auth'
 import { getDomainUrl } from '@repo/common'
 import { parseEmailBlocks, type EmailBlock } from '@repo/common/email-blocks'
+import { readLoyaltyAudience } from '@repo/common/loyalty'
 import { CampaignForm, EmailBlockEditor } from '@repo/marketing'
 import {
 	normalizeEmailBlocks,
@@ -21,11 +22,16 @@ import {
 	type ActionFunctionArgs,
 	type LoaderFunctionArgs,
 } from 'react-router'
-import { resolveEmailBrandingForOrg } from '#app/utils/email-branding.server.ts'
+import { LoyaltyAudienceField } from '#app/components/loyalty/loyalty-audience-field.tsx'
 import {
 	previewEmail,
 	resolveBlockImageUrls,
 } from '#app/utils/email/designer.server.ts'
+import { resolveEmailBrandingForOrg } from '#app/utils/email-branding.server.ts'
+import {
+	loadLoyaltyAudienceOptions,
+	readLoyaltyAudienceForm,
+} from '#app/utils/loyalty/audience.server.ts'
 import {
 	sendTestBroadcast,
 	testSendClientFor,
@@ -50,6 +56,7 @@ type StoredMessage = {
 	subject: string | null
 	content: string
 	contentBlocks: string | null
+	loyalty?: unknown
 }
 
 async function readMessage(
@@ -92,6 +99,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 			subject: campaign.subject,
 			content: campaign.content,
 		},
+		loyalty: await loadLoyaltyAudienceOptions(request, orgSlug, orgId),
+		// Only a readable filter prefills; a damaged stored rule is left alone
+		// on save (the field is then not posted back as a change).
+		loyaltyDefaults: readLoyaltyAudience(campaign.loyalty),
 		blocks: parseEmailBlocks(campaign.contentBlocks),
 		// A plain-text email has no designer blocks and is edited as text.
 		hasBlocks: campaign.contentBlocks !== null,
@@ -144,6 +155,12 @@ export async function action({ request, params }: ActionFunctionArgs) {
 		return { html }
 	}
 
+	const loyalty = readLoyaltyAudienceForm(formData)
+	if (loyalty.status === 'invalid') {
+		return {
+			error: i18n._(t`Check the loyalty audience numbers and try again.`),
+		}
+	}
 	const stored = await readMessage(fetchTenant, campaignId)
 	const subject = formData.get('subject')
 	const name = formData.get('name')
@@ -208,6 +225,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
 				content,
 				contentHtml: clearDesign ? null : contentHtml,
 				contentBlocks: clearDesign ? null : contentBlocks,
+				...(loyalty.status === 'set' ? { loyalty: loyalty.filter } : {}),
 				sendNow,
 			}),
 		},
@@ -229,6 +247,8 @@ export default function EditCampaignRoute() {
 		campaign,
 		blocks: storedBlocks,
 		hasBlocks,
+		loyalty,
+		loyaltyDefaults,
 	} = useLoaderData<typeof loader>()
 	const actionData = useActionData<typeof action>()
 	const navigation = useNavigation()
@@ -251,6 +271,18 @@ export default function EditCampaignRoute() {
 			<Form method="post">
 				<CampaignForm
 					lockChannel
+					audienceField={
+						loyalty.enabled ? (
+							<LoyaltyAudienceField
+								tiers={loyalty.tiers}
+								defaults={
+									loyaltyDefaults.status === 'filter'
+										? loyaltyDefaults.filter
+										: null
+								}
+							/>
+						) : undefined
+					}
 					canTestSend
 					testResult={
 						actionData && 'testResult' in actionData
