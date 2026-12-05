@@ -793,6 +793,34 @@ describe('loyalty schema', () => {
 	})
 })
 
+describe('loyalty ledger rebuilds', () => {
+	it('has no table that references loyalty_ledger as a foreign-key parent', async () => {
+		const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tenant-db-loyalty-fk-'))
+		const client = createClient({ url: `file:${path.join(dir, 'fk.db')}` })
+		try {
+			const pkgRoot = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
+			const db = drizzle(client)
+			await migrate(db, { migrationsFolder: path.join(pkgRoot, 'drizzle') })
+			const tables = await db.all<{ name: string }>(
+				sql`SELECT name FROM sqlite_master WHERE type = 'table'`,
+			)
+			const parents: string[] = []
+			for (const { name } of tables) {
+				const fks = await db.all<{ table: string }>(
+					sql.raw(`PRAGMA foreign_key_list('${name}')`),
+				)
+				if (fks.some((fk) => fk.table === 'loyalty_ledger')) parents.push(name)
+			}
+			// The ledger is rebuilt by copy in several migrations; that is safe only
+			// while nothing points at it.
+			expect(parents).toEqual([])
+		} finally {
+			client.close()
+			fs.rmSync(dir, { recursive: true, force: true })
+		}
+	})
+})
+
 describe('loyalty promotions (migration 0035)', () => {
 	it('widens the ledger type, keeps the append-only triggers and holds the promotion checks', async () => {
 		const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tenant-db-loyalty-35-'))

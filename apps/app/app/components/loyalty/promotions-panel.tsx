@@ -110,6 +110,15 @@ function promotionState(promotion: PromotionRow, now: number) {
 	return 'live' as const
 }
 
+/** The browser's IANA time zone, for labelling the dates it reads and shows. */
+function browserZone(): string {
+	try {
+		return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+	} catch {
+		return 'UTC'
+	}
+}
+
 function describeOffer(promotion: PromotionRow, unitName: string) {
 	return promotion.kind === 'multiplier'
 		? `${bpToText(promotion.value)}x`
@@ -158,6 +167,7 @@ export function PromotionsPanel({
 	}, [load])
 
 	const now = Date.now()
+	const zone = browserZone()
 	const stateLabels = {
 		live: _(t`Live`),
 		scheduled: _(t`Scheduled`),
@@ -190,7 +200,9 @@ export function PromotionsPanel({
 						running, the one with the largest bonus applies; they never add up.
 						A promotion works from the {unitName} an event earned (after the
 						tier multiplier) and never changes the welcome bonus, referral
-						bonuses or manual changes. Times use your browser&apos;s time zone.
+						bonuses or manual changes. Example: a flat +50 next to a 2x does not
+						add up; whichever gives more for that event applies. Times use your
+						browser&apos;s time zone ({zone}).
 					</Trans>
 				</p>
 				{loadError ? (
@@ -219,7 +231,7 @@ export function PromotionsPanel({
 									<Trans>Bonus</Trans>
 								</TableHead>
 								<TableHead>
-									<Trans>When</Trans>
+									<Trans>When ({zone})</Trans>
 								</TableHead>
 								<TableHead>
 									<Trans>Status</Trans>
@@ -355,6 +367,7 @@ function PromotionDialog({
 	const [error, setError] = useState<string | null>(null)
 	const [saving, setSaving] = useState(false)
 	const [confirmDelete, setConfirmDelete] = useState(false)
+	const zone = browserZone()
 
 	const messages: Record<Field, string> = {
 		name: _(t`Enter a name of 1 to 80 characters.`),
@@ -445,6 +458,8 @@ function PromotionDialog({
 			setSaving(false)
 		}
 	}
+
+	const promotionLabel = name.trim() || _(t`this promotion`)
 
 	async function remove() {
 		if (!savedId) return
@@ -545,7 +560,7 @@ function PromotionDialog({
 					<TextField
 						id={FIELD_IDS.startsAt}
 						type="datetime-local"
-						label={<Trans>Starts</Trans>}
+						label={<Trans>Starts ({zone})</Trans>}
 						optional
 						value={startsAt}
 						error={fieldErrors.startsAt}
@@ -554,7 +569,7 @@ function PromotionDialog({
 					<TextField
 						id={FIELD_IDS.endsAt}
 						type="datetime-local"
-						label={<Trans>Ends</Trans>}
+						label={<Trans>Ends ({zone})</Trans>}
 						optional
 						value={endsAt}
 						error={fieldErrors.endsAt}
@@ -584,6 +599,11 @@ function PromotionDialog({
 							{error}
 						</p>
 					) : null}
+					<p aria-live="polite" className="sr-only">
+						{confirmDelete ? (
+							<Trans>Press Confirm delete to remove {promotionLabel}.</Trans>
+						) : null}
+					</p>
 					<DialogFooter>
 						{savedId ? (
 							<Button
@@ -592,6 +612,13 @@ function PromotionDialog({
 								className="sm:mr-auto"
 								disabled={saving}
 								onClick={() => void remove()}
+								onBlur={() => setConfirmDelete(false)}
+								onKeyDown={(event) => {
+									if (event.key === 'Escape' && confirmDelete) {
+										event.stopPropagation()
+										setConfirmDelete(false)
+									}
+								}}
 							>
 								{confirmDelete ? (
 									<Trans>Confirm delete</Trans>

@@ -855,7 +855,8 @@ export type LoyaltyPromotionView = {
 /** What an earn paid from a promotion: an id, a name and a point count. */
 export type LoyaltyAppliedPromotion = {
 	id: string
-	name: string
+	/** Null on a replay when the promotion has been deleted since. */
+	name: string | null
 	points: number
 }
 

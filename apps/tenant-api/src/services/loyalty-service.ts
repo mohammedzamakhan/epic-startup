@@ -674,14 +674,14 @@ async function replayedEarn(
 		.limit(1)
 	let promotion: LoyaltyAppliedPromotion | null = null
 	if (bonus?.promotionId) {
-		// The name is today's; a promotion deleted since has none to show.
+		// The name is today's; null when the promotion was deleted since.
 		const [named] = await db
 			.select({ name: loyaltyPromotions.name })
 			.from(loyaltyPromotions)
 			.where(eq(loyaltyPromotions.id, bonus.promotionId))
 		promotion = {
 			id: bonus.promotionId,
-			name: named?.name ?? '',
+			name: named?.name ?? null,
 			points: bonus.points,
 		}
 	}

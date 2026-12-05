@@ -402,6 +402,36 @@ describe('loyalty promotions', () => {
 		expect(account!.balance).toBe(10_000_000)
 	})
 
+	it('clamps a multiplier bonus when the balance is one point under the limit', async () => {
+		const db = await getTenantDb(ORG_A)
+		await db
+			.insert(loyaltyAccounts)
+			.values({ customerId: 'c1', balance: 10_000_000 - 26, lifetimeEarned: 0 })
+		await create()
+		sale('o1')
+		// The earn (25) leaves room for exactly 1 bonus point of the 25 asked.
+		expect(await earn('o1')).toMatchObject({
+			points: 25,
+			balance: 10_000_000,
+			promotion: { points: 1 },
+		})
+		const [account] = await db.select().from(loyaltyAccounts)
+		expect(account!.balance).toBe(10_000_000)
+	})
+
+	it('replays with a null name once the promotion is deleted', async () => {
+		const made = await create()
+		sale('o1')
+		await earn('o1')
+		await call('DELETE', `/promotions/${made.id}`, writer)
+		const again = await earn('o1')
+		expect(again.outcome === 'earned' && again.promotion).toMatchObject({
+			id: made.id,
+			name: null,
+			points: 25,
+		})
+	})
+
 	it('reads the promotions again inside the transaction (an edit before the earn is seen)', async () => {
 		const made = await create({ kind: 'bonus', value: 10 })
 		sale('o1')

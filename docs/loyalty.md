@@ -429,9 +429,10 @@ person, so person erasure leaves it alone. Up to 25 promotions per program
 - **Re-read and idempotent.** `promotionBonusInTx` reads the promotion list
   inside every transaction attempt, so a promotion edited, paused or deleted
   while the source was being read is seen. A replay of an earn answers from the
-  ledger (the first bonus, with the promotion's current name, or an empty name
-  if it was deleted since) and writes nothing; the unique key makes a second
-  bonus impossible. Editing or deleting a promotion never changes a past award.
+  ledger (the first bonus, with the promotion's current name, or a null name if
+  it was deleted since; clients show the type label, never a blank name) and
+  writes nothing; the unique key makes a second bonus impossible. Editing or
+  deleting a promotion never changes a past award.
 - **Limits.** The bonus line is at most 100,000 points and is cut to the room
   left under the 10,000,000 balance limit; a full account gets a smaller (or no)
   bonus and the earn still stands. All arithmetic uses safe integers and
@@ -445,6 +446,18 @@ person, so person erasure leaves it alone. Up to 25 promotions per program
   Scheduled, Ended or Off badge, and the dialog adds, edits and deletes (a
   second click confirms a delete). Field errors name the field and move focus,
   and the form is rewritten from what the server stored.
+- **Audit.** `updated_by` and `updated_at` hold only the last editor. Editing a
+  window back into the future makes the promotion live for new earns at once;
+  past awards are never rewritten (their rows keep the promotion id). There is
+  no per-edit history; the ledger rows are the record of what was paid.
+- **Which offer wins.** A flat +50 next to a 2x does not add: whichever is
+  larger for that event applies (on a 20-point earn the 2x gives 20, so +50
+  wins; on a 100-point earn the 2x gives 100 and wins). The panel text says so.
+- **Migration cost.** `0035` rebuilds `loyalty_ledger` like `0031` to `0034`
+  did. No table references the ledger as a foreign-key parent
+  (`loyalty-schema.test.ts` asserts it), so the copy is safe; it holds the write
+  lock for the copy, which is proportional to the ledger's rows and runs once
+  per tenant database when it is opened.
 - Not here (kept out of the generic core): per-item or per-category scope,
   weekly recurring windows and per-place lists.
 

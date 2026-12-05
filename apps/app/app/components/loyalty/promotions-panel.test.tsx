@@ -175,6 +175,47 @@ describe('PromotionsPanel', () => {
 		})
 	})
 
+	it('names the time zone, announces the delete confirmation and ties date errors to the field', async () => {
+		stub({ list: empty })
+		renderStaff(<PromotionsPanel {...props} />)
+		await openAdd()
+		const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
+		expect(
+			screen.getByLabelText(new RegExp(`^Ends \\(${zone}\\)`)),
+		).toBeTruthy()
+		fireEvent.change(
+			screen.getByLabelText(new RegExp(`^Starts \\(${zone}\\)`)),
+			{
+				target: { value: '2026-06-02T10:00' },
+			},
+		)
+		fireEvent.change(screen.getByLabelText(new RegExp(`^Ends \\(${zone}\\)`)), {
+			target: { value: '2026-06-01T10:00' },
+		})
+		fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'X' } })
+		fireEvent.change(screen.getByLabelText('Multiplier'), {
+			target: { value: '2' },
+		})
+		fireEvent.click(screen.getByRole('button', { name: 'Save promotion' }))
+		const ends = screen.getByLabelText(new RegExp(`^Ends \\(${zone}\\)`))
+		await waitFor(() => expect(ends.getAttribute('aria-invalid')).toBe('true'))
+		expect(ends.getAttribute('aria-describedby')).toMatch(/error/)
+	})
+
+	it('announces and resets the delete confirmation', async () => {
+		stub()
+		renderStaff(<PromotionsPanel {...props} />)
+		fireEvent.click(
+			await screen.findByRole('button', { name: 'Edit Happy hour' }),
+		)
+		const del = await screen.findByRole('button', { name: 'Delete' })
+		fireEvent.click(del)
+		expect(await screen.findByText(/Press Confirm delete/)).toBeTruthy()
+		fireEvent.blur(screen.getByRole('button', { name: 'Confirm delete' }))
+		expect(await screen.findByRole('button', { name: 'Delete' })).toBeTruthy()
+		expect(screen.queryByText(/Press Confirm delete/)).toBeNull()
+	})
+
 	it('keeps the dialog open with a message when a save fails', async () => {
 		stub({
 			save: () => Response.json({ error: 'promotion_limit' }, { status: 409 }),
