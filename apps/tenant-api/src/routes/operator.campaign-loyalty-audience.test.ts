@@ -187,7 +187,7 @@ describe('broadcast loyalty audience rule', () => {
 	})
 
 	it('an edit never turns a damaged stored rule into a wider audience', async () => {
-		for (const damaged of ['[]', '42', 'not json']) {
+		for (const damaged of ['[]', '42', 'not json', '', '   ', '0', 'false']) {
 			const id = randomUUID()
 			await db.insert(marketingCampaigns).values({
 				id,
@@ -203,6 +203,23 @@ describe('broadcast loyalty audience rule', () => {
 			expect(kept).toMatchObject({ audience: 'verified', loyalty: false })
 			// Explicitly replacing the rule is allowed.
 			await patch(id, { loyalty: null })
+			expect(await rules(id)).toEqual({ audience: 'verified' })
+		}
+	})
+
+	it('absent rules (null text, empty object) stay ordinary on edit', async () => {
+		for (const stored of ['null', '{}']) {
+			const id = randomUUID()
+			await db.insert(marketingCampaigns).values({
+				id,
+				name: 'Promo',
+				channel: 'email',
+				subject: 'Hi',
+				content: 'Hello',
+				status: 'Draft',
+				segmentationRules: stored,
+			})
+			await patch(id, { audience: 'verified' })
 			expect(await rules(id)).toEqual({ audience: 'verified' })
 		}
 	})

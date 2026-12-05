@@ -1,7 +1,10 @@
 import { randomUUID } from 'node:crypto'
 import { and, eq, inArray, notInArray, sql } from 'drizzle-orm'
 import { RETARGET_MIN_AGE_MS } from '@repo/common/broadcast-checks'
-import { type LoyaltyAudienceFilter } from '@repo/common/loyalty'
+import {
+	classifyStoredRules,
+	type LoyaltyAudienceFilter,
+} from '@repo/common/loyalty'
 import { marketingCampaigns, type TenantDatabase } from '@repo/tenant-db'
 import { broadcastLease } from './broadcast-dispatch.ts'
 
@@ -193,19 +196,9 @@ export async function retargetCampaign(
 	return { ok: true, value: { campaignId } }
 }
 
-/** True when something unreadable is stored (not absent, not an object). */
+/** True when something unreadable is stored (the rule dispatch also uses). */
 function rulesDamaged(value: unknown): boolean {
-	let rules = value
-	if (typeof rules === 'string') {
-		if (rules.trim() === '') return false
-		try {
-			rules = JSON.parse(rules)
-		} catch {
-			return true
-		}
-	}
-	if (rules === null || rules === undefined) return false
-	return typeof rules !== 'object' || Array.isArray(rules)
+	return classifyStoredRules(value).status === 'damaged'
 }
 
 /** The stored audience rules as an object, whichever shape the row holds. */

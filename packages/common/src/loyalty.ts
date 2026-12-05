@@ -994,3 +994,30 @@ export function readLoyaltyAudience(
 	if (Object.keys(parsed.data).length === 0) return { status: 'none' }
 	return { status: 'filter', filter: parsed.data }
 }
+
+/**
+ * Classifies a stored `segmentationRules` value, the one rule both sending and
+ * editing use: null, undefined and a stored JSON `null` are absent; an object
+ * is rules; everything else (blank text, unparsable text, arrays, numbers,
+ * booleans) is damaged and must never be read as "no restriction".
+ */
+export function classifyStoredRules(
+	value: unknown,
+):
+	| { status: 'absent' }
+	| { status: 'damaged' }
+	| { status: 'rules'; rules: Record<string, unknown> } {
+	let rules = value
+	if (typeof rules === 'string') {
+		try {
+			rules = JSON.parse(rules)
+		} catch {
+			return { status: 'damaged' }
+		}
+	}
+	if (rules === null || rules === undefined) return { status: 'absent' }
+	if (typeof rules !== 'object' || Array.isArray(rules)) {
+		return { status: 'damaged' }
+	}
+	return { status: 'rules', rules: rules as Record<string, unknown> }
+}

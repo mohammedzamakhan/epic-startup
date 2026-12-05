@@ -13,7 +13,7 @@ import {
 } from 'drizzle-orm'
 import { isOciEngagementLoggingConfigured } from '@repo/email'
 import { withUnsubscribeFooter } from '@repo/common/email-unsubscribe'
-import { readLoyaltyAudience } from '@repo/common/loyalty'
+import { classifyStoredRules, readLoyaltyAudience } from '@repo/common/loyalty'
 import { sendSms } from '@repo/sms'
 import {
 	getTenantDb,
@@ -94,23 +94,13 @@ function escapeHtml(value: string) {
 
 /** The stored loyalty rule: a filter, none, or `'invalid'` (send to nobody). */
 function loyaltyRule(segmentationRules: unknown) {
-	try {
-		const rules =
-			typeof segmentationRules === 'string'
-				? JSON.parse(segmentationRules)
-				: segmentationRules
-		if (rules === null || rules === undefined) return null
-		// Only an absent rule means no restriction; any other shape is damaged.
-		if (typeof rules !== 'object' || Array.isArray(rules)) {
-			return 'invalid' as const
-		}
-		const read = readLoyaltyAudience((rules as { loyalty?: unknown }).loyalty)
-		if (read.status === 'filter') return read.filter
-		return read.status === 'invalid' ? ('invalid' as const) : null
-	} catch {
-		// A stored rule that cannot be read must never widen the send.
-		return 'invalid' as const
-	}
+	const stored = classifyStoredRules(segmentationRules)
+	// Only an absent value means no restriction; damaged means nobody.
+	if (stored.status === 'absent') return null
+	if (stored.status === 'damaged') return 'invalid' as const
+	const read = readLoyaltyAudience(stored.rules.loyalty)
+	if (read.status === 'filter') return read.filter
+	return read.status === 'invalid' ? ('invalid' as const) : null
 }
 
 function audienceRule(segmentationRules: unknown): string | undefined {
