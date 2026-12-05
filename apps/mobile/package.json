@@ -11,7 +11,7 @@
     "build": "expo export",
     "lint": "eslint . --ext .ts,.tsx",
     "typecheck": "tsc --noEmit",
-    "testing": "jest",
+    "test": "jest",
     "lingui:extract": "lingui extract --clean",
     "lingui:compile": "lingui compile",
     "test:e2e:install": "playwright install --with-deps chromium"
