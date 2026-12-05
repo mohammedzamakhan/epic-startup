@@ -9,12 +9,14 @@ import {
 import { StaffingAlertEmail, sendEmail } from '@repo/email'
 import {
 	MANAGER_ALERT_NOTIFICATION_TYPE,
+	MANAGER_ALERT_WORKFLOW,
 	managerAlertEventSchema,
 	managerAlertPath,
 	type ManagerAlertResult,
 } from '@repo/staffing'
 import { type ActionFunctionArgs } from 'react-router'
 import { ENV } from 'varlock/env'
+import { pushNotification } from '#app/utils/push/notify.server.ts'
 import { requireInternalCommandAuth } from '#app/utils/internal-command-auth.server.ts'
 import { getStaffingFeatureState } from '#app/utils/staffing/access.server.ts'
 import { isStaffingEmailEnabled } from '#app/utils/staffing/email-switch.server.ts'
@@ -187,7 +189,19 @@ export async function action({ request }: ActionFunctionArgs) {
 				})
 				.onConflictDoNothing()
 				.returning({ id: Notification.id })
-			if (inserted.length > 0) inApp++
+			if (inserted.length > 0) {
+				inApp++
+				await pushNotification({
+					userId: recipient.userId,
+					organizationId: organization.id,
+					kind: MANAGER_ALERT_WORKFLOW[event.kind].replace(
+						/-workflow$/,
+						'',
+					) as 'staffing-attendance',
+					notificationId: inserted[0]!.id,
+					url: `/${organization.slug}${managerAlertPath(event.kind, event.scopeId)}`,
+				})
+			}
 		}
 
 		if (channels.email && emailAllowed) {
