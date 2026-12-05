@@ -247,7 +247,7 @@ async function activeJourneys(
 	})
 }
 
-/** A run already started for this exact event (a retaken claim must not start a second). */
+/** A run already accepted for this exact event (a retaken claim must not start a second). */
 async function runExists(
 	db: TenantDatabase,
 	trigger: LoyaltyJourneyTrigger,
@@ -255,17 +255,24 @@ async function runExists(
 	candidate: Candidate,
 ): Promise<boolean> {
 	const runs = await db
-		.select({ contextData: journeyRuns.contextData })
+		.select({
+			contextData: journeyRuns.contextData,
+			status: journeyRuns.status,
+			instanceId: journeyRuns.workflowInstanceId,
+		})
 		.from(journeyRuns)
 		.where(
 			and(
 				eq(journeyRuns.journeyId, journeyId),
 				eq(journeyRuns.customerId, candidate.customerId),
 				eq(journeyRuns.triggerEvent, trigger),
-				ne(journeyRuns.status, 'failed'),
 			),
 		)
 	return runs.some((run) => {
+		// A run the worker never accepted (refused dispatch, closed as failed) is
+		// retried by design, like birthdays. One it accepted counts even if it
+		// failed later: a failed journey is not re-sent automatically.
+		if (run.status === 'failed' && !run.instanceId) return false
 		try {
 			let value: unknown = run.contextData
 			if (typeof value === 'string') value = JSON.parse(value)

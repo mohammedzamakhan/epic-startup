@@ -430,4 +430,75 @@ describe('loyalty journey triggers', () => {
 		await runLoyaltyJourneys(ORG, { now: NOW })
 		expect(evaluateAndSpawnTriggers).toHaveBeenCalledTimes(50)
 	})
+
+	it('a run that failed after the worker accepted it is not dispatched again', async () => {
+		const id = await journey('loyalty_points_expiring')
+		const input = {
+			customerId: sam,
+			expiresAt: NOW + 86_400_000,
+			stage: 30,
+			now: NOW,
+		}
+		let status: 'failed' | 'running' = 'running'
+		vi.mocked(evaluateAndSpawnTriggers).mockImplementation((async (
+			_org: string,
+			trigger: string,
+			customerId: string,
+			_url: unknown,
+			context: Record<string, unknown>,
+		) => {
+			await db.insert(journeyRuns).values({
+				journeyId: id,
+				customerId,
+				triggerEvent: trigger,
+				contextData: JSON.stringify(context),
+				status,
+				workflowInstanceId: status === 'failed' ? 'wf-1' : null,
+			})
+			return STARTED
+		}) as never)
+		expect(await emitPointsExpiring(db, ORG, input)).toBe(1)
+		await db
+			.update(journeyRuns)
+			.set({ status: 'failed', workflowInstanceId: 'wf-1' })
+		await db
+			.update(marketingTriggerEmissions)
+			.set({ status: 'pending', claimedAt: 0 })
+		expect(await emitPointsExpiring(db, ORG, input)).toBe(0)
+		expect(evaluateAndSpawnTriggers).toHaveBeenCalledTimes(1)
+	})
+
+	it('a refused run (never accepted) is retried', async () => {
+		const id = await journey('loyalty_points_expiring')
+		const input = {
+			customerId: sam,
+			expiresAt: NOW + 86_400_000,
+			stage: 30,
+			now: NOW,
+		}
+		vi.mocked(evaluateAndSpawnTriggers).mockImplementation((async (
+			_org: string,
+			trigger: string,
+			customerId: string,
+			_url: unknown,
+			context: Record<string, unknown>,
+		) => {
+			const [row] = await db
+				.insert(journeyRuns)
+				.values({
+					journeyId: id,
+					customerId,
+					triggerEvent: trigger,
+					contextData: JSON.stringify(context),
+					status: 'running',
+					errorMessage: 'Workflow worker returned status 500',
+				})
+				.returning()
+			return { ...STARTED, runs: [{ journeyId: id, runId: row!.id }] }
+		}) as never)
+		expect(await emitPointsExpiring(db, ORG, input)).toBe(0)
+		await db.update(marketingTriggerEmissions).set({ claimedAt: 0 })
+		await emitPointsExpiring(db, ORG, input)
+		expect(evaluateAndSpawnTriggers).toHaveBeenCalledTimes(2)
+	})
 })
