@@ -28,7 +28,14 @@ import {
 	TableHeader,
 	TableRow,
 } from '@repo/ui/table'
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import {
+	useCallback,
+	useEffect,
+	useRef,
+	useState,
+	useSyncExternalStore,
+	type FormEvent,
+} from 'react'
 import { toast } from 'sonner'
 import { ERROR_MESSAGES } from '#app/components/loyalty/loyalty-messages.ts'
 import { SelectField, TextField } from '#app/components/staff/controls.tsx'
@@ -111,12 +118,23 @@ function promotionState(promotion: PromotionRow, now: number) {
 }
 
 /** The browser's IANA time zone, for labelling the dates it reads and shows. */
-function browserZone(): string {
+function readBrowserZone(): string {
 	try {
 		return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
 	} catch {
 		return 'UTC'
 	}
+}
+
+const noSubscription = () => () => {}
+
+/**
+ * The browser's zone, read only on the client. The server snapshot is empty, so
+ * the server render and the first client render agree (no zone is named until
+ * hydration is done) and the server's own zone is never shown as the browser's.
+ */
+function useBrowserZone(): string {
+	return useSyncExternalStore(noSubscription, readBrowserZone, () => '')
 }
 
 function describeOffer(promotion: PromotionRow, unitName: string) {
@@ -167,7 +185,7 @@ export function PromotionsPanel({
 	}, [load])
 
 	const now = Date.now()
-	const zone = browserZone()
+	const zone = useBrowserZone()
 	const stateLabels = {
 		live: _(t`Live`),
 		scheduled: _(t`Scheduled`),
@@ -202,8 +220,9 @@ export function PromotionsPanel({
 						tier multiplier) and never changes the welcome bonus, referral
 						bonuses or manual changes. Example: a flat +50 next to a 2x does not
 						add up; whichever gives more for that event applies. Times use your
-						browser&apos;s time zone ({zone}).
-					</Trans>
+						browser&apos;s time zone.
+					</Trans>{' '}
+					{zone ? <span>({zone})</span> : null}
 				</p>
 				{loadError ? (
 					<Alert variant="destructive" role="alert">
@@ -231,7 +250,7 @@ export function PromotionsPanel({
 									<Trans>Bonus</Trans>
 								</TableHead>
 								<TableHead>
-									<Trans>When ({zone})</Trans>
+									{zone ? _(t`When (${zone})`) : _(t`When`)}
 								</TableHead>
 								<TableHead>
 									<Trans>Status</Trans>
@@ -367,7 +386,7 @@ function PromotionDialog({
 	const [error, setError] = useState<string | null>(null)
 	const [saving, setSaving] = useState(false)
 	const [confirmDelete, setConfirmDelete] = useState(false)
-	const zone = browserZone()
+	const zone = useBrowserZone()
 
 	const messages: Record<Field, string> = {
 		name: _(t`Enter a name of 1 to 80 characters.`),
@@ -560,7 +579,7 @@ function PromotionDialog({
 					<TextField
 						id={FIELD_IDS.startsAt}
 						type="datetime-local"
-						label={<Trans>Starts ({zone})</Trans>}
+						label={zone ? _(t`Starts (${zone})`) : _(t`Starts`)}
 						optional
 						value={startsAt}
 						error={fieldErrors.startsAt}
@@ -569,7 +588,7 @@ function PromotionDialog({
 					<TextField
 						id={FIELD_IDS.endsAt}
 						type="datetime-local"
-						label={<Trans>Ends ({zone})</Trans>}
+						label={zone ? _(t`Ends (${zone})`) : _(t`Ends`)}
 						optional
 						value={endsAt}
 						error={fieldErrors.endsAt}

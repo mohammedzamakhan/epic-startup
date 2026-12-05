@@ -1,6 +1,9 @@
 // @vitest-environment jsdom
 
+import { i18n } from '@lingui/core'
+import { I18nProvider } from '@lingui/react'
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
+import { renderToString } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { renderStaff } from '#tests/staff-render.tsx'
 import {
@@ -237,5 +240,23 @@ describe('PromotionsPanel', () => {
 		await screen.findByText('Happy hour')
 		expect(screen.queryByRole('button', { name: 'Add promotion' })).toBeNull()
 		expect(screen.queryByRole('button', { name: 'Edit Happy hour' })).toBeNull()
+	})
+})
+
+describe('PromotionsPanel server render', () => {
+	it("names no zone on the server (it is not the visitor's), and the browser zone after mount", async () => {
+		i18n.load('en', {})
+		i18n.activate('en')
+		const html = renderToString(
+			<I18nProvider i18n={i18n}>
+				<PromotionsPanel {...props} />
+			</I18nProvider>,
+		)
+		const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
+		expect(html).toContain('Times use your browser')
+		expect(html).not.toContain(zone)
+		stub()
+		renderStaff(<PromotionsPanel {...props} />)
+		expect(await screen.findByText(`(${zone})`)).toBeTruthy()
 	})
 })
