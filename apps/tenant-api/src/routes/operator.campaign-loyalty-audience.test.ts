@@ -1,0 +1,153 @@
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { randomUUID } from 'node:crypto'
+import { eq } from 'drizzle-orm'
+import { Hono } from 'hono'
+import { SignJWT } from 'jose'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { brand } from '@repo/config/brand'
+import {
+	destroyTenantDb,
+	getTenantDb,
+	loyaltyTiers,
+	marketingCampaigns,
+	provisionTenantDb,
+	type TenantDatabase,
+} from '@repo/tenant-db'
+import { operatorRoutes } from './operator.ts'
+
+vi.mock('@repo/email', () => ({
+	getOciMarketingMetrics: vi.fn().mockResolvedValue(null),
+	isOciEngagementLoggingConfigured: vi.fn().mockReturnValue(false),
+}))
+const flag = vi.hoisted(() => vi.fn())
+vi.mock('../lib/loyalty-flag.ts', () => ({ isLoyaltyEnabled: flag }))
+
+const orgId = 'clw9x0a12000008l00loyca01'
+const operatorSecret = 'test-operator-secret-123456789'
+
+async function mint() {
+	return new SignJWT({
+		orgId,
+		role: 'operator',
+		area: 'marketing',
+		sub: 'user-1',
+		canUpdate: true,
+		canDelete: true,
+	})
+		.setProtectedHeader({ alg: 'HS256' })
+		.setAudience('tenant-api-operator')
+		.setIssuer(brand.shortName)
+		.setExpirationTime('1h')
+		.sign(new TextEncoder().encode(operatorSecret))
+}
+
+describe('broadcast loyalty audience rule', () => {
+	let dir: string
+	let app: Hono
+	let db: TenantDatabase
+	let tierId: string
+
+	beforeEach(async () => {
+		flag.mockReset()
+		flag.mockResolvedValue(true)
+		dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tenant-api-loyca-'))
+		process.env.TENANT_DB_DIR = dir
+		process.env.DATA_REGION = 'us'
+		process.env.AUTH_HMAC_SECRET = 'test-hmac-secret-123456789'
+		process.env.JWT_SECRET = operatorSecret
+		process.env.TENANT_OPERATOR_TOKEN = operatorSecret
+		await provisionTenantDb(orgId)
+		db = await getTenantDb(orgId)
+		const [tier] = await db
+			.insert(loyaltyTiers)
+			.values({ name: 'Gold', threshold: 50, multiplierBp: 10000 } as never)
+			.returning()
+		tierId = tier!.id
+		app = new Hono()
+		app.route('/operator', operatorRoutes)
+	})
+
+	afterEach(async () => {
+		await destroyTenantDb(orgId).catch(() => {})
+		fs.rmSync(dir, { recursive: true, force: true })
+	})
+
+	async function patch(id: string, body: unknown) {
+		return app.request(`/operator/marketing/campaigns/${id}`, {
+			method: 'PATCH',
+			headers: {
+				Authorization: `Bearer ${await mint()}`,
+				'Content-Type': 'application/json',
+			},
+			body: JSON.stringify(body),
+		})
+	}
+	async function draft() {
+		const id = randomUUID()
+		await db.insert(marketingCampaigns).values({
+			id,
+			name: 'Promo',
+			channel: 'email',
+			subject: 'Hi',
+			content: 'Hello',
+			status: 'Draft',
+			segmentationRules: JSON.stringify({ audience: 'verified' }),
+		})
+		return id
+	}
+	const rules = async (id: string) => {
+		const stored = (
+			await db
+				.select({ r: marketingCampaigns.segmentationRules })
+				.from(marketingCampaigns)
+				.where(eq(marketingCampaigns.id, id))
+				.get()
+		)?.r
+		return typeof stored === 'string' ? JSON.parse(stored) : stored
+	}
+
+	it('saves a rule beside the audience, and null removes only the rule', async () => {
+		const id = await draft()
+		const saved = await patch(id, { loyalty: { tierId, minBalance: 1 } })
+		expect(saved.status).toBe(200)
+		expect(await rules(id)).toEqual({
+			audience: 'verified',
+			loyalty: { tierId, minBalance: 1 },
+		})
+		await patch(id, { audience: 'all' })
+		expect(await rules(id)).toMatchObject({
+			audience: 'all',
+			loyalty: { tierId, minBalance: 1 },
+		})
+		await patch(id, { loyalty: null })
+		expect(await rules(id)).toEqual({ audience: 'all' })
+	})
+
+	it('refuses a rule while the loyalty flag is off or unknown', async () => {
+		const id = await draft()
+		for (const value of [false, null]) {
+			flag.mockResolvedValue(value)
+			const res = await patch(id, { loyalty: { minBalance: 1 } })
+			expect(res.status).toBe(403)
+			expect(await res.json()).toEqual({ error: 'loyalty_off' })
+		}
+		expect(await rules(id)).toEqual({ audience: 'verified' })
+		// Removing a rule never needs the flag.
+		flag.mockResolvedValue(false)
+		expect((await patch(id, { loyalty: null })).status).toBe(200)
+	})
+
+	it('refuses an unknown tier, a reversed range and stray keys', async () => {
+		const id = await draft()
+		const unknown = await patch(id, { loyalty: { tierId: 'nope' } })
+		expect(unknown.status).toBe(400)
+		expect(await unknown.json()).toEqual({ error: 'unknown_tier' })
+		expect(
+			(await patch(id, { loyalty: { minBalance: 9, maxBalance: 1 } })).status,
+		).toBe(400)
+		expect((await patch(id, { loyalty: { name: 'Sam' } })).status).toBe(400)
+		expect(await rules(id)).toEqual({ audience: 'verified' })
+	})
+})

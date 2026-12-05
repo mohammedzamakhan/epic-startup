@@ -13,6 +13,7 @@ import {
 } from 'drizzle-orm'
 import { isOciEngagementLoggingConfigured } from '@repo/email'
 import { withUnsubscribeFooter } from '@repo/common/email-unsubscribe'
+import { readLoyaltyAudience } from '@repo/common/loyalty'
 import { sendSms } from '@repo/sms'
 import {
 	getTenantDb,
@@ -89,6 +90,23 @@ function escapeHtml(value: string) {
 		.replace(/>/g, '&gt;')
 		.replace(/"/g, '&quot;')
 		.replace(/'/g, '&#39;')
+}
+
+/** The stored loyalty rule: a filter, none, or `'invalid'` (send to nobody). */
+function loyaltyRule(segmentationRules: unknown) {
+	try {
+		const rules =
+			typeof segmentationRules === 'string'
+				? JSON.parse(segmentationRules)
+				: segmentationRules
+		if (!rules || typeof rules !== 'object') return null
+		const read = readLoyaltyAudience((rules as { loyalty?: unknown }).loyalty)
+		if (read.status === 'filter') return read.filter
+		return read.status === 'invalid' ? ('invalid' as const) : null
+	} catch {
+		// A stored rule that cannot be read must never widen the send.
+		return 'invalid' as const
+	}
 }
 
 function audienceRule(segmentationRules: unknown): string | undefined {
@@ -200,6 +218,7 @@ export async function dispatchBroadcast(
 		const channel: 'email' | 'sms' =
 			campaign.channel === 'sms' ? 'sms' : 'email'
 		const audience = audienceRule(campaign.segmentationRules)
+		const loyalty = loyaltyRule(campaign.segmentationRules)
 
 		// The unsubscribe link carries a signed token, so its origin must be the
 		// configured one. Without it no email can go out: fail the campaign now,
@@ -247,6 +266,7 @@ export async function dispatchBroadcast(
 		const targets = await loadBroadcastAudience(db, {
 			channel,
 			audience,
+			loyalty,
 			retargetOf,
 		})
 		const alreadyMessaged = new Set(
@@ -293,6 +313,7 @@ export async function dispatchBroadcast(
 			const fresh = await loadBroadcastAudience(db, {
 				channel,
 				audience,
+				loyalty,
 				customerIds: batchIds,
 				retargetOf,
 			})

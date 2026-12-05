@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { and, eq, inArray, notInArray } from 'drizzle-orm'
 import { RETARGET_MIN_AGE_MS } from '@repo/common/broadcast-checks'
+import { type LoyaltyAudienceFilter } from '@repo/common/loyalty'
 import { marketingCampaigns, type TenantDatabase } from '@repo/tenant-db'
 import { broadcastLease } from './broadcast-dispatch.ts'
 
@@ -210,6 +211,8 @@ function storedRules(value: unknown): Record<string, unknown> {
 export type CampaignPatch = {
 	name?: string
 	audience?: 'all' | 'verified' | 'unverified'
+	/** A loyalty narrowing of the audience; null removes it. */
+	loyalty?: LoyaltyAudienceFilter | null
 	subject?: string | null
 	content?: string
 	contentBlocks?: string | null
@@ -280,12 +283,17 @@ export async function updateCampaign(
 	if (patch.content !== undefined) set.content = patch.content
 	if (patch.contentBlocks !== undefined) set.contentBlocks = patch.contentBlocks
 	if (patch.contentHtml !== undefined) set.contentHtml = patch.contentHtml
-	if (patch.audience !== undefined) {
+	if (patch.audience !== undefined || patch.loyalty !== undefined) {
 		// A JSON column: write the object, not a string of it. Keep any other
 		// keys already stored (the create path stores a string of JSON).
+		const { loyalty: ignoredLoyalty, ...kept } = storedRules(
+			row.segmentationRules,
+		)
+		const loyalty = patch.loyalty === undefined ? ignoredLoyalty : patch.loyalty
 		set.segmentationRules = {
-			...storedRules(row.segmentationRules),
-			audience: patch.audience,
+			...kept,
+			...(patch.audience !== undefined ? { audience: patch.audience } : {}),
+			...(loyalty ? { loyalty } : {}),
 		}
 	}
 	if (patch.sendNow) set.scheduledAt = null
