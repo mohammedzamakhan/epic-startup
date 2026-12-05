@@ -222,7 +222,10 @@ async function applyInboundSmsForOrgOnce(
 					),
 				),
 		)
-		if (optedOut.length === 0) return { status: 'no_match' }
+		if (optedOut.length === 0) {
+			await recordIgnoredStart(db, input, phone, now)
+			return { status: 'no_match' }
+		}
 		const restored = new Set<string>()
 		await runTenantTransaction(db, async (tx) => {
 			// Compare-and-set: `sms_reply` means "ended by STOP and untouched
@@ -248,10 +251,11 @@ async function applyInboundSmsForOrgOnce(
 					.returning({ id: customerSubscriptions.id })
 				if (done.length > 0) restored.add(row.customerId)
 			}
-			// No false confirmation or event when nothing was restored (a retry,
-			// or an opt-out that took the row since the read).
-			if (restored.size > 0) await recordEvent(tx, input, phone, now)
+			// The event is kept even when nothing was restored, so a provider
+			// retry of this START is a duplicate and cannot undo a later STOP.
+			await recordEvent(tx, input, phone, now)
 		})
+		// No confirmation text when nothing was restored.
 		if (restored.size === 0) return { status: 'no_match' }
 		changed = restored.size
 	} else {
@@ -287,6 +291,31 @@ async function applyInboundSmsForOrgOnce(
 		status: 'applied',
 		organizationName: replyOrganizationName(organization?.name) || null,
 		customers: changed,
+	}
+}
+
+/** Remembers a START that changed nothing, so its retry is a duplicate. */
+async function recordIgnoredStart(
+	db: TenantDatabase,
+	input: InboundSmsInput,
+	phone: string,
+	now: number,
+) {
+	try {
+		await db
+			.insert(smsInboundEvents)
+			.values({
+				providerMessageId: input.providerMessageId,
+				phoneHash: inboundPhoneHash(phone),
+				keyword: input.keyword,
+				receivedAt: new Date(now),
+			})
+			.onConflictDoNothing()
+			.run()
+	} catch (error) {
+		console.error('SMS inbound event could not be recorded', {
+			reason: error instanceof Error ? error.name : 'unknown',
+		})
 	}
 }
 

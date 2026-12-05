@@ -570,7 +570,7 @@ describe('inbound text replies', () => {
 		).toEqual({ status: 'no_match' })
 	})
 
-	it('START that restores nothing is not applied and logs no event', async () => {
+	it('START that restores nothing is not applied but is remembered', async () => {
 		const seeded = await seed(orgId)
 		customerId = seeded.customerId
 		await applyInboundSmsForOrg(orgId, {
@@ -593,7 +593,31 @@ describe('inbound text replies', () => {
 			keyword: 'start',
 		})
 		expect(outcome).toEqual({ status: 'no_match' })
-		expect(await seeded.db.select().from(smsInboundEvents)).toHaveLength(before)
+		expect(await seeded.db.select().from(smsInboundEvents)).toHaveLength(
+			before + 1,
+		)
+		expect((await subscription(seeded.db))?.unsubscribedAt).not.toBeNull()
+	})
+
+	it('a retried no-op START cannot undo a later STOP', async () => {
+		const seeded = await seed(orgId)
+		customerId = seeded.customerId
+		const start = {
+			providerMessageId: 'SM0000060',
+			from: PHONE,
+			keyword: 'start' as const,
+		}
+		// Nothing to restore yet: no-op, but remembered.
+		expect(await applyInboundSmsForOrg(orgId, start)).toEqual({
+			status: 'no_match',
+		})
+		await applyInboundSmsForOrg(orgId, {
+			providerMessageId: 'SM0000061',
+			from: PHONE,
+			keyword: 'stop',
+		})
+		const retry = await applyInboundSmsForOrg(orgId, start)
+		expect(retry.status).toBe('duplicate')
 		expect((await subscription(seeded.db))?.unsubscribedAt).not.toBeNull()
 	})
 
