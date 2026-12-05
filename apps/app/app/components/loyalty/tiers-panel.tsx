@@ -66,10 +66,13 @@ export function TiersPanel({
 	request,
 	canUpdate,
 	unitName,
+	onTiersChanged,
 }: {
 	request: Request
 	canUpdate: boolean
 	unitName: string
+	/** Called after tiers were saved, so lists that show tier names reload. */
+	onTiersChanged?: () => void
 }) {
 	const { _ } = useLingui()
 	const keys = useRef(0)
@@ -187,6 +190,7 @@ export function TiersPanel({
 			// Show what the server stored (sorted by threshold).
 			setRows(toRows(parsed.data.tiers, nextKey))
 			toast.success(_(t`Tiers saved.`))
+			onTiersChanged?.()
 		} catch {
 			setTiersError(_(t`The tiers could not be saved. Try again.`))
 		} finally {
@@ -237,7 +241,9 @@ export function TiersPanel({
 		}
 	}
 
-	const disabledTiers = !canUpdate || !tiersLoaded
+	// Locked while a save is pending: its answer rewrites the form, which would
+	// otherwise replace an edit made in the meantime.
+	const disabledTiers = !canUpdate || !tiersLoaded || savingTiers
 	const maxMultiplier = LOYALTY_MULTIPLIER_MAX_BP / LOYALTY_MULTIPLIER_ONE_BP
 	const maxThreshold = LOYALTY_TIER_MAX_THRESHOLD
 	const minMonths = LOYALTY_EXPIRY_MIN_MONTHS
@@ -417,7 +423,7 @@ export function TiersPanel({
 						inputMode="numeric"
 						value={months}
 						error={monthsError}
-						disabled={!canUpdate || !expiryLoaded}
+						disabled={!canUpdate || !expiryLoaded || savingExpiry}
 						onChange={(event) => setMonths(event.target.value)}
 					/>
 					{expiryError ? (

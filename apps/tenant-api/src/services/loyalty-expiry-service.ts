@@ -25,6 +25,8 @@ import {
 	withRaceRetry,
 } from './loyalty-service.ts'
 import {
+	cursorAfter,
+	cursorFor,
 	readExpiryCursor,
 	readExpirySetting,
 	writeExpiryCursor,
@@ -295,7 +297,8 @@ async function sendExpiryNotice(
 			path: NOTICE_PATH,
 			messageId: `expiry-${input.stage}d-${input.expiresAt}`,
 		})
-		if (result.status === 'sent') return true
+		// Delivered only if the provider accepted at least one ticket.
+		if (result.status === 'sent' && result.accepted > 0) return true
 		// Not delivered (no device yet, pushes switched off): leave it unclaimed
 		// so a later tick can still tell the customer.
 		await release()
@@ -426,7 +429,7 @@ export async function runLoyaltyTickForOrg(
 			const startedAt = await readExpiryCursor(db)
 			const result = await runLoyaltyExpiry(db, {
 				now,
-				after: startedAt,
+				after: cursorAfter(startedAt),
 				limit: options.limit,
 			})
 			// A pass cut short by the cap continues next tick (no hour of waiting);
@@ -434,7 +437,11 @@ export async function runLoyaltyTickForOrg(
 			// hourly throttle. The cursor is stored with the program, so a restart
 			// resumes the sweep. Still inside the guard: nothing else can run
 			// between the pass and its bookkeeping.
-			const won = await writeExpiryCursor(db, result.next, startedAt)
+			const won = await writeExpiryCursor(
+				db,
+				cursorFor(startedAt, result.next),
+				startedAt,
+			)
 			if (won && !result.next && options.throttle !== false) {
 				lastRun.set(orgId, now)
 			}

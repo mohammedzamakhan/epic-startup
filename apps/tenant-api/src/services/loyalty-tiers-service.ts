@@ -87,6 +87,26 @@ export function graceStamp(months: number, now: number): number {
 	return stamp
 }
 
+/**
+ * The cursor is `<generation>:<last customer id>`. The generation changes when
+ * the expiry setting is saved, so a pass that began before the save fails its
+ * compare-and-set instead of moving the new sweep's cursor.
+ */
+export function cursorAfter(token: string | undefined): string {
+	return token?.slice(token.indexOf(':') + 1) ?? ''
+}
+
+export function cursorFor(
+	token: string | undefined,
+	lastId: string | null,
+): string | null {
+	if (lastId === null) return null
+	const generation = token?.includes(':')
+		? token.slice(0, token.indexOf(':'))
+		: '0'
+	return `${generation}:${lastId}`
+}
+
 export async function readExpiryCursor(
 	db: Reader,
 ): Promise<string | undefined> {
@@ -160,7 +180,14 @@ export async function saveExpiry(
 					: before.months === null
 						? now
 						: lowered
-							? Math.max(before.enabledAt ?? 0, graceStamp(months, now))
+							? // Keep the old stamp only when it already holds the grace
+								// under the new period (it can be earlier than the computed
+								// stamp and still hold, but month-end clamping can break it).
+								before.enabledAt !== null &&
+								addCalendarMonths(before.enabledAt, months) >=
+									now + 30 * 24 * 60 * 60 * 1000
+								? before.enabledAt
+								: graceStamp(months, now)
 							: before.enabledAt
 			await tx
 				.insert(loyaltyProgram)
@@ -176,8 +203,9 @@ export async function saveExpiry(
 					set: {
 						expiryMonths: months,
 						expiryEnabledAt: enabledAt,
-						// A changed setting starts a new sweep.
-						expiryCursor: null,
+						// A changed setting starts a new sweep: a fresh generation that a
+						// pass begun under the old setting can no longer write over.
+						expiryCursor: `${now}:`,
 						updatedAt: now,
 						updatedBy: actor,
 					},

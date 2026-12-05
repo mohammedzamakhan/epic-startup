@@ -146,9 +146,11 @@ trigger caps the table at four rows).
 
 - **A tier is computed, never stored.** A customer's tier is the highest tier
   whose threshold is at or below `loyalty_accounts.lifetime_earned`. That total
-  only grows (spending, holds, releases and expiry never change it), so a tier
-  is never lost, and there is no per-customer tier row to go stale or to erase.
-  Changing the list changes everyone's tier at once.
+  only grows (spending, holds, releases and expiry never change it), so
+  spending, holds and expiry never lower a tier, and there is no per-customer
+  tier row to go stale or to erase. Only editing the tier list changes who
+  qualifies (raising a threshold can drop a customer below it). Changing the
+  list changes everyone's tier at once.
 - **The multiplier applies to earn events only** (`earnFromSource`): the points
   of a spend or visit event are scaled by the tier the customer has reached
   _before_ the event, rounded down, never above the 100,000 per-event limit, and

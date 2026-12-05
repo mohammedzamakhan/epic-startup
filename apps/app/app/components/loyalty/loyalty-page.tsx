@@ -478,7 +478,12 @@ export function LoyaltyPage(props: Props) {
 				onChanged={() => void loadMembers()}
 			/>
 
-			<TiersPanel request={request} canUpdate={canUpdate} unitName={unitName} />
+			<TiersPanel
+				request={request}
+				canUpdate={canUpdate}
+				unitName={unitName}
+				onTiersChanged={() => void loadMembers()}
+			/>
 
 			<form
 				className="flex max-w-sm gap-2"

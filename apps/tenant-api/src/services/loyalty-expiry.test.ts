@@ -24,6 +24,8 @@ import {
 } from './loyalty-expiry-service.ts'
 import { adjustPoints, saveProgram } from './loyalty-service.ts'
 import {
+	cursorAfter,
+	cursorFor,
 	graceStamp,
 	readExpiryCursor,
 	saveExpiry,
@@ -393,12 +395,53 @@ describe('points expiry tick', () => {
 		await give(sam, 10, at(2026, 1, 1))
 		await saveExpiry(await db(), 6, 'op', at(2025, 1, 1))
 		const tenant = await db()
-		await writeExpiryCursor(tenant, 'newer', undefined)
-		// A pass that started from no cursor must not overwrite the newer one.
-		await writeExpiryCursor(tenant, 'older', undefined)
+		const start = await readExpiryCursor(tenant)
+		expect(await writeExpiryCursor(tenant, 'newer', start)).toBe(true)
+		// A second pass that started from the same cursor must not overwrite it.
+		expect(await writeExpiryCursor(tenant, 'older', start)).toBe(false)
 		expect(await readExpiryCursor(tenant)).toBe('newer')
-		await writeExpiryCursor(tenant, null, 'newer')
+		expect(await writeExpiryCursor(tenant, null, 'newer')).toBe(true)
 		expect(await readExpiryCursor(tenant)).toBeUndefined()
+	})
+
+	it('a setting saved during a pass makes that pass lose its cursor write', async () => {
+		await give(sam, 10, at(2026, 1, 1))
+		await saveExpiry(await db(), 6, 'op', at(2025, 1, 1))
+		const tenant = await db()
+		const started = await readExpiryCursor(tenant)
+		await saveExpiry(tenant, 6, 'op', at(2025, 2, 1)) // a new generation
+		const won = await writeExpiryCursor(
+			tenant,
+			cursorFor(started, 'c500'),
+			started,
+		)
+		expect(won).toBe(false)
+		expect(cursorAfter(await readExpiryCursor(tenant))).toBe('')
+	})
+
+	it('keeps the old grace stamp only when it still holds under the new period', async () => {
+		const DAY = 86_400_000
+		// Enabled 31 Jan; shortened to 3 months on 31 Mar 12:00: the old stamp
+		// would lapse 30 Apr 00:00, before the 30-day boundary of 30 Apr 12:00.
+		await saveExpiry(await db(), 12, 'op', at(2026, 1, 31) - 12 * 3_600_000)
+		const now = at(2026, 3, 31)
+		await saveExpiry(await db(), 3, 'op', now)
+		const [row] = await (await db()).select().from(loyaltyProgram)
+		expect(addCalendarMonths(row!.expiryEnabledAt!, 3)).toBeGreaterThanOrEqual(
+			now + 30 * DAY,
+		)
+	})
+
+	it('releases a notice when the provider accepted no ticket', async () => {
+		await give(sam, 10, at(2026, 1, 15))
+		await saveExpiry(await db(), 6, 'op', at(2025, 1, 1))
+		await registerDevice(sam)
+		provider.invalidTokens.add(`ExponentPushToken[dev-${sam}-abcdefgh]`)
+		const run = await runLoyaltyExpiry(await db(), { now: at(2026, 7, 10) })
+		expect(run.notices).toBe(0)
+		expect(await (await db()).select().from(loyaltyExpiryNotices)).toHaveLength(
+			0,
+		)
 	})
 
 	it('the shortened-period grace holds even when month arithmetic clamps the day', async () => {

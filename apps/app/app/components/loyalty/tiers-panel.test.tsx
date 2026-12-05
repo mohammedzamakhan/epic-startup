@@ -104,6 +104,35 @@ describe('TiersPanel', () => {
 		expect(screen.getByDisplayValue('2.25')).toBeTruthy()
 	})
 
+	it('tells the page after a tier save and locks the inputs while saving', async () => {
+		let release: () => void = () => {}
+		const gate = new Promise<void>((resolve) => (release = resolve))
+		const calls = stub({ tiers: [SILVER] })
+		const base = globalThis.fetch
+		vi.stubGlobal(
+			'fetch',
+			async (input: RequestInfo | URL, init?: RequestInit) => {
+				if (init?.method === 'PUT' && String(input).endsWith('/tiers'))
+					await gate
+				return base(input, init)
+			},
+		)
+		const onTiersChanged = vi.fn()
+		renderStaff(<TiersPanel {...props} onTiersChanged={onTiersChanged} />)
+		const name = (await screen.findByDisplayValue('Silver')) as HTMLInputElement
+		fireEvent.click(screen.getByRole('button', { name: 'Save tiers' }))
+		await waitFor(() => expect(name.disabled).toBe(true))
+		expect(onTiersChanged).not.toHaveBeenCalled()
+		release()
+		await waitFor(() => expect(onTiersChanged).toHaveBeenCalledTimes(1))
+		expect(puts(calls)).toHaveLength(1)
+		await waitFor(() =>
+			expect(
+				(screen.getByDisplayValue('Silver') as HTMLInputElement).disabled,
+			).toBe(false),
+		)
+	})
+
 	it('marks each invalid field, focuses the first, and sends nothing', async () => {
 		const calls = stub({ tiers: [] })
 		renderStaff(<TiersPanel {...props} />)

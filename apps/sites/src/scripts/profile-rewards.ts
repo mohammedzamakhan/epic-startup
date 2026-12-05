@@ -359,19 +359,30 @@ export function initProfileRewardsPage() {
 	}
 
 	/** Never throws: a failed reload must not replace the result of the claim or cancel that already succeeded. */
+	/**
+	 * The balance changed but the wallet could not be reloaded: what was about to
+	 * expire may no longer be there (a hold uses the oldest points first), so
+	 * drop the expiry figures instead of showing a count above the balance.
+	 */
+	function applySettledBalance(balance: number) {
+		if (!wallet) return
+		wallet.balance = balance
+		wallet.expiry = null
+	}
+
 	async function refreshAfterChange(settled: { balance: number } | null) {
 		let complete = false
 		try {
 			const [w, h] = await Promise.all([loadWallet(), loadHistory(1)])
 			if (w.kind === 'ok') wallet = w.data
-			else if (wallet && settled) wallet.balance = settled.balance
+			else if (wallet && settled) applySettledBalance(settled.balance)
 			if (h.kind === 'ok') {
 				entries = mergeEntries(entries, h.data.entries)
 				historyTotal = h.data.total
 			}
 			complete = w.kind === 'ok' && h.kind === 'ok'
 		} catch {
-			if (wallet && settled) wallet.balance = settled.balance
+			if (wallet && settled) applySettledBalance(settled.balance)
 		}
 		renderAllKeepingFocus()
 		if (!complete) {

@@ -3314,7 +3314,8 @@ export const loyaltyRedemptions = sqliteTable(
 // Tiers (slice 5). A tier is a level a customer reaches when their lifetime
 // earned points pass its threshold; there is no per-customer tier row, so a
 // customer's tier is always computed from `loyalty_accounts.lifetime_earned`
-// (which only grows, so a tier is never lost). The multiplier scales points
+// (which only grows: spending, holds and expiry never lower it, though an
+// operator editing the tier list can change who qualifies). The multiplier scales points
 // from earn events only. At most four tiers, enforced by a trigger. Operator
 // catalog data, not customer data.
 export const LOYALTY_MAX_TIER_COUNT = 4

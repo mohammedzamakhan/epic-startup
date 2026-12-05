@@ -448,26 +448,47 @@ export function computeExpiry(input: {
 	const entries = [...input.entries].sort(
 		(a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id),
 	)
+	// Lots are kept in the order they lapse (soonest first, then earliest
+	// credited). That is the order debits use them up in, so what an `expire`
+	// debit removes is always exactly the lots that were due. It differs from
+	// credit order only when month-end clamping makes a later credit lapse
+	// earlier, so a new lot is inserted from the end, almost always at the end.
 	const lots: ExpiryLot[] = []
+	// Index of the first lot that may still have points: lots before it are
+	// spent, so a debit never rescans them.
+	let head = 0
 	for (const entry of entries) {
 		if (entry.points > 0) {
 			const earnedAt =
 				input.enabledAt === null
 					? entry.createdAt
 					: Math.max(entry.createdAt, input.enabledAt)
-			lots.push({
+			const lot: ExpiryLot = {
 				earnedAt,
 				expiresAt: addCalendarMonths(earnedAt, input.months),
 				remaining: entry.points,
-			})
+			}
+			let at = lots.length
+			while (
+				at > 0 &&
+				(lots[at - 1]!.expiresAt > lot.expiresAt ||
+					(lots[at - 1]!.expiresAt === lot.expiresAt &&
+						lots[at - 1]!.earnedAt > lot.earnedAt))
+			) {
+				at -= 1
+			}
+			lots.splice(at, 0, lot)
+			head = Math.min(head, at)
 		} else if (entry.points < 0) {
 			let left = -entry.points
-			for (const lot of lots) {
-				if (left <= 0) break
+			for (let i = head; i < lots.length && left > 0; i++) {
+				const lot = lots[i]!
 				const take = Math.min(lot.remaining, left)
 				lot.remaining -= take
 				left -= take
+				if (lot.remaining === 0 && i === head) head = i + 1
 			}
+			while (head < lots.length && lots[head]!.remaining === 0) head += 1
 		}
 	}
 	let live = lots.filter((lot) => lot.remaining > 0)
@@ -612,7 +633,11 @@ export type LoyaltyWallet = {
 	redemptions: LoyaltyWalletRedemption[]
 	/** Null when the program has no tiers. */
 	tier: LoyaltyTierStanding | null
-	/** Null when points do not expire (or none are left to expire). */
+	/**
+	 * Null when expiry is off. When it is on, `nextExpiryAt` is null while the
+	 * customer has nothing that can expire (for example a zero balance), so
+	 * check it before showing a date.
+	 */
 	expiry: {
 		months: number
 		nextExpiryAt: number | null

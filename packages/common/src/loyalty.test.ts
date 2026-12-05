@@ -331,6 +331,54 @@ describe('expiry', () => {
 		expect(capped.expiredDue).toBe(4)
 	})
 
+	it('removes exactly the due lots when month-end clamping reorders them', () => {
+		// 30 Jan 23:00 lapses 30 Apr 23:00; 31 Jan 01:00 lapses 30 Apr 01:00.
+		const first = Date.UTC(2026, 0, 30, 23)
+		const second = Date.UTC(2026, 0, 31, 1)
+		const entries = [entry('a', 5, first), entry('b', 10, second)]
+		const now = Date.UTC(2026, 3, 30, 12)
+		const due = computeExpiry({
+			months: 3,
+			enabledAt: null,
+			entries,
+			balance: 15,
+			now,
+		})
+		expect(due.expiredDue).toBe(10)
+		const after = computeExpiry({
+			months: 3,
+			enabledAt: null,
+			entries: [...entries, entry('x', -due.expiredDue, now, 'expire')],
+			balance: 5,
+			now,
+		})
+		// Nothing more is due at the same tick: the 5 points lapse at 23:00.
+		expect(after.expiredDue).toBe(0)
+		expect(after.nextExpiryAt).toBe(Date.UTC(2026, 3, 30, 23))
+		expect(after.nextExpiryPoints).toBe(5)
+	})
+
+	it('replays a long ledger quickly', () => {
+		const entries = []
+		for (let i = 0; i < 5000; i++) {
+			entries.push(entry(`e${i}`, 2, at(2026, 1, 1) + i * 2000))
+			entries.push(
+				entry(`s${i}`, -2, at(2026, 1, 1) + i * 2000 + 1000, 'redeem_hold'),
+			)
+		}
+		entries.push(entry('last', 3, at(2026, 2, 1)))
+		const started = Date.now()
+		const result = computeExpiry({
+			months: 3,
+			enabledAt: null,
+			entries,
+			balance: 3,
+			now: at(2026, 6, 1),
+		})
+		expect(result.expiredDue).toBe(3)
+		expect(Date.now() - started).toBeLessThan(1000)
+	})
+
 	it('returns nothing for a zero balance and validates the setting', () => {
 		expect(
 			computeExpiry({
