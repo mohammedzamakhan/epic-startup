@@ -860,7 +860,7 @@ describe('phone push', () => {
 		expect(pushMock.mock.calls).toHaveLength(first)
 	})
 
-	it('lets a redelivery try again when nothing was accepted', async () => {
+	it('does not push again after an attempt, even when nothing was accepted', async () => {
 		const { organization } = await setupTestOrgWithUser('admin')
 		await turnOn(organization.id)
 		pushMock.mockResolvedValue({ sent: 0 })
@@ -868,6 +868,7 @@ describe('phone push', () => {
 		await call(event)
 		const first = pushMock.mock.calls.length
 		await call(event)
-		expect(pushMock.mock.calls).toHaveLength(first * 2)
+		expect(first).toBeGreaterThan(0)
+		expect(pushMock.mock.calls).toHaveLength(first)
 	})
 })

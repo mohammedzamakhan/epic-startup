@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
-import { cleanup, screen } from '@testing-library/react'
+import { cleanup, fireEvent, screen } from '@testing-library/react'
+import { useState } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { renderStaff } from '#tests/staff-render.tsx'
 import { LoyaltyAudienceField } from './loyalty-audience-field.tsx'
@@ -46,5 +47,22 @@ describe('LoyaltyAudienceField', () => {
 		expect(
 			screen.getByLabelText('Remove the saved loyalty audience'),
 		).toBeTruthy()
+	})
+
+	it('keeps the unchanged baseline from what it mounted with, not later props', () => {
+		function Harness() {
+			const [rule, setRule] = useState<{ tierId: string } | null>(null)
+			return (
+				<>
+					<button onClick={() => setRule({ tierId: 't1' })}>reload</button>
+					<LoyaltyAudienceField tiers={[]} defaults={rule} editing />
+				</>
+			)
+		}
+		const { container } = renderStaff(<Harness />)
+		fireEvent.click(screen.getByText('reload'))
+		expect(
+			container.querySelector<HTMLInputElement>('[name=loyaltyInitial]')?.value,
+		).toBe('null')
 	})
 })

@@ -41,13 +41,15 @@ export function useLoyaltyWallet(): LoyaltyState {
 					if (wallet) {
 						hasWallet = true
 						setState({ kind: 'ready', wallet })
-					} else if (!hasWallet) {
-						// A refresh that finds nothing keeps what is on screen.
+					} else {
+						// Loyalty answered "not offered" (switched off): hide the card,
+						// even over a wallet loaded earlier.
+						hasWallet = false
 						setState({ kind: 'unavailable' })
 					}
 				})
 				.catch(() => {
-					// A failed refresh keeps the last good wallet; only the first
+					// A refresh that throws (offline, 5xx) keeps the last good wallet; only the first
 					// load may hide the card.
 					if (current && request === latest && !hasWallet) {
 						setState({ kind: 'unavailable' })

@@ -28,6 +28,13 @@ export function LoyaltyAudienceField({
 }) {
 	const { _ } = useLingui()
 	const [tierId, setTierId] = useState(defaults?.tierId ?? ANY_TIER)
+	// What the controls mounted with, captured once. The number inputs and the
+	// tier state do not follow later prop changes (a revalidation after a test
+	// send may load a rule another editor saved), so the "unchanged" baseline
+	// must not either: unchanged means unchanged from what the member saw.
+	const [initial] = useState(() =>
+		unreadable ? 'invalid' : JSON.stringify(defaults ?? null),
+	)
 	return (
 		<fieldset className="space-y-3" data-testid="loyalty-audience">
 			<legend className="text-sm font-medium">
@@ -41,11 +48,7 @@ export function LoyaltyAudienceField({
 			</p>
 			<input type="hidden" name="loyaltyAudience" value="1" />
 			{editing ? (
-				<input
-					type="hidden"
-					name="loyaltyInitial"
-					value={unreadable ? 'invalid' : JSON.stringify(defaults ?? null)}
-				/>
+				<input type="hidden" name="loyaltyInitial" value={initial} />
 			) : null}
 			{unreadable ? (
 				<div className="space-y-2">

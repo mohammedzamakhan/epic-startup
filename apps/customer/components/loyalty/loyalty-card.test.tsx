@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react-native'
+import { act, screen, waitFor } from '@testing-library/react-native'
 import { AppState } from 'react-native'
 import { ProfileScreen } from '../profile/profile-screen'
 import {
@@ -130,6 +130,33 @@ describe('LoyaltyCard', () => {
 		for (const handler of handlers) handler('active')
 		await waitFor(() => expect(calls).toBeGreaterThan(1))
 		expect(screen.getByText('120 points')).toBeTruthy()
+		spy.mockRestore()
+	})
+
+	it('hides the card when a refresh says loyalty is no longer offered', async () => {
+		const handlers: Array<(status: string) => void> = []
+		const spy = jest
+			.spyOn(AppState, 'addEventListener')
+			.mockImplementation((_type, listener) => {
+				handlers.push(listener as (status: string) => void)
+				return { remove: () => {} } as never
+			})
+		let calls = 0
+		await profile({
+			'/loyalty/wallet': () => {
+				calls += 1
+				return calls === 1
+					? { json: WALLET }
+					: { status: 404, raw: '{"error":"loyalty_unavailable"}' }
+			},
+		})
+		await screen.findByText('120 points')
+		const returnToForeground = async () => {
+			for (const handler of handlers) handler('active')
+			await new Promise((resolve) => setTimeout(resolve, 50))
+		}
+		await act(returnToForeground)
+		expect(screen.queryByText('120 points')).toBeNull()
 		spy.mockRestore()
 	})
 })

@@ -260,7 +260,7 @@ export async function action({ request }: ActionFunctionArgs) {
 
 		// Phone push is its own channel: the in-app choice and whether a row was
 		// written do not decide it. The member's push switch for this workflow is
-		// applied by `pushNotification`. Once per event and member.
+		// applied by `pushNotification`. At most once per event and member.
 		const claimed = await db
 			.insert(StaffingAlertEmailSent)
 			.values({
@@ -272,20 +272,16 @@ export async function action({ request }: ActionFunctionArgs) {
 			.onConflictDoNothing()
 			.returning({ id: StaffingAlertEmailSent.id })
 		if (claimed.length === 0) return
-		const result = await pushNotification({
+		// Best effort, at most once per event and member: the claim is never
+		// released. The in-app alert is the delivery that matters; a push the
+		// provider may already have accepted must not be sent again.
+		await pushNotification({
 			userId: recipient.userId,
 			organizationId: organization.id,
 			kind: STAFFING_PUSH_KIND[event.kind],
 			notificationId: notificationId ?? event.eventId,
 			url: `/${organization.slug}${managerAlertPath(event.kind, event.scopeId)}`,
 		})
-		// Nothing accepted (no phone, provider down): let a redelivery try again.
-		if (result.sent === 0) {
-			await db
-				.delete(StaffingAlertEmailSent)
-				.where(eq(StaffingAlertEmailSent.id, claimed[0]!.id))
-				.catch(() => {})
-		}
 	}
 
 	for (let i = 0; i < recipients.length; i += DELIVERY_CONCURRENCY) {
