@@ -5,6 +5,7 @@ import {
 	Organization,
 	WebsitePage,
 	WebsitePageSection,
+	WebsiteVersion,
 } from '@repo/database'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { loader as sitePageLoader } from '#app/routes/resources+/sites.page.ts'
@@ -16,6 +17,7 @@ import {
 	createTestOrganization,
 	createTestSession,
 } from '#tests/test-utils.ts'
+import { purgeWebsiteVersions } from '#app/utils/website/versions.server.ts'
 import { action } from './pages._index.tsx'
 
 vi.mock('#app/utils/sites/kv-cache.server.ts', async (importOriginal) => {
@@ -121,6 +123,30 @@ describe('website pages list actions', () => {
 			body.sections.find((section) => section.type === 'content')?.config.title,
 		).toBe('Our story')
 		expect(JSON.stringify(body)).not.toContain('Unannounced merger')
+	})
+
+	it("keeps a deleted page's versions for the 30 day purge, then removes them (#728)", async () => {
+		const { organization, cookie, pageId } = await setup()
+		await post(organization.slug, cookie, { intent: 'publish-page', pageId })
+		const versionsOf = () =>
+			db.select().from(WebsiteVersion).where(eq(WebsiteVersion.pageId, pageId))
+		expect(await versionsOf()).toHaveLength(1)
+
+		const response = await post(organization.slug, cookie, {
+			intent: 'delete-page',
+			pageId,
+		})
+		expect(response.status).toBe(200)
+
+		const kept = await versionsOf()
+		expect(kept).toHaveLength(1)
+		expect(kept[0]!.deletedAt).not.toBeNull()
+
+		// Inside the retention window nothing goes; after it the history does.
+		await purgeWebsiteVersions(new Date(Date.now() + 29 * 86_400_000))
+		expect(await versionsOf()).toHaveLength(1)
+		await purgeWebsiteVersions(new Date(Date.now() + 31 * 86_400_000))
+		expect(await versionsOf()).toHaveLength(0)
 	})
 
 	it('purges the public site cache after publish, unpublish and delete', async () => {

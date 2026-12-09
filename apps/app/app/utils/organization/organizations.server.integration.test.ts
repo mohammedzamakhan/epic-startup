@@ -1,5 +1,11 @@
 import { faker } from '@faker-js/faker'
-import { db, eq, Organization, UserOrganization } from '@repo/database'
+import {
+	db,
+	eq,
+	Organization,
+	UserOrganization,
+	WebsiteVersion,
+} from '@repo/database'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
 	deprovisionTenantDatabase,
@@ -80,6 +86,14 @@ describe('organizations.server integration', () => {
 			slug,
 			dataRegion: 'us',
 		})
+
+		// The home page's first version names who created the organization (#728).
+		const versions = await db
+			.select()
+			.from(WebsiteVersion)
+			.where(eq(WebsiteVersion.organizationId, org.id))
+		expect(versions).toHaveLength(1)
+		expect(versions[0]?.publishedById).toBe(user.id)
 	})
 
 	it('removes failed creations and allows the same slug to be retried', async () => {

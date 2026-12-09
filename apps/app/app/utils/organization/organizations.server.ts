@@ -396,7 +396,7 @@ export async function createOrganization({
 					})),
 				)
 			}
-			await publishWebsitePage(page.id, tx)
+			await publishWebsitePage(page.id, tx, { publishedById: userId })
 		}
 		return created
 	})

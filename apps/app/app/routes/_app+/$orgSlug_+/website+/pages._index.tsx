@@ -103,6 +103,7 @@ import {
 	planAutomaticRedirect,
 	websitePagePath,
 } from '#app/utils/website/redirects.server.ts'
+import { keepDeletedPageVersions } from '#app/utils/website/version-actions.server.ts'
 import { ScheduleRunningError } from '#app/utils/website/scheduled-publish.server.ts'
 
 // --- Action Intents ---
@@ -651,7 +652,12 @@ export async function action({ request, params, context }: ActionFunctionArgs) {
 				null,
 				plan,
 			)
-			await db.batch([deletePage, ...statements])
+			// The page's history is kept for the 30 day purge, not orphaned.
+			await db.batch([
+				deletePage,
+				keepDeletedPageVersions(organization.id, pageId),
+				...statements,
+			] as unknown as Parameters<typeof db.batch>[0])
 			await logWebsiteActivity({
 				action: AuditAction.WEBSITE_PAGE_DELETED,
 				organizationId: organization.id,
