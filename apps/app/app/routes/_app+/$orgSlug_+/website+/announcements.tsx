@@ -1,4 +1,5 @@
 import { parseWithZod } from '@conform-to/zod/v4'
+import { i18n, type MessageDescriptor } from '@lingui/core'
 import { Trans, msg, t } from '@lingui/macro'
 import { useLingui } from '@lingui/react'
 import { requireUserId } from '@repo/auth'
@@ -64,10 +65,10 @@ import {
 } from 'react-router'
 import { EmptyState } from '#app/components/empty-state.tsx'
 import {
-	AnnouncementSchema,
 	AnnouncementSheet,
 	ANNOUNCEMENT_TYPES,
 	createAnnouncementIntent,
+	createAnnouncementSchema,
 	deleteAnnouncementIntent,
 	getAnnouncementPreviewText,
 	toggleAnnouncementIntent,
@@ -80,7 +81,9 @@ import {
 	LocaleSwitcher,
 } from '#app/components/website/locale-fields.tsx'
 import { TranslateProvider } from '#app/components/website/translate-provider.tsx'
+import { useLiveAnnouncementStatus } from '#app/hooks/use-live-announcement-status.ts'
 import { useHasPermission } from '#app/hooks/use-organization-permissions.ts'
+import { ensureLinguiRequestLocale } from '#app/modules/lingui/lingui.server.ts'
 import { requireUserOrganization } from '#app/utils/organization/loader.server.ts'
 import {
 	ORG_PERMISSIONS,
@@ -89,7 +92,7 @@ import {
 import { purgeOrganizationSiteCache } from '#app/utils/sites/kv-cache.server.ts'
 import {
 	formatSiteDateTime,
-	fromDateTimeInputValue,
+	resolveFormInstant,
 } from '#app/utils/website/schedule-format.ts'
 import { getSiteTimeZone } from '#app/utils/website/site-time-zone.server.ts'
 
@@ -176,6 +179,9 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
 export async function action({ request, params }: ActionFunctionArgs) {
 	await requireUserId(request)
+	// Validation messages are returned in the operator's language (#716).
+	await ensureLinguiRequestLocale(request)
+	const translate = (descriptor: MessageDescriptor) => i18n._(descriptor)
 	const organization = await requireUserOrganization(request, params.orgSlug, {
 		id: true,
 		slug: true,
@@ -210,7 +216,9 @@ export async function action({ request, params }: ActionFunctionArgs) {
 		intent === createAnnouncementIntent ||
 		intent === updateAnnouncementIntent
 	) {
-		const submission = parseWithZod(formData, { schema: AnnouncementSchema })
+		const submission = parseWithZod(formData, {
+			schema: createAnnouncementSchema(translate),
+		})
 
 		if (submission.status !== 'success') {
 			return Response.json({
@@ -231,30 +239,32 @@ export async function action({ request, params }: ActionFunctionArgs) {
 			defaultLocale,
 			startsAtLocal,
 			endsAtLocal,
+			startsAtIso,
+			endsAtIso,
 		} = submission.value
 		// The window is entered in the site's time zone and stored in UTC (#238).
 		// The zone comes from the organization, never from the browser.
 		const timeZone = await getSiteTimeZone(organization.id)
-		const startsAt = startsAtLocal
-			? fromDateTimeInputValue(startsAtLocal, timeZone)
-			: null
-		const endsAt = endsAtLocal
-			? fromDateTimeInputValue(endsAtLocal, timeZone)
-			: null
+		const startsAt = resolveFormInstant(startsAtLocal, startsAtIso, timeZone)
+		const endsAt = resolveFormInstant(endsAtLocal, endsAtIso, timeZone)
 		const windowErrors: Record<string, string[]> = {}
 		if (startsAtLocal && !startsAt) {
 			windowErrors.startsAtLocal = [
-				'That time does not exist in your time zone',
+				translate(msg`That time does not exist in your time zone`),
 			]
 		}
 		if (endsAtLocal && !endsAt) {
-			windowErrors.endsAtLocal = ['That time does not exist in your time zone']
+			windowErrors.endsAtLocal = [
+				translate(msg`That time does not exist in your time zone`),
+			]
 		}
 		if (
 			!Object.keys(windowErrors).length &&
 			!isAnnouncementWindowValid({ startsAt, endsAt })
 		) {
-			windowErrors.endsAtLocal = ['Show until must be after Show from']
+			windowErrors.endsAtLocal = [
+				translate(msg`Show until must be after Show from`),
+			]
 		}
 		if (Object.keys(windowErrors).length) {
 			return Response.json(
@@ -314,7 +324,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
 				{
 					status: 'error',
 					result: submission.reply({
-						formErrors: ['Announcement not found'],
+						formErrors: [translate(msg`Announcement not found`)],
 					}),
 				},
 				{ status: 400 },
@@ -337,7 +347,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
 				{
 					status: 'error',
 					result: submission.reply({
-						formErrors: ['Announcement not found'],
+						formErrors: [translate(msg`Announcement not found`)],
 					}),
 				},
 				{ status: 404 },
@@ -481,6 +491,7 @@ function AnnouncementRow({
 	const deleteFetcher = useFetcher()
 	const busy = toggleFetcher.state !== 'idle' || deleteFetcher.state !== 'idle'
 	const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
+	const status = useLiveAnnouncementStatus(announcement)
 	const isEnabled =
 		toggleFetcher.formData?.get('isEnabled') !== undefined
 			? toggleFetcher.formData.get('isEnabled') === 'true'
@@ -529,7 +540,7 @@ function AnnouncementRow({
 				)}
 			</TableCell>
 			<TableCell>
-				<StatusBadge status={announcement.status} />
+				<StatusBadge status={status} />
 				{announcement.startsAt || announcement.endsAt ? (
 					<p className="text-muted-foreground mt-1 text-xs">
 						{announcement.startsAt
@@ -578,7 +589,7 @@ function AnnouncementRow({
 									<Icon name="pencil" className="mr-2 size-4" />
 									<Trans>Edit</Trans>
 								</DropdownMenuItem>
-								{announcement.status === 'ended' ? (
+								{status === 'ended' ? (
 									<DropdownMenuItem onClick={() => onReuse(announcement)}>
 										<Icon name="copy" className="mr-2 size-4" />
 										<Trans>Reuse</Trans>

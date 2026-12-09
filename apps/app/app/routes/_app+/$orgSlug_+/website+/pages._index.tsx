@@ -92,7 +92,10 @@ import {
 	PAGE_TRANSFER_MAX_BYTES,
 	parsePageTransfer,
 } from '#app/utils/website/page-transfer.server.ts'
-import { publishWebsitePage } from '#app/utils/website/publish-page.server.ts'
+import {
+	publishWebsitePage,
+	unpublishWebsitePage,
+} from '#app/utils/website/publish-page.server.ts'
 import {
 	automaticRedirectStatements,
 	loadRedirectRows,
@@ -100,7 +103,7 @@ import {
 	planAutomaticRedirect,
 	websitePagePath,
 } from '#app/utils/website/redirects.server.ts'
-import { cancelSchedule } from '#app/utils/website/scheduled-publish.server.ts'
+import { ScheduleRunningError } from '#app/utils/website/scheduled-publish.server.ts'
 
 // --- Action Intents ---
 const createPageIntent = 'create-page'
@@ -527,7 +530,18 @@ export async function action({ request, params, context }: ActionFunctionArgs) {
 			)
 
 		if (intent === publishPageIntent) {
-			await publishWebsitePage(pageId, db, { publishedById: userId })
+			try {
+				await publishWebsitePage(pageId, db, {
+					publishedById: userId,
+					manualPublishOf: { organizationId: organization.id },
+				})
+			} catch (error) {
+				if (!(error instanceof ScheduleRunningError)) throw error
+				return Response.json({
+					status: 'error' as const,
+					error: error.message,
+				})
+			}
 			await logWebsiteActivity({
 				action: AuditAction.WEBSITE_PAGE_PUBLISHED,
 				organizationId: organization.id,
@@ -537,7 +551,6 @@ export async function action({ request, params, context }: ActionFunctionArgs) {
 				request,
 			})
 			await purgeSiteCache()
-			await cancelSchedule(organization.id, pageId, 'published_now')
 			runAfterResponse(context, () =>
 				notifyIndexNowForPages(organization.id, [pageId]),
 			)
@@ -551,10 +564,15 @@ export async function action({ request, params, context }: ActionFunctionArgs) {
 					error: 'Cannot unpublish the home page',
 				})
 			}
-			await db
-				.update(WebsitePage)
-				.set({ status: 'draft' })
-				.where(eq(WebsitePage.id, pageId))
+			try {
+				await unpublishWebsitePage(organization.id, pageId)
+			} catch (error) {
+				if (!(error instanceof ScheduleRunningError)) throw error
+				return Response.json({
+					status: 'error' as const,
+					error: error.message,
+				})
+			}
 			await logWebsiteActivity({
 				action: AuditAction.WEBSITE_PAGE_UNPUBLISHED,
 				organizationId: organization.id,
@@ -564,7 +582,6 @@ export async function action({ request, params, context }: ActionFunctionArgs) {
 				request,
 			})
 			await purgeSiteCache()
-			await cancelSchedule(organization.id, pageId, 'unpublished')
 			return Response.json({ status: 'success' as const })
 		}
 

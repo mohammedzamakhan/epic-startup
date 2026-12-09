@@ -13,7 +13,7 @@ import {
 	WebsitePage,
 	WebsiteScheduledPublish,
 } from '@repo/database'
-import { sql } from 'drizzle-orm'
+import { or, sql, type SQL } from 'drizzle-orm'
 import { ENV } from 'varlock/env'
 import { purgeOrganizationSiteCache } from '#app/utils/sites/kv-cache.server.ts'
 import {
@@ -226,6 +226,71 @@ export async function cancelSchedule(
 		)
 		.returning({ id: WebsiteScheduledPublish.id })
 	return cancelled.length > 0
+}
+
+/** A manual publish or unpublish found a claimed schedule still running. */
+export class ScheduleRunningError extends Error {
+	constructor() {
+		super('A scheduled publish is running right now. Try again in a minute.')
+		this.name = 'ScheduleRunningError'
+	}
+}
+
+/**
+ * Holds only while no live claim (`running`, not abandoned) exists for the
+ * scope. A manual publish or unpublish carries it in the same `db.batch` as
+ * its writes: a claimed schedule is about to write its frozen snapshot, which
+ * would overwrite the manual change, and `cancelScheduleStatement` cannot
+ * stop it (it only cancels rows that are still `scheduled`).
+ */
+export function noRunningScheduleSql(
+	organizationId: string,
+	pageId: string | null,
+	now = new Date(),
+): SQL {
+	const cutoff = now.getTime() - STALE_RUNNING_MS
+	return sql`NOT EXISTS (SELECT 1 FROM ${WebsiteScheduledPublish} WHERE ${WebsiteScheduledPublish.organizationId} = ${organizationId} AND ${WebsiteScheduledPublish.scopeKey} = ${scopeKeyOf(pageId)} AND ${WebsiteScheduledPublish.status} = 'running' AND ${WebsiteScheduledPublish.claimedAt} >= ${cutoff})`
+}
+
+/** Whether a live claim exists for the scope right now (see `noRunningScheduleSql`). */
+export async function hasRunningSchedule(
+	organizationId: string,
+	pageId: string | null,
+) {
+	const rows = await db.all<{ blocked: number }>(
+		sql`SELECT CASE WHEN ${noRunningScheduleSql(organizationId, pageId)} THEN 0 ELSE 1 END AS blocked`,
+	)
+	return rows[0]?.blocked === 1
+}
+
+/**
+ * The UPDATE that cancels the scope's schedule, for the `db.batch` of the
+ * manual publish or unpublish that replaces it (so the two are one step: a
+ * worker cannot claim the row in between). An abandoned claim is cancelled
+ * too; `onlyIf` is the condition the rest of the batch carries.
+ */
+export function cancelScheduleStatement(
+	organizationId: string,
+	pageId: string | null,
+	reason: 'published_now' | 'unpublished' | 'deleted',
+	onlyIf?: SQL,
+	now = new Date(),
+) {
+	const cutoff = now.getTime() - STALE_RUNNING_MS
+	return db
+		.update(WebsiteScheduledPublish)
+		.set({ status: 'cancelled', completedAt: now, lastError: reason })
+		.where(
+			and(
+				eq(WebsiteScheduledPublish.organizationId, organizationId),
+				eq(WebsiteScheduledPublish.scopeKey, scopeKeyOf(pageId)),
+				or(
+					eq(WebsiteScheduledPublish.status, 'scheduled'),
+					sql`(${WebsiteScheduledPublish.status} = 'running' AND ${WebsiteScheduledPublish.claimedAt} < ${cutoff})`,
+				),
+				onlyIf,
+			),
+		)
 }
 
 /** The active schedules of an organization, for the page list and the editor. */

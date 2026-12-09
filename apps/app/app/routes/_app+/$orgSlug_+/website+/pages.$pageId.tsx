@@ -214,6 +214,7 @@ import { ensureSiteChrome } from '#app/utils/website/locked-chrome.server.ts'
 import {
 	buildPublishWebsitePageUpdate,
 	publishWebsitePage,
+	unpublishWebsitePage,
 } from '#app/utils/website/publish-page.server.ts'
 import {
 	automaticRedirectStatements,
@@ -223,7 +224,10 @@ import {
 } from '#app/utils/website/redirects.server.ts'
 import {
 	cancelSchedule,
+	hasRunningSchedule,
 	listActiveSchedules,
+	noRunningScheduleSql,
+	ScheduleRunningError,
 	scheduleWebsitePublish,
 } from '#app/utils/website/scheduled-publish.server.ts'
 import {
@@ -1737,9 +1741,18 @@ export async function action({ request, params, context }: ActionFunctionArgs) {
 			} catch {}
 		}
 
-		if (theme) {
-			// The page and the theme go live together or not at all.
-			try {
+		// A claimed schedule is about to publish its own snapshot; refuse
+		// before anything is written (the writes re-check it atomically).
+		if (await hasRunningSchedule(organization.id, page.id)) {
+			return Response.json(
+				{ status: 'error', error: new ScheduleRunningError().message },
+				{ status: 409 },
+			)
+		}
+		const manualPublishOf = { organizationId: organization.id }
+		try {
+			if (theme) {
+				// The page and the theme go live together or not at all.
 				await updateSiteTheme(
 					organization.id,
 					(current) => ({ ...current, ...theme }),
@@ -1748,20 +1761,30 @@ export async function action({ request, params, context }: ActionFunctionArgs) {
 							page.id,
 							db,
 							themeUnchanged,
-							{ publishedById: userId },
+							{ publishedById: userId, manualPublishOf },
 						)
 						return statements
 					},
+					noRunningScheduleSql(organization.id, page.id),
 				)
-			} catch (error) {
-				if (!(error instanceof SiteThemeConflictError)) throw error
+			} else {
+				await publishWebsitePage(page.id, db, {
+					publishedById: userId,
+					manualPublishOf,
+				})
+			}
+		} catch (error) {
+			if (error instanceof ScheduleRunningError) {
 				return Response.json(
 					{ status: 'error', error: error.message },
 					{ status: 409 },
 				)
 			}
-		} else {
-			await publishWebsitePage(page.id, db, { publishedById: userId })
+			if (!(error instanceof SiteThemeConflictError)) throw error
+			return Response.json(
+				{ status: 'error', error: error.message },
+				{ status: 409 },
+			)
 		}
 		await logWebsiteActivity({
 			action: AuditAction.WEBSITE_PAGE_PUBLISHED,
@@ -1776,7 +1799,6 @@ export async function action({ request, params, context }: ActionFunctionArgs) {
 			organization.slug,
 			organization.customDomain,
 		)
-		await cancelSchedule(organization.id, page.id, 'published_now')
 		runAfterResponse(context, () =>
 			notifyIndexNowForPages(organization.id, [page.id]),
 		)
@@ -1790,10 +1812,15 @@ export async function action({ request, params, context }: ActionFunctionArgs) {
 				error: 'Cannot unpublish the home page',
 			})
 		}
-		await db
-			.update(WebsitePage)
-			.set({ status: 'draft' })
-			.where(eq(WebsitePage.id, page.id))
+		try {
+			await unpublishWebsitePage(organization.id, page.id)
+		} catch (error) {
+			if (!(error instanceof ScheduleRunningError)) throw error
+			return Response.json(
+				{ status: 'error', error: error.message },
+				{ status: 409 },
+			)
+		}
 		await logWebsiteActivity({
 			action: AuditAction.WEBSITE_PAGE_UNPUBLISHED,
 			organizationId: organization.id,
@@ -1807,7 +1834,6 @@ export async function action({ request, params, context }: ActionFunctionArgs) {
 			organization.slug,
 			organization.customDomain,
 		)
-		await cancelSchedule(organization.id, page.id, 'unpublished')
 		return Response.json({ status: 'success' })
 	}
 

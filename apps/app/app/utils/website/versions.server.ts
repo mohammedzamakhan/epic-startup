@@ -145,6 +145,67 @@ export async function loadDraftSections(
 }
 
 /**
+ * A fingerprint of a page's draft rows (ids, positions, last-edit times and
+ * config sizes, body only), computed by the database so the same expression
+ * can be re-checked inside a later `db.batch`.
+ */
+function draftFingerprintSql(pageId: string) {
+	return sql`(SELECT COALESCE(group_concat(id || ':' || updatedAt || ':' || position || ':' || length(config), ','), '') FROM (SELECT id, updatedAt, position, config FROM ${WebsitePageSection} WHERE pageId = ${pageId} AND type NOT IN ('header', 'footer') ORDER BY position, id))`
+}
+
+export async function readDraftFingerprint(pageId: string): Promise<string> {
+	const rows = await db.all<{ fingerprint: string }>(
+		sql`SELECT ${draftFingerprintSql(pageId)} AS fingerprint`,
+	)
+	return rows[0]?.fingerprint ?? ''
+}
+
+/** The draft changed after it was read, so nothing was written. */
+export class StaleDraftError extends Error {
+	constructor() {
+		super('The draft changed while it was being replaced.')
+		this.name = 'StaleDraftError'
+	}
+}
+
+function hasMessage(error: unknown, pattern: RegExp) {
+	let current: unknown = error
+	while (current) {
+		const message = current instanceof Error ? current.message : String(current)
+		if (pattern.test(message)) return true
+		current = current instanceof Error ? current.cause : null
+	}
+	return false
+}
+
+/**
+ * Replaces a page's draft only if it is still exactly what
+ * `readDraftFingerprint` returned. The check is the first statement of the
+ * same `db.batch` as the replacement; when it fails it raises (SQLite integer
+ * overflow, the only portable way to abort from plain SQL), the batch rolls
+ * back and this throws `StaleDraftError`, so an edit saved after the check
+ * is never overwritten.
+ */
+export async function replaceDraftSectionsIfUnchanged(
+	pageId: string,
+	sections: readonly SnapshotSection[],
+	fingerprint: string,
+) {
+	const guard = db.run(
+		sql`SELECT CASE WHEN ${draftFingerprintSql(pageId)} = ${fingerprint} THEN 0 ELSE abs(-9223372036854775808) END`,
+	)
+	try {
+		await db.batch([
+			guard,
+			...replaceDraftSectionsStatements(pageId, sections),
+		] as unknown as Parameters<typeof db.batch>[0])
+	} catch (error) {
+		if (hasMessage(error, /integer overflow/i)) throw new StaleDraftError()
+		throw error
+	}
+}
+
+/**
  * The statements that make a page's draft equal to `sections`: the body rows
  * are replaced, locked chrome is left alone. For one `db.batch`.
  */

@@ -34,6 +34,8 @@ export async function updateSiteTheme(
 	alongside?: (
 		themeUnchanged: SQL,
 	) => Promise<Parameters<typeof db.batch>[0][number][]>,
+	/** The theme is written only while this also holds. */
+	onlyIf?: SQL,
 ) {
 	for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
 		const [org] = await db
@@ -60,7 +62,7 @@ export async function updateSiteTheme(
 		const themeUpdate = db
 			.update(Organization)
 			.set({ siteTheme: next })
-			.where(and(eq(Organization.id, organizationId), sameTheme))
+			.where(and(eq(Organization.id, organizationId), sameTheme, onlyIf))
 			.returning({ id: Organization.id })
 		const results = await db.batch([...others, themeUpdate] as unknown as [
 			typeof themeUpdate,

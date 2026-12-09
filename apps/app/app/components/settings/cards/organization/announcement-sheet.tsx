@@ -1,5 +1,6 @@
 import { getFormProps, getInputProps, useForm } from '@conform-to/react'
 import { getZodConstraint, parseWithZod } from '@conform-to/zod/v4'
+import { type MessageDescriptor } from '@lingui/core'
 import { Trans, msg } from '@lingui/macro'
 import { useLingui } from '@lingui/react'
 import { type AnnouncementStatus } from '@repo/common/announcement-window'
@@ -71,118 +72,139 @@ export type AnnouncementType = (typeof ANNOUNCEMENT_TYPES)[number]
 
 export { isSafeAnnouncementLink }
 
-export const AnnouncementSchema = z
-	.object({
-		id: z.string().optional(),
-		contentJson: z.string().min(1, 'Content is required'),
-		defaultLocale: z.string().min(1),
-		type: z.enum(ANNOUNCEMENT_TYPES),
-		isEnabled: z.enum(['true', 'false']).default('true'),
-		addLink: z.enum(['on', 'off']).optional(),
-		linkUrl: z.string().trim().optional(),
-		linkLabelJson: z.string().optional(),
-		linkNewTab: z.enum(['on', 'off']).optional(),
-		/**
-		 * The show window (#238), wall-clock `YYYY-MM-DDTHH:mm` in the site's
-		 * time zone, which the server (never the browser) converts to UTC. Empty
-		 * is "right away" and "until I turn it off".
-		 */
-		startsAtLocal: z.string().trim().optional(),
-		endsAtLocal: z.string().trim().optional(),
-	})
-	.superRefine((data, ctx) => {
-		const shape = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/u
-		for (const key of ['startsAtLocal', 'endsAtLocal'] as const) {
-			const value = data[key]
-			if (value && !shape.test(value)) {
-				ctx.addIssue({
-					code: z.ZodIssueCode.custom,
-					path: [key],
-					message: 'Enter a valid date and time',
-				})
-			}
-		}
-		// Same format in the same zone, so text order is time order.
-		if (
-			data.startsAtLocal &&
-			data.endsAtLocal &&
-			shape.test(data.startsAtLocal) &&
-			shape.test(data.endsAtLocal) &&
-			data.endsAtLocal <= data.startsAtLocal
-		) {
-			ctx.addIssue({
-				code: z.ZodIssueCode.custom,
-				path: ['endsAtLocal'],
-				message: 'Show until must be after Show from',
-			})
-		}
-		let contentMap: LocalizedString = {}
-		try {
-			contentMap = parseLocalizedString(data.contentJson, data.defaultLocale)
-		} catch {
-			ctx.addIssue({
-				code: z.ZodIssueCode.custom,
-				path: ['contentJson'],
-				message: 'Invalid content translations',
-			})
-			return
-		}
+/** Turns a Lingui message into text in the active language. */
+export type MessageTranslator = (descriptor: MessageDescriptor) => string
 
-		const defaultContent = contentMap[data.defaultLocale]?.trim() ?? ''
-		if (!defaultContent) {
-			ctx.addIssue({
-				code: z.ZodIssueCode.custom,
-				path: ['contentJson'],
-				message: `Content is required in the default language`,
-			})
-		}
-
-		for (const [locale, value] of Object.entries(contentMap)) {
-			if (value && value.length > 500) {
-				ctx.addIssue({
-					code: z.ZodIssueCode.custom,
-					path: ['contentJson'],
-					message: `Content for ${locale} must be 500 characters or less`,
-				})
-			}
-		}
-
-		const wantsLink = data.addLink === 'on'
-		if (!wantsLink) return
-
-		if (!data.linkUrl) {
-			ctx.addIssue({
-				code: z.ZodIssueCode.custom,
-				path: ['linkUrl'],
-				message: 'Link URL is required when a link is enabled',
-			})
-			return
-		}
-
-		if (!isSafeAnnouncementLink(data.linkUrl)) {
-			ctx.addIssue({
-				code: z.ZodIssueCode.custom,
-				path: ['linkUrl'],
-				message: 'Enter an http(s) URL or a path starting with /',
-			})
-		}
-
-		if (data.linkLabelJson) {
-			const labels = parseLocalizedString(
-				data.linkLabelJson,
-				data.defaultLocale,
-			)
-			for (const [locale, value] of Object.entries(labels)) {
-				if (value && value.length > 80) {
+/**
+ * The announcement form's rules (#716). A factory so every message is
+ * translated where it is raised: the browser passes `useLingui()._` and the
+ * action passes the request's i18n, so both show the active UI language.
+ */
+export function createAnnouncementSchema(translate: MessageTranslator) {
+	return z
+		.object({
+			id: z.string().optional(),
+			contentJson: z.string().min(1, translate(msg`Content is required`)),
+			defaultLocale: z.string().min(1),
+			type: z.enum(ANNOUNCEMENT_TYPES),
+			isEnabled: z.enum(['true', 'false']).default('true'),
+			addLink: z.enum(['on', 'off']).optional(),
+			linkUrl: z.string().trim().optional(),
+			linkLabelJson: z.string().optional(),
+			linkNewTab: z.enum(['on', 'off']).optional(),
+			/**
+			 * The show window (#238), wall-clock `YYYY-MM-DDTHH:mm` in the site's
+			 * time zone, which the server (never the browser) converts to UTC. Empty
+			 * is "right away" and "until I turn it off".
+			 */
+			startsAtLocal: z.string().trim().optional(),
+			endsAtLocal: z.string().trim().optional(),
+			/**
+			 * The stored instant (ISO), sent back untouched while its time was not
+			 * edited, so saving other fields never re-reads an ambiguous wall time
+			 * (the repeated hour when clocks go back) (#721).
+			 */
+			startsAtIso: z.string().trim().optional(),
+			endsAtIso: z.string().trim().optional(),
+		})
+		.superRefine((data, ctx) => {
+			const shape = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/u
+			for (const key of ['startsAtLocal', 'endsAtLocal'] as const) {
+				const value = data[key]
+				if (value && !shape.test(value)) {
 					ctx.addIssue({
 						code: z.ZodIssueCode.custom,
-						path: ['linkLabelJson'],
-						message: `Link label for ${locale} is too long`,
+						path: [key],
+						message: translate(msg`Enter a valid date and time`),
 					})
 				}
 			}
-		}
-	})
+			// Same format in the same zone, so text order is time order.
+			if (
+				data.startsAtLocal &&
+				data.endsAtLocal &&
+				shape.test(data.startsAtLocal) &&
+				shape.test(data.endsAtLocal) &&
+				data.endsAtLocal <= data.startsAtLocal
+			) {
+				ctx.addIssue({
+					code: z.ZodIssueCode.custom,
+					path: ['endsAtLocal'],
+					message: translate(msg`Show until must be after Show from`),
+				})
+			}
+			let contentMap: LocalizedString = {}
+			try {
+				contentMap = parseLocalizedString(data.contentJson, data.defaultLocale)
+			} catch {
+				ctx.addIssue({
+					code: z.ZodIssueCode.custom,
+					path: ['contentJson'],
+					message: translate(msg`Invalid content translations`),
+				})
+				return
+			}
+
+			const defaultContent = contentMap[data.defaultLocale]?.trim() ?? ''
+			if (!defaultContent) {
+				ctx.addIssue({
+					code: z.ZodIssueCode.custom,
+					path: ['contentJson'],
+					message: translate(msg`Content is required in the default language`),
+				})
+			}
+
+			for (const [locale, value] of Object.entries(contentMap)) {
+				if (value && value.length > 500) {
+					ctx.addIssue({
+						code: z.ZodIssueCode.custom,
+						path: ['contentJson'],
+						message: translate(
+							msg`Content for ${locale} must be 500 characters or less`,
+						),
+					})
+				}
+			}
+
+			const wantsLink = data.addLink === 'on'
+			if (!wantsLink) return
+
+			if (!data.linkUrl) {
+				ctx.addIssue({
+					code: z.ZodIssueCode.custom,
+					path: ['linkUrl'],
+					message: translate(msg`Link URL is required when a link is enabled`),
+				})
+				return
+			}
+
+			if (!isSafeAnnouncementLink(data.linkUrl)) {
+				ctx.addIssue({
+					code: z.ZodIssueCode.custom,
+					path: ['linkUrl'],
+					message: translate(
+						msg`Enter an http(s) URL or a path starting with /`,
+					),
+				})
+			}
+
+			if (data.linkLabelJson) {
+				const labels = parseLocalizedString(
+					data.linkLabelJson,
+					data.defaultLocale,
+				)
+				for (const [locale, value] of Object.entries(labels)) {
+					if (value && value.length > 80) {
+						ctx.addIssue({
+							code: z.ZodIssueCode.custom,
+							path: ['linkLabelJson'],
+							message: translate(msg`Link label for ${locale} is too long`),
+						})
+					}
+				}
+			}
+		})
+}
 
 export const createAnnouncementIntent = 'create-announcement'
 export const updateAnnouncementIntent = 'update-announcement'
@@ -239,6 +261,7 @@ export function AnnouncementSheet({
 	timeZone,
 }: AnnouncementSheetProps) {
 	const { _ } = useLingui()
+	const AnnouncementSchema = useMemo(() => createAnnouncementSchema(_), [_])
 	const fetcher = useFetcher<{
 		status?: 'success' | 'error'
 		result?: unknown
@@ -276,6 +299,17 @@ export function AnnouncementSheet({
 	)
 	const [endsAtLocal, setEndsAtLocal] = useState(localOf(windowSource?.endsAt))
 	const [untilOff, setUntilOff] = useState(!windowSource?.endsAt)
+	// While a time was not edited, the stored instant is submitted as is.
+	const startsAtIso =
+		windowSource?.startsAt && startsAtLocal === localOf(windowSource.startsAt)
+			? windowSource.startsAt
+			: ''
+	const endsAtIso =
+		!untilOff &&
+		windowSource?.endsAt &&
+		endsAtLocal === localOf(windowSource.endsAt)
+			? windowSource.endsAt
+			: ''
 
 	useEffect(() => {
 		if (!open) return
@@ -432,6 +466,8 @@ export function AnnouncementSheet({
 					<input type="hidden" name="contentJson" value={contentJson} />
 					<input type="hidden" name="linkLabelJson" value={linkLabelJson} />
 					<input type="hidden" name="startsAtLocal" value={startsAtLocal} />
+					<input type="hidden" name="startsAtIso" value={startsAtIso} />
+					<input type="hidden" name="endsAtIso" value={endsAtIso} />
 					<input
 						type="hidden"
 						name="endsAtLocal"
