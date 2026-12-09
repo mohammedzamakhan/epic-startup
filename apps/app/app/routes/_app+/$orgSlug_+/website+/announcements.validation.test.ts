@@ -291,6 +291,50 @@ describe('saving without editing the show window (#721)', () => {
 	})
 })
 
+describe('a window stored before the site zone changed (#721)', () => {
+	it('saves content-only edits whose wall times read backwards in the new zone', async () => {
+		// Created while the zone was UTC: 05:45Z to 06:30Z (45 minutes). In New
+		// York that reads 01:45 (EDT) to 01:30 (EST), which text order refuses.
+		const ctx = await setup('America/New_York')
+		const [row] = await db
+			.insert(OrganizationAnnouncement)
+			.values({
+				organizationId: ctx.organization.id,
+				content: serializeLocalizedString({ en: 'Closed' }),
+				type: 'info',
+				isEnabled: true,
+				position: 1,
+				startsAt: new Date('2026-11-01T05:45:00Z'),
+				endsAt: new Date('2026-11-01T06:30:00Z'),
+			})
+			.returning()
+		const { status, body } = await post(ctx, {
+			intent: 'update-announcement',
+			id: row!.id,
+			contentJson: serializeLocalizedString({ en: 'Closed for the holiday' }),
+			startsAtLocal: '2026-11-01T01:45',
+			startsAtIso: '2026-11-01T05:45:00.000Z',
+			endsAtLocal: '2026-11-01T01:30',
+			endsAtIso: '2026-11-01T06:30:00.000Z',
+		})
+		expect(status).toBe(200)
+		expect(body.status).toBe('success')
+		const [after] = await rows(ctx)
+		expect(after!.startsAt?.toISOString()).toBe('2026-11-01T05:45:00.000Z')
+		expect(after!.endsAt?.toISOString()).toBe('2026-11-01T06:30:00.000Z')
+	})
+
+	it('still refuses an edited window that ends before it starts', async () => {
+		const ctx = await setup('America/New_York')
+		const { body } = await post(ctx, {
+			startsAtLocal: '2026-12-10T10:00',
+			endsAtLocal: '2026-12-10T09:00',
+		})
+		expect(body.status).toBe('error')
+		expect(await rows(ctx)).toHaveLength(0)
+	})
+})
+
 describe('per-request language (#716)', () => {
 	it('keeps two concurrent requests in their own language and leaves the shared i18n alone', async () => {
 		await loadCatalog('en')

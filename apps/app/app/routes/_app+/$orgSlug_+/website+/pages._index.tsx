@@ -1,5 +1,5 @@
 import { parseWithZod } from '@conform-to/zod/v4'
-import { Trans, plural, t } from '@lingui/macro'
+import { Trans, msg, plural, t } from '@lingui/macro'
 import { useLingui } from '@lingui/react'
 import { AuditAction } from '@repo/audit'
 import { requireUserId } from '@repo/auth'
@@ -92,6 +92,7 @@ import {
 	PAGE_TRANSFER_MAX_BYTES,
 	parsePageTransfer,
 } from '#app/utils/website/page-transfer.server.ts'
+import { SCHEDULE_RUNNING_ERROR } from '#app/utils/website/publish-errors.ts'
 import {
 	publishWebsitePage,
 	unpublishWebsitePage,
@@ -538,10 +539,10 @@ export async function action({ request, params, context }: ActionFunctionArgs) {
 				})
 			} catch (error) {
 				if (!(error instanceof ScheduleRunningError)) throw error
-				return Response.json({
-					status: 'error' as const,
-					error: error.message,
-				})
+				return Response.json(
+					{ status: 'error' as const, error: SCHEDULE_RUNNING_ERROR },
+					{ status: 409 },
+				)
 			}
 			await logWebsiteActivity({
 				action: AuditAction.WEBSITE_PAGE_PUBLISHED,
@@ -569,10 +570,10 @@ export async function action({ request, params, context }: ActionFunctionArgs) {
 				await unpublishWebsitePage(organization.id, pageId)
 			} catch (error) {
 				if (!(error instanceof ScheduleRunningError)) throw error
-				return Response.json({
-					status: 'error' as const,
-					error: error.message,
-				})
+				return Response.json(
+					{ status: 'error' as const, error: SCHEDULE_RUNNING_ERROR },
+					{ status: 409 },
+				)
 			}
 			await logWebsiteActivity({
 				action: AuditAction.WEBSITE_PAGE_UNPUBLISHED,
@@ -707,8 +708,21 @@ function PageRow({
 }) {
 	const { _ } = useLingui()
 	const [redirectTo, setRedirectTo] = useState('/')
-	const publishFetcher = useFetcher()
+	const publishFetcher = useFetcher<{ status?: string; error?: string }>()
 	const deleteFetcher = useFetcher()
+	// A refused publish or unpublish says why instead of silently reverting.
+	useEffect(() => {
+		if (publishFetcher.state !== 'idle') return
+		const data = publishFetcher.data
+		if (data?.status !== 'error') return
+		toast.error(
+			data.error === SCHEDULE_RUNNING_ERROR
+				? _(
+						msg`A scheduled publish is running right now. Try again in a minute.`,
+					)
+				: (data.error ?? _(msg`The page could not be updated. Try again.`)),
+		)
+	}, [publishFetcher.state, publishFetcher.data, _])
 	const busy = publishFetcher.state !== 'idle' || deleteFetcher.state !== 'idle'
 	const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
 

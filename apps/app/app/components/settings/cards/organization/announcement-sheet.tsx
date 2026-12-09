@@ -119,10 +119,14 @@ export function createAnnouncementSchema(translate: MessageTranslator) {
 					})
 				}
 			}
-			// Same format in the same zone, so text order is time order.
+			// Same format in the same zone, so text order is time order, unless an
+			// unedited stored instant is sent: it may predate a zone change, and the
+			// server then compares the instants.
 			if (
 				data.startsAtLocal &&
 				data.endsAtLocal &&
+				!data.startsAtIso &&
+				!data.endsAtIso &&
 				shape.test(data.startsAtLocal) &&
 				shape.test(data.endsAtLocal) &&
 				data.endsAtLocal <= data.startsAtLocal

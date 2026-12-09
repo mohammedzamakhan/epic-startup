@@ -211,6 +211,7 @@ import {
 import { heroVideoEnabled } from '#app/utils/website/hero-video/service.server.ts'
 import { HOME_PAGE_SLUG } from '#app/utils/website/home-page.ts'
 import { ensureSiteChrome } from '#app/utils/website/locked-chrome.server.ts'
+import { SCHEDULE_RUNNING_ERROR } from '#app/utils/website/publish-errors.ts'
 import {
 	buildPublishWebsitePageUpdate,
 	publishWebsitePage,
@@ -1745,7 +1746,7 @@ export async function action({ request, params, context }: ActionFunctionArgs) {
 		// before anything is written (the writes re-check it atomically).
 		if (await hasRunningSchedule(organization.id, page.id)) {
 			return Response.json(
-				{ status: 'error', error: new ScheduleRunningError().message },
+				{ status: 'error', error: SCHEDULE_RUNNING_ERROR },
 				{ status: 409 },
 			)
 		}
@@ -1776,7 +1777,7 @@ export async function action({ request, params, context }: ActionFunctionArgs) {
 		} catch (error) {
 			if (error instanceof ScheduleRunningError) {
 				return Response.json(
-					{ status: 'error', error: error.message },
+					{ status: 'error', error: SCHEDULE_RUNNING_ERROR },
 					{ status: 409 },
 				)
 			}
@@ -1785,7 +1786,7 @@ export async function action({ request, params, context }: ActionFunctionArgs) {
 			// started after the check above looks like a conflict from there.
 			if (await hasRunningSchedule(organization.id, page.id)) {
 				return Response.json(
-					{ status: 'error', error: new ScheduleRunningError().message },
+					{ status: 'error', error: SCHEDULE_RUNNING_ERROR },
 					{ status: 409 },
 				)
 			}
@@ -1825,7 +1826,7 @@ export async function action({ request, params, context }: ActionFunctionArgs) {
 		} catch (error) {
 			if (!(error instanceof ScheduleRunningError)) throw error
 			return Response.json(
-				{ status: 'error', error: error.message },
+				{ status: 'error', error: SCHEDULE_RUNNING_ERROR },
 				{ status: 409 },
 			)
 		}
@@ -5784,7 +5785,7 @@ export default function PageBuilderRoute() {
 		assetUrl?: string
 		error?: string
 	}>()
-	const publishFetcher = useFetcher<typeof action>()
+	const publishFetcher = useFetcher<{ status?: string; error?: string }>()
 
 	const { locales } = parseSiteLocalesConfig(
 		organization.siteLocales,
@@ -6102,6 +6103,20 @@ export default function PageBuilderRoute() {
 	const handleUnpublish = useCallback(() => {
 		void publishFetcher.submit({ intent: unpublishIntent }, { method: 'POST' })
 	}, [publishFetcher])
+
+	// A refused publish or unpublish says why and stays retryable.
+	useEffect(() => {
+		if (publishFetcher.state !== 'idle') return
+		const data = publishFetcher.data
+		if (data?.status !== 'error') return
+		toast.error(
+			data.error === SCHEDULE_RUNNING_ERROR
+				? _(
+						msg`A scheduled publish is running right now. Try again in a minute.`,
+					)
+				: (data.error ?? _(msg`The page could not be updated. Try again.`)),
+		)
+	}, [publishFetcher.state, publishFetcher.data, _])
 
 	const optimisticStatus =
 		publishFetcher.formData?.get('intent') === publishIntent

@@ -9,6 +9,7 @@ import {
 	WebsitePageSection,
 	WebsiteVersion,
 } from '@repo/database'
+import { entityKind } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { insertTestUser } from '#tests/dashboard-utils.ts'
 import { createTestOrganization } from '#tests/test-utils.ts'
@@ -16,6 +17,7 @@ import { publishWebsitePage } from './publish-page.server.ts'
 import { restoreVersion } from './version-actions.server.ts'
 import {
 	loadDraftSections,
+	draftGuardStatement,
 	readDraftFingerprint,
 	replaceDraftSectionsIfUnchanged,
 	StaleDraftError,
@@ -135,5 +137,30 @@ describe('replaceDraftSectionsIfUnchanged (#717)', () => {
 			replaceDraftSectionsIfUnchanged(pageId, [], fingerprint),
 		).rejects.toBeInstanceOf(StaleDraftError)
 		expect(await texts(pageId)).toHaveLength(2)
+	})
+})
+
+describe('draftGuardStatement (#717)', () => {
+	it('is a query builder, which D1 can prepare inside a batch (a raw db.run cannot be)', async () => {
+		const { pageId } = await setup()
+		const guard = draftGuardStatement(
+			pageId,
+			await readDraftFingerprint(pageId),
+		)
+		expect(
+			(guard.constructor as unknown as Record<symbol, string>)[entityKind],
+		).not.toBe('SQLiteRaw')
+		// D1 reads `_prepare().stmt` for any statement with parameters.
+		expect(typeof (guard as unknown as { _prepare: unknown })._prepare).toBe(
+			'function',
+		)
+		expect(guard.getSQL().queryChunks.length).toBeGreaterThan(0)
+	})
+
+	it('inserts nothing while the draft matches', async () => {
+		const { pageId } = await setup()
+		const before = await loadDraftSections(pageId)
+		await draftGuardStatement(pageId, await readDraftFingerprint(pageId))
+		expect(await loadDraftSections(pageId)).toEqual(before)
 	})
 })

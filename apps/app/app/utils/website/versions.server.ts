@@ -181,28 +181,44 @@ function hasMessage(error: unknown, pattern: RegExp) {
 /**
  * Replaces a page's draft only if it is still exactly what
  * `readDraftFingerprint` returned. The check is the first statement of the
- * same `db.batch` as the replacement; when it fails it raises (SQLite integer
- * overflow, the only portable way to abort from plain SQL), the batch rolls
- * back and this throws `StaleDraftError`, so an edit saved after the check
- * is never overwritten.
+ * same `db.batch` as the replacement; when it fails it raises (a NOT NULL
+ * violation, the portable way to abort from plain SQL), the batch rolls back
+ * and this throws `StaleDraftError`, so an edit saved after the check is never
+ * overwritten.
  */
 export async function replaceDraftSectionsIfUnchanged(
 	pageId: string,
 	sections: readonly SnapshotSection[],
 	fingerprint: string,
 ) {
-	const guard = db.run(
-		sql`SELECT CASE WHEN ${draftFingerprintSql(pageId)} = ${fingerprint} THEN 0 ELSE abs(-9223372036854775808) END`,
-	)
 	try {
 		await db.batch([
-			guard,
+			draftGuardStatement(pageId, fingerprint),
 			...replaceDraftSectionsStatements(pageId, sections),
 		] as unknown as Parameters<typeof db.batch>[0])
 	} catch (error) {
-		if (hasMessage(error, /integer overflow/i)) throw new StaleDraftError()
+		if (hasMessage(error, GUARD_FAILURE)) throw new StaleDraftError()
 		throw error
 	}
+}
+
+/** What the database says when `draftGuardStatement` aborts the batch. */
+const GUARD_FAILURE = /NOT NULL constraint failed: WebsitePageSection\.pageId/i
+
+/**
+ * The first statement of the restore batch. It inserts one row with no page
+ * (refused by NOT NULL, which aborts and rolls back the whole batch) only
+ * while the draft is not what `fingerprint` describes, and inserts nothing
+ * otherwise. It is a query builder on purpose: D1's `batch` prepares builders
+ * but fails on a raw `db.run`, which it cannot prepare when it has parameters.
+ * Column order is the table's definition order, as in `insertVersionStatement`.
+ */
+export function draftGuardStatement(pageId: string, fingerprint: string) {
+	return db
+		.insert(WebsitePageSection)
+		.select(
+			sql`select ${createId()}, ${null}, 'guard', '{}', 0, 0, 0 where ${draftFingerprintSql(pageId)} IS NOT ${fingerprint}`,
+		)
 }
 
 /**

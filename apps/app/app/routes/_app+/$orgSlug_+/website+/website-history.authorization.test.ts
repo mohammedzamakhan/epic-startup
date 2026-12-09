@@ -10,9 +10,13 @@ import {
 	WebsitePage,
 	WebsitePageSection,
 	WebsiteScheduledPublish,
+	WebsiteVersion,
 } from '@repo/database'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type * as KvCacheModule from '#app/utils/sites/kv-cache.server.ts'
+import { publishWebsitePage } from '#app/utils/website/publish-page.server.ts'
+import { loadDraftSections } from '#app/utils/website/versions.server.ts'
+import { hashSections } from '#app/utils/website/versions.ts'
 import { insertTestUser } from '#tests/dashboard-utils.ts'
 import {
 	createAuthenticatedRequest,
@@ -276,7 +280,43 @@ describe('page editor actions (#719)', () => {
 		})
 	})
 
-	it('restore-version refuses a version of another page, even in the same organization', async () => {
+	it('restore-version refuses a real version of another page in the same organization and changes nothing', async () => {
+		const ctx = await createOrg()
+		const [other] = await db
+			.insert(WebsitePage)
+			.values({
+				organizationId: ctx.organization.id,
+				createdById: ctx.user.id,
+				title: 'Menu',
+				slug: 'menu',
+			})
+			.returning({ id: WebsitePage.id })
+		await db.insert(WebsitePageSection).values({
+			pageId: other!.id,
+			type: 'text',
+			position: 0,
+			config: JSON.stringify({ text: 'Other page content' }),
+		})
+		await publishWebsitePage(other!.id, db, { publishedById: ctx.user.id })
+		const [otherVersion] = await db
+			.select({ id: WebsiteVersion.id })
+			.from(WebsiteVersion)
+			.where(eq(WebsiteVersion.pageId, other!.id))
+		const before = await loadDraftSections(ctx.pageId)
+
+		const response = (await pageAction(
+			actionArgs(ctx.organization.slug, ctx.pageId, ctx.cookie, {
+				intent: 'restore-version',
+				versionId: otherVersion!.id,
+				// The right hash, so only the page-ownership check can refuse it.
+				expectedDraftHash: await hashSections(before),
+			}),
+		)) as Response
+		expect(response.status).toBe(404)
+		expect(await loadDraftSections(ctx.pageId)).toEqual(before)
+	})
+
+	it('restore-version answers 404 for a version that does not exist', async () => {
 		const ctx = await createOrg()
 		const response = (await pageAction(
 			actionArgs(ctx.organization.slug, ctx.pageId, ctx.cookie, {
