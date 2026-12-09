@@ -1781,6 +1781,14 @@ export async function action({ request, params, context }: ActionFunctionArgs) {
 				)
 			}
 			if (!(error instanceof SiteThemeConflictError)) throw error
+			// The theme write also waits on the schedule guard: a claim that
+			// started after the check above looks like a conflict from there.
+			if (await hasRunningSchedule(organization.id, page.id)) {
+				return Response.json(
+					{ status: 'error', error: new ScheduleRunningError().message },
+					{ status: 409 },
+				)
+			}
 			return Response.json(
 				{ status: 'error', error: error.message },
 				{ status: 409 },

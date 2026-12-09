@@ -1,5 +1,5 @@
 import { parseWithZod } from '@conform-to/zod/v4'
-import { i18n, type MessageDescriptor } from '@lingui/core'
+import { type MessageDescriptor } from '@lingui/core'
 import { Trans, msg, t } from '@lingui/macro'
 import { useLingui } from '@lingui/react'
 import { requireUserId } from '@repo/auth'
@@ -83,7 +83,7 @@ import {
 import { TranslateProvider } from '#app/components/website/translate-provider.tsx'
 import { useLiveAnnouncementStatus } from '#app/hooks/use-live-announcement-status.ts'
 import { useHasPermission } from '#app/hooks/use-organization-permissions.ts'
-import { ensureLinguiRequestLocale } from '#app/modules/lingui/lingui.server.ts'
+import { createRequestI18n } from '#app/modules/lingui/lingui.server.ts'
 import { requireUserOrganization } from '#app/utils/organization/loader.server.ts'
 import {
 	ORG_PERMISSIONS,
@@ -179,9 +179,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
 export async function action({ request, params }: ActionFunctionArgs) {
 	await requireUserId(request)
-	// Validation messages are returned in the operator's language (#716).
-	await ensureLinguiRequestLocale(request)
-	const translate = (descriptor: MessageDescriptor) => i18n._(descriptor)
+	// Validation messages are returned in the operator's language (#716), from
+	// an instance of this request: the shared one can change between awaits.
+	const requestI18n = await createRequestI18n(request)
+	const translate = (descriptor: MessageDescriptor) => requestI18n._(descriptor)
 	const organization = await requireUserOrganization(request, params.orgSlug, {
 		id: true,
 		slug: true,

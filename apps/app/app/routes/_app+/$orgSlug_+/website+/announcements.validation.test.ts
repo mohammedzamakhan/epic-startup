@@ -5,10 +5,12 @@
  */
 import { parseWithZod } from '@conform-to/zod/v4'
 import { i18n } from '@lingui/core'
+import { msg } from '@lingui/macro'
 import { serializeLocalizedString } from '@repo/common/site-locales'
 import { db, eq, Organization, OrganizationAnnouncement } from '@repo/database'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { createAnnouncementSchema } from '#app/components/settings/cards/organization/announcement-sheet.tsx'
+import { createRequestI18n } from '#app/modules/lingui/lingui.server.ts'
 import { loadCatalog } from '#app/modules/lingui/lingui.ts'
 import type * as KvCacheModule from '#app/utils/sites/kv-cache.server.ts'
 import { insertTestUser } from '#tests/dashboard-utils.ts'
@@ -286,5 +288,21 @@ describe('saving without editing the show window (#721)', () => {
 		expect(body.status).toBe('success')
 		const [row] = await rows(ctx)
 		expect(row!.startsAt?.toISOString()).toBe('2026-07-04T22:00:00.000Z')
+	})
+})
+
+describe('per-request language (#716)', () => {
+	it('keeps two concurrent requests in their own language and leaves the shared i18n alone', async () => {
+		await loadCatalog('en')
+		const url = 'http://localhost:3000/x/website/announcements'
+		const [english, arabic] = await Promise.all([
+			createRequestI18n(new Request(`${url}?lng=en`)),
+			createRequestI18n(new Request(`${url}?lng=ar`)),
+		])
+		const descriptor = msg`Content is required`
+		expect(english._(descriptor)).toBe('Content is required')
+		expect(arabic._(descriptor)).toBe('المحتوى مطلوب')
+		// The isolate-wide instance did not move.
+		expect(i18n.locale).toBe('en')
 	})
 })
