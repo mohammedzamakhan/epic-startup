@@ -11,13 +11,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { loader as sitePageLoader } from '#app/routes/resources+/sites.page.ts'
 import type * as KvCacheModule from '#app/utils/sites/kv-cache.server.ts'
 import { purgeOrganizationSiteCache } from '#app/utils/sites/kv-cache.server.ts'
+import { purgeWebsiteVersions } from '#app/utils/website/versions.server.ts'
 import { insertTestUser } from '#tests/dashboard-utils.ts'
 import {
 	createAuthenticatedRequest,
 	createTestOrganization,
 	createTestSession,
 } from '#tests/test-utils.ts'
-import { purgeWebsiteVersions } from '#app/utils/website/versions.server.ts'
 import { action } from './pages._index.tsx'
 
 vi.mock('#app/utils/sites/kv-cache.server.ts', async (importOriginal) => {
