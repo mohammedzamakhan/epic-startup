@@ -84,6 +84,14 @@ export function bindCloudflareD1(database: AnyD1Database): void {
 	d1Db = client
 }
 
+/** Back to LibSQL. For Vitest files that bind a fake D1 and must hand the connection back. */
+export function unbindCloudflareD1(): void {
+	if (process.env.VITEST !== 'true') {
+		throw new Error('unbindCloudflareD1 is only for Vitest')
+	}
+	d1Db = null
+}
+
 export function isD1Bound(): boolean {
 	return d1Db !== null
 }

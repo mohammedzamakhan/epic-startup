@@ -195,7 +195,7 @@ export async function replaceDraftSectionsIfUnchanged(
 		await db.batch([
 			draftGuardStatement(pageId, fingerprint),
 			...replaceDraftSectionsStatements(pageId, sections),
-		] as unknown as Parameters<typeof db.batch>[0])
+		])
 	} catch (error) {
 		if (hasMessage(error, GUARD_FAILURE)) throw new StaleDraftError()
 		throw error
