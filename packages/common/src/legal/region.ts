@@ -261,9 +261,12 @@ const PLACE_NAME_PREFIXES = new Set([
 
 /**
  * The region of a part that names a country: the whole part ("Germany",
- * "10115 Germany"), or the part ending in one ("75007 Paris France"), unless
- * a place-name word comes just before it ("Little Italy", "New England",
- * "New South Wales").
+ * "The Netherlands", "10115 Germany"), or, only when the part holds a postcode
+ * (a token of four or more digits), the part ending in one ("75007 Paris
+ * France"). Without a postcode a trailing country word is as likely to be a
+ * place name ("Orange Greece", "Fort Ireland", "Little Italy"), so only the
+ * exact name counts. Even with one, a place-name word just before it ("New
+ * England") rules it out.
  */
 function regionOfCountryPart(part: string): LegalRegion | null {
 	// Tokens with digits (postcodes) and dots ("U.S.A.") are not the name.
@@ -276,6 +279,8 @@ function regionOfCountryPart(part: string): LegalRegion | null {
 	const words = raw[0] === 'the' ? raw.slice(1) : raw
 	const whole = COUNTRY_NAMES.get(words.join(' '))
 	if (whole) return whole
+	const hasPostcode = part.split(/\s+/u).some((token) => /\d{4,}/u.test(token))
+	if (!hasPostcode) return null
 	// Longest country name first, up to four words ("united states of america").
 	for (let size = Math.min(4, words.length - 1); size >= 1; size--) {
 		const region = COUNTRY_NAMES.get(words.slice(-size).join(' '))

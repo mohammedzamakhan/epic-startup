@@ -358,6 +358,9 @@ describe('regions and consent defaults', () => {
 			'1 George St, Sydney New South Wales',
 			'1 Main St, Poland, OH 44514',
 			'1 Market St, Wilmington, DE 19801',
+			'9 Main St, Orange Greece',
+			'4 Dock Rd, Fort Ireland',
+			'7 High St, M. Ireland',
 		]) {
 			expect(legalRegionFor({ address }), address).toBe('us')
 		}
