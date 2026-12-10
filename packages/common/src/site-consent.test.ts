@@ -161,6 +161,27 @@ describe('resolveConsent', () => {
 		expect(allowedTags(state, withNew)).toEqual([])
 	})
 
+	it('in Notice mode a changed tag set keeps what the guest declined', () => {
+		const choice = makeConsentChoice(
+			{ analytics: false, marketing: false },
+			tags,
+			NOW,
+		)
+		const withNew = { ...tags, tiktok: 'ABCDEFGHIJ' }
+		const state = resolveConsent({
+			mode: 'notice',
+			choice,
+			gpc: false,
+			tags: withNew,
+		})
+		expect(state).toMatchObject({
+			analytics: false,
+			marketing: false,
+			askAgain: true,
+		})
+		expect(allowedTags(state, withNew)).toEqual([])
+	})
+
 	it('a browser sending GPC is treated as Reject, with no banner', () => {
 		const state = resolveConsent({
 			mode: 'required',

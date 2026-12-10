@@ -248,6 +248,46 @@ describe('regions and consent defaults', () => {
 		expect(legalRegionFor({})).toBe('us')
 	})
 
+	it('does not take place names that merely contain a country word', () => {
+		for (const address of [
+			'1 George St, Sydney, New South Wales, Australia',
+			'5 Main St, New England',
+			'12 Mulberry St, Little Italy',
+			'100 Long Rd, Greece, NY 14612',
+			'1 Market St, Hungary Hill',
+		]) {
+			expect(legalRegionFor({ address }), address).toBe('us')
+		}
+		expect(
+			legalRegionFor({ address: '1 George St, Sydney, New South Wales' }),
+		).not.toBe('uk')
+	})
+
+	it('reads the country from the last part of the address', () => {
+		expect(legalRegionFor({ address: '3 Rue Cler, 75007 Paris, France' })).toBe(
+			'eu',
+		)
+		expect(
+			legalRegionFor({ address: 'Hauptstr. 1\n10115 Berlin\nDeutschland' }),
+		).toBe('eu')
+		expect(legalRegionFor({ address: '1 Quay St, Dublin, Ireland' })).toBe('eu')
+		expect(legalRegionFor({ address: '2 Castle St, Cardiff, Wales' })).toBe(
+			'uk',
+		)
+		expect(
+			legalRegionFor({ address: '4 Donegall Sq, Belfast, Northern Ireland' }),
+		).toBe('uk')
+		expect(legalRegionFor({ address: '4 Donegall Sq, Belfast BT1 5GS' })).toBe(
+			'uk',
+		)
+		expect(legalRegionFor({ address: '10 Downing St, London SW1A 2AA' })).toBe(
+			'uk',
+		)
+		expect(legalRegionFor({ address: 'Torstr. 1, Berlin, DE 10119' })).toBe(
+			'us',
+		)
+	})
+
 	it('Required for the EU, UK and KSA, Notice only for the US', () => {
 		expect(defaultConsentMode('eu')).toBe('required')
 		expect(defaultConsentMode('uk')).toBe('required')

@@ -9,7 +9,7 @@
  * - `off`: no banner (only allowed when the site has no tracking tags).
  *
  * A stored choice lasts six months and is asked again when the set of tags
- * changes. A browser that sends Global Privacy Control is treated as
+ * changes (in `notice` mode what the guest declined stays declined meanwhile). A browser that sends Global Privacy Control is treated as
  * "Reject non-essential" until the guest chooses otherwise. Essential storage
  * (cart, sign-in, language, this choice) never needs consent.
  */
@@ -160,6 +160,17 @@ export function resolveConsent(input: {
 			marketing: false,
 			askAgain: false,
 			reason: 'gpc',
+		}
+	}
+	// Notice mode loads tags by default, but a guest who opted out must stay
+	// opted out when the tag set changes: keep what they declined (and ask
+	// again). Required mode already starts from off.
+	if (input.choice && input.mode === 'notice') {
+		return {
+			analytics: input.choice.analytics,
+			marketing: input.choice.marketing,
+			askAgain: true,
+			reason: 'choice',
 		}
 	}
 	const granted = input.mode === 'notice'
