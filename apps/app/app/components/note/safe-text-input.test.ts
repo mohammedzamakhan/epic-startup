@@ -94,6 +94,35 @@ describe('SafeTextInput (#571)', () => {
 		editor.destroy()
 	})
 
+	it('leaves an autocorrect that rewrites a word before the caret alone', () => {
+		const editor = createEditor(true)
+		input(editor, 'teh ')
+		// The browser replaces "eh" (2..4 in doc positions) with "he"; the caret
+		// stays after the space. Not the selection, so it is not intercepted.
+		const handled = editor.view.someProp('handleTextInput', (f) =>
+			f(editor.view, 2, 4, 'he', () => editor.state.tr.insertText('he', 2, 4)),
+		)
+		expect(handled).toBeFalsy()
+		editor.view.dispatch(editor.state.tr.insertText('he', 2, 4))
+		expect(editor.getText()).toBe('the ')
+		editor.destroy()
+	})
+
+	it('leaves an IME composition to the browser', () => {
+		const editor = createEditor(true)
+		;(
+			editor.view as unknown as { input: { composing: boolean } }
+		).input.composing = true
+		const { from, to } = editor.state.selection
+		const handled = editor.view.someProp('handleTextInput', (f) =>
+			f(editor.view, from, to, 'こんにちは', () =>
+				editor.state.tr.insertText('こんにちは', from, to),
+			),
+		)
+		expect(handled).toBeFalsy()
+		editor.destroy()
+	})
+
 	it('does not hide an error from another handler', () => {
 		const editor = createEditor(true)
 		editor.registerPlugin(

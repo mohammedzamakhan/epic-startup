@@ -27,6 +27,10 @@ function typeCharacter(view: EditorView, from: number, to: number, ch: string) {
  * selection, silently inside the text. A single character always gets a
  * correct range, so each one is fed through the normal handlers in turn: list
  * and mark shortcuts still apply, and the result is the same as typing it.
+ *
+ * It only takes input that lands exactly on the selection and is not part of
+ * an IME composition; anything else (autocorrect replacing a word before the
+ * caret, a composition commit) is left to the editor's default handling.
  */
 export const SafeTextInput = Extension.create({
 	name: 'safeTextInput',
@@ -40,6 +44,13 @@ export const SafeTextInput = Extension.create({
 					handleTextInput(view, from, to, text) {
 						const characters = [...text]
 						if (characters.length <= 1) return false
+						// An IME composition is the browser's to finish.
+						if (view.composing) return false
+						// Only text that lands on the caret or the selection. A
+						// correction elsewhere (autocorrect rewriting a word before the
+						// caret) has its own range and is left to the default handling.
+						const { from: selFrom, to: selTo } = view.state.selection
+						if (from !== selFrom || to !== selTo) return false
 						characters.forEach((ch, index) => {
 							const { from: start, to: end } =
 								index === 0 ? { from, to } : view.state.selection
