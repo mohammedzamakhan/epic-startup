@@ -260,6 +260,7 @@ msgid "A new code was sent."
 msgstr "تم إرسال رمز جديد."
 
 #: ../../packages/marketing-workflow/src/node-inspector.tsx:517
+#: ../../packages/marketing/src/components/campaign-form.tsx:431
 msgid "A page of your site, such as /menu. Leave it empty to open the app."
 msgstr "صفحة من موقعك، مثل /menu. اتركه فارغًا لفتح التطبيق."
 
@@ -1027,12 +1028,12 @@ msgstr "تم الاتصال بالمالك، سيتم إصلاح بيانات ا
 msgid "Caller (current admin)"
 msgstr "المتصل (المسؤول الحالي)"
 
-#: ../../packages/marketing/src/components/campaign-form.tsx:210
+#: ../../packages/marketing/src/components/campaign-form.tsx:225
 msgid "Campaign name"
 msgstr "اسم الحملة"
 
 #: ../../packages/marketing-workflow/src/workflow-toolbar.tsx:410
-#: ../../packages/marketing/src/components/campaign-form.tsx:288
+#: ../../packages/marketing/src/components/campaign-form.tsx:311
 #: ../../packages/marketing/src/components/email/add-email-block-dialog.tsx:132
 #: ../../packages/marketing/src/components/email/email-design-overlay.tsx:171
 #: app/components/admin-ban-user-dialog.tsx:166
@@ -1080,7 +1081,7 @@ msgstr "وسط"
 msgid "Change email"
 msgstr "تغيير البريد الإلكتروني"
 
-#: ../../packages/marketing/src/components/campaign-form.tsx:178
+#: ../../packages/marketing/src/components/campaign-form.tsx:193
 #: app/routes/_admin+/sign-in-help.tsx:292
 msgid "Channel"
 msgstr "القناة"
@@ -1093,7 +1094,7 @@ msgstr "تحقق قبل الإرسال"
 msgid "Check code"
 msgstr "التحقق من الرمز"
 
-#: ../../packages/marketing/src/components/campaign-form.tsx:227
+#: ../../packages/marketing/src/components/campaign-form.tsx:242
 msgid "Check out our new summer menu"
 msgstr "اطّلع على قائمة الصيف الجديدة"
 
@@ -1790,7 +1791,7 @@ msgstr "محتوى نص البريد الإلكتروني مطلوب."
 
 #: ../../packages/marketing-workflow/src/node-inspector.tsx:323
 #: ../../packages/marketing-workflow/src/node-inspector.tsx:407
-#: ../../packages/marketing/src/components/campaign-form.tsx:235
+#: ../../packages/marketing/src/components/campaign-form.tsx:258
 #: ../../packages/marketing/src/components/email/email-design-overlay.tsx:120
 #: ../../packages/marketing/src/components/email/email-design-overlay.tsx:144
 msgid "Email design"
@@ -2265,6 +2266,10 @@ msgstr "الانتقال إلى الصفحة التالية"
 #: app/components/data-table/table-pagination.tsx:95
 msgid "Go to previous page"
 msgstr "الانتقال إلى الصفحة السابقة"
+
+#: ../../packages/marketing/src/components/campaign-form.tsx:376
+msgid "Goes to the phones of customers who turned on marketing notifications in your app. The text is sent exactly as written: notifications pass through Apple and Google, so merge tags such as names are not allowed."
+msgstr "يصل إلى هواتف العملاء الذين فعّلوا إشعارات التسويق في تطبيقك. يُرسل النص كما كُتب تمامًا: تمر الإشعارات عبر Apple وGoogle، لذلك لا يُسمح بوسوم الدمج مثل الأسماء."
 
 #: app/routes/_admin+/waitlist.tsx:525
 msgid "Grant Access"
@@ -2861,7 +2866,8 @@ msgstr "جهات اتصال Menuza"
 
 #: ../../packages/marketing-workflow/src/node-inspector.tsx:485
 #: ../../packages/marketing/src/components/campaign-detail.tsx:103
-#: ../../packages/marketing/src/components/campaign-form.tsx:241
+#: ../../packages/marketing/src/components/campaign-form.tsx:264
+#: ../../packages/marketing/src/components/campaign-form.tsx:399
 #: app/routes/_admin+/app-versions.tsx:85
 #: app/routes/_admin+/request-lookup.tsx:137
 msgid "Message"
@@ -3395,6 +3401,7 @@ msgid "Open rate"
 msgstr "معدل الفتح"
 
 #: ../../packages/marketing-workflow/src/workflow-labels.ts:139
+#: ../../packages/marketing/src/components/campaign-form.tsx:411
 msgid "Open the app to see what's new."
 msgstr "افتح التطبيق لترى الجديد."
 
@@ -3412,6 +3419,7 @@ msgid "openid email profile"
 msgstr "openid email profile"
 
 #: ../../packages/marketing-workflow/src/node-inspector.tsx:493
+#: ../../packages/marketing/src/components/campaign-form.tsx:417
 msgid "Opens page (optional)"
 msgstr "الصفحة التي يفتحها (اختياري)"
 
@@ -3816,7 +3824,7 @@ msgid "Printing"
 msgstr "قيد الطباعة"
 
 #: ../../packages/marketing-workflow/src/node-palette.tsx:41
-#: ../../packages/marketing/src/components/campaign-form.tsx:198
+#: ../../packages/marketing/src/components/campaign-form.tsx:213
 msgid "Pro"
 msgstr "احترافي"
 
@@ -3888,6 +3896,7 @@ msgid "Publishing..."
 msgstr "جارٍ النشر..."
 
 #: ../../packages/marketing-workflow/src/nodes/action-push-node.tsx:19
+#: ../../packages/marketing/src/i18n/campaign-labels.ts:17
 msgid "Push"
 msgstr "إشعار"
 
@@ -3988,7 +3997,7 @@ msgstr "تغييرات إعداد SSO الأخيرة وأنشطة المستخد
 msgid "Recently released"
 msgstr "أُعيد مؤخرًا"
 
-#: ../../packages/marketing/src/components/campaign-list.tsx:81
+#: ../../packages/marketing/src/components/campaign-list.tsx:87
 #: app/routes/_admin+/marketing+/_index.tsx:217
 msgid "recipients"
 msgstr "مستلمين"
@@ -4681,7 +4690,7 @@ msgstr "اختر الحدث الذي يبدأ هذه الرحلة المؤتمت
 msgid "Send a one-time message to tenant operators."
 msgstr "أرسل رسالة لمرة واحدة إلى مشغّلي المستأجرين."
 
-#: ../../packages/marketing/src/components/campaign-form.tsx:303
+#: ../../packages/marketing/src/components/campaign-form.tsx:326
 msgid "Send a test"
 msgstr "إرسال رسالة تجريبية"
 
@@ -4693,7 +4702,7 @@ msgstr "إرسال على أي حال"
 msgid "Send Email"
 msgstr "إرسال بريد إلكتروني"
 
-#: ../../packages/marketing/src/components/campaign-form.tsx:136
+#: ../../packages/marketing/src/components/campaign-form.tsx:151
 msgid "Send now"
 msgstr "إرسال الآن"
 
@@ -4721,7 +4730,7 @@ msgstr "جارٍ الإرسال إلى المطبعة"
 msgid "Sending to the vendor failed unexpectedly"
 msgstr "فشل الإرسال إلى المورّد بشكل غير متوقع"
 
-#: ../../packages/marketing/src/components/campaign-form.tsx:137
+#: ../../packages/marketing/src/components/campaign-form.tsx:152
 msgid "Sending..."
 msgstr "جارٍ الإرسال..."
 
@@ -4911,6 +4920,7 @@ msgid "Some vendor orders were cancelled and others are printing: refund what wa
 msgstr "أُلغيت بعض طلبات الموردين وبعضها قيد الطباعة: استرد قيمة ما أُلغي"
 
 #: ../../packages/marketing-workflow/src/workflow-labels.ts:138
+#: ../../packages/marketing/src/components/campaign-form.tsx:393
 msgid "Something new for you"
 msgstr "شيء جديد لك"
 
@@ -5086,7 +5096,7 @@ msgstr "فحوصات هيكلية للمحفّزات والاتصالات وإع
 msgid "Style"
 msgstr "النمط"
 
-#: ../../packages/marketing/src/components/campaign-form.tsx:222
+#: ../../packages/marketing/src/components/campaign-form.tsx:237
 msgid "Subject"
 msgstr "الموضوع"
 
@@ -5113,7 +5123,7 @@ msgstr "بدأ الاشتراك"
 msgid "Subscription Status"
 msgstr "حالة الاشتراك"
 
-#: ../../packages/marketing/src/components/campaign-form.tsx:215
+#: ../../packages/marketing/src/components/campaign-form.tsx:230
 msgid "Summer promo"
 msgstr "عرض الصيف"
 
@@ -5125,7 +5135,7 @@ msgstr "طلب دعم"
 msgid "Support requests with this reference"
 msgstr "طلبات الدعم بهذا المرجع"
 
-#: ../../packages/marketing/src/components/campaign-form.tsx:248
+#: ../../packages/marketing/src/components/campaign-form.tsx:271
 msgid "supported"
 msgstr "مدعوم"
 
@@ -5609,6 +5619,7 @@ msgid "Tips on online orders that count toward sales, by business day. How a poo
 msgstr "البقشيش على الطلبات عبر الإنترنت المحتسبة ضمن المبيعات، حسب يوم العمل. تُحدَّد طريقة توزيع الصندوق بين الأشخاص في صفحة العمالة."
 
 #: ../../packages/marketing-workflow/src/node-inspector.tsx:478
+#: ../../packages/marketing/src/components/campaign-form.tsx:381
 #: app/components/admin/feature-definitions.tsx:81
 msgid "Title"
 msgstr "العنوان"
@@ -6170,7 +6181,7 @@ msgstr "التحقق من سير العمل"
 msgid "Write a reply"
 msgstr "اكتب ردًا"
 
-#: ../../packages/marketing/src/components/campaign-form.tsx:270
+#: ../../packages/marketing/src/components/campaign-form.tsx:293
 msgid "Write your email. Use {{name}} to personalize."
 msgstr "اكتب بريدك الإلكتروني. استخدم {{name}} للتخصيص."
 
@@ -6178,7 +6189,7 @@ msgstr "اكتب بريدك الإلكتروني. استخدم {{name}} للتخ
 msgid "Write your message"
 msgstr "اكتب رسالتك"
 
-#: ../../packages/marketing/src/components/campaign-form.tsx:259
+#: ../../packages/marketing/src/components/campaign-form.tsx:282
 msgid "Write your text message"
 msgstr "اكتب رسالتك النصية"
 

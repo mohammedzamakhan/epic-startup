@@ -1754,6 +1754,7 @@ msgid "A page in that file has too many sections."
 msgstr "A page in that file has too many sections."
 
 #: ../../packages/marketing-workflow/src/node-inspector.tsx:517
+#: ../../packages/marketing/src/components/campaign-form.tsx:431
 msgid "A page of your site, such as /menu. Leave it empty to open the app."
 msgstr "A page of your site, such as /menu. Leave it empty to open the app."
 
@@ -2357,8 +2358,8 @@ msgstr "Add another team member to start a conversation."
 msgid "Add answers"
 msgstr "Add answers"
 
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:203
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.new.tsx:174
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:211
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.new.tsx:178
 msgid "Add at least one email block"
 msgstr "Add at least one email block"
 
@@ -4684,7 +4685,7 @@ msgstr "Calls with an important tag always stay open."
 msgid "Calls your agent answers will appear here. Try a test call from your browser to see how it sounds."
 msgstr "Calls your agent answers will appear here. Try a test call from your browser to see how it sounds."
 
-#: ../../packages/marketing/src/components/campaign-form.tsx:210
+#: ../../packages/marketing/src/components/campaign-form.tsx:225
 msgid "Campaign name"
 msgstr ""
 
@@ -4709,7 +4710,7 @@ msgid "Can't text that number"
 msgstr "Can't text that number"
 
 #: ../../packages/marketing-workflow/src/workflow-toolbar.tsx:410
-#: ../../packages/marketing/src/components/campaign-form.tsx:288
+#: ../../packages/marketing/src/components/campaign-form.tsx:311
 #: ../../packages/marketing/src/components/email/add-email-block-dialog.tsx:132
 #: ../../packages/marketing/src/components/email/email-design-overlay.tsx:171
 #: app/components/chat/chat-compose-dialog.tsx:411
@@ -5190,7 +5191,7 @@ msgstr "Changes undone."
 msgid "Changing this URL will break existing links to the page."
 msgstr ""
 
-#: ../../packages/marketing/src/components/campaign-form.tsx:178
+#: ../../packages/marketing/src/components/campaign-form.tsx:193
 #: app/components/note/integration-controls.tsx:333
 msgid "Channel"
 msgstr ""
@@ -5267,7 +5268,7 @@ msgstr "Check nameservers"
 msgid "Check now"
 msgstr "Check now"
 
-#: ../../packages/marketing/src/components/campaign-form.tsx:227
+#: ../../packages/marketing/src/components/campaign-form.tsx:242
 msgid "Check out our new summer menu"
 msgstr ""
 
@@ -5291,8 +5292,8 @@ msgstr "Check the highlighted fields and try again."
 msgid "Check the highlighted fields."
 msgstr "Check the highlighted fields."
 
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:178
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.new.tsx:208
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:186
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.new.tsx:212
 msgid "Check the loyalty audience numbers and try again."
 msgstr "Check the loyalty audience numbers and try again."
 
@@ -8808,7 +8809,7 @@ msgstr "Edit {rewardName}"
 msgid "Edit announcement"
 msgstr ""
 
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:281
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:293
 msgid "Edit broadcast"
 msgstr "Edit broadcast"
 
@@ -9016,7 +9017,7 @@ msgstr ""
 
 #: ../../packages/marketing-workflow/src/node-inspector.tsx:323
 #: ../../packages/marketing-workflow/src/node-inspector.tsx:407
-#: ../../packages/marketing/src/components/campaign-form.tsx:235
+#: ../../packages/marketing/src/components/campaign-form.tsx:258
 #: ../../packages/marketing/src/components/email/email-design-overlay.tsx:120
 #: ../../packages/marketing/src/components/email/email-design-overlay.tsx:144
 msgid "Email design"
@@ -10039,7 +10040,7 @@ msgstr ""
 msgid "Failed to copy account ID"
 msgstr ""
 
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.new.tsx:240
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.new.tsx:251
 msgid "Failed to create and dispatch campaign"
 msgstr ""
 
@@ -10127,7 +10128,7 @@ msgstr ""
 msgid "Failed to save automation"
 msgstr ""
 
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:256
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:268
 msgid "Failed to save the broadcast"
 msgstr "Failed to save the broadcast"
 
@@ -10844,6 +10845,10 @@ msgstr "Goes live {preview}"
 #: app/components/website/publish-controls.tsx:512
 msgid "Goes live {when}"
 msgstr "Goes live {when}"
+
+#: ../../packages/marketing/src/components/campaign-form.tsx:376
+msgid "Goes to the phones of customers who turned on marketing notifications in your app. The text is sent exactly as written: notifications pass through Apple and Google, so merge tags such as names are not allowed."
+msgstr "Goes to the phones of customers who turned on marketing notifications in your app. The text is sent exactly as written: notifications pass through Apple and Google, so merge tags such as names are not allowed."
 
 #: app/utils/media/photo-studio.ts:120
 msgid "Golden light, rich textures"
@@ -12109,7 +12114,7 @@ msgstr "It has {responseCount} responses. Only members with the “Read restrict
 msgid "It has been a week. Open the checklist to see which records are missing."
 msgstr "It has been a week. Open the checklist to see which records are missing."
 
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:130
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:136
 #: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId.tsx:61
 msgid "It is already sending, so it can no longer be changed."
 msgstr "It is already sending, so it can no longer be changed."
@@ -13822,7 +13827,8 @@ msgstr "Menuza turned this on for your restaurant."
 
 #: ../../packages/marketing-workflow/src/node-inspector.tsx:485
 #: ../../packages/marketing/src/components/campaign-detail.tsx:103
-#: ../../packages/marketing/src/components/campaign-form.tsx:241
+#: ../../packages/marketing/src/components/campaign-form.tsx:264
+#: ../../packages/marketing/src/components/campaign-form.tsx:399
 #: app/components/phone-agent/flow-editor/node-inspector.tsx:415
 #: app/components/staff/announcements/announcements-page.tsx:312
 #: app/routes/_app+/$orgSlug_+/mailbox.tsx:632
@@ -13847,8 +13853,8 @@ msgstr "Message actions"
 msgid "Message composer"
 msgstr "Message composer"
 
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:215
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.new.tsx:188
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:223
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.new.tsx:192
 msgid "Message content is required"
 msgstr "Message content is required"
 
@@ -14433,7 +14439,7 @@ msgid "New blocks are added at the bottom of the dashboard."
 msgstr "New blocks are added at the bottom of the dashboard."
 
 #: app/routes/_app+/$orgSlug_+/marketing+/campaigns._index.tsx:95
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.new.tsx:257
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.new.tsx:274
 msgid "New broadcast"
 msgstr ""
 
@@ -16366,6 +16372,10 @@ msgstr "Only a finished broadcast can be re-sent."
 msgid "Only a form task has a link."
 msgstr "Only a form task has a link."
 
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.new.tsx:261
+msgid "Only a push can open a page of your site."
+msgstr "Only a push can open a page of your site."
+
 #: app/components/website/form-builder-sidebar.tsx:678
 msgid "Only accept a number"
 msgstr "Only accept a number"
@@ -16666,6 +16676,7 @@ msgid "Open team chat"
 msgstr "Open team chat"
 
 #: ../../packages/marketing-workflow/src/workflow-labels.ts:139
+#: ../../packages/marketing/src/components/campaign-form.tsx:411
 msgid "Open the app to see what's new."
 msgstr "Open the app to see what's new."
 
@@ -16767,6 +16778,7 @@ msgid "Opening hours"
 msgstr "Opening hours"
 
 #: ../../packages/marketing-workflow/src/node-inspector.tsx:493
+#: ../../packages/marketing/src/components/campaign-form.tsx:417
 msgid "Opens page (optional)"
 msgstr "Opens page (optional)"
 
@@ -18569,7 +18581,7 @@ msgid "Private"
 msgstr ""
 
 #: ../../packages/marketing-workflow/src/node-palette.tsx:41
-#: ../../packages/marketing/src/components/campaign-form.tsx:198
+#: ../../packages/marketing/src/components/campaign-form.tsx:213
 msgid "Pro"
 msgstr ""
 
@@ -18870,6 +18882,7 @@ msgid "Punches a manager needs to add"
 msgstr "Punches a manager needs to add"
 
 #: ../../packages/marketing-workflow/src/nodes/action-push-node.tsx:19
+#: ../../packages/marketing/src/i18n/campaign-labels.ts:17
 msgid "Push"
 msgstr "Push"
 
@@ -19094,7 +19107,7 @@ msgstr "Recent payouts"
 msgid "Recipient"
 msgstr "Recipient"
 
-#: ../../packages/marketing/src/components/campaign-list.tsx:81
+#: ../../packages/marketing/src/components/campaign-list.tsx:87
 msgid "recipients"
 msgstr ""
 
@@ -20654,7 +20667,7 @@ msgstr "Save change"
 #: app/components/phone-agent/training-rules-section.tsx:645
 #: app/components/settings/cards/organization/announcement-sheet.tsx:736
 #: app/components/staff/timesheets/card-sheet.tsx:310
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:319
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:333
 #: app/routes/_app+/$orgSlug_+/media.tsx:2951
 #: app/routes/_app+/$orgSlug_+/notes-cards.tsx:446
 #: app/routes/_app+/$orgSlug_+/settings+/chat.tsx:432
@@ -20670,7 +20683,7 @@ msgstr "Save details"
 #: app/components/hiring/job-editor.tsx:411
 #: app/components/phone-agent/flow-editor/flow-canvas.tsx:695
 #: app/components/social/post-composer.tsx:437
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:330
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:344
 #: app/routes/_app+/$orgSlug_+/website+/forms.$formId.tsx:616
 msgid "Save draft"
 msgstr ""
@@ -20864,7 +20877,7 @@ msgstr ""
 
 #: ../../packages/marketing-workflow/src/workflow-toolbar.tsx:193
 #: app/components/hiring/job-editor.tsx:409
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:320
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:334
 msgid "Saving..."
 msgstr ""
 
@@ -21555,14 +21568,18 @@ msgid "Send a new code"
 msgstr "Send a new code"
 
 #: app/routes/_app+/$orgSlug_+/marketing+/campaigns.new.tsx:258
-msgid "Send a one-time email or SMS to your audience."
-msgstr ""
+#~ msgid "Send a one-time email or SMS to your audience."
+#~ msgstr ""
+
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.new.tsx:276
+msgid "Send a one-time email, text or push notification to your audience."
+msgstr "Send a one-time email, text or push notification to your audience."
 
 #: app/routes/_app+/$orgSlug_+/phone-agent+/follow-up.tsx:242
 #~ msgid "Send a short call summary by text or email when something needs attention. Alerts include the caller's number."
 #~ msgstr "Send a short call summary by text or email when something needs attention. Alerts include the caller's number."
 
-#: ../../packages/marketing/src/components/campaign-form.tsx:303
+#: ../../packages/marketing/src/components/campaign-form.tsx:326
 msgid "Send a test"
 msgstr "Send a test"
 
@@ -21629,8 +21646,8 @@ msgstr "Send mail for addresses like info@{fqdn} to your own inbox. Forwarding o
 msgid "Send message"
 msgstr ""
 
-#: ../../packages/marketing/src/components/campaign-form.tsx:136
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:319
+#: ../../packages/marketing/src/components/campaign-form.tsx:151
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:333
 msgid "Send now"
 msgstr ""
 
@@ -21692,8 +21709,8 @@ msgstr "Sending to Canva needs PDF rendering, which is not set up here."
 msgid "Sending to the printer"
 msgstr "Sending to the printer"
 
-#: ../../packages/marketing/src/components/campaign-form.tsx:137
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:320
+#: ../../packages/marketing/src/components/campaign-form.tsx:152
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:334
 msgid "Sending..."
 msgstr ""
 
@@ -22634,6 +22651,7 @@ msgid "Something is broken"
 msgstr "Something is broken"
 
 #: ../../packages/marketing-workflow/src/workflow-labels.ts:138
+#: ../../packages/marketing/src/components/campaign-form.tsx:393
 msgid "Something new for you"
 msgstr "Something new for you"
 
@@ -22671,7 +22689,7 @@ msgstr "Something went wrong. Reload the page and try again."
 #: ../../packages/ai/src/components/ai-chat.tsx:237
 #: ../../packages/marketing/src/components/email/email-templates.tsx:59
 #: app/components/hiring/job-editor.tsx:486
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:162
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:170
 #: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId.tsx:98
 #: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId.tsx:151
 #: app/utils/marketing/campaign-test-send.server.ts:46
@@ -23192,7 +23210,7 @@ msgstr "Sub-entities"
 msgid "Subdomain URL"
 msgstr ""
 
-#: ../../packages/marketing/src/components/campaign-form.tsx:222
+#: ../../packages/marketing/src/components/campaign-form.tsx:237
 #: app/components/website/link-inspector.tsx:477
 #: app/routes/_app+/$orgSlug_+/mailbox.tsx:619
 msgid "Subject"
@@ -23282,7 +23300,7 @@ msgstr ""
 msgid "Summary"
 msgstr "Summary"
 
-#: ../../packages/marketing/src/components/campaign-form.tsx:215
+#: ../../packages/marketing/src/components/campaign-form.tsx:230
 msgid "Summer promo"
 msgstr ""
 
@@ -23307,7 +23325,7 @@ msgstr "Support request"
 msgid "Support requests"
 msgstr "Support requests"
 
-#: ../../packages/marketing/src/components/campaign-form.tsx:248
+#: ../../packages/marketing/src/components/campaign-form.tsx:271
 msgid "supported"
 msgstr ""
 
@@ -23893,7 +23911,7 @@ msgstr "That block is already on the dashboard."
 msgid "That break has not happened yet."
 msgstr "That break has not happened yet."
 
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:132
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:138
 #: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId.tsx:65
 msgid "That broadcast no longer exists."
 msgstr "That broadcast no longer exists."
@@ -24785,6 +24803,16 @@ msgstr "The name the agent uses when it introduces itself."
 msgid "The new hire"
 msgstr "The new hire"
 
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:141
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.new.tsx:260
+msgid "The notification message can have at most 240 characters."
+msgstr "The notification message can have at most 240 characters."
+
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:140
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.new.tsx:259
+msgid "The notification title can have at most 80 characters."
+msgstr "The notification title can have at most 80 characters."
+
 #: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:236
 #~ msgid "The number callers dial to reach your agent."
 #~ msgstr "The number callers dial to reach your agent."
@@ -25459,21 +25487,21 @@ msgstr "This block still has the text a new block starts with."
 msgid "This broadcast already has a re-send."
 msgstr "This broadcast already has a re-send."
 
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:131
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:137
 #: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId.tsx:62
 msgid "This broadcast can no longer be edited."
 msgstr "This broadcast can no longer be edited."
 
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:133
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.new.tsx:233
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:139
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.new.tsx:244
 msgid "This broadcast has a problem that stops it from going out. Check the message and try again."
 msgstr "This broadcast has a problem that stops it from going out. Check the message and try again."
 
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:285
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:297
 msgid "This broadcast is a draft. Nothing is sent until you send it."
 msgstr "This broadcast is a draft. Nothing is sent until you send it."
 
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:287
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:299
 msgid "This broadcast is scheduled. Saving keeps it scheduled."
 msgstr "This broadcast is scheduled. Saving keeps it scheduled."
 
@@ -26423,6 +26451,7 @@ msgid "Tips on online orders that count toward sales, by business day. How a poo
 msgstr "Tips on online orders that count toward sales, by business day. How a pool is split between people is set on the Labor page."
 
 #: ../../packages/marketing-workflow/src/node-inspector.tsx:478
+#: ../../packages/marketing/src/components/campaign-form.tsx:381
 #: app/components/phone-agent/training-rules-section.tsx:516
 #: app/components/staff/announcements/announcements-page.tsx:306
 #: app/routes/_app+/$orgSlug_+/website+/pages.$pageId.tsx:4112
@@ -29508,7 +29537,7 @@ msgstr "Write the policy they are acknowledging."
 msgid "Write the question."
 msgstr "Write the question."
 
-#: ../../packages/marketing/src/components/campaign-form.tsx:270
+#: ../../packages/marketing/src/components/campaign-form.tsx:293
 msgid "Write your email. Use {{name}} to personalize."
 msgstr ""
 
@@ -29524,7 +29553,7 @@ msgstr ""
 msgid "Write your reply…"
 msgstr "Write your reply…"
 
-#: ../../packages/marketing/src/components/campaign-form.tsx:259
+#: ../../packages/marketing/src/components/campaign-form.tsx:282
 msgid "Write your text message"
 msgstr "Write your text message"
 

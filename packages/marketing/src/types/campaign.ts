@@ -11,9 +11,15 @@ export const CAMPAIGN_STATUSES = [
 export type CampaignStatus = (typeof CAMPAIGN_STATUSES)[number]
 export const campaignStatusSchema = z.enum(CAMPAIGN_STATUSES)
 
+/** Channels a platform (Admin) broadcast can use: operators have no app. */
 export const CAMPAIGN_CHANNELS = ['email', 'sms'] as const
-export type CampaignChannel = (typeof CAMPAIGN_CHANNELS)[number]
-export const campaignChannelSchema = z.enum(CAMPAIGN_CHANNELS)
+/**
+ * Channels an organization's broadcast can use: also `push`, to the phones of
+ * customers who turned on marketing notifications in the customer app.
+ */
+export const TENANT_CAMPAIGN_CHANNELS = ['email', 'sms', 'push'] as const
+export type CampaignChannel = (typeof TENANT_CAMPAIGN_CHANNELS)[number]
+export const campaignChannelSchema = z.enum(TENANT_CAMPAIGN_CHANNELS)
 
 export const createCampaignSchema = z.object({
 	name: z.string().min(1, 'Campaign name is required'),

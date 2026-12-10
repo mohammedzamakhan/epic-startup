@@ -103,7 +103,7 @@ export function CampaignDetailView({
 					{_(msg`Message`)}
 				</h2>
 				<div className="rounded-lg border p-4">
-					{campaign.channel === 'email' && campaign.subject ? (
+					{campaign.channel !== 'sms' && campaign.subject ? (
 						<p className="text-sm font-medium">{campaign.subject}</p>
 					) : null}
 					{campaign.contentHtml ? (

@@ -65,6 +65,18 @@ subscription. A step that sends nothing is recorded as `skipped` with
 writes a `marketing_messages` row with channel `push`. A connection that drops
 mid-send is recorded as an unknown outcome and never sent again.
 
+Broadcasts (App > Marketing > Broadcasts) have a **Push** channel too. The
+campaign's subject is the title (80 characters at most), its content the message
+(240), and `push_path` an optional site page (tenant migration 0040). The
+audience is customers with marketing notifications on and at least one
+registered phone (`loadPushAudience`); the verified/unverified and loyalty rules
+narrow it as for any broadcast. Each recipient goes through `sendCustomerPush`
+as `marketing`, which re-checks the opt-in, and a skip cancels that recipient's
+row. When push is switched off on the node the campaign fails before anyone is
+reached. The operator routes refuse merge tags, longer text and a path that is
+not a page of the site; there is no test send and no re-send to non-openers for
+push. Platform (Admin) broadcasts stay email and SMS.
+
 ## Switches (tenant-api environment)
 
 - `PUSH_ENABLED` (default on): `false`, `0`, `off` or `no` registers no device
@@ -167,7 +179,6 @@ workspace package.
 
 ## Not included
 
-Order, booking and loyalty pushes, a push channel for broadcasts (campaigns),
-and per-category preferences beyond service/marketing belong to the features
-that own those events. Platform (Admin) automations have no push step: operators
-have no customer app.
+Order, booking and loyalty pushes and per-category preferences beyond
+service/marketing belong to the features that own those events. Platform (Admin)
+automations have no push step: operators have no customer app.

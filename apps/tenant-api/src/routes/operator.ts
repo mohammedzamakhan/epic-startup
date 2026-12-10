@@ -494,6 +494,7 @@ operatorRoutes.get('/marketing/campaigns/:campaignId/message', async (c) => {
 				subject: campaign.subject,
 				content: campaign.content,
 				contentBlocks: campaign.contentBlocks,
+				pushPath: campaign.pushPath,
 				audience: (rules as { audience?: string } | null)?.audience ?? 'all',
 				// The stored narrowing, so the editor can prefill it: a filter, null
 				// when there is none, or 'invalid' when what is stored cannot be read
