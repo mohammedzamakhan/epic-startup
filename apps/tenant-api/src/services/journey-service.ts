@@ -1039,13 +1039,21 @@ async function executePushStep(
 	},
 ): Promise<StepExecutionResult> {
 	const { payload, stepExecutionId } = input
+	// Only for outcomes where nothing reached a phone: it also clears the
+	// dispatch mark below, so a workflow retry may send. If this write fails the
+	// mark stays and the step is never sent again (the safe side).
 	const fail = async (
 		errorMessage: string,
 		statusCode: number,
 	): Promise<StepExecutionResult> => {
 		await db
 			.update(journeyStepExecutions)
-			.set({ status: 'failed', errorMessage, completedAt: new Date() })
+			.set({
+				status: 'failed',
+				errorMessage,
+				executionDetails: null,
+				completedAt: new Date(),
+			})
 			.where(eq(journeyStepExecutions.id, stepExecutionId))
 		return {
 			success: false,
@@ -1063,6 +1071,25 @@ async function executePushStep(
 			422,
 		)
 	}
+
+	// Marked as dispatched before the push goes out, so an attempt that reclaims
+	// this step (a lost response, an expired lease, a write that failed after
+	// the send) sees it and never sends it again. Outcomes where nothing was
+	// sent replace the mark.
+	await retryOnSqliteBusy(() =>
+		db
+			.update(journeyStepExecutions)
+			.set({
+				executionDetails: JSON.stringify({
+					messageId: stepExecutionId,
+					channel: 'push',
+					dispatched: true,
+					outcomeUnknown: true,
+					dispatchedAt: new Date().toISOString(),
+				}),
+			})
+			.where(eq(journeyStepExecutions.id, stepExecutionId)),
+	)
 
 	let result: Awaited<ReturnType<typeof sendCustomerPush>>
 	try {
@@ -1176,13 +1203,16 @@ async function executePushStep(
 		})
 		const errorMessage = 'Push sent, but recording the delivery failed'
 		try {
-			return await recordOutcomeUnknown(db, {
-				stepExecutionId,
-				channel: 'push',
-				messageId: stepExecutionId,
-				errorMessage,
-			})
+			return await retryOnSqliteBusy(() =>
+				recordOutcomeUnknown(db, {
+					stepExecutionId,
+					channel: 'push',
+					messageId: stepExecutionId,
+					errorMessage,
+				}),
+			)
 		} catch {
+			// The dispatch mark written before the send still stops a resend.
 			return {
 				success: true,
 				executionId: stepExecutionId,

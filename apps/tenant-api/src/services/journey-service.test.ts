@@ -2051,6 +2051,54 @@ describe('Journey Service & Regional Message Dispatching', () => {
 			expect(provider.sent).toHaveLength(1)
 		})
 
+		it('never resends when no record of the send could be written', async () => {
+			const { db, step } = await setup()
+			vi.spyOn(console, 'error').mockImplementation(() => {})
+			const send = provider.send.bind(provider)
+			setCustomerPushProvider({
+				name: 'then-no-db',
+				send: async (messages) => {
+					const tickets = await send(messages)
+					// Neither the delivery nor the unknown outcome can be written.
+					await db.run(
+						sql`ALTER TABLE journey_step_executions RENAME TO jse_gone`,
+					)
+					return tickets
+				},
+				receipts: async () => [],
+			})
+			const first = await step(config)
+			expect(first).toMatchObject({ success: true, status: 'unknown' })
+			expect(provider.sent).toHaveLength(1)
+
+			// The database comes back, the lease runs out and another attempt
+			// reclaims the step: the mark written before the send stops it.
+			await db.run(sql`ALTER TABLE jse_gone RENAME TO journey_step_executions`)
+			await db
+				.update(journeyStepExecutions)
+				.set({
+					executedAt: new Date(Date.now() - JOURNEY_PROCESSING_LEASE_MS - 1000),
+				})
+				.where(eq(journeyStepExecutions.id, first.executionId!))
+			setCustomerPushProvider(provider)
+			expect(await step(config)).toMatchObject({ status: 'unknown' })
+			expect(provider.sent).toHaveLength(1)
+		})
+
+		it('lets a retry send when the push service took none of it', async () => {
+			const { step } = await setup()
+			setCustomerPushProvider({
+				name: 'empty',
+				send: async () => [],
+				receipts: async () => [],
+			})
+			expect(await step(config)).toMatchObject({ status: 'failed' })
+
+			setCustomerPushProvider(provider)
+			expect(await step(config)).toMatchObject({ status: 'delivered' })
+			expect(provider.sent).toHaveLength(1)
+		})
+
 		it('records an unknown outcome instead of resending after a dropped connection', async () => {
 			const { db, step } = await setup()
 			setCustomerPushProvider({
