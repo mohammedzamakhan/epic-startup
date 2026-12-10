@@ -51,3 +51,28 @@ describe('toPublicSitePayload and the primary domain', () => {
 		).toBe(false)
 	})
 })
+
+describe('toPublicSitePayload and the customer app', () => {
+	const fingerprint = Array.from({ length: 32 }, () => 'AB').join(':')
+	const binding = {
+		appleTeamId: 'ABCDE12345',
+		iosBundleId: 'com.albait.app',
+		androidPackage: 'com.albait.app',
+		androidSha256: [fingerprint],
+	}
+
+	it('passes the app identity to Sites for the association files', () => {
+		expect(
+			toPublicSitePayload({ ...base, customerApp: JSON.stringify(binding) })
+				.customerApp,
+		).toEqual(binding)
+	})
+
+	it('sends nothing when none is set or it cannot be read', () => {
+		expect(toPublicSitePayload(base).customerApp).toBeNull()
+		expect(
+			toPublicSitePayload({ ...base, customerApp: '{"appleTeamId":1}' })
+				.customerApp,
+		).toBeNull()
+	})
+})

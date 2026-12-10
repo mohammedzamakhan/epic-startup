@@ -136,11 +136,17 @@ export function isShopOrderStatusPage(pathname: string) {
  * `robots.txt`, `sitemap.xml` and `llms.txt` are generated per site and set
  * their own `Cache-Control`; they are not published HTML.
  */
+/** The app association files (universal links and app links). */
+export const APPLE_ASSOCIATION_PATH = '/.well-known/apple-app-site-association'
+export const ANDROID_ASSET_LINKS_PATH = '/.well-known/assetlinks.json'
+
 export function isSeoFilePath(pathname: string) {
 	return (
 		pathname === '/robots.txt' ||
 		pathname === '/sitemap.xml' ||
-		pathname === '/llms.txt'
+		pathname === '/llms.txt' ||
+		pathname === APPLE_ASSOCIATION_PATH ||
+		pathname === ANDROID_ASSET_LINKS_PATH
 	)
 }
 

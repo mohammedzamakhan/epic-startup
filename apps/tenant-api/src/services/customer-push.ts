@@ -1,5 +1,15 @@
 import { randomUUID } from 'node:crypto'
-import { and, asc, eq, inArray } from 'drizzle-orm'
+import {
+	and,
+	asc,
+	eq,
+	gt,
+	inArray,
+	isNull,
+	lt,
+	notExists,
+	sql,
+} from 'drizzle-orm'
 import { ExpoPushProvider, type PushProvider } from '@repo/common/expo-push'
 import {
 	customerPushPayloadSchema,
@@ -10,6 +20,8 @@ import {
 import {
 	customerPushDevices,
 	customerPushPreferences,
+	customerRefreshTokens,
+	getTenantDb,
 	type TenantDatabase,
 } from '@repo/tenant-db'
 import { isPushEnabled } from '../lib/push-switch.ts'
@@ -230,4 +242,93 @@ export async function sendCustomerPush(
 		)
 	}
 	return { status: 'sent', accepted, failed, removed: gone.length }
+}
+
+/**
+ * A device registered moments ago is kept even if the session that registered
+ * it is not visible yet (registration and sign-in are separate requests).
+ */
+export const SIGNED_OUT_DEVICE_GRACE_MS = 60 * 60 * 1000
+
+/** Devices deleted per statement, so a backlog never holds the write lock long. */
+const PRUNE_BATCH = 500
+/** Batches per pass; anything left waits for the next hourly pass. */
+const PRUNE_MAX_BATCHES = 20
+
+/**
+ * Forgets the devices of customers who are signed out everywhere: no refresh
+ * token that is unrevoked, unrotated and unexpired. Signing out in the app
+ * removes its device at once; this covers a session that simply expired (or
+ * was revoked), which otherwise kept its device until the next send reached a
+ * dead token. A customer signed in on another phone keeps every device: the
+ * registry is per customer, not per session. The app registers again when its
+ * signed-in shell opens and whenever it comes back to the foreground, so a
+ * customer who signs in again after a prune gets the row back at once.
+ * Returns the number removed.
+ */
+export async function pruneSignedOutDevices(
+	db: TenantDatabase,
+	now: Date = new Date(),
+): Promise<number> {
+	const signedOut = and(
+		lt(
+			customerPushDevices.lastSeenAt,
+			new Date(now.getTime() - SIGNED_OUT_DEVICE_GRACE_MS),
+		),
+		notExists(
+			db
+				.select({ one: sql`1` })
+				.from(customerRefreshTokens)
+				.where(
+					and(
+						eq(
+							customerRefreshTokens.customerId,
+							customerPushDevices.customerId,
+						),
+						isNull(customerRefreshTokens.revokedAt),
+						isNull(customerRefreshTokens.rotatedAt),
+						gt(customerRefreshTokens.expiresAt, now),
+					),
+				),
+		),
+	)
+	let removed = 0
+	for (let batch = 0; batch < PRUNE_MAX_BATCHES; batch++) {
+		// One statement per batch: the ids come from a subquery evaluated with
+		// the delete, so no id list is bound (Durable Object SQLite allows 100
+		// bound parameters) and a phone that registers in between is not hit.
+		const deleted = await db
+			.delete(customerPushDevices)
+			.where(
+				// bounded: a subquery, not a bound list of ids
+				inArray(
+					customerPushDevices.id,
+					db
+						.select({ id: customerPushDevices.id })
+						.from(customerPushDevices)
+						.where(signedOut)
+						.limit(PRUNE_BATCH),
+				),
+			)
+			.returning({ id: customerPushDevices.id })
+			.all()
+		removed += deleted.length
+		if (deleted.length < PRUNE_BATCH) break
+	}
+	return removed
+}
+
+/** `pruneSignedOutDevices` for the hourly tick: never throws, ids and counts only in logs. */
+export async function pruneSignedOutDevicesForOrg(orgId: string) {
+	try {
+		const removed = await pruneSignedOutDevices(await getTenantDb(orgId))
+		if (removed > 0) {
+			console.info('Signed-out push devices pruned', { orgId, removed })
+		}
+	} catch (error) {
+		console.error('Signed-out push device prune failed', {
+			orgId,
+			error: error instanceof Error ? error.name : 'unknown',
+		})
+	}
 }

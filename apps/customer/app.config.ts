@@ -45,6 +45,39 @@ type TenantFile = {
 	site?: { slug?: string; host?: string; origin?: string }
 	/** Expo (EAS) project id: push tokens are issued for it. */
 	easProjectId?: string
+	/**
+	 * Claim the site's https links (universal links and app links). Turn on
+	 * only when the App ID has the Associated Domains capability and a platform
+	 * admin has entered this build's identity (Admin, organization, Customer
+	 * app), so the site serves the association files.
+	 */
+	appLinks?: boolean
+}
+
+/**
+ * The site paths the app opens as a screen, with every site language prefix.
+ * Mirrors `CUSTOMER_APP_SCREEN_PATHS` in `@repo/common/customer-app` and
+ * `APP_SCREENS` in `lib/push/tap.ts`.
+ */
+const APP_LINK_SCREENS = ['/profile']
+const SITE_LOCALES = ['en', 'ar', 'es', 'fr', 'de', 'zh']
+
+function appLinkPaths(): string[] {
+	return APP_LINK_SCREENS.flatMap((path) => [
+		path,
+		...SITE_LOCALES.map((locale) => `/${locale}${path}`),
+	])
+}
+
+/** The https host the app claims, or null when app links are off. */
+function appLinkHost(tenant: TenantFile | null, site: SiteBinding) {
+	if (!tenant?.appLinks) return null
+	if (!site.origin.startsWith('https://')) {
+		fail(
+			`tenants/${tenant.slug}.json has appLinks but no https site.origin to claim`,
+		)
+	}
+	return new URL(site.origin).host
 }
 
 const TENANT_SLUG = /^[a-z0-9][a-z0-9-]{0,62}$/
@@ -194,6 +227,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
 	const buildNumber = text(process.env.CUSTOMER_BUILD_NUMBER) || '1'
 	const icon =
 		(tenant && generatedAsset(tenant.slug, 'icon.png')) ?? './assets/icon.png'
+	const linkHost = appLinkHost(tenant, extra.site)
 	const adaptiveIcon =
 		(tenant && generatedAsset(tenant.slug, 'adaptive-icon.png')) ??
 		'./assets/adaptive-icon.png'
@@ -215,6 +249,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
 			infoPlist: {
 				ITSAppUsesNonExemptEncryption: false,
 			},
+			...(linkHost ? { associatedDomains: [`applinks:${linkHost}`] } : {}),
 		},
 		android: {
 			package: androidPackage,
@@ -228,6 +263,24 @@ export default ({ config }: ConfigContext): ExpoConfig => {
 			// follow the customer to another device through backup or transfer.
 			allowBackup: false,
 			predictiveBackGestureEnabled: false,
+			...(linkHost
+				? {
+						intentFilters: [
+							{
+								action: 'VIEW',
+								autoVerify: true,
+								// Exact paths, like the iOS association: a nested or
+								// trailing-slash URL keeps opening the website.
+								data: appLinkPaths().map((path) => ({
+									scheme: 'https',
+									host: linkHost,
+									path,
+								})),
+								category: ['BROWSABLE', 'DEFAULT'],
+							},
+						],
+					}
+				: {}),
 		},
 		plugins: [
 			'expo-router',

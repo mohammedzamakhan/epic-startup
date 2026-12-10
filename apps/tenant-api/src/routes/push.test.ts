@@ -5,6 +5,7 @@ import { MockPushProvider } from '@repo/common/expo-push'
 import { brand } from '@repo/config/brand'
 import {
 	customerPushDevices,
+	customerRefreshTokens,
 	customers,
 	destroyTenantDb,
 	getTenantDb,
@@ -16,6 +17,7 @@ import { SignJWT } from 'jose'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { syncEnvFromProcess } from '../lib/secrets.ts'
 import {
+	pruneSignedOutDevices,
 	sendCustomerPush,
 	setCustomerPushProvider,
 } from '../services/customer-push.ts'
@@ -358,6 +360,112 @@ describe('customer push routes and sender', () => {
 				.from(customerPushDevices)
 				.where(eq(customerPushDevices.customerId, customerId))
 			expect(left.map((row) => row.pushToken)).toEqual([expoToken('2')])
+		})
+	})
+	describe('signed-out device cleanup', () => {
+		const DAY = 24 * 60 * 60 * 1000
+		const session = async (
+			id: string,
+			values: { expiresAt: Date; revokedAt?: Date; rotatedAt?: Date },
+		) => {
+			const db = await getTenantDb(orgId)
+			await db.insert(customerRefreshTokens).values({
+				customerId: id,
+				tokenHash: `hash-${Math.random()}`,
+				...values,
+			})
+		}
+		const ageDevices = async () => {
+			const db = await getTenantDb(orgId)
+			await db
+				.update(customerPushDevices)
+				.set({ lastSeenAt: new Date(Date.now() - 2 * DAY) })
+		}
+		const tokens = async () => {
+			const db = await getTenantDb(orgId)
+			const rows = await db
+				.select({
+					customerId: customerPushDevices.customerId,
+					token: customerPushDevices.pushToken,
+				})
+				.from(customerPushDevices)
+			return rows
+		}
+
+		it('forgets the devices of a customer whose sessions all expired or were revoked', async () => {
+			expect((await register('1')).status).toBe(201)
+			expect((await register('2', otherToken)).status).toBe(201)
+			// Sam: one expired, one revoked, one rotated. Other: a live session.
+			await session(customerId, { expiresAt: new Date(Date.now() - DAY) })
+			await session(customerId, {
+				expiresAt: new Date(Date.now() + DAY),
+				revokedAt: new Date(),
+			})
+			await session(customerId, {
+				expiresAt: new Date(Date.now() + DAY),
+				rotatedAt: new Date(),
+			})
+			await session(otherId, { expiresAt: new Date(Date.now() + DAY) })
+			await ageDevices()
+			expect(await pruneSignedOutDevices(await getTenantDb(orgId))).toBe(1)
+			expect(await tokens()).toEqual([
+				{ customerId: otherId, token: expoToken('2') },
+			])
+		})
+
+		it('keeps a device registered moments ago, before its session is visible', async () => {
+			expect((await register('1')).status).toBe(201)
+			expect(await pruneSignedOutDevices(await getTenantDb(orgId))).toBe(0)
+			expect(await tokens()).toHaveLength(1)
+		})
+
+		it('gets the device back when the customer signs in again after a prune', async () => {
+			expect((await register('1')).status).toBe(201)
+			await session(customerId, { expiresAt: new Date(Date.now() - DAY) })
+			await ageDevices()
+			expect(await pruneSignedOutDevices(await getTenantDb(orgId))).toBe(1)
+			expect(await tokens()).toHaveLength(0)
+			// Signing in again: a new session, and the app registers on open.
+			await session(customerId, { expiresAt: new Date(Date.now() + DAY) })
+			expect((await register('1')).status).toBe(201)
+			expect(await pruneSignedOutDevices(await getTenantDb(orgId))).toBe(0)
+			const result = await sendCustomerPush(
+				await getTenantDb(orgId),
+				customerId,
+				{
+					title: 'Hi',
+					body: 'Back',
+					kind: 'service',
+				},
+			)
+			expect(result).toMatchObject({ status: 'sent', accepted: 1 })
+		})
+
+		it('removes a large backlog in batches', async () => {
+			const db = await getTenantDb(orgId)
+			const old = new Date(Date.now() - 2 * DAY)
+			for (let start = 0; start < 1_200; start += 400) {
+				await db.insert(customerPushDevices).values(
+					Array.from({ length: 400 }, (_, i) => ({
+						customerId,
+						pushToken: expoToken(`bulk-${start + i}`),
+						platform: 'ios' as const,
+						createdAt: old,
+						lastSeenAt: old,
+					})),
+				)
+			}
+			expect(await pruneSignedOutDevices(db)).toBe(1_200)
+			expect(await tokens()).toHaveLength(0)
+		})
+
+		it('keeps every device while one session is live', async () => {
+			expect((await register('1')).status).toBe(201)
+			expect((await register('3')).status).toBe(201)
+			await session(customerId, { expiresAt: new Date(Date.now() + DAY) })
+			await ageDevices()
+			expect(await pruneSignedOutDevices(await getTenantDb(orgId))).toBe(0)
+			expect(await tokens()).toHaveLength(2)
 		})
 	})
 })

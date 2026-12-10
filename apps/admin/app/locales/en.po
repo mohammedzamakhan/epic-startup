@@ -26,14 +26,6 @@ msgstr ""
 msgid "{0} / 1600 chars"
 msgstr ""
 
-#: ../../packages/marketing-workflow/src/node-inspector.tsx:499
-#~ msgid "{0} / 240 chars"
-#~ msgstr "{0} / 240 chars"
-
-#: ../../packages/marketing-workflow/src/node-inspector.tsx:480
-#~ msgid "{0} / 80 chars"
-#~ msgstr "{0} / 80 chars"
-
 #. placeholder {0}: emailBlocks.length
 #: ../../packages/marketing-workflow/src/node-inspector.tsx:359
 msgid "{0} blocks · rendered in your website branding"
@@ -242,6 +234,10 @@ msgstr "1 user"
 #: app/routes/_admin+/roles+/index.tsx:336
 msgid "1-10 (higher = more permissions)"
 msgstr ""
+
+#: app/routes/_admin+/organizations+/$organizationId_+/customer-app.tsx:118
+msgid "10 letters and digits. Empty: no iOS file is served."
+msgstr "10 letters and digits. Empty: no iOS file is served."
 
 #: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:184
 msgid "30 days before"
@@ -621,6 +617,14 @@ msgstr "An offer was shown."
 msgid "Android"
 msgstr "Android"
 
+#: app/routes/_admin+/organizations+/$organizationId_+/customer-app.tsx:147
+msgid "Android package"
+msgstr "Android package"
+
+#: app/routes/_admin+/organizations+/$organizationId_+/customer-app.tsx:170
+msgid "Android signing certificate fingerprints"
+msgstr "Android signing certificate fingerprints"
+
 #: app/components/admin-support-card.tsx:87
 msgid "Another account already uses that address."
 msgstr "Another account already uses that address."
@@ -646,10 +650,18 @@ msgstr "Any member (just them)"
 msgid "Any tier"
 msgstr "Any tier"
 
+#: app/routes/_admin+/organizations+/$organizationId_+/customer-app.tsx:81
+msgid "App link files"
+msgstr "App link files"
+
 #: app/components/admin-sidebar.tsx:171
 #: app/routes/_admin+/app-versions.tsx:143
 msgid "App versions"
 msgstr "App versions"
+
+#: app/routes/_admin+/organizations+/$organizationId_+/customer-app.tsx:104
+msgid "Apple team ID"
+msgstr "Apple team ID"
 
 #: ../../packages/reports/src/ui/report-labels.ts:72
 msgid "Applicant funnel"
@@ -838,6 +850,7 @@ msgid "Back to nodes"
 msgstr ""
 
 #: app/routes/_admin+/organizations+/$organizationId_+/chat-retention.tsx:46
+#: app/routes/_admin+/organizations+/$organizationId_+/customer-app.tsx:63
 msgid "Back to organization"
 msgstr "Back to organization"
 
@@ -1427,9 +1440,15 @@ msgstr ""
 msgid "Customer <0>Phone</0> is {0}<1>Verified</1>"
 msgstr ""
 
+#: app/components/admin-organization-detail.tsx:358
 #: app/routes/_admin+/app-versions.tsx:27
+#: app/routes/_admin+/organizations+/$organizationId_+/customer-app.tsx:69
 msgid "Customer app"
 msgstr "Customer app"
+
+#: app/routes/_admin+/organizations+/$organizationId_+/customer-app.server.ts:127
+msgid "Customer app saved"
+msgstr "Customer app saved"
 
 #: ../../packages/marketing-workflow/src/node-inspector.tsx:530
 msgid "Customer Attribute"
@@ -1821,6 +1840,10 @@ msgstr "Empty notification"
 msgid "Empty subject"
 msgstr ""
 
+#: app/routes/_admin+/organizations+/$organizationId_+/customer-app.tsx:161
+msgid "Empty: the same as the iOS bundle ID."
+msgstr "Empty: the same as the iOS bundle ID."
+
 #: app/components/sso-configuration-overview.tsx:132
 #: app/routes/_admin+/print-shop.tsx:477
 msgid "Enable"
@@ -1857,6 +1880,14 @@ msgstr "End date"
 #~ msgid "End Date"
 #~ msgstr ""
 
+#: app/routes/_admin+/organizations+/$organizationId_+/customer-app.tsx:142
+msgid "Enter a bundle ID such as com.example.app."
+msgstr "Enter a bundle ID such as com.example.app."
+
+#: app/routes/_admin+/organizations+/$organizationId_+/customer-app.tsx:165
+msgid "Enter a package name such as com.example.app."
+msgstr "Enter a package name such as com.example.app."
+
 #: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:134
 msgid "Enter a whole number from {min} to {LOYALTY_MAX_BALANCE}."
 msgstr "Enter a whole number from {min} to {LOYALTY_MAX_BALANCE}."
@@ -1872,6 +1903,10 @@ msgstr "Enter an amount above zero and no more than what is left to refund."
 #: app/routes/_admin+/sign-in-help.tsx:157
 msgid "Enter an email address or a phone number."
 msgstr "Enter an email address or a phone number."
+
+#: app/routes/_admin+/organizations+/$organizationId_+/customer-app.tsx:193
+msgid "Enter each fingerprint as 32 pairs of hex digits separated by colons."
+msgstr "Enter each fingerprint as 32 pairs of hex digits separated by colons."
 
 #: app/routes/_admin+/roles+/$roleId.tsx:839
 msgid "Enter feature description"
@@ -1904,6 +1939,10 @@ msgstr ""
 #: app/routes/_admin+/ip-addresses+/index.tsx:386
 msgid "Enter reason for blacklisting this IP address..."
 msgstr ""
+
+#: app/routes/_admin+/organizations+/$organizationId_+/customer-app.tsx:124
+msgid "Enter the 10-character Apple team ID."
+msgstr "Enter the 10-character Apple team ID."
 
 #: app/routes/_admin+/print-shop.tsx:639
 msgid "Enter the order id the vendor shows for each reference. Nothing is sent again; tracking, cancelling and refunds then follow the vendor's order."
@@ -2446,6 +2485,10 @@ msgstr ""
 msgid "iOS"
 msgstr "iOS"
 
+#: app/routes/_admin+/organizations+/$organizationId_+/customer-app.tsx:129
+msgid "iOS bundle ID"
+msgstr "iOS bundle ID"
+
 #: app/routes/_admin+/ip-addresses+/$ip.tsx:90
 #: app/routes/_admin+/ip-addresses+/index.tsx:211
 msgid "IP Address"
@@ -2664,6 +2707,10 @@ msgstr "Link (optional)"
 #: app/routes/_admin+/legal-agreements.tsx:219
 msgid "Link to the full text"
 msgstr "Link to the full text"
+
+#: app/routes/_admin+/organizations+/$organizationId_+/customer-app.tsx:72
+msgid "Links to the {organizationName} site open its app when it is installed."
+msgstr "Links to the {organizationName} site open its app when it is installed."
 
 #: app/components/admin-contacts-card.tsx:133
 #: app/routes/_admin+/feedback_.$requestId.tsx:171
@@ -4434,6 +4481,10 @@ msgstr ""
 msgid "Save Configuration"
 msgstr ""
 
+#: app/routes/_admin+/organizations+/$organizationId_+/customer-app.tsx:204
+msgid "Save customer app"
+msgstr "Save customer app"
+
 #: ../../packages/marketing-workflow/src/workflow-toolbar.tsx:193
 msgid "Save draft"
 msgstr ""
@@ -4741,6 +4792,10 @@ msgstr "Set system defaults and override them for an organization or a user."
 #: app/routes/_admin+/audit-logs.tsx:277
 msgid "Severity"
 msgstr ""
+
+#: app/routes/_admin+/organizations+/$organizationId_+/customer-app.tsx:185
+msgid "SHA-256, one per line, up to {MAX_ANDROID_FINGERPRINTS}. Include the Play app signing key. Empty: no Android file is served."
+msgstr "SHA-256, one per line, up to {MAX_ANDROID_FINGERPRINTS}. Include the Play app signing key. Empty: no Android file is served."
 
 #: app/routes/_admin+/print-shop.tsx:72
 msgid "Shipped"
@@ -5382,6 +5437,18 @@ msgstr "The request was not completed"
 #: app/routes/_admin+/legal-agreements.tsx:126
 msgid "The required-by date has passed: these owners are blocked until they accept."
 msgstr "The required-by date has passed: these owners are blocked until they accept."
+
+#: app/routes/_admin+/organizations+/$organizationId_+/customer-app.tsx:95
+msgid "The saved values cannot be read, so the site serves no app link files. Save new values or clear them."
+msgstr "The saved values cannot be read, so the site serves no app link files. Save new values or clear them."
+
+#: app/routes/_admin+/organizations+/$organizationId_+/customer-app.tsx:84
+msgid "The site serves apple-app-site-association and assetlinks.json from these values. Use the identity of the white-label build the platform publishes for this organization. Leave every field empty to stop serving the files."
+msgstr "The site serves apple-app-site-association and assetlinks.json from these values. Use the identity of the white-label build the platform publishes for this organization. Leave every field empty to stop serving the files."
+
+#: app/routes/_admin+/organizations+/$organizationId_+/customer-app.server.ts:129
+msgid "The site serves the new app link files within an hour."
+msgstr "The site serves the new app link files within an hour."
 
 #: app/routes/_admin+/print-shop.tsx:98
 msgid "The vendor cancelled or failed the order after it shipped: check before refunding"
