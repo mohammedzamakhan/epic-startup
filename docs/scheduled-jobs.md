@@ -79,9 +79,10 @@ run of the same analytics route with the recipient's own grants, so a recipient
 who may not read a subject does not get that line, and one who may read none is
 `skipped_no_access`. It has no CSV link. Deploy the tenant-api nodes (US and
 KSA) before the App: a node that has not been upgraded answers 400 to the
-summary's request, which the App treats as a skipped day (not a failure), so
-nothing pauses while the nodes catch up. Add a metric by adding it to
-`DAILY_SUMMARY_METRICS` and its copy in `daily-summary.ts`.
+summary's request. The App defers that (the schedule shows `region_400`, no
+failed day is counted, and the next hourly ticks try again within the 6-hour
+catch-up window), so nothing pauses while the nodes catch up. Add a metric by
+adding it to `DAILY_SUMMARY_METRICS` and its copy in `daily-summary.ts`.
 
 Two more App routes serve the region and the email:
 
