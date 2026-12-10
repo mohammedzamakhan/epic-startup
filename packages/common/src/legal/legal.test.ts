@@ -328,6 +328,28 @@ describe('regions and consent defaults', () => {
 		}
 	})
 
+	it('keeps an explicit country before a postal fragment, and a country that ends the city part', () => {
+		for (const address of [
+			'Torstr. 1, Berlin, Germany, DE 10119',
+			'Torstr. 1, Berlin, Germany, D-10119',
+			'3 Rue Cler, 75007 Paris France',
+			'3 Rue Cler 75007 Paris France',
+			'Strada 1, Valletta, Malta, MT 1234',
+		]) {
+			expect(legalRegionFor({ address }), address).toBe('eu')
+		}
+		// Still US, still not a country.
+		for (const address of [
+			'100 Long Rd, Greece, NY 14612',
+			'12 Mulberry St Little Italy',
+			'5 Main St, New England',
+			'1 George St, Sydney New South Wales',
+			'1 Main St, Poland, OH 44514',
+		]) {
+			expect(legalRegionFor({ address }), address).toBe('us')
+		}
+	})
+
 	it('Required for the EU, UK and KSA, Notice only for the US', () => {
 		expect(defaultConsentMode('eu')).toBe('required')
 		expect(defaultConsentMode('uk')).toBe('required')

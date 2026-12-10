@@ -174,7 +174,7 @@ const UK_POSTCODE = /(?:\b[a-z]{1,2}\d[a-z\d]?\s*\d[a-z]{2}|\bgir\s*0aa)$/u
  * follow.
  */
 const US_STATE_ZIP = new RegExp(
-	`\\b(?:${[
+	`\\b(${[
 		'al',
 		'ak',
 		'az',
@@ -230,6 +230,50 @@ const US_STATE_ZIP = new RegExp(
 	'u',
 )
 
+/** US state codes that are also a country's ISO code (Germany, Malta). */
+const SHARED_STATE_CODES = new Set(['de', 'mt'])
+/** A letter prefix and digits only, e.g. "d-10119" or "l-1009". */
+const POSTAL_FRAGMENT = /^[a-z]{1,2}-?\s?\d{3,}$/u
+/** Words that make a trailing country name part of a place name. */
+const PLACE_NAME_PREFIXES = new Set([
+	'new',
+	'little',
+	'north',
+	'south',
+	'east',
+	'west',
+	'upper',
+	'lower',
+	'old',
+	'mount',
+])
+
+/**
+ * The region of a part that names a country: the whole part ("Germany",
+ * "10115 Germany"), or the part ending in one ("75007 Paris France"), unless
+ * a place-name word comes just before it ("Little Italy", "New England",
+ * "New South Wales").
+ */
+function regionOfCountryPart(part: string): LegalRegion | null {
+	// Tokens with digits (postcodes) and dots ("U.S.A.") are not the name.
+	const words = part
+		.split(/\s+/u)
+		.filter((token) => !/\d/u.test(token))
+		.map((token) => token.replace(/\./gu, ''))
+		.filter(Boolean)
+	const whole = COUNTRY_NAMES.get(words.join(' '))
+	if (whole) return whole
+	// Longest country name first, up to four words ("united states of america").
+	for (let size = Math.min(4, words.length - 1); size >= 1; size--) {
+		const region = COUNTRY_NAMES.get(words.slice(-size).join(' '))
+		if (!region) continue
+		const prefix = words.at(-size - 1)
+		if (prefix && PLACE_NAME_PREFIXES.has(prefix)) return null
+		return region
+	}
+	return null
+}
+
 /**
  * A guess from a free-text address, strongest signal first:
  *
@@ -255,17 +299,24 @@ function regionOfAddress(
 		.map((part) => part.replace(/[\s.]+$/u, '').trim())
 		.filter((part) => /\p{L}/u.test(part))
 	const last = parts.at(-1)
+	const before = parts.at(-2)
 	if (last) {
-		if (US_STATE_ZIP.test(last)) return 'us'
+		const zip = US_STATE_ZIP.exec(last)
+		if (zip) {
+			// DE (Delaware) and MT (Montana) are also the codes of Germany and
+			// Malta: "Berlin, Germany, DE 10119" has its country just before.
+			const named = before ? regionOfCountryPart(before) : null
+			return SHARED_STATE_CODES.has(zip[1]!) && named ? named : 'us'
+		}
 		if (UK_POSTCODE.test(last)) return 'uk'
-		// Tokens with digits (postcodes) and dots ("U.S.A.") are not the name.
-		const name = last
-			.split(/\s+/u)
-			.filter((token) => !/\d/u.test(token))
-			.join(' ')
-			.replace(/\./gu, '')
-		const byName = COUNTRY_NAMES.get(name)
+		const byName = regionOfCountryPart(last)
 		if (byName) return byName
+		// A last part that is only a postal fragment ("D-10119") leaves the
+		// country in the part before it.
+		if (before && POSTAL_FRAGMENT.test(last)) {
+			const named = regionOfCountryPart(before)
+			if (named) return named
+		}
 	}
 	if (/\b(saudi|riyadh|jeddah|ksa)\b/u.test(text)) return 'ksa'
 	if (/السعودية|الرياض|جدة/u.test(text)) return 'ksa'
