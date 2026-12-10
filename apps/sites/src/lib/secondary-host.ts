@@ -1,3 +1,8 @@
+const APP_ASSOCIATION_PATHS = new Set([
+	'/.well-known/apple-app-site-association',
+	'/.well-known/assetlinks.json',
+])
+
 /**
  * An extra host of a site (the other form of the primary, an old domain) sends
  * visitors to the primary with a 301 that keeps the path and the query (#139).
@@ -15,6 +20,9 @@ export function secondaryHostRedirect(input: {
 	const { customHost, url } = input
 	const primary = input.primaryHost?.trim().toLowerCase()
 	if (!customHost || !primary || !input.primaryActive) return null
+	// A phone fetches the app link files from the exact host the app claims
+	// and does not follow redirects, so they are served on every host.
+	if (APP_ASSOCIATION_PATHS.has(url.pathname)) return null
 	if (customHost.toLowerCase() === primary) return null
 	return `${url.protocol}//${primary}${url.pathname}${url.search}`
 }

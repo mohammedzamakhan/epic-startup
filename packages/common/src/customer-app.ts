@@ -19,8 +19,10 @@ import { SITE_CONTENT_LOCALES } from './site-locales.ts'
 
 /** Apple Developer team id: 10 upper-case letters and digits. */
 const APPLE_TEAM_ID = /^[A-Z0-9]{10}$/
-/** A bundle id or Android package: reverse-DNS segments. */
+/** An iOS bundle id: reverse-DNS segments. */
 const APP_ID = /^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_][A-Za-z0-9_-]*)+$/
+/** An Android application id: every segment starts with a letter, no hyphens. */
+const ANDROID_PACKAGE = /^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/
 /** SHA-256 signing certificate fingerprint, `AA:BB:...` (32 bytes). */
 const SHA256_FINGERPRINT = /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/
 
@@ -43,7 +45,7 @@ export const customerAppBindingSchema = z
 			.string()
 			.trim()
 			.max(155)
-			.regex(APP_ID, { error: 'invalid_android_package' }),
+			.regex(ANDROID_PACKAGE, { error: 'invalid_android_package' }),
 		androidSha256: z
 			.array(
 				z

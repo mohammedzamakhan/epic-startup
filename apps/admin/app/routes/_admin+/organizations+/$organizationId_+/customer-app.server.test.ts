@@ -19,6 +19,11 @@ import { RouterContextProvider } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import { action, loader, readCustomerAppForm } from './customer-app.server.ts'
 
+const purge = vi.hoisted(() => vi.fn())
+vi.mock('#app/utils/sites-cache-purge.server.ts', () => ({
+	requestSiteCachePurge: purge,
+}))
+
 async function setup(role: 'admin' | 'user' = 'admin') {
 	const id = randomUUID()
 	const [user] = await db
@@ -128,6 +133,10 @@ describe('readCustomerAppForm', () => {
 				form({ iosBundleId: 'com.a.b', androidSha256: 'AB:CD' }),
 			),
 		).toEqual({ ok: false, field: 'androidSha256' })
+		// An iOS id with a hyphen is not an Android package.
+		expect(
+			readCustomerAppForm(form({ iosBundleId: 'com.acme.my-app' })),
+		).toEqual({ ok: false, field: 'androidPackage' })
 		// Fingerprints alone still need an app id.
 		expect(readCustomerAppForm(form({ androidSha256: FP }))).toEqual({
 			ok: false,
@@ -155,6 +164,7 @@ describe('platform admin customer app', () => {
 				organizationId: organization.id,
 			}),
 		)
+		expect(purge).toHaveBeenCalledWith({ organizationId: organization.id })
 		const loaded = await loader(args())
 		expect(loaded.data).toEqual({
 			organization: { id: organization.id, name: organization.name },
@@ -172,6 +182,7 @@ describe('platform admin customer app', () => {
 			where: eq(Organization.id, organization.id),
 		})
 		expect(cleared?.customerApp).toBeNull()
+		expect(purge).toHaveBeenCalledTimes(2)
 	})
 
 	it('refuses an invalid value without saving it', async () => {

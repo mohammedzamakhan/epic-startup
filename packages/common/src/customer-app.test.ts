@@ -36,6 +36,9 @@ describe('readCustomerAppBinding', () => {
 			{ ...BINDING, appleTeamId: 'short' },
 			{ ...BINDING, iosBundleId: 'nodots' },
 			{ ...BINDING, androidSha256: ['AB:CD'] },
+			// Android ids allow no hyphen and no segment starting with a digit.
+			{ ...BINDING, androidPackage: 'com.acme.my-app' },
+			{ ...BINDING, androidPackage: 'com.1acme.app' },
 			{ ...BINDING, extra: true },
 		]) {
 			expect(readCustomerAppBinding(stored)).toBeNull()

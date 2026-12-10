@@ -14,6 +14,7 @@ import {
 	type LoaderFunctionArgs,
 } from 'react-router'
 import { getRequestI18n } from '#app/modules/lingui/lingui.server.ts'
+import { requestSiteCachePurge } from '#app/utils/sites-cache-purge.server.ts'
 
 export type CustomerAppField =
 	'appleTeamId' | 'iosBundleId' | 'androidPackage' | 'androidSha256'
@@ -105,6 +106,9 @@ export async function action({ request, params }: ActionFunctionArgs) {
 	if (!updated) {
 		throw new Response('Organization not found', { status: 404 })
 	}
+	// The site reads the binding from App's cached public payload: drop it so
+	// the next association request is built from the new values.
+	requestSiteCachePurge({ organizationId: updated.id })
 
 	await auditService.log({
 		action: AuditAction.ADMIN_CONFIG_CHANGED,
