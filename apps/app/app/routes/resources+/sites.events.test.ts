@@ -1,9 +1,9 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { buildPublicEventsPayload } from '#app/utils/events/site-events.server.ts'
 import {
 	checkRateLimit,
 	createRateLimitResponse,
 } from '#app/utils/rate-limit.server.ts'
-import { buildPublicEventsPayload } from '#app/utils/events/site-events.server.ts'
 import { loader } from './sites.events.ts'
 
 vi.mock('#app/utils/rate-limit.server.ts', () => ({
