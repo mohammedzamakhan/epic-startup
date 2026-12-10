@@ -127,10 +127,11 @@ the app hides its notification settings.
 ## Accepted risks and follow-ups
 
 - **Token takeover.** A token is not secret, and registering it moves the row to
-  the caller (needed for a phone that changes hands). Tokens are high entropy
-  and payloads carry no personal data, but someone who learns a token could
-  redirect that phone's service messages. A signed registration nonce, or
-  notifying the previous owner on takeover, is a follow-up.
+  the caller (needed for a phone that changes hands). Tokens are high entropy,
+  and payloads have no field for personal data and refuse merge tags (though
+  operator-written text is sent as typed; see above). Still, someone who learns
+  a token could redirect that phone's service messages. A signed registration
+  nonce, or notifying the previous owner on takeover, is a follow-up.
 - **Failed removal on sign-out** leaves the device registered until the customer
   is signed out everywhere (the hourly prune), Expo refuses the token, or the
   next customer on that phone registers it. A "pending removal" retry, and
