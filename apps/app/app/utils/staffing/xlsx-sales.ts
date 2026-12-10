@@ -1,17 +1,32 @@
-import { isZipMagicBytes, parseXlsxToRows } from '@repo/common/xlsx'
+import {
+	isZipMagicBytes,
+	parseXlsxSheet,
+	type XlsxSheet,
+} from '@repo/common/xlsx'
 import { isSalesDateHeader, type SalesCsvDateOrder } from '@repo/staffing'
 
-/** Excel day zero. Day 1 is 1900-01-01, but Excel counts a 1900-02-29 that never existed. */
+/**
+ * Excel day zero. In the 1900 system day 1 is 1900-01-01, but Excel counts a
+ * 1900-02-29 that never existed, so day zero is 1899-12-30. In the 1904 system
+ * (older Mac workbooks) day 0 is 1904-01-01.
+ */
 const EXCEL_EPOCH_MS = Date.UTC(1899, 11, 30)
+const EXCEL_1904_EPOCH_MS = Date.UTC(1904, 0, 1)
 const DAY_MS = 86_400_000
 
 /** A whole-day Excel serial for any date from 1970 to 2100, else null. */
-export function excelSerialToIsoDate(cell: string): string | null {
+export function excelSerialToIsoDate(
+	cell: string,
+	date1904 = false,
+): string | null {
 	const trimmed = cell.trim()
 	if (!/^\d{5}(\.\d+)?$/.test(trimmed)) return null
-	const serial = Math.floor(Number(trimmed))
-	if (serial < 25_569 || serial > 73_415) return null
-	return new Date(EXCEL_EPOCH_MS + serial * DAY_MS).toISOString().slice(0, 10)
+	const epoch = date1904 ? EXCEL_1904_EPOCH_MS : EXCEL_EPOCH_MS
+	const iso = new Date(epoch + Math.floor(Number(trimmed)) * DAY_MS)
+		.toISOString()
+		.slice(0, 10)
+	const year = Number(iso.slice(0, 4))
+	return year >= 1970 && year <= 2100 ? iso : null
 }
 
 /** A year-first day written the way the chosen date order reads it. */
@@ -39,6 +54,7 @@ const HEADER_SEARCH_ROWS = 10
 export function xlsxRowsToSalesCsv(
 	allRows: string[][],
 	order: SalesCsvDateOrder = 'iso',
+	date1904 = false,
 ): string {
 	const headerIndex = Math.max(
 		0,
@@ -59,7 +75,7 @@ export function xlsxRowsToSalesCsv(
 		cells
 			.map((cell, column) => {
 				if (index === 0 || column !== dateColumn) return cell
-				const iso = excelSerialToIsoDate(cell)
+				const iso = excelSerialToIsoDate(cell, date1904)
 				if (!iso) return cell
 				return dayInOrder(iso, order)
 			})
@@ -73,8 +89,18 @@ export function isXlsxFile(file: File): boolean {
 	return /\.xlsx$/i.test(file.name)
 }
 
-export async function readSalesWorkbook(file: File): Promise<string[][]> {
+export class WorkbookTooLargeError extends Error {
+	constructor() {
+		super('too_many_rows')
+		this.name = 'WorkbookTooLargeError'
+	}
+}
+
+/** The first sheet of a workbook. A sheet past the row cap is refused whole. */
+export async function readSalesWorkbook(file: File): Promise<XlsxSheet> {
 	const bytes = new Uint8Array(await file.arrayBuffer())
 	if (!isZipMagicBytes(bytes)) throw new Error('not_xlsx')
-	return parseXlsxToRows(bytes)
+	const sheet = await parseXlsxSheet(bytes)
+	if (sheet.truncated) throw new WorkbookTooLargeError()
+	return sheet
 }

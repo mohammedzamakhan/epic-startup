@@ -174,7 +174,7 @@ msgid "{0, plural, one {# day has no sales yet and is left out of the share.} ot
 msgstr "{0, plural, one {يوم واحد بلا مبيعات بعد، ويُستبعد من النسبة.} two {يومان بلا مبيعات بعد، ويُستبعدان من النسبة.} few {# أيام بلا مبيعات بعد، وتُستبعد من النسبة.} many {# يومًا بلا مبيعات بعد، وتُستبعد من النسبة.} other {# يوم بلا مبيعات بعد، وتُستبعد من النسبة.}}"
 
 #. placeholder {0}: parsed.rows.length
-#: app/components/staff/labor/sales-import-dialog.tsx:230
+#: app/components/staff/labor/sales-import-dialog.tsx:246
 msgid "{0, plural, one {# day is ready to import.} other {# days are ready to import.}}"
 msgstr "{0, plural, one {يوم واحد جاهز للاستيراد.} two {يومان جاهزان للاستيراد.} few {# أيام جاهزة للاستيراد.} many {# يومًا جاهزًا للاستيراد.} other {# يوم جاهز للاستيراد.}}"
 
@@ -199,7 +199,7 @@ msgid "{0, plural, one {# is already on the schedule and is skipped.} other {# a
 msgstr "{0, plural, one {وردية واحدة موجودة في الجدول وتم تخطيها.} two {ورديتان موجودتان في الجدول وتم تخطيهما.} few {# ورديات موجودة في الجدول وتم تخطيها.} many {# وردية موجودة في الجدول وتم تخطيها.} other {# وردية موجودة في الجدول وتم تخطيها.}}"
 
 #. placeholder {0}: parsed.errors.length
-#: app/components/staff/labor/sales-import-dialog.tsx:236
+#: app/components/staff/labor/sales-import-dialog.tsx:252
 msgid "{0, plural, one {# line was skipped.} other {# lines were skipped.}}"
 msgstr "{0, plural, one {تم تخطي سطر واحد.} two {تم تخطي سطرين.} few {تم تخطي # أسطر.} many {تم تخطي # سطرًا.} other {تم تخطي # سطر.}}"
 
@@ -347,7 +347,7 @@ msgid "{0, plural, one {# would be an open shift, because its person cannot work
 msgstr "{0, plural, one {ستصبح وردية واحدة شاغرة لأن صاحبها لا يستطيع العمل فيها:} two {ستصبح ورديتان شاغرتين لأن صاحبيهما لا يستطيعان العمل فيهما:} few {ستصبح # ورديات شاغرة لأن أصحابها لا يستطيعون العمل فيها:} many {ستصبح # وردية شاغرة لأن أصحابها لا يستطيعون العمل فيها:} other {ستصبح # وردية شاغرة لأن أصحابها لا يستطيعون العمل فيها:}}"
 
 #. placeholder {0}: parsed.errors.length - SHOWN_ERRORS
-#: app/components/staff/labor/sales-import-dialog.tsx:275
+#: app/components/staff/labor/sales-import-dialog.tsx:291
 msgid "{0, plural, one {and # more line} other {and # more lines}}"
 msgstr "{0, plural, one {وسطر واحد آخر} two {وسطران آخران} few {و# أسطر أخرى} many {و# سطرًا آخر} other {و# سطر آخر}}"
 
@@ -651,7 +651,7 @@ msgstr "{dayLabel} يفتح"
 msgid "{dayName}: {people} people scheduled, {open} open shifts. Open this day."
 msgstr "{dayName}: عدد المجدولين {people}، والورديات الشاغرة {open}. افتح هذا اليوم."
 
-#: app/components/billing/past-due-card.tsx:113
+#: app/components/billing/past-due-card.tsx:124
 msgid "{days, plural, one {It has been # day.} other {It has been # days.}}"
 msgstr "{days, plural, one {مرّ يوم واحد.} two {مرّ يومان.} few {مرّت # أيام.} many {مرّ # يومًا.} other {مرّ # يوم.}}"
 
@@ -1355,7 +1355,7 @@ msgstr "${basePriceValue} يُفوتر سنوياً"
 msgid "0 turns it off."
 msgstr "القيمة 0 توقف الميزة."
 
-#: app/components/staff/labor/sales-import-dialog.tsx:156
+#: app/components/staff/labor/sales-import-dialog.tsx:172
 msgid "03/31/2026 (month first)"
 msgstr "03/31/2026 (الشهر أولًا)"
 
@@ -1423,7 +1423,7 @@ msgstr "2 تعني الضعف: يحصل العميل على الزيادة فو�
 msgid "201-500 people"
 msgstr "201-500 شخص"
 
-#: app/components/staff/labor/sales-import-dialog.tsx:155
+#: app/components/staff/labor/sales-import-dialog.tsx:171
 msgid "2026-03-31 (year first)"
 msgstr "2026-03-31 (السنة أولًا)"
 
@@ -1431,7 +1431,7 @@ msgstr "2026-03-31 (السنة أولًا)"
 msgid "3 to 6 photos from your media library."
 msgstr "من 3 إلى 6 صور من مكتبة الوسائط."
 
-#: app/components/staff/labor/sales-import-dialog.tsx:157
+#: app/components/staff/labor/sales-import-dialog.tsx:173
 msgid "31/03/2026 (day first)"
 msgstr "31/03/2026 (اليوم أولًا)"
 
@@ -4680,7 +4680,7 @@ msgstr "تعذّر إرسال رسالة نصية إلى هذا الرقم"
 #: app/components/staff/kiosk-manager.tsx:371
 #: app/components/staff/kiosk-manager.tsx:610
 #: app/components/staff/kiosk-manager.tsx:907
-#: app/components/staff/labor/sales-import-dialog.tsx:295
+#: app/components/staff/labor/sales-import-dialog.tsx:311
 #: app/components/staff/labor/tip-settings-dialog.tsx:288
 #: app/components/staff/notes-tab.tsx:196
 #: app/components/staff/onboarding/certificate-form.tsx:159
@@ -5328,7 +5328,7 @@ msgstr "اختر جهة اتصال."
 msgid "Choose a CSV file"
 msgstr "اختيار ملف CSV"
 
-#: app/components/staff/labor/sales-import-dialog.tsx:182
+#: app/components/staff/labor/sales-import-dialog.tsx:198
 msgid "Choose a CSV or Excel file"
 msgstr "اختر ملف CSV أو Excel"
 
@@ -5366,7 +5366,7 @@ msgstr "اختر تصميمًا ونوع المطبوعة واسمًا."
 msgid "Choose a different week to copy from."
 msgstr "اختر أسبوعًا مختلفًا للنسخ منه."
 
-#: app/components/staff/labor/sales-import-dialog.tsx:194
+#: app/components/staff/labor/sales-import-dialog.tsx:210
 msgid "Choose a file"
 msgstr "اختيار ملف"
 
@@ -7174,7 +7174,7 @@ msgstr "حرجة"
 msgid "Crop focus saved"
 msgstr "تم حفظ بؤرة القص"
 
-#: app/components/staff/labor/sales-import-dialog.tsx:212
+#: app/components/staff/labor/sales-import-dialog.tsx:228
 msgid "CSV text"
 msgstr "نص CSV"
 
@@ -9902,7 +9902,7 @@ msgstr "فشل"
 msgid "Failed ({lastStatus})"
 msgstr "فشل ({lastStatus})"
 
-#: app/components/billing/past-due-card.tsx:181
+#: app/components/billing/past-due-card.tsx:192
 msgid "Failed on {when}."
 msgstr "فشلت العملية في {when}."
 
@@ -10018,7 +10018,7 @@ msgstr "فشل البحث عن المستخدمين"
 msgid "Failed to trigger test automation"
 msgstr "فشل تشغيل اختبار الأتمتة"
 
-#: app/components/billing/past-due-card.tsx:177
+#: app/components/billing/past-due-card.tsx:188
 msgid "Failed with {brand} ending {last4} on {when}."
 msgstr "فشلت العملية ببطاقة {brand} المنتهية بـ {last4} في {when}."
 
@@ -11123,7 +11123,7 @@ msgstr "التوظيف: تقدّم شخص إلى وظيفة"
 msgid "Hiring…"
 msgstr "جارٍ التوظيف…"
 
-#: app/components/billing/past-due-card.tsx:164
+#: app/components/billing/past-due-card.tsx:175
 #: app/components/hiring/candidate-sheet.tsx:361
 #: app/components/loyalty/loyalty-page.tsx:590
 #: app/components/staff/timesheets/card-history.tsx:133
@@ -11307,7 +11307,7 @@ msgstr "كيف يمكنني تنفيذ هذا؟"
 msgid "How can we help?"
 msgstr "كيف يمكننا مساعدتك؟"
 
-#: app/components/staff/labor/sales-import-dialog.tsx:217
+#: app/components/staff/labor/sales-import-dialog.tsx:233
 msgid "How dates are written in the file"
 msgstr "كيف تُكتب التواريخ في الملف"
 
@@ -11519,7 +11519,7 @@ msgstr "إبطال جميع الرموز المميزة لهذا العميل ف
 msgid "Impersonating <0>{targetName}</0>"
 msgstr "انتحال شخصية <0>{targetName}</0>"
 
-#: app/components/staff/labor/sales-import-dialog.tsx:302
+#: app/components/staff/labor/sales-import-dialog.tsx:318
 #: app/components/workspace-breadcrumb.tsx:27
 msgid "Import"
 msgstr "استيراد"
@@ -11534,7 +11534,7 @@ msgstr "استيراد ملف"
 msgid "Import current members"
 msgstr "استيراد الأعضاء الحاليين"
 
-#: app/components/staff/labor/sales-import-dialog.tsx:165
+#: app/components/staff/labor/sales-import-dialog.tsx:181
 msgid "Import daily sales"
 msgstr "استيراد المبيعات اليومية"
 
@@ -11583,7 +11583,7 @@ msgstr "مهم:"
 #~ msgid "Imported {imported} pages as drafts. {skipped} sections were skipped."
 #~ msgstr "تم استيراد {imported} صفحات كمسودات. تم تخطي {skipped} أقسام."
 
-#: app/components/staff/labor/sales-import-dialog.tsx:146
+#: app/components/staff/labor/sales-import-dialog.tsx:162
 msgid "Imported: {created} added, {updated} changed, {unchanged} already the same."
 msgstr "تم الاستيراد: أُضيف {created}، وتغيّر {updated}، وبقي {unchanged} كما هو."
 
@@ -11595,7 +11595,7 @@ msgstr "جارٍ الاستيراد من Canva…"
 msgid "Importing..."
 msgstr "جارٍ الاستيراد..."
 
-#: app/components/staff/labor/sales-import-dialog.tsx:302
+#: app/components/staff/labor/sales-import-dialog.tsx:318
 #: app/routes/_app+/$orgSlug_+/staff+/team.import.tsx:222
 msgid "Importing…"
 msgstr "جارٍ الاستيراد…"
@@ -12736,7 +12736,7 @@ msgstr "ألوان باستيل فاتحة ومساحة واسعة"
 msgid "Limited access for temporary collaborators"
 msgstr "وصول محدود للمتعاونين المؤقتين"
 
-#: app/components/staff/labor/sales-import-dialog.tsx:311
+#: app/components/staff/labor/sales-import-dialog.tsx:327
 msgid "Line {line}: "
 msgstr "السطر {line}: "
 
@@ -14449,7 +14449,7 @@ msgstr "الفترة التالية"
 msgid "Next shift: {upcomingDay}, <0>{upcomingRange}</0>"
 msgstr "الوردية القادمة: {upcomingDay}، <0>{upcomingRange}</0>"
 
-#: app/components/billing/past-due-card.tsx:188
+#: app/components/billing/past-due-card.tsx:199
 msgid "Next try {nextTry}."
 msgstr "المحاولة التالية {nextTry}."
 
@@ -14775,7 +14775,7 @@ msgstr "لم تُرسل دعوة: البريد الإلكتروني متوقف"
 msgid "No invitation sent: no email on file"
 msgstr "لم تُرسل دعوة: لا يوجد بريد إلكتروني مسجّل"
 
-#: app/components/billing/past-due-card.tsx:152
+#: app/components/billing/past-due-card.tsx:163
 msgid "No invoice is open any more. Refresh in a moment, the banner goes once the payment is recorded."
 msgstr "لا توجد فاتورة مفتوحة بعد الآن. حدّث الصفحة بعد لحظات؛ سيختفي الشريط عند تسجيل الدفعة."
 
@@ -15747,7 +15747,7 @@ msgstr "لم يتغير شيء. يسري الطلب في {date}، نهاية ف�
 msgid "Nothing here yet!"
 msgstr "لا شيء هنا بعد!"
 
-#: app/components/staff/labor/sales-import-dialog.tsx:234
+#: app/components/staff/labor/sales-import-dialog.tsx:250
 msgid "Nothing in this file can be imported yet."
 msgstr "لا يوجد في هذا الملف ما يمكن استيراده بعد."
 
@@ -16593,7 +16593,7 @@ msgstr "أو تابع باستخدام البريد الإلكتروني أو ا
 msgid "Or match your own style"
 msgstr "أو طابق نمطك الخاص"
 
-#: app/components/staff/labor/sales-import-dialog.tsx:197
+#: app/components/staff/labor/sales-import-dialog.tsx:213
 msgid "or paste it below"
 msgstr "أو الصقه أدناه"
 
@@ -17058,7 +17058,7 @@ msgstr "كلمة المرور شائعة جداً"
 msgid "Password login is disabled because your organization \"{orgName}\" requires SSO."
 msgstr "تسجيل الدخول بكلمة المرور معطل لأن منظمتك \"{orgName}\" تتطلب تسجيل الدخول الموحد."
 
-#: app/components/billing/past-due-card.tsx:102
+#: app/components/billing/past-due-card.tsx:113
 msgid "Past due"
 msgstr "متأخر السداد"
 
@@ -17192,7 +17192,7 @@ msgstr "أسبوع الأجور"
 msgid "Payment"
 msgstr "الدفعة"
 
-#: app/components/billing/past-due-card.tsx:100
+#: app/components/billing/past-due-card.tsx:111
 msgid "Payment failed"
 msgstr "فشل الدفع"
 
@@ -17217,7 +17217,7 @@ msgstr "محاكاة المدفوعات"
 msgid "Payment not finished"
 msgstr "لم يكتمل الدفع"
 
-#: app/components/billing/past-due-card.tsx:227
+#: app/components/billing/past-due-card.tsx:238
 #: app/routes/_app+/$orgSlug_+/marketing+/print.orders.$orderId.tsx:230
 msgid "Payment received"
 msgstr "تم استلام الدفعة"
@@ -18171,7 +18171,7 @@ msgstr "الضغط على 0 لن يصل إلى أي أحد حتى تضبط رق�
 msgid "Preview"
 msgstr "معاينة"
 
-#: app/components/staff/labor/sales-import-dialog.tsx:245
+#: app/components/staff/labor/sales-import-dialog.tsx:261
 msgid "Preview of the first days"
 msgstr "معاينة الأيام الأولى"
 
@@ -19891,7 +19891,7 @@ msgstr "إعادة المحاولة"
 msgid "Retry failed accounts"
 msgstr "إعادة المحاولة للحسابات الفاشلة"
 
-#: app/components/billing/past-due-card.tsx:139
+#: app/components/billing/past-due-card.tsx:150
 msgid "Retry payment"
 msgstr "إعادة محاولة الدفع"
 
@@ -23527,7 +23527,7 @@ msgstr "شكرهم"
 msgid "Thank you, confirmed"
 msgstr "شكرًا لك، تم التأكيد"
 
-#: app/components/billing/past-due-card.tsx:230
+#: app/components/billing/past-due-card.tsx:241
 msgid "Thank you. Your subscription is paid up."
 msgstr "شكرًا لك. اشتراكك مسدَّد."
 
@@ -23687,15 +23687,19 @@ msgstr "تعذر العثور على هذا الحدث."
 msgid "That event is not finished yet."
 msgstr "هذا الحدث لم ينتهِ بعد."
 
-#: app/components/staff/labor/sales-import-dialog.tsx:122
+#: app/components/staff/labor/sales-import-dialog.tsx:138
 msgid "That Excel file could not be read. Save it as CSV and try again."
 msgstr "تعذّرت قراءة ملف Excel هذا. احفظه بصيغة CSV وحاول مرة أخرى."
 
-#: app/components/staff/labor/sales-import-dialog.tsx:97
+#: app/components/staff/labor/sales-import-dialog.tsx:134
+msgid "That Excel file has more than 2,000 rows. Split it into smaller files."
+msgstr "يحتوي ملف Excel هذا على أكثر من 2,000 صف. قسّمه إلى ملفات أصغر."
+
+#: app/components/staff/labor/sales-import-dialog.tsx:109
 msgid "That Excel file is too large. The limit is 2 MB."
 msgstr "ملف Excel هذا كبير جداً. الحد الأقصى 2 ميغابايت."
 
-#: app/components/staff/labor/sales-import-dialog.tsx:124
+#: app/components/staff/labor/sales-import-dialog.tsx:140
 msgid "That file could not be read. Try another file."
 msgstr "تعذّرت قراءة هذا الملف. جرّب ملفاً آخر."
 
@@ -23707,7 +23711,7 @@ msgstr "يحتوي هذا الملف على صفحات أكثر مما يمكن 
 msgid "That file is too large."
 msgstr "هذا الملف كبير جدًا."
 
-#: app/components/staff/labor/sales-import-dialog.tsx:98
+#: app/components/staff/labor/sales-import-dialog.tsx:110
 msgid "That file is too large. Split it into smaller files."
 msgstr "هذا الملف كبير جدًا. قسّمه إلى ملفات أصغر."
 
@@ -24084,7 +24088,7 @@ msgstr "تُخصم قيمة التجديد من البطاقة المحفوظة.
 msgid "The card on file was declined. Update your card now so you do not lose the domain."
 msgstr "تم رفض البطاقة المحفوظة. حدّث بطاقتك الآن حتى لا تفقد النطاق."
 
-#: app/components/billing/past-due-card.tsx:237
+#: app/components/billing/past-due-card.tsx:248
 msgid "The card was declined. Update your payment method, then try again."
 msgstr "تم رفض البطاقة. حدّث طريقة الدفع ثم حاول مرة أخرى."
 
@@ -24527,7 +24531,7 @@ msgstr "يجب أن تتطابق كلمات المرور"
 msgid "The path on your old site that visitors or search engines request."
 msgstr "المسار في موقعك القديم الذي يطلبه الزوار أو محركات البحث."
 
-#: app/components/billing/past-due-card.tsx:251
+#: app/components/billing/past-due-card.tsx:262
 msgid "The payment did not go through"
 msgstr "لم تتم عملية الدفع"
 
@@ -25763,7 +25767,7 @@ msgstr "ستُميَّز هذه الوردية للمراجعة لأنها طو�
 msgid "This submission doesn’t include an email address. You can review its details, but an email reply isn’t available."
 msgstr "لا يتضمن هذا الرد عنوان بريد إلكتروني. يمكنك مراجعة تفاصيله، لكن لا يمكن الإجابة عليه بالبريد الإلكتروني."
 
-#: app/components/billing/past-due-card.tsx:243
+#: app/components/billing/past-due-card.tsx:254
 msgid "This subscription is not past due."
 msgstr "هذا الاشتراك غير متأخر السداد."
 
@@ -26593,11 +26597,11 @@ msgstr "جرّب ميزات ما زلنا نبنيها. يمكنك إيقاف أ
 msgid "Try two wordings of one section on a published page. Visitors are split evenly and keep their version. The winner is the one that gets more orders per visit."
 msgstr "جرّب صياغتين لقسم واحد في صفحة منشورة. يُقسَّم الزوار بالتساوي ويحتفظ كل زائر بنسخته. الفائز هو الذي يحقق طلبات أكثر لكل زيارة."
 
-#: app/components/billing/past-due-card.tsx:214
+#: app/components/billing/past-due-card.tsx:225
 msgid "Trying your payment method"
 msgstr "جارٍ تجربة طريقة الدفع"
 
-#: app/components/billing/past-due-card.tsx:139
+#: app/components/billing/past-due-card.tsx:150
 msgid "Trying…"
 msgstr "جارٍ المحاولة…"
 
@@ -26930,7 +26934,7 @@ msgstr "استراحة غير مدفوعة (بالدقائق)"
 msgid "Unpaid break taken off"
 msgstr "تم خصم الاستراحة غير المدفوعة"
 
-#: app/components/billing/past-due-card.tsx:130
+#: app/components/billing/past-due-card.tsx:141
 msgid "Unpaid invoice"
 msgstr "فاتورة غير مدفوعة"
 
@@ -27104,7 +27108,7 @@ msgstr "تحديث شعار المنظمة"
 msgid "Update organization name, slug, and general preferences."
 msgstr "تحديث اسم المنظمة والمعرّف والتفضيلات العامة."
 
-#: app/components/billing/past-due-card.tsx:199
+#: app/components/billing/past-due-card.tsx:210
 msgid "Update payment method"
 msgstr "تحديث طريقة الدفع"
 
@@ -27339,7 +27343,7 @@ msgstr "استخدم رمز احتياطي بدلاً من ذلك"
 #~ msgid "Use a CSV file with a Date column and a Net sales column. Days you have already entered are replaced."
 #~ msgstr "استخدم ملف CSV فيه عمود للتاريخ وعمود لصافي المبيعات. تُستبدل الأيام التي أدخلتها سابقًا."
 
-#: app/components/staff/labor/sales-import-dialog.tsx:168
+#: app/components/staff/labor/sales-import-dialog.tsx:184
 msgid "Use a CSV or Excel file with a Date column and a Net sales column. Days you have already entered are replaced."
 msgstr "استخدم ملف CSV أو Excel يحتوي على عمود التاريخ وعمود صافي المبيعات. تُستبدل الأيام التي أدخلتها من قبل."
 
@@ -27793,7 +27797,7 @@ msgstr "عرض ملاحظات الفريق"
 msgid "View team schedule"
 msgstr "عرض جدول الفريق"
 
-#: app/components/billing/past-due-card.tsx:209
+#: app/components/billing/past-due-card.tsx:220
 msgid "View the invoice"
 msgstr "عرض الفاتورة"
 
@@ -28068,7 +28072,7 @@ msgstr "نفحص النطاقات المعلّقة كل 15 دقيقة ونراس
 msgid "We could not approve this print"
 msgstr "لم نتمكن من اعتماد هذه المطبوعة"
 
-#: app/components/billing/past-due-card.tsx:106
+#: app/components/billing/past-due-card.tsx:117
 msgid "We could not charge your payment method for your subscription. Your plan stays on while you fix it."
 msgstr "تعذّر خصم اشتراكك من طريقة الدفع. تبقى خطتك فعّالة أثناء معالجة الأمر."
 
@@ -28195,7 +28199,7 @@ msgstr "تعذّر تحميل التوفر. حاول مرة أخرى."
 msgid "We could not load plan pricing right now. You can still manage an existing subscription from the customer portal."
 msgstr "تعذر تحميل أسعار الخطط حاليًا. لا يزال بإمكانك إدارة اشتراك حالي من بوابة العملاء."
 
-#: app/components/billing/past-due-card.tsx:145
+#: app/components/billing/past-due-card.tsx:156
 msgid "We could not load the invoice right now. You can still update your payment method."
 msgstr "تعذّر تحميل الفاتورة الآن. ما زال بإمكانك تحديث طريقة الدفع."
 
@@ -28235,7 +28239,7 @@ msgstr "تعذّر تحميل قوالبك. حاول مرة أخرى."
 msgid "We could not price this order"
 msgstr "تعذّر تسعير هذا الطلب"
 
-#: app/components/billing/past-due-card.tsx:245
+#: app/components/billing/past-due-card.tsx:256
 msgid "We could not reach the payment provider. Try again shortly."
 msgstr "تعذّر الوصول إلى مزوّد الدفع. حاول مرة أخرى بعد قليل."
 
@@ -29376,7 +29380,7 @@ msgstr "يمكنك إلغاء هذا الوصول في أي وقت من صفحة
 msgid "You can see the domain setup. Changing it needs permission to edit settings."
 msgstr "يمكنك رؤية إعداد النطاق. تغييره يحتاج إلى صلاحية تعديل الإعدادات."
 
-#: app/components/billing/past-due-card.tsx:241
+#: app/components/billing/past-due-card.tsx:252
 msgid "You can try again in about a minute."
 msgstr "يمكنك المحاولة مرة أخرى بعد نحو دقيقة."
 

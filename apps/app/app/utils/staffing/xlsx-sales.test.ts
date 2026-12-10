@@ -6,6 +6,10 @@ describe('excelSerialToIsoDate', () => {
 		expect(excelSerialToIsoDate('46112')).toBe('2026-03-31')
 		expect(excelSerialToIsoDate('45292.5')).toBe('2024-01-01')
 	})
+	it('counts from 1904 when the workbook does', () => {
+		expect(excelSerialToIsoDate('44650', true)).toBe('2026-03-31')
+		expect(excelSerialToIsoDate('44650')).toBe('2022-03-30')
+	})
 	it('leaves text and small numbers alone', () => {
 		expect(excelSerialToIsoDate('2026-03-31')).toBeNull()
 		expect(excelSerialToIsoDate('1250')).toBeNull()

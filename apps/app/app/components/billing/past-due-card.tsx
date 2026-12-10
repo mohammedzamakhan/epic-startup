@@ -68,6 +68,17 @@ export function cardLabel(brand: string | null) {
  * "Failed with Visa ending 1234 on 3 Nov. Next try 6 Nov", with Retry payment.
  * The banner says it is wrong; this page lets the owner fix it.
  */
+/**
+ * Stripe sends ISK and UGX with two implied decimals (5 ISK is 500) although
+ * both currencies have none, so strip them before formatting.
+ */
+const STRIPE_TWO_DECIMAL_ZERO_CURRENCIES = new Set(['ISK', 'UGX'])
+function stripeToMinor(amount: number, currency: string): number {
+	return STRIPE_TWO_DECIMAL_ZERO_CURRENCIES.has(currency.toUpperCase())
+		? Math.round(amount / 100)
+		: amount
+}
+
 export function PastDueCard({
 	view,
 	retry,
@@ -85,7 +96,7 @@ export function PastDueCard({
 			month: 'short',
 		}).format(new Date(unixSeconds * 1000))
 	const money = (amount: number, currency: string) =>
-		formatMinor(amount, currency, i18n.locale)
+		formatMinor(stripeToMinor(amount, currency), currency, i18n.locale)
 	const invoice = view.issue?.invoice ?? null
 	const attempts = view.issue?.attempts ?? []
 	const days = view.daysOverdue

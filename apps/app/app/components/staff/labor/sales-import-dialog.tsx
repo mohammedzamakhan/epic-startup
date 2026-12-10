@@ -1,5 +1,6 @@
 import { Trans, plural, t } from '@lingui/macro'
 import { useLingui } from '@lingui/react'
+import { type XlsxSheet } from '@repo/common/xlsx'
 import {
 	parseSalesCsv,
 	SALES_CSV_DATE_ORDERS,
@@ -39,6 +40,7 @@ import { formatDateLabel } from '#app/utils/staffing/timesheet-view.ts'
 import {
 	isXlsxFile,
 	readSalesWorkbook,
+	WorkbookTooLargeError,
 	xlsxRowsToSalesCsv,
 } from '#app/utils/staffing/xlsx-sales.ts'
 
@@ -70,7 +72,7 @@ export function SalesImportDialog({
 	const locale = i18n.locale
 	const [pastedText, setPastedText] = useState('')
 	// An Excel file is kept as rows so its dates follow the date order chosen below.
-	const [sheetRows, setSheetRows] = useState<string[][] | null>(null)
+	const [sheet, setSheet] = useState<XlsxSheet | null>(null)
 	const [dateOrder, setDateOrder] = useState<SalesCsvDateOrder>('iso')
 	const [fileProblem, setFileProblem] = useState<string | null>(null)
 	const fileRef = useRef<HTMLInputElement>(null)
@@ -78,13 +80,23 @@ export function SalesImportDialog({
 	const action = useStaffAction(describeLaborError)
 
 	const text = useMemo(
-		() => (sheetRows ? xlsxRowsToSalesCsv(sheetRows, dateOrder) : pastedText),
-		[sheetRows, pastedText, dateOrder],
+		() =>
+			sheet
+				? xlsxRowsToSalesCsv(sheet.rows, dateOrder, sheet.date1904)
+				: pastedText,
+		[sheet, pastedText, dateOrder],
 	)
 
 	const parsed = useMemo(
-		() => (text.trim() === '' ? null : parseSalesCsv(text, { dateOrder })),
-		[text, dateOrder],
+		() =>
+			text.trim() === ''
+				? null
+				: parseSalesCsv(text, {
+						dateOrder,
+						// Text written from a workbook is always comma separated.
+						delimiter: sheet ? ',' : undefined,
+					}),
+		[text, dateOrder, sheet],
 	)
 
 	async function readFile(file: File | undefined) {
@@ -104,24 +116,28 @@ export function SalesImportDialog({
 			if (!xlsx) {
 				const content = await file.text()
 				if (request === readRequest.current) {
-					setSheetRows(null)
+					setSheet(null)
 					setPastedText(content)
 				}
 				return
 			}
-			const rows = await readSalesWorkbook(file)
+			const workbook = await readSalesWorkbook(file)
 			if (request !== readRequest.current) return
-			setSheetRows(rows)
-		} catch {
+			setSheet(workbook)
+		} catch (error) {
 			if (request !== readRequest.current) return
-			setSheetRows(null)
+			setSheet(null)
 			setPastedText('')
 			setFileProblem(
-				xlsx
+				error instanceof WorkbookTooLargeError
 					? _(
-							t`That Excel file could not be read. Save it as CSV and try again.`,
+							t`That Excel file has more than 2,000 rows. Split it into smaller files.`,
 						)
-					: _(t`That file could not be read. Try another file.`),
+					: xlsx
+						? _(
+								t`That Excel file could not be read. Save it as CSV and try again.`,
+							)
+						: _(t`That file could not be read. Try another file.`),
 			)
 		}
 	}
@@ -203,7 +219,7 @@ export function SalesImportDialog({
 						onChange={(event) => {
 							readRequest.current += 1
 							setFileProblem(null)
-							setSheetRows(null)
+							setSheet(null)
 							setPastedText(event.target.value)
 						}}
 						rows={5}
