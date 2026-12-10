@@ -178,6 +178,7 @@ describe('resolveConsent', () => {
 			analytics: false,
 			marketing: false,
 			askAgain: true,
+			reason: 'stale-choice',
 		})
 		expect(allowedTags(state, withNew)).toEqual([])
 	})

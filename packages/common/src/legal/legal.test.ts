@@ -288,6 +288,46 @@ describe('regions and consent defaults', () => {
 		)
 	})
 
+	it('a Saudi word in the street or name does not beat a UK or US address', () => {
+		expect(
+			legalRegionFor({ address: 'Riyadh Street, Manchester M1 1AE' }),
+		).toBe('uk')
+		expect(
+			legalRegionFor({
+				address: 'Jeddah Grill, 5 Court St, Brooklyn, NY 11201',
+			}),
+		).toBe('us')
+		expect(
+			legalRegionFor({ address: '9 Olaya St, Riyadh, Saudi Arabia' }),
+		).toBe('ksa')
+		expect(legalRegionFor({ address: 'شارع التحلية، جدة، السعودية' })).toBe(
+			'ksa',
+		)
+		expect(legalRegionFor({ address: 'طريق الملك فهد، الرياض' })).toBe('ksa')
+	})
+
+	it('copes with trailing punctuation, a trailing postcode part, accents and native names', () => {
+		expect(legalRegionFor({ address: '10 Downing St, London SW1A 2AA.' })).toBe(
+			'uk',
+		)
+		expect(legalRegionFor({ address: 'Rt 31, Greece, NY 14612.' })).toBe('us')
+		expect(legalRegionFor({ address: 'Westminster, London, GIR 0AA' })).toBe(
+			'uk',
+		)
+		expect(
+			legalRegionFor({ address: 'Torstr. 1, Berlin, Germany, 10119' }),
+		).toBe('eu')
+		for (const address of [
+			'Václavské náměstí 1, Praha, Česko',
+			'Fő utca 1, Budapest, Magyarország',
+			'Strada Lipscani 1, București, România',
+			'Rue du Fossé 1, Luxemburg',
+			'Ερμού 1, Αθήνα, Ελλάδα',
+		]) {
+			expect(legalRegionFor({ address }), address).toBe('eu')
+		}
+	})
+
 	it('Required for the EU, UK and KSA, Notice only for the US', () => {
 		expect(defaultConsentMode('eu')).toBe('required')
 		expect(defaultConsentMode('uk')).toBe('required')

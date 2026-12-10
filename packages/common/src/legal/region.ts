@@ -126,19 +126,53 @@ const EU_NAMES = [
 	'schweiz',
 	'suisse',
 	'svizzera',
+	'cesko',
+	'magyarorszag',
+	'romania',
+	'luxemburg',
+	'letzebuerg',
+	'slovensko',
+	'slovenija',
+	'eesti',
+	'latvija',
+	'lietuva',
+	'ελλαδα',
+	'κυπρος',
+	'българия',
 	'european union',
 	'eu',
 ]
 
+const KSA_NAMES = [
+	'saudi arabia',
+	'kingdom of saudi arabia',
+	'ksa',
+	'السعودية',
+	'المملكة العربية السعودية',
+]
+
+/** Lower case, accents removed: "Česko" and "cesko" are the same name. */
+function fold(text: string): string {
+	return text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
+}
+
 const COUNTRY_NAMES = new Map<string, LegalRegion>([
-	...UK_NAMES.map((name) => [name, 'uk'] as const),
-	...US_NAMES.map((name) => [name, 'us'] as const),
-	...EU_NAMES.map((name) => [name, 'eu'] as const),
+	...UK_NAMES.map((name) => [fold(name), 'uk'] as const),
+	...US_NAMES.map((name) => [fold(name), 'us'] as const),
+	...EU_NAMES.map((name) => [fold(name), 'eu'] as const),
+	...KSA_NAMES.map((name) => [fold(name), 'ksa'] as const),
 ])
 
-/** Royal Mail postcodes, e.g. SW1A 1AA, M1 1AE, BT1 5GS (Northern Ireland). */
-const UK_POSTCODE = /\b[a-z]{1,2}\d[a-z\d]?\s*\d[a-z]{2}$/u
-/** A US state and ZIP at the end, e.g. "Greece, NY 14612". */
+/**
+ * Royal Mail postcodes, e.g. SW1A 1AA, M1 1AE, BT1 5GS (Northern Ireland), and
+ * the special GIR 0AA.
+ */
+const UK_POSTCODE = /(?:\b[a-z]{1,2}\d[a-z\d]?\s*\d[a-z]{2}|\bgir\s*0aa)$/u
+/**
+ * A US state and ZIP at the end, e.g. "Greece, NY 14612". Some codes are common
+ * words (IN, OR, ME, ID, HI, OK, LA), which is fine because a 5-digit ZIP must
+ * follow.
+ */
 const US_STATE_ZIP = new RegExp(
 	`\\b(?:${[
 		'al',
@@ -197,26 +231,45 @@ const US_STATE_ZIP = new RegExp(
 )
 
 /**
- * A guess from a free-text address. Country names are only read from the last
- * line or comma-separated part (where a postal address puts the country), and
- * only when it is the whole part, so "New South Wales", "New England", "Little
- * Italy" and "Greece, NY 14612" do not count. A UK postcode or a US state and
- * ZIP at the end also decide it.
+ * A guess from a free-text address, strongest signal first:
+ *
+ * 1. The last line or comma-separated part that has letters (a bare postcode
+ *    part is skipped) decides it when it ends in a US state and ZIP or a UK
+ *    postcode, or when it is a country name on its own. Reading only that part
+ *    keeps "New South Wales", "New England", "Little Italy" and "Greece, NY
+ *    14612" from counting as a country.
+ * 2. Only then a Saudi city or country word anywhere (a weak signal, so
+ *    "Riyadh Street, Manchester M1 1AE" stays UK).
+ *
+ * Switzerland, Norway, Iceland and Liechtenstein count as `eu` here, as in
+ * `regionOfCountry`: their privacy rules follow the GDPR closely enough that
+ * the stricter consent default is the safe one.
  */
 function regionOfAddress(
 	address: string | null | undefined,
 ): LegalRegion | null {
-	const text = (address ?? '').toLowerCase().trim()
+	const text = fold(address ?? '').trim()
 	if (!text) return null
+	const parts = text
+		.split(/[\n,;]+/u)
+		.map((part) => part.replace(/[\s.]+$/u, '').trim())
+		.filter((part) => /\p{L}/u.test(part))
+	const last = parts.at(-1)
+	if (last) {
+		if (US_STATE_ZIP.test(last)) return 'us'
+		if (UK_POSTCODE.test(last)) return 'uk'
+		// Tokens with digits (postcodes) and dots ("U.S.A.") are not the name.
+		const name = last
+			.split(/\s+/u)
+			.filter((token) => !/\d/u.test(token))
+			.join(' ')
+			.replace(/\./gu, '')
+		const byName = COUNTRY_NAMES.get(name)
+		if (byName) return byName
+	}
 	if (/\b(saudi|riyadh|jeddah|ksa)\b/u.test(text)) return 'ksa'
-	if (US_STATE_ZIP.test(text)) return 'us'
-	if (UK_POSTCODE.test(text)) return 'uk'
-	const parts = text.split(/[\n,;]+/u)
-	const last = (parts.at(-1) ?? '')
-		.replace(/[\d.]/gu, '')
-		.replace(/\s+/gu, ' ')
-		.trim()
-	return COUNTRY_NAMES.get(last) ?? null
+	if (/السعودية|الرياض|جدة/u.test(text)) return 'ksa'
+	return null
 }
 
 /**
