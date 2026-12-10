@@ -13,6 +13,7 @@ import {
 } from '@repo/database'
 import { sendEmail } from '@repo/email'
 import {
+	DAILY_SUMMARY_METRICS,
 	definitionAllowed,
 	dueRunKey,
 	getCatalog,
@@ -358,6 +359,17 @@ async function runOneSchedule(input: {
 			organizationId: org.id,
 		})
 		// The report must be one this member may still run.
+		// The summary needs at least one subject it counts; the region still cuts
+		// each line to the member's grants.
+		if (
+			!definition &&
+			!DAILY_SUMMARY_METRICS.some((metric) =>
+				grants.subjects.includes(metric.subject),
+			)
+		) {
+			statuses.set(row.userId, 'skipped_no_access')
+			continue
+		}
 		if (
 			definition &&
 			!definitionAllowed(catalog, definition, grants.subjects)
@@ -418,6 +430,14 @@ async function runOneSchedule(input: {
 		})
 	} catch {
 		return { kind: 'failed', reason: 'region_unreachable' }
+	}
+	// A region that has not been upgraded yet answers 400 to the summary's
+	// request shape (this body was validated here first). Skip the day, so the
+	// rollout does not count it as a failed day and pause the schedule.
+	if (response.status === 400 && !savedReportId) {
+		void response.body?.cancel().catch(() => undefined)
+		await recordStatuses(schedule.id, statuses)
+		return { kind: 'skipped' }
 	}
 	if (response.status === 422) {
 		return { kind: 'failed', reason: REPORT_HAS_PERSONAL_FIELDS }

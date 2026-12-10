@@ -47,12 +47,14 @@ describe('daily summary', () => {
 		}
 	})
 
-	it('formats the change', () => {
-		expect(formatChange(15, 10)).toBe('+50%')
-		expect(formatChange(9, 10)).toBe('-10%')
-		expect(formatChange(10, 10)).toBe('0%')
-		expect(formatChange(3, 0)).toBe('+')
-		expect(formatChange(0, 0)).toBe('-')
+	it('words the change, so it reads the same without sight', () => {
+		expect(formatChange('en', 15, 10)).toBe('up 50%')
+		expect(formatChange('en', 9, 10)).toBe('down 10%')
+		expect(formatChange('en', 10, 10)).toBe('no change')
+		expect(formatChange('en', 3, 0)).toBe('new')
+		expect(formatChange('en', 0, 0)).toBe('no change')
+		expect(formatChange('ar', 3, 0)).toBe('جديد')
+		expect(formatChange('ar', 0, 0)).toBe('بلا تغيير')
 	})
 
 	it('renders a table with a header and a row per metric, in the recipient language', () => {
@@ -61,7 +63,7 @@ describe('daily summary', () => {
 		])
 		expect(rows).toEqual([
 			['Activity', 'Yesterday', 'Same day last week', 'Change'],
-			['New customers', '12', '8', '+50%'],
+			['New customers', '12', '8', 'up 50%'],
 		])
 		expect(dailySummaryRows('ar', [])[0]![1]).toBe('أمس')
 	})

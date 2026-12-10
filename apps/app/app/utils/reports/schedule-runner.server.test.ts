@@ -332,6 +332,19 @@ describe('runDueReportSchedules', () => {
 		expect(row.lastRunKey).toBe('2026-03-10')
 		expect(row.lastSentAt).not.toBeNull()
 	})
+	it('does not count a not-yet-upgraded region (400) as a failed day for the summary', async () => {
+		const { schedule } = await seed()
+		await db
+			.update(ReportSchedule)
+			.set({ savedReportId: null, builtIn: 'daily_summary' })
+			.where(eq(ReportSchedule.id, schedule.id))
+		post.mockResolvedValue(new Response('{}', { status: 400 }))
+		const summary = await runDueReportSchedules(deps())
+		expect(summary).toMatchObject({ due: 1, failed: 0, paused: 0 })
+		const row = await reload(schedule.id)
+		expect(row.failureDays).toBe(0)
+		expect(row.pausedAt).toBeNull()
+	})
 })
 
 describe('resolveCsvLinkGrants', () => {

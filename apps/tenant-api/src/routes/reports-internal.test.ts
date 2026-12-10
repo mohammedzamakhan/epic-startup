@@ -221,7 +221,7 @@ describe('POST /internal/reports/send', () => {
 			])
 			const sent = emailMock.mock.calls[0]![0]
 			expect(sent.subject).toContain('Daily summary')
-			expect(sent.text).toContain('New customers | 2 | 1 | +100%')
+			expect(sent.text).toContain('New customers | 2 | 1 | up 100%')
 			// Phone calls and shop orders are restricted subjects this recipient lacks.
 			expect(sent.text).not.toContain('Phone calls')
 			expect(sent.text).not.toContain('Shop orders')
@@ -239,9 +239,9 @@ describe('POST /internal/reports/send', () => {
 				}),
 			)
 			const text = emailMock.mock.calls[0]![0].text
-			expect(text).toContain('New customers | 2 | 1 | +100%')
-			expect(text).toContain('Shop orders | 0 | 0 | -')
-			expect(text).toContain('Phone calls | 0 | 0 | -')
+			expect(text).toContain('New customers | 2 | 1 | up 100%')
+			expect(text).toContain('Shop orders | 0 | 0 | no change')
+			expect(text).toContain('Phone calls | 0 | 0 | no change')
 		})
 
 		it('answers skipped_no_access for a recipient who may read none of it', async () => {
@@ -261,6 +261,9 @@ describe('POST /internal/reports/send', () => {
 			const sent = emailMock.mock.calls[0]![0]
 			expect(sent.subject).toContain('الملخص اليومي')
 			expect(sent.text).toContain('عملاء جدد')
+			// Right to left, with real header cells for the column names.
+			expect(sent.html).toContain('dir="rtl"')
+			expect(sent.html).toContain('<th')
 		})
 	})
 

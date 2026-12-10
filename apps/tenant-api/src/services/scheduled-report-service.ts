@@ -146,28 +146,35 @@ async function buildDailySummary(
 		yesterday: number
 		lastWeek: number
 	}> = []
-	for (const metric of DAILY_SUMMARY_METRICS) {
-		const counts: number[] = []
-		let refused = false
-		for (const window of [windows.yesterday, windows.lastWeek]) {
-			const run = await runReportInRegion({
-				orgId: req.orgId,
-				definition: dailySummaryDefinition(metric, window, locale),
-				grants,
-				timeZone: req.timeZone,
-				asOf: new Date(req.now),
-			})
-			if (!run.ok) {
-				if (run.kind === 'no_access') {
-					refused = true
-					break
-				}
-				return { kind: 'failed', reason: run.reason }
-			}
-			counts.push(run.result.total)
-		}
-		if (refused) continue
-		lines.push({ id: metric.id, yesterday: counts[0]!, lastWeek: counts[1]! })
+	// Independent reads: every metric and both windows at once. Recipients with
+	// the same grants share one build (see `sendScheduledReport`).
+	const runs = await Promise.all(
+		DAILY_SUMMARY_METRICS.map(async (metric) => ({
+			metric,
+			runs: await Promise.all(
+				[windows.yesterday, windows.lastWeek].map((window) =>
+					runReportInRegion({
+						orgId: req.orgId,
+						definition: dailySummaryDefinition(metric, window, locale),
+						grants,
+						timeZone: req.timeZone,
+						asOf: new Date(req.now),
+					}),
+				),
+			),
+		})),
+	)
+	for (const { metric, runs: pair } of runs) {
+		// Any failure other than a refused subject fails the whole run (the App
+		// retries it) rather than emailing a summary with a line missing.
+		const failure = pair.find((run) => !run.ok && run.kind === 'failed')
+		if (failure && !failure.ok)
+			return { kind: 'failed', reason: failure.reason }
+		if (pair.some((run) => !run.ok)) continue
+		const [yesterday, lastWeek] = pair.map((run) =>
+			run.ok ? run.result.total : 0,
+		)
+		lines.push({ id: metric.id, yesterday: yesterday!, lastWeek: lastWeek! })
 	}
 	if (lines.length === 0) return { kind: 'no_access' }
 	return {

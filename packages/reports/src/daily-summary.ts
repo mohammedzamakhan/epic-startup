@@ -1,5 +1,4 @@
-import { type ReportDefinition, type ReportResult } from './dsl.ts'
-import { createReportDefinition } from './dsl.ts'
+import { type ReportDefinition, createReportDefinition } from './dsl.ts'
 import { startOfLocalDay } from './engine.ts'
 import { shiftDateKey } from './report-schedule.ts'
 
@@ -27,6 +26,10 @@ const COPY = {
 		yesterday: 'Yesterday',
 		lastWeek: 'Same day last week',
 		change: 'Change',
+		up: (percent: string) => `up ${percent}`,
+		down: (percent: string) => `down ${percent}`,
+		same: 'no change',
+		newActivity: 'new',
 		metrics: {
 			customers: 'New customers',
 			shop_orders: 'Shop orders',
@@ -39,6 +42,10 @@ const COPY = {
 		yesterday: 'أمس',
 		lastWeek: 'نفس اليوم الأسبوع الماضي',
 		change: 'التغيّر',
+		up: (percent: string) => `ارتفاع ${percent}`,
+		down: (percent: string) => `انخفاض ${percent}`,
+		same: 'بلا تغيير',
+		newActivity: 'جديد',
 		metrics: {
 			customers: 'عملاء جدد',
 			shop_orders: 'طلبات المتجر',
@@ -103,11 +110,23 @@ export function dailySummaryDefinition(
 	})
 }
 
-/** "+25%", "-10%", "0%"; "new" when last week had none, "-" when both did not. */
-export function formatChange(current: number, previous: number): string {
-	if (previous === 0) return current === 0 ? '-' : '+'
-	const percent = Math.round(((current - previous) / previous) * 100)
-	return percent > 0 ? `+${percent}%` : `${percent}%`
+/**
+ * The change in words, so it reads the same to a screen reader as to the eye:
+ * "up 25%", "down 10%", "no change", and "new" when last week had none.
+ */
+export function formatChange(
+	locale: DailySummaryLocale,
+	current: number,
+	previous: number,
+): string {
+	const copy = dailySummaryCopy(locale)
+	if (current === previous) return copy.same
+	if (previous === 0) return copy.newActivity
+	const percent = new Intl.NumberFormat(locale, {
+		style: 'percent',
+		maximumFractionDigits: 0,
+	}).format(Math.abs((current - previous) / previous))
+	return current > previous ? copy.up(percent) : copy.down(percent)
 }
 
 /** The email table: one row per metric the recipient may read. */
@@ -127,11 +146,7 @@ export function dailySummaryRows(
 			copy.metrics[line.id],
 			number.format(line.yesterday),
 			number.format(line.lastWeek),
-			formatChange(line.yesterday, line.lastWeek),
+			formatChange(locale, line.yesterday, line.lastWeek),
 		]),
 	]
-}
-
-export function resultCount(result: ReportResult): number {
-	return result.total
 }
