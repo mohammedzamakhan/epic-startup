@@ -210,6 +210,11 @@ export const SUPPORT_VERIFICATION_REVEAL_RATE_LIMIT: RateLimitConfig = {
 	windowMs: 60 * 60 * 1000, // 1 hour
 }
 
+/** The row key a limit uses, namespaced by rule so limiters never share rows. */
+function rateLimitKeyId(key: RateLimitKey, config: RateLimitConfig): string {
+	return `${config.scope}:${key.type}:${key.value}`
+}
+
 /**
  * Check if a request should be rate limited.
  *
@@ -230,9 +235,7 @@ export async function checkRateLimit(
 	const now = new Date()
 	const windowStart = new Date(now.getTime() - config.windowMs)
 
-	// Namespace the key by rule so unrelated rate limiters never share
-	// rows, even when their `type`/`value` pairs are otherwise identical.
-	const keyId = `${config.scope}:${key.type}:${key.value}`
+	const keyId = rateLimitKeyId(key, config)
 
 	try {
 		// Clean up old entries outside the window. Not part of the decision:
@@ -309,7 +312,9 @@ export async function checkRateLimit(
  * Read a limit without spending it: whether a request would be allowed now and
  * when the oldest counted request ages out. Use it to learn how long another
  * limit would also deny, never to decide an allow (that is `checkRateLimit`,
- * which is atomic). Fails closed like `checkRateLimit`.
+ * which is atomic). Fails closed like `checkRateLimit`. Like it, `resetAt` is
+ * when the oldest counted request ages out, which is exactly when the next
+ * request is allowed only for `maxRequests = 1` (the address limits it serves).
  */
 export async function peekRateLimit(
 	key: RateLimitKey,
@@ -317,7 +322,7 @@ export async function peekRateLimit(
 ): Promise<{ allowed: boolean; resetAt: Date }> {
 	const now = new Date()
 	const windowStart = new Date(now.getTime() - config.windowMs)
-	const keyId = `${config.scope}:${key.type}:${key.value}`
+	const keyId = rateLimitKeyId(key, config)
 	try {
 		const rows = await db
 			.select({ createdAt: RateLimitEntry.createdAt })

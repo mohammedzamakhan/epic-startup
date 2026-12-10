@@ -176,6 +176,31 @@ describe('useForgotPassword', () => {
 		expect(api.forgotPassword).toHaveBeenLastCalledWith('other@example.com')
 	})
 
+	it('the same address after a reset waits as long as the server says', async () => {
+		api.forgotPassword.mockResolvedValueOnce({
+			success: true,
+			data: { requested: true, resendAvailableInSeconds: 60 },
+			status: 200,
+		})
+		const { result } = renderHook(() => useForgotPassword())
+		await act(async () => {
+			await result.current.request('sam@example.com')
+		})
+		act(() => result.current.reset())
+		api.forgotPassword.mockResolvedValueOnce({
+			success: false,
+			error: 'rate_limit_exceeded',
+			status: 429,
+			retryAfterSeconds: 42,
+		})
+		await act(async () => {
+			expect(await result.current.request('sam@example.com')).toBe(false)
+		})
+		expect(result.current.error?.kind).toBe('rate_limited')
+		expect(result.current.secondsLeft).toBe(42)
+		expect(result.current.canSend).toBe(false)
+	})
+
 	it('shows no "requested" state when the request failed offline', async () => {
 		api.forgotPassword.mockResolvedValue({
 			success: false,

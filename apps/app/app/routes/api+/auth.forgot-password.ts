@@ -65,7 +65,11 @@ export async function action({ request }: Route.ActionArgs) {
 		}
 		// A blocked IP never spends the address's budget, but the address limit is
 		// still read: a caller told to wait only until the IP limit lifts would
-		// otherwise come back to a second 429 from the address limit.
+		// otherwise come back to a second 429 from the address limit. This tells a
+		// blocked IP whether that address was asked for in the last minute, which
+		// any other IP already learns from the address's own 429 (the limit is
+		// keyed on the string, so it says nothing about whether an account
+		// exists).
 		const byAddress = byIp.allowed
 			? await checkRateLimit(addressKey, RESEND_CODE_ADDRESS_RATE_LIMIT)
 			: await peekRateLimit(addressKey, RESEND_CODE_ADDRESS_RATE_LIMIT)
