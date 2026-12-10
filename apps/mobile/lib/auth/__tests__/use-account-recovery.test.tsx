@@ -155,6 +155,27 @@ describe('useForgotPassword', () => {
 		expect(result.current.secondsLeft).toBe(60)
 	})
 
+	it('choosing a different email drops the resend wait', async () => {
+		api.forgotPassword.mockResolvedValue({
+			success: true,
+			data: { requested: true, resendAvailableInSeconds: 60 },
+			status: 200,
+		})
+		const { result } = renderHook(() => useForgotPassword())
+		await act(async () => {
+			await result.current.request('sam@example.com')
+		})
+		expect(result.current.canSend).toBe(false)
+		act(() => result.current.reset())
+		expect(result.current.requestedFor).toBeNull()
+		expect(result.current.secondsLeft).toBe(0)
+		expect(result.current.canSend).toBe(true)
+		await act(async () => {
+			expect(await result.current.request('other@example.com')).toBe(true)
+		})
+		expect(api.forgotPassword).toHaveBeenLastCalledWith('other@example.com')
+	})
+
 	it('shows no "requested" state when the request failed offline', async () => {
 		api.forgotPassword.mockResolvedValue({
 			success: false,

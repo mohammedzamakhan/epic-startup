@@ -306,6 +306,45 @@ export async function checkRateLimit(
 }
 
 /**
+ * Read a limit without spending it: whether a request would be allowed now and
+ * when the oldest counted request ages out. Use it to learn how long another
+ * limit would also deny, never to decide an allow (that is `checkRateLimit`,
+ * which is atomic). Fails closed like `checkRateLimit`.
+ */
+export async function peekRateLimit(
+	key: RateLimitKey,
+	config: RateLimitConfig,
+): Promise<{ allowed: boolean; resetAt: Date }> {
+	const now = new Date()
+	const windowStart = new Date(now.getTime() - config.windowMs)
+	const keyId = `${config.scope}:${key.type}:${key.value}`
+	try {
+		const rows = await db
+			.select({ createdAt: RateLimitEntry.createdAt })
+			.from(RateLimitEntry)
+			.where(
+				and(
+					eq(RateLimitEntry.keyId, keyId),
+					gte(RateLimitEntry.createdAt, windowStart),
+				),
+			)
+			.orderBy(asc(RateLimitEntry.createdAt))
+			.limit(config.maxRequests)
+		const allowed = rows.length < config.maxRequests
+		const oldest = rows[0]
+		return {
+			allowed,
+			resetAt: oldest
+				? new Date(oldest.createdAt.getTime() + config.windowMs)
+				: new Date(now.getTime() + config.windowMs),
+		}
+	} catch (error) {
+		console.error('Rate limit peek failed:', error)
+		return { allowed: false, resetAt: new Date(now.getTime() + 60000) }
+	}
+}
+
+/**
  * Create a rate limit error response
  */
 export function createRateLimitResponse(resetAt: Date) {

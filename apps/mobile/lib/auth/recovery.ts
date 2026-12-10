@@ -93,5 +93,11 @@ export function useResendCooldown(now: () => number = Date.now) {
 		setReadyAt(nowRef.current() + seconds * 1000)
 	}, [])
 
-	return { secondsLeft, ready: secondsLeft === 0, start }
+	/** Drops the wait, e.g. when the screen moves on to another address. */
+	const clear = useCallback(() => {
+		setReadyAt(null)
+		setSecondsLeft(0)
+	}, [])
+
+	return { secondsLeft, ready: secondsLeft === 0, start, clear }
 }
