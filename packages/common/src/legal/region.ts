@@ -260,9 +260,21 @@ const PLACE_NAME_PREFIXES = new Set([
 ])
 
 /**
+ * Whether a part holds a postcode in any national format: four or more digits
+ * in all ("75007", "114 32", "00-001", "D02 X285"), or a UK postcode ("SW1A
+ * 2AA"). A street number alone ("12") is not one.
+ */
+function holdsPostcode(part: string): boolean {
+	return (
+		(part.match(/\d/gu) ?? []).length >= 4 ||
+		/\b[a-z]{1,2}\d[a-z\d]?\s*\d[a-z]{2}\b/u.test(part)
+	)
+}
+
+/**
  * The region of a part that names a country: the whole part ("Germany",
  * "The Netherlands", "10115 Germany"), or, only when the part holds a postcode
- * (a token of four or more digits), the part ending in one ("75007 Paris
+ * (four or more digits, or a UK postcode), the part ending in one ("75007 Paris
  * France"). Without a postcode a trailing country word is as likely to be a
  * place name ("Orange Greece", "Fort Ireland", "Little Italy"), so only the
  * exact name counts. Even with one, a place-name word just before it ("New
@@ -279,8 +291,7 @@ function regionOfCountryPart(part: string): LegalRegion | null {
 	const words = raw[0] === 'the' ? raw.slice(1) : raw
 	const whole = COUNTRY_NAMES.get(words.join(' '))
 	if (whole) return whole
-	const hasPostcode = part.split(/\s+/u).some((token) => /\d{4,}/u.test(token))
-	if (!hasPostcode) return null
+	if (!holdsPostcode(part)) return null
 	// Longest country name first, up to four words ("united states of america").
 	for (let size = Math.min(4, words.length - 1); size >= 1; size--) {
 		const region = COUNTRY_NAMES.get(words.slice(-size).join(' '))

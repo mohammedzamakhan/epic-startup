@@ -288,6 +288,17 @@ describe('regions and consent defaults', () => {
 		)
 	})
 
+	it('reads a spaced or alphanumeric postcode before the country', () => {
+		expect(
+			legalRegionFor({
+				address: '10 Downing St London SW1A 2AA United Kingdom',
+			}),
+		).toBe('uk')
+		expect(
+			legalRegionFor({ address: '1 Grafton St Dublin D02 X285 Ireland' }),
+		).toBe('eu')
+	})
+
 	it('reads The United Kingdom and The Netherlands', () => {
 		expect(
 			legalRegionFor({ address: '1 High St, London, The United Kingdom' }),
@@ -347,6 +358,10 @@ describe('regions and consent defaults', () => {
 			'Torstr. 1, Berlin, DE 10119',
 			'Calle Mayor 1, Madrid, ES-28013',
 			'Damrak 1, Amsterdam, The Netherlands',
+			'Drottninggatan 1, 114 32 Stockholm Sweden',
+			'ul. Marszałkowska 1, 00-001 Warszawa Poland',
+			'Wenceslas Sq 1, 110 00 Praha Czechia',
+			'Syntagma 1, 105 63 Athens Greece',
 		]) {
 			expect(legalRegionFor({ address }), address).toBe('eu')
 		}
