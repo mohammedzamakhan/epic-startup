@@ -7,7 +7,12 @@ import { getOperatorTenantClient } from '#app/utils/tenant-api.server.ts'
 
 export type LoyaltyAudienceOptions =
 	| { enabled: false }
-	| { enabled: true; tiers: Array<{ id: string; name: string }> }
+	| {
+			enabled: true
+			tiers: Array<{ id: string; name: string }>
+			/** False when the tiers could not be read: `tiers` is then empty, not "no tiers". */
+			tiersLoaded: boolean
+	  }
 
 /**
  * What the broadcast editor needs to offer a loyalty audience: whether the
@@ -26,7 +31,7 @@ export async function loadLoyaltyAudienceOptions(
 			claims: { loyalty: true },
 		})
 		const res = await fetchTenant('/operator/loyalty/tiers')
-		if (!res.ok) return { enabled: true, tiers: [] }
+		if (!res.ok) return { enabled: true, tiers: [], tiersLoaded: false }
 		const body = (await res.json()) as {
 			tiers?: Array<{ id: string; name: string }>
 		}
@@ -36,9 +41,10 @@ export async function loadLoyaltyAudienceOptions(
 				id: tier.id,
 				name: tier.name,
 			})),
+			tiersLoaded: true,
 		}
 	} catch {
-		return { enabled: true, tiers: [] }
+		return { enabled: true, tiers: [], tiersLoaded: false }
 	}
 }
 

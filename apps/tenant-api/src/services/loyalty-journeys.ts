@@ -1,5 +1,11 @@
-import { type LoyaltyJourneyTrigger } from '@repo/common/loyalty'
 import {
+	readLoyaltyJourneyAudience,
+	type LoyaltyAudienceFilter,
+	type LoyaltyJourneyAudience,
+	type LoyaltyJourneyTrigger,
+} from '@repo/common/loyalty'
+import {
+	customers,
 	getTenantDb,
 	journeyRuns,
 	loyaltyAccounts,
@@ -15,6 +21,7 @@ import { and, asc, eq, gt, gte, inArray, isNotNull, ne, sql } from 'drizzle-orm'
 import { isLoyaltyEnabled } from '../lib/loyalty-flag.ts'
 import { retryOnSqliteBusy } from '../lib/sqlite-retry.ts'
 import { evaluateAndSpawnTriggers } from './journey-service.ts'
+import { loyaltyStandingCondition } from './marketing-audience.ts'
 import {
 	claimEmission,
 	settleEmission,
@@ -29,6 +36,8 @@ import {
  * - `loyalty_welcome_paid`: a `welcome` ledger row.
  * - `loyalty_reward_redeemed`: a redemption that was confirmed.
  * - `loyalty_referral_credited`: a credited referral (the referrer starts it).
+ * - `loyalty_referee_credited`: the same credited referral, for the friend
+ *   who was referred (whether or not the friend side paid points).
  * - `loyalty_tier_reached`: the customer's lifetime earned crossed into a tier
  *   (computed, like the wallet: there is no stored tier).
  * - `loyalty_points_expiring`: raised by the expiry pass for a lot about to
@@ -38,13 +47,26 @@ import {
  * than `LOOKBACK_MS`), so turning one on never replays history. Once per
  * `(customer, trigger, event, journey)`: the emission ref is `<event>:<journey>`.
  * Only ids reach the run context: no name, balance or tier label.
+ *
+ * A journey can narrow who it starts with an audience in its trigger config
+ * (`readLoyaltyJourneyAudience`): a loyalty standing (tier, balance, lifetime),
+ * checked when the event is picked up, and for expiring points the notice
+ * stage and the number of points about to lapse. An event that misses the
+ * standing is settled as handled, so it is not looked at again; an expiring
+ * lot that misses is left for a later notice stage. A stored audience that
+ * cannot be read starts nobody.
  * Flag-gated by `loyalty.enabled` (fail closed) and never throws.
  */
 
 const LOOKBACK_MS = 7 * 24 * 60 * 60 * 1000
 const PAGE = 200
 
-type Journey = { id: string; since: number }
+type Journey = {
+	id: string
+	since: number
+	/** `null` when the stored audience cannot be read: start nobody. */
+	audience: LoyaltyJourneyAudience | null
+}
 type Candidate = { customerId: string; ref: string; context: object }
 type Finder = (
 	db: TenantDatabase,
@@ -164,6 +186,37 @@ const finders: Record<
 			last: rows.at(-1)?.id ?? null,
 		}
 	},
+	loyalty_referee_credited: async (db, journey, after) => {
+		const rows = await db
+			.select({
+				id: loyaltyReferrals.id,
+				customerId: loyaltyReferrals.refereeCustomerId,
+			})
+			.from(loyaltyReferrals)
+			.where(
+				and(
+					eq(loyaltyReferrals.status, 'credited'),
+					gte(loyaltyReferrals.creditedAt, journey.since),
+					gt(loyaltyReferrals.id, after),
+					notFired(
+						'loyalty_referee_credited',
+						loyaltyReferrals.refereeCustomerId,
+						loyaltyReferrals.id,
+						journey.id,
+					),
+				),
+			)
+			.orderBy(asc(loyaltyReferrals.id))
+			.limit(PAGE)
+		return {
+			rows: rows.map((r) => ({
+				customerId: r.customerId,
+				ref: r.id,
+				context: { referralId: r.id },
+			})),
+			last: rows.at(-1)?.id ?? null,
+		}
+	},
 }
 
 /**
@@ -233,6 +286,7 @@ async function activeJourneys(
 			id: marketingJourneys.id,
 			publishedAt: marketingJourneys.publishedAt,
 			createdAt: marketingJourneys.createdAt,
+			triggerConfig: marketingJourneys.triggerConfig,
 		})
 		.from(marketingJourneys)
 		.where(
@@ -243,8 +297,30 @@ async function activeJourneys(
 		)
 	return rows.map((row) => {
 		const began = (row.publishedAt ?? row.createdAt)?.getTime() ?? now
-		return { id: row.id, since: Math.max(began, now - LOOKBACK_MS) }
+		const read = readLoyaltyJourneyAudience(trigger, row.triggerConfig)
+		return {
+			id: row.id,
+			since: Math.max(began, now - LOOKBACK_MS),
+			audience: read.status === 'ok' ? read.audience : null,
+		}
 	})
+}
+
+/** Whether the customer's loyalty standing matches the rule now. */
+async function standingMatches(
+	db: TenantDatabase,
+	customerId: string,
+	rule: LoyaltyAudienceFilter | null,
+): Promise<boolean> {
+	if (!rule) return true
+	const condition = await loyaltyStandingCondition(db, rule)
+	if (condition === 'nobody') return false
+	const [row] = await db
+		.select({ id: customers.id })
+		.from(customers)
+		.where(and(eq(customers.id, customerId), condition))
+		.limit(1)
+	return !!row
 }
 
 /** A run already accepted for this exact event (a retaken claim must not start a second). */
@@ -302,10 +378,11 @@ async function startOne(
 	db: TenantDatabase,
 	orgId: string,
 	trigger: LoyaltyJourneyTrigger,
-	journeyId: string,
+	journey: Journey,
 	candidate: Candidate,
 	now: number,
 ): Promise<{ claimed: boolean; started: boolean }> {
+	const journeyId = journey.id
 	const emission = {
 		customerId: candidate.customerId,
 		trigger,
@@ -332,6 +409,18 @@ async function startOne(
 	}
 	try {
 		if (await runExists(db, trigger, journeyId, candidate)) {
+			await fire()
+			return { claimed: true, started: false }
+		}
+		// Outside the audience: handled, never looked at again for this event.
+		if (
+			!journey.audience ||
+			!(await standingMatches(
+				db,
+				candidate.customerId,
+				journey.audience.standing,
+			))
+		) {
 			await fire()
 			return { claimed: true, started: false }
 		}
@@ -411,6 +500,7 @@ export async function runLoyaltyJourneys(
 			['loyalty_welcome_paid', finders.loyalty_welcome_paid],
 			['loyalty_reward_redeemed', finders.loyalty_reward_redeemed],
 			['loyalty_referral_credited', finders.loyalty_referral_credited],
+			['loyalty_referee_credited', finders.loyalty_referee_credited],
 			['loyalty_tier_reached', findTierReached],
 		]
 		for (const [trigger, find] of jobs) {
@@ -428,7 +518,7 @@ export async function runLoyaltyJourneys(
 								db,
 								orgId,
 								trigger,
-								journey.id,
+								journey,
 								candidate,
 								now,
 							)
@@ -465,7 +555,14 @@ export async function runLoyaltyJourneys(
 export async function emitPointsExpiring(
 	db: TenantDatabase,
 	orgId: string,
-	input: { customerId: string; expiresAt: number; stage: number; now: number },
+	input: {
+		customerId: string
+		expiresAt: number
+		stage: number
+		/** Points in the lot about to lapse. */
+		points: number
+		now: number
+	},
 ): Promise<number> {
 	let started = 0
 	try {
@@ -490,11 +587,28 @@ export async function emitPointsExpiring(
 				)
 				.limit(1)
 			if (fired) continue
+			// A stage or points miss is not claimed: a later notice may match. The
+			// standing is checked by `startOne`, which settles a miss as handled,
+			// like every other loyalty trigger.
+			const audience = journey.audience
+			if (!audience) continue
+			if (
+				audience.expiringNoticeDays !== null &&
+				audience.expiringNoticeDays !== input.stage
+			) {
+				continue
+			}
+			if (
+				audience.minExpiringPoints !== null &&
+				input.points < audience.minExpiringPoints
+			) {
+				continue
+			}
 			const result = await startOne(
 				db,
 				orgId,
 				'loyalty_points_expiring',
-				journey.id,
+				journey,
 				{
 					customerId: input.customerId,
 					ref: String(input.expiresAt),

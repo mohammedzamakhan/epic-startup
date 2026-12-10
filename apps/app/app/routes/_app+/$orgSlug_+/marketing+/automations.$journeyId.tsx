@@ -26,6 +26,7 @@ import {
 	resolveEmailBrandingForOrg,
 	type OrganizationEmailBranding,
 } from '#app/utils/email-branding.server.ts'
+import { loadLoyaltyAudienceOptions } from '#app/utils/loyalty/audience.server.ts'
 import { useMinWidthMediaQuery } from '#app/utils/navigation-guards.ts'
 import {
 	ORG_PERMISSIONS,
@@ -104,9 +105,12 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
 	const nodes = Array.isArray(journey.nodes) ? journey.nodes : []
 	const edges = Array.isArray(journey.edges) ? journey.edges : []
+	const loyalty = await loadLoyaltyAudienceOptions(request, orgSlug, orgId)
 
 	return {
 		orgSlug,
+		// null: the tiers could not be read (not "there are none")
+		loyaltyTiers: loyalty.enabled && loyalty.tiersLoaded ? loyalty.tiers : null,
 		journey: {
 			id: String(journey.id),
 			name: String(journey.name),
@@ -290,7 +294,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
 export default function JourneyBuilderRoute() {
 	const { _ } = useLingui()
-	const { orgSlug, journey } = useLoaderData<typeof loader>()
+	const { orgSlug, journey, loyaltyTiers } = useLoaderData<typeof loader>()
 	const navigate = useNavigate()
 	const fetcher = useFetcher()
 
@@ -357,6 +361,7 @@ export default function JourneyBuilderRoute() {
 		<div className="bg-muted fixed inset-0 z-50 flex h-dvh flex-col overflow-hidden">
 			<WorkflowCanvas
 				emailTemplatesEndpoint={`/${orgSlug}/marketing/templates/designer`}
+				loyaltyTiers={loyaltyTiers ?? undefined}
 				initialGraph={initialGraph}
 				journeyName={journey.name}
 				journeyStatus={journey.status}

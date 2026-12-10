@@ -18,6 +18,7 @@ import {
 	loyaltyReferralSettingsSchema,
 	normalizeReferralCode,
 	referralsOn,
+	readLoyaltyJourneyAudience,
 } from './loyalty.ts'
 
 const spend = {
@@ -527,5 +528,90 @@ describe('promotions', () => {
 				loyaltyPromotionInputSchema.safeParse({ ...ok, ...bad }).success,
 			).toBe(false)
 		}
+	})
+})
+
+describe('readLoyaltyJourneyAudience', () => {
+	it('reads nothing as no audience', () => {
+		for (const config of [undefined, null, {}, '{}', { daysBefore: 3 }]) {
+			expect(
+				readLoyaltyJourneyAudience('loyalty_tier_reached', config),
+			).toEqual({
+				status: 'ok',
+				audience: {
+					standing: null,
+					expiringNoticeDays: null,
+					minExpiringPoints: null,
+				},
+			})
+		}
+	})
+
+	it('keeps the expiring settings for the expiring trigger only', () => {
+		const config = {
+			loyaltyAudience: { minBalance: 5 },
+			expiringNoticeDays: 7,
+			minExpiringPoints: 10,
+		}
+		expect(
+			readLoyaltyJourneyAudience('loyalty_points_expiring', config),
+		).toEqual({
+			status: 'ok',
+			audience: {
+				standing: { minBalance: 5 },
+				expiringNoticeDays: 7,
+				minExpiringPoints: 10,
+			},
+		})
+		expect(readLoyaltyJourneyAudience('loyalty_welcome_paid', config)).toEqual({
+			status: 'ok',
+			audience: {
+				standing: { minBalance: 5 },
+				expiringNoticeDays: null,
+				minExpiringPoints: null,
+			},
+		})
+	})
+
+	it('treats a damaged stored value as invalid, never as everyone', () => {
+		for (const config of [
+			'not json',
+			[],
+			5,
+			{ loyaltyAudience: { minBalance: 'a' } },
+			{ loyaltyAudience: { minBalance: 9, maxBalance: 1 } },
+			{ expiringNoticeDays: 1 },
+		]) {
+			expect(
+				readLoyaltyJourneyAudience('loyalty_points_expiring', config),
+			).toMatchObject({ status: 'invalid' })
+		}
+		expect(
+			readLoyaltyJourneyAudience('loyalty_points_expiring', {
+				expiringNoticeDays: 14,
+			}),
+		).toEqual({ status: 'invalid', field: 'expiringNoticeDays' })
+		expect(
+			readLoyaltyJourneyAudience('loyalty_tier_reached', {
+				loyaltyAudience: { minBalance: 9, maxBalance: 1 },
+			}),
+		).toEqual({ status: 'invalid', field: 'loyaltyAudience.minBalance' })
+	})
+
+	it('ignores invalid expiring settings on other loyalty triggers', () => {
+		expect(
+			readLoyaltyJourneyAudience('loyalty_welcome_paid', {
+				expiringNoticeDays: 14,
+				minExpiringPoints: 0,
+				loyaltyAudience: { minBalance: 5 },
+			}),
+		).toEqual({
+			status: 'ok',
+			audience: {
+				standing: { minBalance: 5 },
+				expiringNoticeDays: null,
+				minExpiringPoints: null,
+			},
+		})
 	})
 })

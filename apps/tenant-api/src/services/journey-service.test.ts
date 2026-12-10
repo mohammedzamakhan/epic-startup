@@ -846,6 +846,76 @@ describe('Journey Service & Regional Message Dispatching', () => {
 			expect(created.success).toBe(true)
 		})
 
+		it('validates loyalty trigger audiences', async () => {
+			const base = {
+				name: 'Expiring',
+				triggerType: 'loyalty_points_expiring' as const,
+				nodes: validGraph.nodes,
+				edges: validGraph.edges,
+			}
+			for (const triggerConfig of [
+				{ loyaltyAudience: { minBalance: -1 } },
+				{ loyaltyAudience: { minBalance: 10, maxBalance: 5 } },
+				{ loyaltyAudience: { unknown: 1 } },
+				{ expiringNoticeDays: 14 },
+				{ minExpiringPoints: 0 },
+				{ minExpiringPoints: 2.5 },
+			]) {
+				const bad = await createJourney(orgId, { ...base, triggerConfig })
+				expect(bad.success).toBe(false)
+				expect(bad.statusCode).toBe(400)
+			}
+			// The message names the setting that is wrong.
+			const stage = await createJourney(orgId, {
+				...base,
+				triggerConfig: { expiringNoticeDays: 14 },
+			})
+			expect(stage.error).toBe(
+				'Start at must be 30 or 7 days before the points expire',
+			)
+			const range = await createJourney(orgId, {
+				...base,
+				triggerConfig: { loyaltyAudience: { minBalance: 10, maxBalance: 5 } },
+			})
+			expect(range.error).toMatch(/lowest cannot be above the highest/)
+			const created = await createJourney(orgId, {
+				...base,
+				triggerConfig: {
+					loyaltyAudience: { minBalance: 10, minLifetimeEarned: 50 },
+					expiringNoticeDays: 7,
+					minExpiringPoints: 20,
+					// left over from another trigger type: kept, not judged
+					daysBefore: 3,
+				},
+			})
+			expect(created.success).toBe(true)
+			// A type-only switch judges the stored config.
+			const other = await createJourney(orgId, {
+				...base,
+				triggerType: 'custom_event',
+				triggerConfig: { loyaltyAudience: { minBalance: 'ten' } },
+			})
+			expect(other.success).toBe(true)
+			const bad = await updateJourney(orgId, other.journeyId!, {
+				triggerType: 'loyalty_referee_credited',
+			})
+			expect(bad.success).toBe(false)
+			expect(bad.statusCode).toBe(400)
+			// Expiring settings left on another loyalty trigger are ignored.
+			const leftover = await createJourney(orgId, {
+				...base,
+				triggerType: 'custom_event',
+				triggerConfig: {
+					expiringNoticeDays: 14,
+					loyaltyAudience: { minBalance: 5 },
+				},
+			})
+			const switched = await updateJourney(orgId, leftover.journeyId!, {
+				triggerType: 'loyalty_welcome_paid',
+			})
+			expect(switched.success).toBe(true)
+		})
+
 		it('refuses switching to the birthday trigger over an invalid stored config', async () => {
 			const created = await createJourney(orgId, {
 				name: 'Custom',

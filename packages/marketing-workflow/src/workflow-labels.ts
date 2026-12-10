@@ -40,6 +40,10 @@ const TENANT_TRIGGER_MSGS: Record<
 		label: msg`Referral Credited`,
 		desc: msg`Runs when a customer is paid for a friend they referred`,
 	},
+	loyalty_referee_credited: {
+		label: msg`Referred Friend Credited`,
+		desc: msg`Runs for the referred friend when their referral is credited`,
+	},
 	loyalty_points_expiring: {
 		label: msg`Points Expiring Soon`,
 		desc: msg`Runs once when a customer has points about to expire`,
@@ -62,6 +66,7 @@ const TENANT_TRIGGER_OPTION_MSGS: Record<string, ReturnType<typeof msg>> = {
 	loyalty_tier_reached: msg`Loyalty Tier Reached`,
 	loyalty_reward_redeemed: msg`Reward Redeemed`,
 	loyalty_referral_credited: msg`Referral Credited`,
+	loyalty_referee_credited: msg`Referred Friend Credited`,
 	loyalty_points_expiring: msg`Points Expiring Soon`,
 	custom_event: msg`Custom Event`,
 	manual: msg`Manual Trigger`,

@@ -66,6 +66,11 @@ interface WorkflowCanvasProps {
 	headerExtras?: ReactNode
 	/** Where saved email templates live; turns on the Templates dialog. */
 	emailTemplatesEndpoint?: string
+	/**
+	 * The loyalty program's tiers, for the loyalty trigger audience. Leave it
+	 * out when they could not be read: a saved tier is then kept as it is.
+	 */
+	loyaltyTiers?: ReadonlyArray<{ id: string; name: string }>
 	/** Inset the canvas so the app's docked AI panel doesn't cover it. */
 	reserveAiPanelWidth?: boolean
 	onSave: (graph: WorkflowGraph, name: string) => Promise<void> | void
@@ -84,6 +89,7 @@ function WorkflowCanvasInner({
 	journeyStatus,
 	headerExtras,
 	emailTemplatesEndpoint,
+	loyaltyTiers,
 	reserveAiPanelWidth,
 	onSave,
 	onPublish,
@@ -306,6 +312,7 @@ function WorkflowCanvasInner({
 								errors={validation.nodeErrors[selectedNode.id] || []}
 								emailDesignerHeaderExtras={headerExtras}
 								emailTemplatesEndpoint={emailTemplatesEndpoint}
+								loyaltyTiers={loyaltyTiers}
 								emailDesignerContentClassName={
 									// Docked AI panel (420px) + the same 8px gutter the
 									// designer's own sections use.

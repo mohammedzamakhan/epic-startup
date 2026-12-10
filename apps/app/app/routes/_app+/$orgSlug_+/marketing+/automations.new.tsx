@@ -22,6 +22,7 @@ import {
 } from '#app/components/ai/ai-panel-context.tsx'
 import { GlobalAIToggle } from '#app/components/ai/global-ai-panel.tsx'
 import { resolveEmailBrandingForOrg } from '#app/utils/email-branding.server.ts'
+import { loadLoyaltyAudienceOptions } from '#app/utils/loyalty/audience.server.ts'
 import { useMinWidthMediaQuery } from '#app/utils/navigation-guards.ts'
 import {
 	ORG_PERMISSIONS,
@@ -79,7 +80,12 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 		ORG_PERMISSIONS.UPDATE_AUTOMATION_ANY,
 	)
 
-	return { orgSlug }
+	const loyalty = await loadLoyaltyAudienceOptions(request, orgSlug, orgId)
+	return {
+		orgSlug,
+		// null: the tiers could not be read (not "there are none")
+		loyaltyTiers: loyalty.enabled && loyalty.tiersLoaded ? loyalty.tiers : null,
+	}
 }
 
 export async function action({ request, params }: ActionFunctionArgs) {
@@ -173,7 +179,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
 export default function NewJourneyRoute() {
 	const { _ } = useLingui()
-	const { orgSlug } = useLoaderData<typeof loader>()
+	const { orgSlug, loyaltyTiers } = useLoaderData<typeof loader>()
 	const navigate = useNavigate()
 	const fetcher = useFetcher()
 
@@ -212,6 +218,7 @@ export default function NewJourneyRoute() {
 		<div className="bg-muted fixed inset-0 z-50 flex h-dvh flex-col overflow-hidden">
 			<WorkflowCanvas
 				emailTemplatesEndpoint={`/${orgSlug}/marketing/templates/designer`}
+				loyaltyTiers={loyaltyTiers ?? undefined}
 				initialGraph={initialGraph}
 				journeyName={_(msg`New Customer Journey`)}
 				journeyStatus="draft"
