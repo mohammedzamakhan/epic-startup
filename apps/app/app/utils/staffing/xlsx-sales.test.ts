@@ -47,14 +47,14 @@ describe('xlsxRowsToSalesCsv', () => {
 		expect(datesConverted).toBe(true)
 		expect(text).toBe('Trading Day,Net_Sales\n2026-03-31,10')
 	})
-	it('leaves a mixed date column as written', () => {
+	it('converts each serial and leaves other cells, such as a totals label', () => {
 		const { text, datesConverted } = xlsxRowsToSalesCsv([
 			['Date', 'Net sales'],
 			['46112', '10'],
-			['31/03/2026', '20'],
+			['Total', '10'],
 		])
-		expect(datesConverted).toBe(false)
-		expect(text).toBe('Date,Net sales\n46112,10\n31/03/2026,20')
+		expect(datesConverted).toBe(true)
+		expect(text).toBe('Date,Net sales\n2026-03-31,10\nTotal,10')
 	})
 	it('drops a title above the header and reads Arabic headers', () => {
 		const { text, datesConverted } = xlsxRowsToSalesCsv([

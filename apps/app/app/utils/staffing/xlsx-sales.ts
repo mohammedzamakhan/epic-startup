@@ -24,9 +24,9 @@ const HEADER_SEARCH_ROWS = 10
  * Turns the first sheet of a workbook into comma separated text for the sales
  * parser. The header row is the first of the top ten rows with a date column,
  * so a title above it is dropped. Excel keeps dates as serial numbers, so a
- * Date column is rewritten to year-first dates, but only when every filled date
- * cell is a serial; a mixed column is left as written and `datesConverted`
- * stays false. The caller then reads converted text as `iso`.
+ * Date column is rewritten to year-first dates one cell at a time, so a totals
+ * label or a date typed as text stays as written and the preview names it.
+ * `datesConverted` tells the caller to read the text as `iso`.
  */
 export function xlsxRowsToSalesCsv(allRows: string[][]): {
 	text: string
@@ -47,23 +47,16 @@ export function xlsxRowsToSalesCsv(allRows: string[][]): {
 	const padded = rows.map((row) =>
 		Array.from({ length: width }, (_, column) => row[column] ?? ''),
 	)
-	const dateCells =
-		dateColumn < 0
-			? []
-			: padded
-					.slice(1)
-					.map((row) => row[dateColumn]!)
-					.filter((cell) => cell.trim() !== '')
-	const datesConverted =
-		dateCells.length > 0 &&
-		dateCells.every((cell) => excelSerialToIsoDate(cell) !== null)
+	let datesConverted = false
 	const lines = padded.map((cells, index) =>
 		cells
-			.map((cell, column) =>
-				datesConverted && index > 0 && column === dateColumn
-					? (excelSerialToIsoDate(cell) ?? cell)
-					: cell,
-			)
+			.map((cell, column) => {
+				if (index === 0 || column !== dateColumn) return cell
+				const iso = excelSerialToIsoDate(cell)
+				if (!iso) return cell
+				datesConverted = true
+				return iso
+			})
 			.map(csvCell)
 			.join(','),
 	)
