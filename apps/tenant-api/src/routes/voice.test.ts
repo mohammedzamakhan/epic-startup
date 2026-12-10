@@ -16,7 +16,7 @@ import {
 	voiceSmsSends,
 	voiceUsageDays,
 } from '@repo/tenant-db'
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { SignJWT } from 'jose'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -1386,6 +1386,37 @@ describe('voice routes', () => {
 				{ day: day(), scopeId: 'a', calls: 2, seconds: 91 },
 			])
 			expect(JSON.stringify(body)).not.toContain('+1')
+		})
+
+		it('rolls the finish back when the minutes cannot be counted, so a retry counts them', async () => {
+			const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+			const callId = await startCall('usage-retry', { scopeId: 'a' })
+			const finish = () =>
+				internal(`/api/voice/calls/${callId}/finish`, {
+					orgId,
+					outcome: 'resolved',
+					transcript: [],
+					durationSeconds: 90,
+				})
+			const db = await getTenantDb(orgId)
+			await db.run(
+				sql`alter table voice_usage_days rename to voice_usage_days_off`,
+			)
+			const failed = await finish().catch(() => null)
+			expect(failed?.ok ?? false).toBe(false)
+			expect((await callRow(callId)).endedAt).toBeNull()
+			await db.run(
+				sql`alter table voice_usage_days_off rename to voice_usage_days`,
+			)
+
+			expect(await (await finish()).json()).toEqual({ success: true })
+			const body = (await (
+				await usage(`orgId=${orgId}&from=${day()}`)
+			).json()) as Report
+			expect(body.days).toEqual([
+				{ day: day(), scopeId: 'a', calls: 1, seconds: 90 },
+			])
+			errors.mockRestore()
 		})
 
 		it('keeps used minutes after a call is deleted or its caller erased', async () => {

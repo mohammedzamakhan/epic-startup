@@ -46,7 +46,9 @@ import { sendSms } from '@repo/sms'
 import {
 	customers,
 	getTenantDb,
+	runTenantTransaction,
 	type TenantDatabase,
+	type TenantTransaction,
 	voiceCallRequests,
 	voiceCalls,
 	voiceLineVerifications,
@@ -402,46 +404,54 @@ voiceSystemRoutes.post(
 		const expiresAt = new Date(now.getTime() + retentionMs)
 		const facts = await callFacts(db, callId, parsed.data.outcome, extras)
 		const needsFollowUp = callNeedsFollowUp(facts, extras.followUp)
-		const updated = await db
-			.update(voiceCalls)
-			.set({
-				purpose: parsed.data.purpose ?? null,
-				outcome: parsed.data.outcome,
-				summary: parsed.data.summary ?? null,
-				transcript: parsed.data.transcript,
-				durationSeconds: parsed.data.durationSeconds,
-				recordingKey: parsed.data.recordingKey ?? null,
-				recordingExpiresAt: parsed.data.recordingKey ? expiresAt : null,
-				transcriptExpiresAt: expiresAt,
-				endedAt: now,
-				tags: [...facts.tags],
-				rating: facts.rating,
-				sentiment: facts.sentiment,
-				transferResult: facts.transferResult,
-				transferContactId: extras.transferContactId,
-				voicemail: facts.voicemail,
-				calledWhileOpen: extras.calledWhileOpen,
-				linkSent: facts.linkSent,
-				followUpStatus: needsFollowUp ? 'open' : 'resolved',
-				followUpResolvedAt: needsFollowUp ? null : now,
-				autoResolveAt: needsFollowUp
-					? autoResolveAt(facts, extras.followUp, now)
-					: null,
-			})
-			.where(and(eq(voiceCalls.id, callId), isNull(voiceCalls.endedAt)))
-			.returning({
-				id: voiceCalls.id,
-				channel: voiceCalls.channel,
-				callerPhone: voiceCalls.callerPhone,
-				scopeId: voiceCalls.scopeId,
-				startedAt: voiceCalls.startedAt,
-			})
+		// Finishing and counting the minutes commit together: a failed usage
+		// write rolls the finish back, so the worker's retry counts the call.
+		const updated = await runTenantTransaction(db, async (tx) => {
+			const rows = await tx
+				.update(voiceCalls)
+				.set({
+					purpose: parsed.data.purpose ?? null,
+					outcome: parsed.data.outcome,
+					summary: parsed.data.summary ?? null,
+					transcript: parsed.data.transcript,
+					durationSeconds: parsed.data.durationSeconds,
+					recordingKey: parsed.data.recordingKey ?? null,
+					recordingExpiresAt: parsed.data.recordingKey ? expiresAt : null,
+					transcriptExpiresAt: expiresAt,
+					endedAt: now,
+					tags: [...facts.tags],
+					rating: facts.rating,
+					sentiment: facts.sentiment,
+					transferResult: facts.transferResult,
+					transferContactId: extras.transferContactId,
+					voicemail: facts.voicemail,
+					calledWhileOpen: extras.calledWhileOpen,
+					linkSent: facts.linkSent,
+					followUpStatus: needsFollowUp ? 'open' : 'resolved',
+					followUpResolvedAt: needsFollowUp ? null : now,
+					autoResolveAt: needsFollowUp
+						? autoResolveAt(facts, extras.followUp, now)
+						: null,
+				})
+				.where(and(eq(voiceCalls.id, callId), isNull(voiceCalls.endedAt)))
+				.returning({
+					id: voiceCalls.id,
+					channel: voiceCalls.channel,
+					callerPhone: voiceCalls.callerPhone,
+					scopeId: voiceCalls.scopeId,
+					startedAt: voiceCalls.startedAt,
+				})
+			const row = rows[0]
+			// Only the first finish gets here (the update needs endedAt unset),
+			// so a retried finish never counts twice.
+			if (row?.channel === 'phone') {
+				await recordUsage(tx, row, parsed.data.durationSeconds)
+			}
+			return rows
+		})
 		const finished = updated[0]
 		if (finished) {
 			if (finished.channel === 'phone') {
-				// Only the first finish gets here (the update needs endedAt unset),
-				// so a retried finish never counts twice.
-				await recordUsage(db, finished, parsed.data.durationSeconds)
 				await runAfterResponse(
 					c,
 					notifyStaff({
@@ -1539,7 +1549,7 @@ function eraseResponse(c: Context, result: EraseResult) {
  * began, including across a month boundary.
  */
 async function recordUsage(
-	db: TenantDatabase,
+	db: TenantDatabase | TenantTransaction,
 	call: { scopeId: string | null; startedAt: Date },
 	durationSeconds: number,
 ) {
