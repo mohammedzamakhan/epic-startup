@@ -5,8 +5,6 @@ import {
 	minutesFromSeconds,
 	phoneUsageReportSchema,
 	summarizeUsage,
-	usageSettingsInputSchema,
-	usageThresholds,
 } from './phone-usage.ts'
 
 const NOV_15 = Date.UTC(2026, 10, 15, 12, 0, 0)
@@ -153,84 +151,6 @@ describe('summarizeUsage', () => {
 	})
 })
 
-describe('usageThresholds', () => {
-	const guards = { alertPercent: 80, capEnabled: false, capMinutes: null }
-
-	it('fires the alert at the chosen share of the included minutes, not before', () => {
-		expect(
-			usageThresholds({ minutesUsed: 79, minutesIncluded: 100, guards })
-				.alertReached,
-		).toBe(false)
-		expect(
-			usageThresholds({ minutesUsed: 80, minutesIncluded: 100, guards })
-				.alertReached,
-		).toBe(true)
-		expect(
-			usageThresholds({ minutesUsed: 250, minutesIncluded: 100, guards })
-				.alertReached,
-		).toBe(true)
-	})
-
-	it('has no alert when none was asked for', () => {
-		expect(
-			usageThresholds({
-				minutesUsed: 500,
-				minutesIncluded: 100,
-				guards: { ...guards, alertPercent: null },
-			}).alertReached,
-		).toBe(false)
-	})
-
-	it('rounds the alert line up, so 80 percent of 7 minutes is 6', () => {
-		expect(
-			usageThresholds({ minutesUsed: 5, minutesIncluded: 7, guards })
-				.alertReached,
-		).toBe(false)
-		expect(
-			usageThresholds({ minutesUsed: 6, minutesIncluded: 7, guards })
-				.alertReached,
-		).toBe(true)
-	})
-
-	it('reaches the cap at the plan limit, or at a limit the owner set', () => {
-		const capped = { alertPercent: null, capEnabled: true, capMinutes: null }
-		expect(
-			usageThresholds({ minutesUsed: 99, minutesIncluded: 100, guards: capped })
-				.capReached,
-		).toBe(false)
-		expect(
-			usageThresholds({
-				minutesUsed: 100,
-				minutesIncluded: 100,
-				guards: capped,
-			}).capReached,
-		).toBe(true)
-		const own = { ...capped, capMinutes: 150 }
-		expect(
-			usageThresholds({ minutesUsed: 120, minutesIncluded: 100, guards: own })
-				.capReached,
-		).toBe(false)
-		expect(
-			usageThresholds({ minutesUsed: 150, minutesIncluded: 100, guards: own })
-				.capReached,
-		).toBe(true)
-		expect(
-			usageThresholds({ minutesUsed: 150, minutesIncluded: 100, guards: own })
-				.capLimitMinutes,
-		).toBe(150)
-	})
-
-	it('never reaches the cap while it is off', () => {
-		expect(
-			usageThresholds({
-				minutesUsed: 9999,
-				minutesIncluded: 100,
-				guards: { alertPercent: null, capEnabled: false, capMinutes: null },
-			}).capReached,
-		).toBe(false)
-	})
-})
-
 describe('the wire shapes', () => {
 	it('accepts the region report with ids and counts only, and refuses anything else', () => {
 		expect(
@@ -250,37 +170,6 @@ describe('the wire shapes', () => {
 						callerPhone: '+12125551234',
 					},
 				],
-			}).success,
-		).toBe(false)
-	})
-
-	it('validates the owner settings', () => {
-		expect(
-			usageSettingsInputSchema.safeParse({
-				alertPercent: 80,
-				capEnabled: true,
-				capMinutes: 200,
-			}).success,
-		).toBe(true)
-		expect(
-			usageSettingsInputSchema.safeParse({
-				alertPercent: null,
-				capEnabled: false,
-				capMinutes: null,
-			}).success,
-		).toBe(true)
-		expect(
-			usageSettingsInputSchema.safeParse({
-				alertPercent: 33,
-				capEnabled: false,
-				capMinutes: null,
-			}).success,
-		).toBe(false)
-		expect(
-			usageSettingsInputSchema.safeParse({
-				alertPercent: 80,
-				capEnabled: false,
-				capMinutes: 0,
 			}).success,
 		).toBe(false)
 	})

@@ -30,6 +30,7 @@ import {
 	settingsVersions,
 	toFieldErrors,
 } from '#app/utils/phone-agent/settings-patch.server.ts'
+import { loadPhoneUsage } from '#app/utils/phone-agent/usage.server.ts'
 import { phoneAgentServerVertical } from '#app/utils/phone-agent/vertical.server.ts'
 import { cartesiaConfigured } from '#app/utils/phone-agent/voices.server.ts'
 import {
@@ -77,12 +78,26 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 		throw redirect(`/${params.orgSlug}/phone-agent/calls`)
 	}
 	const { orgId, orgName } = section
+	const scopesLoad = phoneAgentServerVertical.listScopes(orgId)
+	// Streamed, not awaited: a slow region must not hold up the page. The card
+	// appears when it resolves (null hides it).
+	const usage = scopesLoad
+		.then((scopes) =>
+			loadPhoneUsage({
+				organizationId: orgId,
+				scopeIds: scopes.map((scope) => scope.id),
+			}),
+		)
+		.catch((error: unknown) => {
+			console.error('Phone usage failed', { organizationId: orgId, error })
+			return null
+		})
 	const [agent, numbers, assignableNumbers, scopes, rules, canUpdate] =
 		await Promise.all([
 			getPhoneAgent(orgId),
 			listPhoneNumbers(orgId),
 			listAssignablePlatformNumbers(orgId),
-			phoneAgentServerVertical.listScopes(orgId),
+			scopesLoad,
 			listTrainingRules(orgId),
 			canUpdatePhoneAgent(request, orgId),
 		])
@@ -102,6 +117,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 			faqAnswerCount: agent.settings.faq.length,
 			canUpdate,
 			voiceLibraryAvailable: cartesiaConfigured(),
+			usage,
 		},
 		{ headers: { 'Cache-Control': 'private, no-store' } },
 	)

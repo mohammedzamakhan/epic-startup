@@ -448,6 +448,24 @@ someone delete a call or erase every record of one caller; the token carries
 `canDelete`. Users with only call access land on the Calls page instead of
 settings.
 
+**Usage and cost.** The phone agent overview shows a "Usage this month" card:
+phone minutes against what the plan includes, the estimated cost of extra
+minutes, and where the month ends at the current pace. When a phone call
+finishes for the first time, tenant-api adds it to `voice_usage_days` (calls and
+seconds per UTC day of the call's start and scope, no caller data), so deleting
+a call or erasing a caller does not take back minutes already used; the
+retention purge keeps 400 days. Browser test calls are not counted; calls the
+agent declined (transfer loops) are, since the line was connected. App asks the
+org's region for `GET /api/voice/usage?orgId=&from=` (`from` between 62 days ago
+and today, UTC) with `INTERNAL_COMMAND_TOKEN` and streams the card, so a slow
+region never holds up the page; a failure hides the card and logs the reason
+with ids only. The rules live in `@repo/common/phone-usage`: the month is the
+UTC calendar month, minutes round up per scope, the plan's minutes per scope
+come from `PHONE_MINUTES_BY_PLAN` by plan name (Admin can override with the
+`phone_agent.included_minutes` flag), and extra minutes cost
+`phone_agent.extra_minute_minor` US cents (default 15). The card is an estimate
+until the month closes; nothing is billed from it.
+
 ## Data model sketch
 
 Control plane (`packages/database`, no PII):

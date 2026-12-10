@@ -1154,6 +1154,21 @@ export const voiceCallReviews = sqliteTable(
 	],
 )
 
+// Answered phone minutes per UTC day and scope, for the usage card. Counts
+// only, written once when a phone call finishes, so deleting a call or erasing
+// a caller does not take back minutes already used. Kept 400 days.
+export const voiceUsageDays = sqliteTable(
+	'voice_usage_days',
+	{
+		day: text('day').notNull(),
+		// The call's scope id, or '' for a call with none.
+		scopeKey: text('scope_key').notNull(),
+		calls: integer('calls').notNull().default(0),
+		seconds: integer('seconds').notNull().default(0),
+	},
+	(table) => [primaryKey({ columns: [table.day, table.scopeKey] })],
+)
+
 // Every SMS attempt from a call, including blocked ones, so per-call and
 // per-org caps can be enforced and abuse can be audited.
 export const voiceSmsSends = sqliteTable(

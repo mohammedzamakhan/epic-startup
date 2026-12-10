@@ -655,8 +655,8 @@ msgstr "{dayName}: عدد المجدولين {people}، والورديات ال�
 msgid "{days, plural, one {It has been # day.} other {It has been # days.}}"
 msgstr "{days, plural, one {مرّ يوم واحد.} two {مرّ يومان.} few {مرّت # أيام.} many {مرّ # يومًا.} other {مرّ # يوم.}}"
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:814
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:826
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:828
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:840
 msgid "{days} days"
 msgstr "{days} يومًا"
 
@@ -681,11 +681,11 @@ msgstr "{diffSec} ث (قيد التشغيل)"
 msgid "{done, plural, one {# card marked as reviewed} other {# cards marked as reviewed}}"
 msgstr "{done, plural, one {تم تحديد بطاقة واحدة كمراجَعة} two {تم تحديد بطاقتين كمراجَعتين} few {تم تحديد # بطاقات كمراجَعة} many {تم تحديد # بطاقة كمراجَعة} other {تم تحديد # بطاقة كمراجَعة}}"
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:387
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:401
 msgid "{doneCount} of {total} done"
 msgstr "اكتمل {doneCount} من {total}"
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:405
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:419
 msgid "{doneCount} of {total} steps done"
 msgstr "اكتملت {doneCount} من {total} خطوات"
 
@@ -708,6 +708,10 @@ msgstr "{excluded, plural, zero {لا سجلات مستبعدة} one {تم اس�
 #: app/hooks/use-staff-attention.ts:104
 msgid "{expiringCount} certificates are expiring or have expired"
 msgstr "{expiringCount} شهادات توشك على الانتهاء أو انتهت صلاحيتها"
+
+#: app/components/phone-agent/phone-usage-card.tsx:95
+msgid "{extra} · {cost}"
+msgstr "{extra} · {cost}"
 
 #: app/components/staff/timesheets/review-queue.tsx:122
 #: app/components/staff/timesheets/timesheets-page.tsx:420
@@ -817,6 +821,10 @@ msgstr "عدد غير المقروء: {mailboxUnreadLabelCount}"
 #: app/routes/_app+/$orgSlug_+/settings+/chat.tsx:48
 msgid "{memberCount, plural, one {# person} other {# people}}"
 msgstr "{memberCount, plural, zero {لا يوجد أشخاص} one {شخص واحد} two {شخصان} few {# أشخاص} many {# شخصاً} other {# شخص}}"
+
+#: app/components/phone-agent/phone-usage-card.tsx:136
+msgid "{minutes} min"
+msgstr "{minutes} د"
 
 #: app/components/hiring/candidate-parts.tsx:205
 #: app/components/hiring/interview-dialog.tsx:220
@@ -936,7 +944,7 @@ msgstr "{openCallFollowUps} بحاجة إلى متابعة"
 msgid "{openFollowUps} need follow-up"
 msgstr "{openFollowUps} بحاجة إلى متابعة"
 
-#: app/components/phone-agent/call-review-panel.tsx:163
+#: app/components/phone-agent/call-review-panel.tsx:168
 msgid "{otherGood, plural, one {# said it was handled well} other {# said it was handled well}}"
 msgstr "{otherGood, plural, zero {لم يقل أحد إن الأداء كان جيدًا} one {قال شخص واحد إن الأداء كان جيدًا} two {قال شخصان إن الأداء كان جيدًا} few {قال # أشخاص إن الأداء كان جيدًا} many {قال # شخصًا إن الأداء كان جيدًا} other {قال # شخص إن الأداء كان جيدًا}}"
 
@@ -944,7 +952,7 @@ msgstr "{otherGood, plural, zero {لم يقل أحد إن الأداء كان ج
 msgid "{otherLive} is live. Two domains for one restaurant can hurt search ranking: add this one as an extra domain that redirects, rather than a second site."
 msgstr "{otherLive} يعمل حاليًا. وجود نطاقين لمطعم واحد قد يضر بترتيب البحث: أضف هذا النطاق كنطاق إضافي يُحوَّل إلى الأساسي بدل موقع ثانٍ."
 
-#: app/components/phone-agent/call-review-panel.tsx:171
+#: app/components/phone-agent/call-review-panel.tsx:176
 msgid "{otherNeedsWork, plural, one {# said it needs work} other {# said it needs work}}"
 msgstr "{otherNeedsWork, plural, zero {لم يقل أحد إنه يحتاج إلى تحسين} one {قال شخص واحد إنه يحتاج إلى تحسين} two {قال شخصان إنه يحتاج إلى تحسين} few {قال # أشخاص إنه يحتاج إلى تحسين} many {قال # شخصًا إنه يحتاج إلى تحسين} other {قال # شخص إنه يحتاج إلى تحسين}}"
 
@@ -997,6 +1005,10 @@ msgstr "{pairedName} جاهز. يمكن للموظفين تسجيل الحضور
 msgid "{people, plural, one {# person} other {# people}}"
 msgstr "{people, plural, one {شخص واحد} two {شخصان} few {# أشخاص} many {# شخصًا} other {# شخصًا}}"
 
+#: app/components/phone-agent/phone-usage-card.tsx:77
+msgid "{percent}% of included minutes"
+msgstr "{percent}% من الدقائق المشمولة"
+
 #: app/routes/_app+/$orgSlug_+/marketing+/social.accounts.tsx:184
 msgid "{platformName} connected"
 msgstr "تم ربط {platformName}"
@@ -1020,6 +1032,14 @@ msgstr "{previewTitle} معاينة تجريبية. بعض أجزائها غير
 #: app/components/settings/cards/organization/s3-storage-card.tsx:357
 msgid "{processedObjects} of {totalObjects} files copied{failedObjectsText}"
 msgstr "تم نسخ {processedObjects} من {totalObjects} ملف{failedObjectsText}"
+
+#: app/components/phone-agent/phone-usage-card.tsx:110
+msgid "{projected} minutes · about {projectedCost}"
+msgstr "{projected} دقيقة · نحو {projectedCost}"
+
+#: app/components/phone-agent/phone-usage-card.tsx:114
+msgid "{projected} minutes, within your plan"
+msgstr "{projected} دقيقة، ضمن خطتك"
 
 #: app/components/hiring/job-summary.tsx:49
 msgid "{questionCount} ({dealbreakers} dealbreaker)"
@@ -2163,7 +2183,7 @@ msgstr "إضافة رابط"
 msgid "Add a note"
 msgstr "إضافة ملاحظة"
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:306
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:320
 msgid "Add a number"
 msgstr "إضافة رقم"
 
@@ -2299,7 +2319,7 @@ msgstr "إضافة دعوة أخرى"
 msgid "Add another team member to start a conversation."
 msgstr "أضف عضوًا آخر إلى الفريق لبدء محادثة."
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:326
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:340
 msgid "Add answers"
 msgstr "إضافة إجابات"
 
@@ -2830,7 +2850,7 @@ msgstr "المكالمات خارج ساعات العمل"
 #: app/components/phone-agent/call-detail-sheet.tsx:474
 #: app/components/phone-agent/settings-nav.tsx:52
 #: app/components/phone-agent/test-call-panel.tsx:679
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:583
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:597
 msgid "Agent"
 msgstr "الوكيل"
 
@@ -2839,7 +2859,7 @@ msgid "Agent is getting ready…"
 msgstr "الوكيل يستعد…"
 
 #: app/components/phone-agent/agent-details.tsx:37
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:616
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:630
 msgid "Agent name"
 msgstr "اسم الوكيل"
 
@@ -3254,19 +3274,19 @@ msgstr "الإجابة"
 msgid "Answer {optionLabel}"
 msgstr "الإجابة {optionLabel}"
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:593
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:607
 msgid "Answer calls with the AI agent"
 msgstr "الرد على المكالمات بالوكيل الذكي"
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:315
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:329
 msgid "Answer common questions, or let AI draft the answers from your business details."
 msgstr "أجب عن الأسئلة الشائعة، أو دع الذكاء الاصطناعي يصيغ الإجابات من تفاصيل نشاطك التجاري."
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:67
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:68
 msgid "Answer questions and text links"
 msgstr "الإجابة عن الأسئلة وإرسال الروابط"
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:68
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:69
 msgid "Answer questions only"
 msgstr "الإجابة عن الأسئلة فقط"
 
@@ -3717,6 +3737,10 @@ msgstr "بحد أقصى"
 #: app/routes/_app+/$orgSlug_+/settings+/legal.tsx:275
 msgid "At sign-up"
 msgstr "عند التسجيل"
+
+#: app/components/phone-agent/phone-usage-card.tsx:106
+msgid "At this pace"
+msgstr "بهذا المعدل"
 
 #: ../../packages/ai/src/components/ai-chat.tsx:1099
 #: ../../packages/ai/src/components/ai-chat.tsx:1100
@@ -4570,9 +4594,10 @@ msgstr "جارٍ الاتصال…"
 
 #: app/components/app-sidebar.tsx:383
 #: app/components/command-menu.tsx:122
+#: app/components/phone-agent/phone-usage-card.tsx:85
 #: app/components/workspace-breadcrumb.tsx:46
 #: app/routes/_app+/$orgSlug_+/mailbox.tsx:49
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:772
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:786
 #: app/routes/_app+/$orgSlug_+/phone-agent+/calls.tsx:341
 #: app/routes/_app+/$orgSlug_+/phone-agent+/calls.tsx:415
 msgid "Calls"
@@ -4581,6 +4606,10 @@ msgstr "المكالمات"
 #: app/components/phone-agent/flow-editor/flow-nodes.tsx:62
 msgid "Calls {phone}"
 msgstr "يتصل بـ {phone}"
+
+#: app/components/phone-agent/phone-usage-card.tsx:83
+#~ msgid "Calls answered"
+#~ msgstr "المكالمات التي تمت الإجابة عنها"
 
 #: app/routes/_app+/$orgSlug_+/phone-agent+/advanced.tsx:155
 #~ msgid "Calls go straight to your business line. If no line is known, callers hear an apology."
@@ -4933,7 +4962,7 @@ msgstr "البطاقات التي ينقصها تسجيل الانصراف أو 
 msgid "Careers page"
 msgstr "صفحة الوظائف"
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:704
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:718
 msgid "Cartesia voice ID. Leave empty for the default voice."
 msgstr "معرّف صوت Cartesia. اتركه فارغًا لاستخدام الصوت الافتراضي."
 
@@ -5515,7 +5544,7 @@ msgstr "اختر يومًا واحدًا على الأقل."
 msgid "Choose at least one print and how many copies."
 msgstr "اختر مطبوعة واحدة على الأقل وعدد النسخ."
 
-#: app/components/phone-agent/call-review-panel.tsx:262
+#: app/components/phone-agent/call-review-panel.tsx:269
 msgid "Choose at least one reason."
 msgstr "اختر سببًا واحدًا على الأقل."
 
@@ -5943,7 +5972,7 @@ msgid "Closes on"
 msgstr "تُغلق في"
 
 #: app/components/phone-agent/agent-details.tsx:41
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:744
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:758
 msgid "Closing"
 msgstr "الختام"
 
@@ -6291,7 +6320,7 @@ msgstr "اربط صفحة فيسبوك أو حساب إنستغرام احترا
 msgid "Connect a payout account before payouts can be shown."
 msgstr "اربط حساب صرف قبل أن يمكن عرض المدفوعات."
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:296
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:310
 msgid "Connect a phone number"
 msgstr "ربط رقم هاتف"
 
@@ -6750,11 +6779,11 @@ msgstr "تعذّر الوصول إلى خدمة بيانات العملاء. ت�
 msgid "Could not reach the time clock. Check the connection and try again."
 msgstr "تعذّر الوصول إلى ساعة الدوام. تحقق من الاتصال وحاول مرة أخرى."
 
-#: app/components/phone-agent/call-review-panel.tsx:145
+#: app/components/phone-agent/call-review-panel.tsx:150
 msgid "Could not remove that review. Try again."
 msgstr "تعذّرت إزالة تلك المراجعة. حاول مرة أخرى."
 
-#: app/components/phone-agent/call-review-panel.tsx:130
+#: app/components/phone-agent/call-review-panel.tsx:135
 msgid "Could not remove your review. Try again."
 msgstr "تعذّرت إزالة مراجعتك. حاول مرة أخرى."
 
@@ -6770,7 +6799,7 @@ msgstr "تعذّر حفظ الجدول. حاول مرة أخرى."
 msgid "Could not save your choice. Try again."
 msgstr "تعذّر حفظ اختيارك. حاول مرة أخرى."
 
-#: app/components/phone-agent/call-review-panel.tsx:117
+#: app/components/phone-agent/call-review-panel.tsx:122
 msgid "Could not save your review. Try again."
 msgstr "تعذّر حفظ مراجعتك. حاول مرة أخرى."
 
@@ -7654,7 +7683,7 @@ msgstr "اللغة الافتراضية مطلوبة"
 msgid "Default voice"
 msgstr "الصوت الافتراضي"
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:662
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:676
 msgid "Default: {defaultLanguage}. The first language you select is the default; callers can switch to the others."
 msgstr "الافتراضية: {defaultLanguage}. أول لغة تختارها هي الافتراضية، ويمكن للمتصلين التبديل إلى اللغات الأخرى."
 
@@ -8309,7 +8338,7 @@ msgstr "عدم إعادة المحاولة"
 #: app/components/staff/pin-panel.tsx:96
 #: app/components/staff/schedule/publish-dialog.tsx:412
 #: app/components/website/domain/buy-card.tsx:117
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:214
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:228
 #: app/routes/_app+/$orgSlug_+/phone-agent+/calls.tsx:558
 #: app/routes/_app+/$orgSlug_+/staff+/team.bulk.tsx:153
 #: app/routes/_app+/$orgSlug_+/staff+/team.import.tsx:188
@@ -9589,6 +9618,10 @@ msgstr "تكلفة العمل التقديرية {labor}"
 msgid "Est. pay"
 msgstr "الأجر التقديري"
 
+#: app/components/phone-agent/phone-usage-card.tsx:59
+msgid "Estimate · resets {resets}"
+msgstr "تقدير · يُعاد التعيين في {resets}"
+
 #: app/components/staff/schedule/publish-dialog.tsx:182
 #: app/components/staff/schedule/week-grid.tsx:523
 msgid "Estimated labor cost"
@@ -9883,6 +9916,10 @@ msgstr "توجيه إضافي (اختياري)"
 #: app/components/website/domain/connect-card.tsx:583
 msgid "Extra domains redirect to your primary domain."
 msgstr "تُحوَّل النطاقات الإضافية إلى نطاقك الأساسي."
+
+#: app/components/phone-agent/phone-usage-card.tsx:91
+msgid "Extra minutes so far"
+msgstr "الدقائق الإضافية حتى الآن"
 
 #: app/components/social/social-labels.ts:14
 msgid "Facebook"
@@ -10196,6 +10233,10 @@ msgstr "تصفية حسب مكان العمل"
 msgid "Filter media"
 msgstr "تصفية الوسائط"
 
+#: app/components/phone-agent/phone-usage-card.tsx:57
+msgid "Final for the month"
+msgstr "نهائي لهذا الشهر"
+
 #: app/routes/_app+/$orgSlug_+/media.tsx:1307
 msgid "Find and reuse images uploaded across notes, comments, your website, and organization settings."
 msgstr "البحث عن الصور وإعادة استخدامها عبر الملاحظات والتعليقات وموقع الويب وإعدادات المؤسسة."
@@ -10458,7 +10499,7 @@ msgstr "موجود"
 msgid "Four"
 msgstr "أربعة"
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:393
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:407
 msgid "Four steps. Everything else has defaults you can change later."
 msgstr "أربع خطوات. كل ما عدا ذلك له إعدادات افتراضية يمكنك تغييرها لاحقًا."
 
@@ -10645,7 +10686,7 @@ msgstr "ابدأ"
 msgid "Get started: {completedCount} of {totalSteps} steps complete"
 msgstr "ابدأ الآن: اكتمل {completedCount} من {totalSteps} خطوات"
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:384
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:398
 msgid "Get your agent answering calls"
 msgstr "اجعل وكيلك يرد على المكالمات"
 
@@ -10822,7 +10863,7 @@ msgid "Green"
 msgstr "أخضر"
 
 #: app/components/phone-agent/agent-details.tsx:40
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:728
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:742
 msgid "Greeting"
 msgstr "الترحيب"
 
@@ -11351,7 +11392,7 @@ msgstr "كيف يمكننا مساعدتك؟"
 msgid "How dates are written in the file"
 msgstr "كيف تُكتب التواريخ في الملف"
 
-#: app/components/phone-agent/call-review-panel.tsx:193
+#: app/components/phone-agent/call-review-panel.tsx:198
 msgid "How did the agent do?"
 msgstr "كيف كان أداء الوكيل؟"
 
@@ -11706,6 +11747,10 @@ msgstr "أضف رمز الدولة، مثل ‎+14155550123."
 msgid "Included"
 msgstr "مشمولة"
 
+#: app/components/phone-agent/phone-usage-card.tsx:76
+msgid "Included minutes used"
+msgstr "الدقائق المشمولة المستخدمة"
+
 #: app/routes/_app+/$orgSlug_+/staff+/positions.tsx:409
 msgid "Included when tips are divided."
 msgstr "يُشمل عند تقسيم الإكراميات."
@@ -12049,7 +12094,7 @@ msgstr "ستُزال من قائمة المطبعة. الطلبات المقدّ
 msgid "It looks like a {builderName} site. It stops working once this domain points at your Menuza site."
 msgstr "يبدو أنه موقع على {builderName}. سيتوقف عن العمل عندما يشير هذا النطاق إلى موقعك على Menuza."
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:359
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:373
 msgid "It starts answering on the next call."
 msgstr "يبدأ الرد من المكالمة التالية."
 
@@ -12216,7 +12261,7 @@ msgstr "متابعة الإدارة"
 msgid "Keep my text"
 msgstr "الإبقاء على نصي"
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:807
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:821
 msgid "Keep recordings for"
 msgstr "الاحتفاظ بالتسجيلات لمدة"
 
@@ -12423,7 +12468,7 @@ msgstr "اللغة"
 
 #: app/components/phone-agent/agent-details.tsx:38
 #: app/components/settings/cards/organization/site-locales-card.tsx:176
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:641
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:655
 msgid "Languages"
 msgstr "اللغات"
 
@@ -13257,7 +13302,7 @@ msgstr "المنصب الرئيسي"
 msgid "Main workplace"
 msgstr "مكان العمل الرئيسي"
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:335
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:349
 #: app/routes/_app+/$orgSlug_+/phone-agent+/calls.tsx:622
 msgid "Make a test call"
 msgstr "إجراء مكالمة تجريبية"
@@ -13562,7 +13607,7 @@ msgstr "الحد الأقصى للرصيد"
 msgid "Maximum call length"
 msgstr "الحد الأقصى لمدة المكالمة"
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:867
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:881
 msgid "Maximum call length (minutes)"
 msgstr "الحد الأقصى لمدة المكالمة (بالدقائق)"
 
@@ -13824,9 +13869,21 @@ msgstr "دقائق"
 msgid "Minutes"
 msgstr "دقائق"
 
+#: app/components/phone-agent/phone-usage-card.tsx:70
+msgid "minutes (your plan includes none)"
+msgstr "دقيقة (خطتك لا تشمل أي دقائق)"
+
 #: app/components/staff/labor-policy-editor.tsx:691
 msgid "Minutes past the start of a shift before a clock-in is marked late."
 msgstr "الدقائق بعد بدء الوردية قبل أن يُعلَّم تسجيل الحضور متأخرًا."
+
+#: app/components/phone-agent/phone-usage-card.tsx:144
+#~ msgid "Minutes past what your plan includes cost {rate} each. Minutes are rounded up, and test calls are free."
+#~ msgstr "تكلفة كل دقيقة تتجاوز ما تشمله خطتك {rate}. تُقرَّب الدقائق إلى الأعلى، والمكالمات التجريبية مجانية."
+
+#: app/components/phone-agent/phone-usage-card.tsx:146
+msgid "Minutes past what your plan includes cost {rate} each. Minutes are rounded up, and test calls from the browser are free."
+msgstr "تكلفة كل دقيقة تتجاوز ما تشمله خطتك {rate}. تُقرَّب الدقائق إلى الأعلى، والمكالمات التجريبية من المتصفح مجانية."
 
 #: app/components/staff/timesheets/issue-copy.ts:17
 msgid "Missed break"
@@ -15421,6 +15478,7 @@ msgstr "لا شيء"
 
 #: ../../packages/marketing-workflow/src/workflow-toolbar.tsx:314
 #: app/components/hiring/job-summary.tsx:47
+#: app/components/phone-agent/phone-usage-card.tsx:99
 #: app/components/settings/cards/organization/site-theme-card.tsx:946
 #: app/components/staff/empty-value.tsx:14
 #: app/components/staff/labor-example.tsx:163
@@ -15490,7 +15548,7 @@ msgstr "لم يُفحص"
 msgid "Not connected"
 msgstr "غير متصل"
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:224
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:238
 msgid "Not done"
 msgstr "غير منجز"
 
@@ -15654,7 +15712,7 @@ msgstr "ملاحظة"
 msgid "Note"
 msgstr "ملاحظة"
 
-#: app/components/phone-agent/call-review-panel.tsx:271
+#: app/components/phone-agent/call-review-panel.tsx:278
 msgid "Note (optional)"
 msgstr "ملاحظة (اختيارية)"
 
@@ -15947,6 +16005,10 @@ msgstr "الأرقام التي يرد عليها الوكيل. نخصص أرق�
 #: app/routes/_app+/$orgSlug_+/mcp.tsx:912
 msgid "OAuth tokens are scoped to your organization ({orgSlug})"
 msgstr "رموز OAuth محدودة بمنظمتك ({orgSlug})"
+
+#: app/components/phone-agent/phone-usage-card.tsx:68
+msgid "of {included} included minutes"
+msgstr "من {included} دقيقة مشمولة"
 
 #: app/components/staff/labor/labor-overview.tsx:404
 msgid "of {sourceName}"
@@ -16810,7 +16872,7 @@ msgstr "صفحات أخرى"
 #~ msgid "Others: {otherNeedsWork} needs work"
 #~ msgstr "الآخرون: {otherNeedsWork} يحتاج إلى تحسين"
 
-#: app/components/phone-agent/call-review-panel.tsx:320
+#: app/components/phone-agent/call-review-panel.tsx:330
 msgid "Others: {othersSummary}"
 msgstr "الآخرون: {othersSummary}"
 
@@ -18981,7 +19043,7 @@ msgstr "تسجيل رسالة ليتابعها فريقك."
 msgid "Record added"
 msgstr "تمت إضافة السجل"
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:785
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:799
 msgid "Record calls"
 msgstr "تسجيل المكالمات"
 
@@ -19027,7 +19089,7 @@ msgstr "مدة الاحتفاظ بالتسجيلات"
 #~ msgid "Recording, transfers to staff, and after-hours calls."
 #~ msgstr "التسجيل، والتحويل إلى الموظفين، والمكالمات خارج ساعات العمل."
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:774
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:788
 msgid "Recording, what happens when you're closed, and how long calls can last. Transfers are in Call handling."
 msgstr "التسجيل، وما يحدث عندما تكون مغلقًا، ومدة المكالمات القصوى. التحويلات موجودة في التعامل مع المكالمات."
 
@@ -19429,7 +19491,7 @@ msgstr "إزالة الوسائط"
 msgid "Remove member"
 msgstr "إزالة العضو"
 
-#: app/components/phone-agent/call-review-panel.tsx:302
+#: app/components/phone-agent/call-review-panel.tsx:312
 msgid "Remove my review"
 msgstr "إزالة مراجعتي"
 
@@ -19502,7 +19564,7 @@ msgstr "إزالة هذه الملاحظة"
 msgid "Remove this PIN?"
 msgstr "إزالة رمز PIN هذا؟"
 
-#: app/components/phone-agent/call-review-panel.tsx:351
+#: app/components/phone-agent/call-review-panel.tsx:361
 msgid "Remove this review"
 msgstr "إزالة هذه المراجعة"
 
@@ -20014,12 +20076,12 @@ msgstr "مراجعة القائمة"
 msgid "Review profile"
 msgstr "مراجعة الملف"
 
-#: app/components/phone-agent/call-review-panel.tsx:134
-#: app/components/phone-agent/call-review-panel.tsx:148
+#: app/components/phone-agent/call-review-panel.tsx:139
+#: app/components/phone-agent/call-review-panel.tsx:153
 msgid "Review removed."
 msgstr "تمت إزالة المراجعة."
 
-#: app/components/phone-agent/call-review-panel.tsx:121
+#: app/components/phone-agent/call-review-panel.tsx:126
 msgid "Review saved."
 msgstr "تم حفظ المراجعة."
 
@@ -20554,7 +20616,7 @@ msgstr "حفظ السجل"
 msgid "Save referrals"
 msgstr "حفظ الدعوات"
 
-#: app/components/phone-agent/call-review-panel.tsx:293
+#: app/components/phone-agent/call-review-panel.tsx:303
 msgid "Save review"
 msgstr "حفظ المراجعة"
 
@@ -21281,7 +21343,7 @@ msgid "Select an issue to jump to its step."
 msgstr "اختر مشكلة للانتقال إلى خطوتها."
 
 #: app/components/phone-agent/settings-page.tsx:379
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:669
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:683
 msgid "Select at least one language."
 msgstr "اختر لغة واحدة على الأقل."
 
@@ -22659,7 +22721,7 @@ msgstr "بدء"
 msgid "Start a call to see what you and your agent say in real time."
 msgstr "ابدأ مكالمة لترى ما تقوله أنت والوكيل في الوقت الفعلي."
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:346
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:360
 msgid "Start a test call"
 msgstr "بدء مكالمة تجريبية"
 
@@ -23239,7 +23301,7 @@ msgid "Tailored roles specific to your organization with configured permissions.
 msgstr "أدوار مخصصة لمنظمتك مع صلاحيات مُعدّة."
 
 #: app/components/phone-agent/flow-editor/flow-meta.ts:71
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:69
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:70
 msgid "Take a message"
 msgstr "تلقي رسالة"
 
@@ -23279,7 +23341,7 @@ msgstr "استلام الدفعة"
 msgid "Talk to your agent from this browser and use the dial pad to press keys. Test calls use the same call flow, rules, and business details as real calls and appear in Calls marked as tests."
 msgstr "تحدّث مع وكيلك من هذا المتصفح واستخدم لوحة الاتصال للضغط على المفاتيح. تستخدم المكالمات التجريبية نفس مسار المكالمة والقواعد وتفاصيل النشاط التجاري التي تستخدمها المكالمات الحقيقية، وتظهر في المكالمات مُعلَّمة كتجريبية."
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:337
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:351
 msgid "Talk to your agent from this browser before callers do."
 msgstr "تحدّث مع وكيلك من هذا المتصفح قبل أن يفعل المتصلون."
 
@@ -23390,7 +23452,7 @@ msgstr "الزميل"
 msgid "Tell callers which key does what."
 msgstr "أخبر المتصلين بوظيفة كل مفتاح."
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:313
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:327
 msgid "Tell it about your business"
 msgstr "عرّفه بنشاطك التجاري"
 
@@ -24074,7 +24136,7 @@ msgstr "سيتوقف الوكيل عن اتباع هذه القاعدة. لإي�
 #~ msgid "The agent takes a message instead of transferring, even when callers press 0."
 #~ msgstr "يتلقى الوكيل رسالة بدلًا من التحويل، حتى عندما يضغط المتصلون 0."
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:799
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:813
 msgid "The agent tells callers the call is recorded. Some US states require consent from everyone on the call."
 msgstr "يُخبر الوكيل المتصلين بأن المكالمة مسجّلة. تشترط بعض الولايات الأمريكية موافقة جميع أطراف المكالمة."
 
@@ -24418,7 +24480,7 @@ msgstr "التذييل مشترك عبر كل صفحة. اترك حقوق الن
 msgid "The general application stays open until you close it."
 msgstr "يبقى الطلب العام مفتوحًا حتى تغلقه."
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:718
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:732
 msgid "The greeting is used when the AI assistant answers first. The closing line ends calls when a step has no goodbye of its own."
 msgstr "يُستخدم الترحيب عندما يرد المساعد الذكي أولًا. وتُنهي العبارة الختامية المكالمات عندما لا تتضمن الخطوة عبارة وداع خاصة بها."
 
@@ -24571,7 +24633,7 @@ msgstr "الاسم غير صالح."
 msgid "The name must be inside this domain."
 msgstr "يجب أن يكون الاسم داخل هذا النطاق."
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:632
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:646
 msgid "The name the agent uses when it introduces itself."
 msgstr "الاسم الذي يستخدمه الوكيل عند تقديم نفسه."
 
@@ -24923,7 +24985,7 @@ msgstr "القيمة لا تناسب نوع هذا السجل."
 msgid "The voice service for your account hasn't been set up. Contact support and we'll turn it on."
 msgstr "لم يتم إعداد خدمة الصوت لحسابك بعد. تواصل مع الدعم وسنفعّلها لك."
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:421
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:435
 msgid "The voice service isn't set up yet"
 msgstr "لم يتم إعداد خدمة الصوت بعد"
 
@@ -26768,7 +26830,7 @@ msgstr "أوقف التشغيل لإضافة كل وردية كوردية شاغ
 msgid "Turn off to save every shift as an open shift."
 msgstr "أوقف التشغيل لحفظ كل وردية كوردية شاغرة."
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:370
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:384
 #: app/routes/_app+/$orgSlug_+/website+/seo._index.tsx:372
 msgid "Turn on"
 msgstr "تشغيل"
@@ -26777,7 +26839,7 @@ msgstr "تشغيل"
 msgid "Turn on agent audio"
 msgstr "تشغيل صوت الوكيل"
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:353
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:367
 msgid "Turn on the agent"
 msgstr "شغّل الوكيل"
 
@@ -26809,7 +26871,7 @@ msgstr "تفعيل التحويل يستبدل مزوّد البريد الحا�
 msgid "Turning off…"
 msgstr "جارٍ الإيقاف…"
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:370
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:384
 msgid "Turning on…"
 msgstr "جارٍ التشغيل…"
 
@@ -27227,7 +27289,7 @@ msgstr "تحديث طريقة الدفع"
 msgid "Update Profile Photo"
 msgstr "تحديث صورة الملف الشخصي"
 
-#: app/components/phone-agent/call-review-panel.tsx:293
+#: app/components/phone-agent/call-review-panel.tsx:303
 msgid "Update review"
 msgstr "تحديث المراجعة"
 
@@ -27395,6 +27457,10 @@ msgstr "الرابط:"
 msgid "Usage"
 msgstr "الاستخدام"
 
+#: app/components/phone-agent/phone-usage-card.tsx:53
+msgid "Usage this month"
+msgstr "الاستخدام هذا الشهر"
+
 #: app/components/phone-agent/training-rules-section.tsx:373
 msgid "Use \"{ruleTitle}\""
 msgstr "استخدام \"{ruleTitle}\""
@@ -27480,7 +27546,7 @@ msgstr "استخدم علامة الناقص للإزالة، مثل -10."
 msgid "Use a number like 18 or 18.50."
 msgstr "استخدم رقمًا مثل 18 أو 18.50."
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:298
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:312
 msgid "Use a number we assign, or forward your business line."
 msgstr "استخدم رقمًا نخصصه لك، أو حوّل خط نشاطك التجاري."
 
@@ -27966,7 +28032,7 @@ msgstr "زاهٍ"
 msgid "Voice"
 msgstr "الصوت"
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:690
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:704
 msgid "Voice ID (optional)"
 msgstr "معرّف الصوت (اختياري)"
 
@@ -28755,7 +28821,7 @@ msgstr "ما الذي تريد تضمينه في ردك؟ (اختياري)"
 #~ msgid "What the agent does on each call."
 #~ msgstr "ما يفعله الوكيل في كل مكالمة."
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:716
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:730
 msgid "What the agent says"
 msgstr "ما يقوله الوكيل"
 
@@ -28788,7 +28854,7 @@ msgstr "ما الذي تريد طباعته"
 msgid "What tools can help?"
 msgstr "ما الأدوات التي يمكن أن تساعد؟"
 
-#: app/components/phone-agent/call-review-panel.tsx:233
+#: app/components/phone-agent/call-review-panel.tsx:239
 msgid "What went wrong?"
 msgstr "ما الذي حدث بشكل خاطئ؟"
 
@@ -28849,7 +28915,7 @@ msgstr "عندما يقبل المالك اتفاقية، تُدرج هنا مع
 msgid "When it shows"
 msgstr "متى تظهر"
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:599
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:613
 msgid "When it's off, calls go straight to your business line. If no line is known, callers hear an apology."
 msgstr "عند إيقافه، تذهب المكالمات مباشرة إلى خط نشاطك التجاري. إذا لم يكن هناك خط معروف، يسمع المتصلون اعتذارًا."
 
@@ -28925,7 +28991,7 @@ msgstr "عند وصول الإشعارات، ستظهر هنا."
 msgid "When you publish a page, Bing and other search engines that use IndexNow are told which addresses changed, so they visit sooner."
 msgstr "عند نشر صفحة، نُبلغ Bing ومحركات البحث الأخرى التي تستخدم IndexNow بالعناوين التي تغيرت، فتزورها أسرع."
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:838
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:852
 msgid "When you're closed"
 msgstr "عندما تكون مغلقًا"
 
@@ -29003,7 +29069,7 @@ msgstr "سطح رخام أبيض مشرق وفاخر"
 msgid "Who"
 msgstr "من"
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:585
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:599
 msgid "Who answers, in which languages, and with which voice."
 msgstr "من يرد، وبأي لغات، وبأي صوت."
 
@@ -29604,7 +29670,7 @@ msgstr "لقد بلغت حد اليوم. حاول مجددًا غدًا."
 #~ msgid "You have sent too many tests this hour. Try again later."
 #~ msgstr "أرسلت عددًا كبيرًا من الرسائل التجريبية هذه الساعة. حاول لاحقًا."
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:355
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:369
 msgid "You have unsaved changes below. Turn the agent on there and save."
 msgstr "لديك تغييرات غير محفوظة أدناه. شغّل الوكيل هناك ثم احفظ."
 
@@ -29664,7 +29730,7 @@ msgstr "وصلت إلى الحد الساعي لصور الذكاء الاصطن
 msgid "You receive"
 msgstr "تستلم"
 
-#: app/components/phone-agent/call-review-panel.tsx:309
+#: app/components/phone-agent/call-review-panel.tsx:319
 msgid "You said: {myVerdict}"
 msgstr "تقييمك: {myVerdict}"
 
@@ -29968,7 +30034,7 @@ msgstr "لم تعد خطتك تشمل هذا، لذا يمكن إيقافه فق
 msgid "Your plan no longer includes this. You can still read everything until {readOnlyDate}, then it switches off. Nothing is deleted."
 msgstr "لم تعد خطتك تشمل هذا. يمكنك الاطلاع على كل شيء حتى {readOnlyDate}، ثم يتوقف. لا يُحذف شيء."
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:424
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:438
 msgid "Your platform administrator sets the LiveKit credentials. Until then, calls and test calls won't connect."
 msgstr "يضبط مسؤول المنصة بيانات اعتماد LiveKit. حتى ذلك الحين، لن تتصل المكالمات ولا المكالمات التجريبية."
 
@@ -30040,7 +30106,7 @@ msgstr "مطعمك والمكان الذي كنت تعمل فيه"
 msgid "Your restaurant's name"
 msgstr "اسم مطعمك"
 
-#: app/components/phone-agent/call-review-panel.tsx:196
+#: app/components/phone-agent/call-review-panel.tsx:201
 msgid "Your review helps the team see which calls to learn from. Only your team sees it."
 msgstr "تساعد مراجعتك الفريق على معرفة المكالمات التي يمكن التعلّم منها. لا يراها إلا فريقك."
 
@@ -30132,7 +30198,7 @@ msgstr "قوالبك"
 msgid "Your title"
 msgstr "عنوانك"
 
-#: app/components/phone-agent/call-review-panel.tsx:206
+#: app/components/phone-agent/call-review-panel.tsx:211
 msgid "Your verdict"
 msgstr "تقييمك"
 

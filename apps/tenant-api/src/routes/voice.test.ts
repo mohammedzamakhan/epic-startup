@@ -15,8 +15,9 @@ import {
 	voiceLinkHandoffs,
 	voiceRecordingDeletions,
 	voiceSmsSends,
+	voiceUsageDays,
 } from '@repo/tenant-db'
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { SignJWT } from 'jose'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -1649,6 +1650,142 @@ describe('voice routes', () => {
 				(await send('DELETE', `/operator/calls/${callId}`, deleter)).status,
 			).toBe(200)
 			expect(await db.select().from(voiceCallReviews)).toEqual([])
+		})
+	})
+
+	describe('phone usage', () => {
+		const usage = (query: string, token = internalToken) =>
+			app.request(`/api/voice/usage?${query}`, {
+				headers: { Authorization: `Bearer ${token}` },
+			})
+		const day = (offsetDays = 0) =>
+			new Date(Date.now() + offsetDays * 86_400_000).toISOString().slice(0, 10)
+		async function finishedCall(
+			room: string,
+			seconds: number,
+			extra: Record<string, unknown> = {},
+		) {
+			const callId = await startCall(room, extra)
+			await internal(`/api/voice/calls/${callId}/finish`, {
+				orgId,
+				outcome: 'resolved',
+				transcript: [],
+				durationSeconds: seconds,
+			})
+			return callId
+		}
+		type Report = {
+			days: Array<{
+				day: string
+				scopeId: string | null
+				calls: number
+				seconds: number
+			}>
+		}
+
+		it('counts finished phone calls per day and scope, once, without test calls', async () => {
+			const first = await finishedCall('u1', 61, { scopeId: 'a' })
+			await finishedCall('u2', 30, { scopeId: 'a' })
+			await finishedCall('u3', 10)
+			await finishedCall('u4', 500, { channel: 'web_test' })
+			// Unfinished calls do not count yet; a retried finish never counts twice.
+			await startCall('u5', { scopeId: 'a' })
+			await internal(`/api/voice/calls/${first}/finish`, {
+				orgId,
+				outcome: 'resolved',
+				transcript: [],
+				durationSeconds: 61,
+			})
+
+			const res = await usage(`orgId=${orgId}&from=${day(-1)}`)
+			expect(res.status).toBe(200)
+			const body = (await res.json()) as Report
+			expect(body.days).toEqual([
+				{ day: day(), scopeId: null, calls: 1, seconds: 10 },
+				{ day: day(), scopeId: 'a', calls: 2, seconds: 91 },
+			])
+			expect(JSON.stringify(body)).not.toContain('+1')
+		})
+
+		it('rolls the finish back when the minutes cannot be counted, so a retry counts them', async () => {
+			const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+			const callId = await startCall('usage-retry', { scopeId: 'a' })
+			const finish = () =>
+				internal(`/api/voice/calls/${callId}/finish`, {
+					orgId,
+					outcome: 'resolved',
+					transcript: [],
+					durationSeconds: 90,
+				})
+			const db = await getTenantDb(orgId)
+			await db.run(
+				sql`alter table voice_usage_days rename to voice_usage_days_off`,
+			)
+			const failed = await finish().catch(() => null)
+			expect(failed?.ok ?? false).toBe(false)
+			expect((await callRow(callId)).endedAt).toBeNull()
+			await db.run(
+				sql`alter table voice_usage_days_off rename to voice_usage_days`,
+			)
+
+			expect(await (await finish()).json()).toEqual({ success: true })
+			const body = (await (
+				await usage(`orgId=${orgId}&from=${day()}`)
+			).json()) as Report
+			expect(body.days).toEqual([
+				{ day: day(), scopeId: 'a', calls: 1, seconds: 90 },
+			])
+			errors.mockRestore()
+		})
+
+		it('keeps used minutes after a call is deleted or its caller erased', async () => {
+			const callId = await finishedCall('keep-1', 120, {
+				callerPhone: '+12125550188',
+			})
+			const deleter = await operatorJwt('phone_calls', { canDelete: true })
+			const removed = await app.request(`/operator/calls/${callId}`, {
+				method: 'DELETE',
+				headers: { Authorization: `Bearer ${deleter}` },
+			})
+			expect(removed.status).toBe(200)
+			await finishedCall('keep-2', 60, { callerPhone: '+12125550199' })
+			await command('/api/voice/erase', {
+				orgId,
+				phone: '+12125550199',
+			})
+			const db = await getTenantDb(orgId)
+			expect(await db.select().from(voiceCalls)).toEqual([])
+
+			const body = (await (
+				await usage(`orgId=${orgId}&from=${day()}`)
+			).json()) as Report
+			expect(body.days).toEqual([
+				{ day: day(), scopeId: null, calls: 2, seconds: 180 },
+			])
+		})
+
+		it('purges usage older than the retention window', async () => {
+			const db = await getTenantDb(orgId)
+			await db.insert(voiceUsageDays).values([
+				{ day: '2020-01-01', scopeKey: '', calls: 1, seconds: 60 },
+				{ day: day(), scopeKey: '', calls: 1, seconds: 60 },
+			])
+			expect((await purge()).status).toBe(200)
+			expect(
+				(await db.select().from(voiceUsageDays)).map((row) => row.day),
+			).toEqual([day()])
+		})
+
+		it('needs the internal token and a start day in the window, not in the future', async () => {
+			expect(
+				(await usage(`orgId=${orgId}&from=${day()}`, voiceToken)).status,
+			).toBe(401)
+			expect((await usage(`orgId=${orgId}&from=${day(-62)}`)).status).toBe(200)
+			expect((await usage(`orgId=${orgId}&from=${day(-63)}`)).status).toBe(400)
+			expect((await usage(`orgId=${orgId}&from=${day(1)}`)).status).toBe(400)
+			expect((await usage(`orgId=${orgId}&from=today`)).status).toBe(400)
+			vi.mocked(findActiveOrganizationById).mockResolvedValueOnce(null)
+			expect((await usage(`orgId=${orgId}&from=${day()}`)).status).toBe(404)
 		})
 	})
 
