@@ -419,8 +419,10 @@ export const journeyStepExecutions = sqliteTable(
 				'delay',
 				'action_email',
 				'action_sms',
+				'action_push',
 				'email',
 				'sms',
+				'push',
 				'condition',
 			],
 		})
@@ -432,8 +434,10 @@ export const journeyStepExecutions = sqliteTable(
 				'delay',
 				'action_email',
 				'action_sms',
+				'action_push',
 				'email',
 				'sms',
+				'push',
 				'condition',
 			],
 		}),
@@ -571,7 +575,7 @@ export const marketingMessages = sqliteTable(
 		customerId: text('customer_id')
 			.notNull()
 			.references(() => customers.id, { onDelete: 'cascade' }),
-		channel: text('channel', { enum: ['email', 'sms'] })
+		channel: text('channel', { enum: ['email', 'sms', 'push'] })
 			.notNull()
 			.default('email'),
 		status: text('status').notNull().default('Sent'),

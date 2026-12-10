@@ -12,6 +12,7 @@ import {
 	marketingMessages,
 	validateWorkflowDAG,
 	actionEmailNodeDataSchema,
+	actionPushNodeDataSchema,
 	interpolateMergeTags,
 	interpolateMergeTagsHtml,
 	createJourneySchema,
@@ -38,6 +39,7 @@ import {
 import { getNodeRegion } from '../lib/region.ts'
 import { syncEnvFromProcess } from '../lib/secrets.ts'
 import { sendTenantEmail } from '../lib/tenant-email.ts'
+import { sendCustomerPush } from './customer-push.ts'
 import { BROADCAST_TOPIC, hasMarketingConsent } from './marketing-audience.ts'
 
 export const JOURNEY_PROCESSING_LEASE_MS = 5 * 60 * 1000
@@ -257,11 +259,16 @@ export interface StepExecutionResult {
 /**
  * Recorded as `executionDetails.skipReason` on a skipped step, so the runs view
  * can say why nothing was sent. `no_consent`: the customer has no marketing
- * consent for the step's channel (see `hasMarketingConsent`).
+ * consent for the step's channel (see `hasMarketingConsent`; for push, the
+ * customer turned off marketing notifications in the app).
  * `no_unsubscribe_origin`: an email step with no trusted origin for its
  * unsubscribe link (`TENANT_API_URL` unset in production), so it is not sent.
+ * `no_device`: a push step for a customer with no registered phone.
+ * `push_disabled`: push is switched off on this node (`PUSH_ENABLED`, or KSA
+ * without `PUSH_KSA_APPROVED`).
  */
-export type JourneySkipReason = 'no_consent' | 'no_unsubscribe_origin'
+export type JourneySkipReason =
+	'no_consent' | 'no_unsubscribe_origin' | 'no_device' | 'push_disabled'
 
 /**
  * The provider may have accepted the message (timeout, dropped connection,
@@ -272,7 +279,7 @@ async function recordOutcomeUnknown(
 	db: Awaited<ReturnType<typeof getTenantDb>>,
 	input: {
 		stepExecutionId: string
-		channel: 'email' | 'sms'
+		channel: 'email' | 'sms' | 'push'
 		messageId?: string
 		errorMessage: string
 	},
@@ -359,7 +366,11 @@ export async function executeJourneyStep(
 
 	const rawType = payload.nodeType
 	const stepType =
-		rawType === 'action_email' || rawType === 'email' ? 'email' : 'sms'
+		rawType === 'action_email' || rawType === 'email'
+			? 'email'
+			: rawType === 'action_push'
+				? 'push'
+				: 'sms'
 
 	const txResult = await retryOnSqliteBusy(() =>
 		runTenantTransaction(db, async (tx) => {
@@ -563,7 +574,12 @@ export async function executeJourneyStep(
 	// is no transactional exemption: a welcome text right after
 	// `phone_verified` is skipped until the customer subscribes to texts (see
 	// docs/platform-marketing-email.md, "Journey consent").
-	if (!(await hasMarketingConsent(db, customer.id, stepType))) {
+	// Push has its own opt-in (the app's marketing notifications switch), which
+	// `sendCustomerPush` checks.
+	if (
+		stepType !== 'push' &&
+		!(await hasMarketingConsent(db, customer.id, stepType))
+	) {
 		await db
 			.update(journeyStepExecutions)
 			.set({
@@ -616,6 +632,15 @@ export async function executeJourneyStep(
 			status: 'skipped',
 			reason: 'no_unsubscribe_origin',
 		}
+	}
+
+	if (stepType === 'push') {
+		return executePushStep(db, {
+			payload,
+			customerId: customer.id,
+			stepExecutionId,
+			config,
+		})
 	}
 
 	// 4. Execute channel-specific dispatch
@@ -982,6 +1007,151 @@ export async function executeJourneyStep(
 				statusCode: 500,
 			}
 		}
+	}
+}
+
+const PUSH_SKIP_REASONS = {
+	disabled: 'push_disabled',
+	no_marketing_consent: 'no_consent',
+	no_device: 'no_device',
+} as const satisfies Record<string, JourneySkipReason>
+
+const PUSH_SKIP_MESSAGES: Record<keyof typeof PUSH_SKIP_REASONS, string> = {
+	disabled: 'Skipped: push notifications are switched off',
+	no_marketing_consent:
+		'Skipped: the customer turned off marketing notifications',
+	no_device: 'Skipped: the customer has no phone registered for notifications',
+}
+
+/**
+ * A journey push (`action_push`). The text is sent exactly as written, with
+ * no merge tags, because it passes through Apple, Google and Expo. It goes out
+ * as `marketing`, so the customer's in-app opt-in and the node's push switch
+ * apply. The step execution id is the push message id.
+ */
+async function executePushStep(
+	db: Awaited<ReturnType<typeof getTenantDb>>,
+	input: {
+		payload: ExecuteStepPayload
+		customerId: string
+		stepExecutionId: string
+		config: Record<string, unknown>
+	},
+): Promise<StepExecutionResult> {
+	const { payload, stepExecutionId } = input
+	const fail = async (
+		errorMessage: string,
+		statusCode: number,
+	): Promise<StepExecutionResult> => {
+		await db
+			.update(journeyStepExecutions)
+			.set({ status: 'failed', errorMessage, completedAt: new Date() })
+			.where(eq(journeyStepExecutions.id, stepExecutionId))
+		return {
+			success: false,
+			executionId: stepExecutionId,
+			status: 'failed',
+			error: errorMessage,
+			statusCode,
+		}
+	}
+
+	const parsed = actionPushNodeDataSchema.safeParse(input.config)
+	if (!parsed.success) {
+		return fail(
+			`Invalid push step: ${parsed.error.issues.map((i) => i.message).join(', ')}`,
+			422,
+		)
+	}
+
+	let result: Awaited<ReturnType<typeof sendCustomerPush>>
+	try {
+		result = await sendCustomerPush(db, input.customerId, {
+			kind: 'marketing',
+			title: parsed.data.title,
+			body: parsed.data.body,
+			path: parsed.data.path || null,
+			messageId: stepExecutionId,
+		})
+	} catch (error) {
+		const errorMessage =
+			error instanceof Error ? error.message : 'Push dispatch failed'
+		// The push service may have taken the message: never send it twice.
+		if (isAmbiguousDispatchError(error)) {
+			return recordOutcomeUnknown(db, {
+				stepExecutionId,
+				channel: 'push',
+				errorMessage,
+			})
+		}
+		return fail(errorMessage, 500)
+	}
+
+	if (result.status === 'skipped') {
+		const reason = PUSH_SKIP_REASONS[result.reason]
+		await db
+			.update(journeyStepExecutions)
+			.set({
+				status: 'skipped',
+				errorMessage: PUSH_SKIP_MESSAGES[result.reason],
+				executionDetails: JSON.stringify({
+					skipReason: reason,
+					channel: 'push',
+				}),
+				completedAt: new Date(),
+			})
+			.where(eq(journeyStepExecutions.id, stepExecutionId))
+		return {
+			success: true,
+			executionId: stepExecutionId,
+			status: 'skipped',
+			reason,
+		}
+	}
+
+	if (result.accepted === 0) {
+		return fail(
+			`The push service accepted none of ${result.failed} notification(s)`,
+			502,
+		)
+	}
+
+	await db.insert(marketingMessages).values({
+		id: randomUUID(),
+		journeyStepExecutionId: stepExecutionId,
+		customerId: input.customerId,
+		channel: 'push',
+		status: 'Sent',
+		sentAt: new Date(),
+	})
+	await db
+		.update(journeyStepExecutions)
+		.set({
+			status: 'delivered',
+			executionDetails: JSON.stringify({
+				messageId: stepExecutionId,
+				channel: 'push',
+				accepted: result.accepted,
+				failed: result.failed,
+				deliveredAt: new Date().toISOString(),
+			}),
+			completedAt: new Date(),
+		})
+		.where(eq(journeyStepExecutions.id, stepExecutionId))
+	await db
+		.update(journeyRuns)
+		.set({
+			currentNodeId: payload.nodeId,
+			currentStepNodeId: payload.nodeId,
+			updatedAt: new Date(),
+		})
+		.where(eq(journeyRuns.id, payload.runId))
+
+	return {
+		success: true,
+		executionId: stepExecutionId,
+		status: 'delivered',
+		messageId: stepExecutionId,
 	}
 }
 

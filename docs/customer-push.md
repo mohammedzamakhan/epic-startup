@@ -52,9 +52,18 @@ reminder, a campaign step, an operator action) calls it from inside tenant-api.
   `@repo/common/expo-push`, shared with operator push). Tests install
   `MockPushProvider` with `setCustomerPushProvider`.
 
-No feature calls the sender yet. The generic platform has no customer-facing
-event to notify about, so this release ships the registry, the consent model,
-the sender and the app side; the first consumer wires `sendCustomerPush`.
+The first caller is the journey **Send Push** step (`action_push`, App >
+Marketing > Automations). It sends as `marketing` with the step execution id as
+the message id. The title (80 characters at most), message (240) and optional
+site path are sent exactly as written: the editor, the journey schema
+(`actionPushNodeDataSchema` in `packages/tenant-db/src/types/journey.ts`) and
+tenant-api all refuse merge tags, so no name or other personal data reaches
+Apple, Google or Expo. Push uses its own opt-in, not the email or text
+subscription. A step that sends nothing is recorded as `skipped` with
+`skipReason` `no_consent` (marketing notifications off), `no_device` or
+`push_disabled` (the switches below), and the journey goes on. A delivered step
+writes a `marketing_messages` row with channel `push`. A connection that drops
+mid-send is recorded as an unknown outcome and never sent again.
 
 ## Switches (tenant-api environment)
 
@@ -126,6 +135,7 @@ which is a Sites and build-pipeline change.
 
 ## Not included
 
-Order, booking and loyalty pushes, an operator "send push" campaign step and
-automations, and per-category preferences beyond service/marketing belong to the
-features that own those events.
+Order, booking and loyalty pushes, a push channel for broadcasts (campaigns),
+and per-category preferences beyond service/marketing belong to the features
+that own those events. Platform (Admin) automations have no push step: operators
+have no customer app.

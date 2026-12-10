@@ -6,6 +6,7 @@ import {
 	delayNodeDataSchema,
 	actionEmailNodeDataSchema,
 	actionSmsNodeDataSchema,
+	actionPushNodeDataSchema,
 	conditionNodeDataSchema,
 	createJourneySchema,
 	updateJourneySchema,
@@ -715,5 +716,85 @@ describe('interpolateMergeTagsHtml in URL attributes', () => {
 				{ link: 'javascript:alert(1)' },
 			),
 		).toBe('<p title="javascript:alert(1)">javascript:alert(1)</p>')
+	})
+})
+
+describe('push action node', () => {
+	it('accepts a title, a message and an optional site path', () => {
+		expect(
+			actionPushNodeDataSchema.parse({
+				title: ' Back soon ',
+				body: 'New dishes this week',
+				path: '/menu',
+			}),
+		).toEqual({
+			title: 'Back soon',
+			body: 'New dishes this week',
+			path: '/menu',
+		})
+		expect(
+			actionPushNodeDataSchema.safeParse({ title: 'Hi', body: 'x', path: '' })
+				.success,
+		).toBe(true)
+	})
+
+	it.each([
+		['merge tag in the title', { title: 'Hi {{firstName}}', body: 'x' }],
+		['merge tag in the body', { title: 'Hi', body: 'Hello {{name|friend}}' }],
+		['an absolute link', { title: 'Hi', body: 'x', path: 'https://evil.test' }],
+		[
+			'a protocol-relative link',
+			{ title: 'Hi', body: 'x', path: '//evil.test' },
+		],
+		['a title over 80', { title: 'a'.repeat(81), body: 'x' }],
+		['a body over 240', { title: 'Hi', body: 'a'.repeat(241) }],
+		['an empty title', { title: ' ', body: 'x' }],
+	])('refuses %s', (_label, data) => {
+		expect(actionPushNodeDataSchema.safeParse(data).success).toBe(false)
+	})
+
+	it('is a valid journey step and an execute-step type', () => {
+		const result = validateWorkflowDAG({
+			nodes: [
+				{
+					id: 't',
+					type: 'trigger',
+					data: { triggerType: 'manual', config: {} },
+				},
+				{ id: 'p', type: 'action_push', data: { title: 'Hi', body: 'x' } },
+			],
+			edges: [{ id: 'e', source: 't', target: 'p' }],
+		})
+		expect(result.errors).toEqual([])
+		expect(result.valid).toBe(true)
+
+		const invalid = validateWorkflowDAG({
+			nodes: [
+				{
+					id: 't',
+					type: 'trigger',
+					data: { triggerType: 'manual', config: {} },
+				},
+				{
+					id: 'p',
+					type: 'action_push',
+					data: { title: '{{name}}', body: 'x' },
+				},
+			],
+			edges: [{ id: 'e', source: 't', target: 'p' }],
+		} as WorkflowGraph)
+		expect(invalid.valid).toBe(false)
+
+		expect(
+			executeStepPayloadSchema.safeParse({
+				orgId: 'org_1',
+				journeyId: '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+				runId: '9f8e7d6c-5b4a-4210-8edc-ba9876543210',
+				customerId: 'c',
+				nodeId: 'p',
+				nodeType: 'action_push',
+				config: {},
+			}).success,
+		).toBe(true)
 	})
 })

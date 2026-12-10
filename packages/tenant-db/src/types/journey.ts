@@ -5,6 +5,7 @@ import {
 	replaceMergeTokensInHtml,
 	resolveWithFallback,
 } from '@repo/common/merge-tags'
+import { customerPushPathSchema } from '@repo/common/push'
 import { z } from 'zod'
 
 // ==========================================
@@ -61,6 +62,7 @@ export const NODE_TYPES = [
 	'delay',
 	'action_email',
 	'action_sms',
+	'action_push',
 	'condition',
 ] as const
 export type NodeType = (typeof NODE_TYPES)[number]
@@ -136,6 +138,32 @@ export const actionSmsNodeDataSchema = z.object({
 })
 export type ActionSmsNodeData = z.infer<typeof actionSmsNodeDataSchema>
 
+/** No merge tags: push text passes through Apple, Google and Expo. */
+const noMergeTags = (value: string) => !value.includes('{{')
+
+/**
+ * A push to the customer's phones (`sendCustomerPush`, kind `marketing`). The
+ * text is sent as written: no merge tags, so no name or other personal data
+ * reaches the push services. `path` is a page of the customer's own site.
+ */
+export const actionPushNodeDataSchema = z.object({
+	title: z
+		.string()
+		.trim()
+		.min(1, 'Push title is required')
+		.max(80, 'Push title cannot exceed 80 characters')
+		.refine(noMergeTags, 'Push text cannot use merge tags'),
+	body: z
+		.string()
+		.trim()
+		.min(1, 'Push message is required')
+		.max(240, 'Push message cannot exceed 240 characters')
+		.refine(noMergeTags, 'Push text cannot use merge tags'),
+	/** Empty means the push opens the app's home screen. */
+	path: z.union([customerPushPathSchema, z.literal('')]).optional(),
+})
+export type ActionPushNodeData = z.input<typeof actionPushNodeDataSchema>
+
 export const conditionNodeDataSchema = z.object({
 	field: z.string().min(1, 'Condition field is required'),
 	operator: conditionOperatorSchema.default('equals'),
@@ -148,6 +176,7 @@ export type NodeData =
 	| DelayNodeData
 	| ActionEmailNodeData
 	| ActionSmsNodeData
+	| ActionPushNodeData
 	| ConditionNodeData
 
 // ==========================================
@@ -192,6 +221,14 @@ export const actionSmsNodeSchema = z.object({
 })
 export type ActionSmsNode = z.infer<typeof actionSmsNodeSchema>
 
+export const actionPushNodeSchema = z.object({
+	id: z.string().min(1),
+	type: z.literal('action_push'),
+	position: nodePositionSchema.optional(),
+	data: actionPushNodeDataSchema,
+})
+export type ActionPushNode = z.infer<typeof actionPushNodeSchema>
+
 export const conditionNodeSchema = z.object({
 	id: z.string().min(1),
 	type: z.literal('condition'),
@@ -205,6 +242,7 @@ export const nodeSchema = z.discriminatedUnion('type', [
 	delayNodeSchema,
 	actionEmailNodeSchema,
 	actionSmsNodeSchema,
+	actionPushNodeSchema,
 	conditionNodeSchema,
 ])
 export type WorkflowNode = z.infer<typeof nodeSchema>
@@ -280,7 +318,13 @@ export const executeStepPayloadSchema = z.object({
 	runId: z.string().uuid(),
 	customerId: z.string().min(1),
 	nodeId: z.string().min(1),
-	nodeType: z.enum(['action_email', 'action_sms', 'email', 'sms']),
+	nodeType: z.enum([
+		'action_email',
+		'action_sms',
+		'action_push',
+		'email',
+		'sms',
+	]),
 	config: z.record(z.string(), z.unknown()),
 })
 export type ExecuteStepPayload = z.infer<typeof executeStepPayloadSchema>
@@ -564,6 +608,15 @@ export function validateWorkflowDAG(graph: unknown): DAGValidationResult {
 				if (!res.success) {
 					errors.push(
 						`SMS action node "${node.id}" has invalid configuration: ${res.error.issues.map((i) => i.message).join(', ')}`,
+					)
+				}
+				break
+			}
+			case 'action_push': {
+				const res = actionPushNodeDataSchema.safeParse(node.data)
+				if (!res.success) {
+					errors.push(
+						`Push action node "${node.id}" has invalid configuration: ${res.error.issues.map((i) => i.message).join(', ')}`,
 					)
 				}
 				break

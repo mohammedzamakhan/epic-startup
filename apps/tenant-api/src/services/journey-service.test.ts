@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { eq } from 'drizzle-orm'
 import { sendOciEmail } from '@repo/email'
+import { MockPushProvider } from '@repo/common/expo-push'
 import { sendSms } from '@repo/sms'
 import {
 	provisionTenantDb,
@@ -16,6 +17,7 @@ import {
 	marketingMessages,
 } from '@repo/tenant-db'
 import { verifyConsentToken } from '../lib/email-consent.ts'
+import { syncEnvFromProcess } from '../lib/secrets.ts'
 import {
 	interpolateMergeTags,
 	JOURNEY_PROCESSING_LEASE_MS,
@@ -34,6 +36,11 @@ import {
 	triggerTestJourney,
 	evaluateJourneyCondition,
 } from './journey-service.ts'
+import {
+	registerDevice,
+	setCustomerPushProvider,
+	setMarketingPreference,
+} from './customer-push.ts'
 import { setCustomerSubscription } from './marketing-audience.ts'
 
 // Mock external dispatch modules
@@ -1790,6 +1797,194 @@ describe('Journey Service & Regional Message Dispatching', () => {
 			expect(JSON.parse(String(row?.executionDetails))).toMatchObject({
 				skipReason: 'no_unsubscribe_origin',
 			})
+			expect(await db.select().from(marketingMessages).all()).toEqual([])
+		})
+	})
+
+	describe('journey push step', () => {
+		let provider: MockPushProvider
+		const TOKEN = 'ExponentPushToken[journeypush0001]'
+
+		beforeEach(() => {
+			delete process.env.PUSH_ENABLED
+			delete process.env.PUSH_KSA_APPROVED
+			syncEnvFromProcess()
+			provider = new MockPushProvider()
+			setCustomerPushProvider(provider)
+		})
+
+		afterEach(() => {
+			setCustomerPushProvider(null)
+			vi.unstubAllEnvs()
+			process.env.DATA_REGION = 'us'
+			syncEnvFromProcess()
+		})
+
+		async function setup({
+			device = true,
+			optIn = true,
+		}: { device?: boolean; optIn?: boolean } = {}) {
+			const db = await getTenantDb(orgId)
+			const [customer] = await db
+				.insert(customers)
+				.values({ name: 'Lina', phone: '+15555550123', phoneVerified: true })
+				.returning()
+			const [journey] = await db
+				.insert(marketingJourneys)
+				.values({ name: 'Win-back', triggerType: 'manual', status: 'active' })
+				.returning()
+			const [run] = await db
+				.insert(journeyRuns)
+				.values({
+					journeyId: journey!.id,
+					customerId: customer!.id,
+					status: 'running',
+				})
+				.returning()
+			if (device) {
+				await registerDevice(db, customer!.id, {
+					token: TOKEN,
+					platform: 'ios',
+					locale: 'en',
+				})
+			}
+			if (optIn) await setMarketingPreference(db, customer!.id, true)
+			const step = (config: Record<string, unknown>, nodeId = 'push_1') =>
+				executeJourneyStep(orgId, {
+					orgId,
+					journeyId: journey!.id,
+					runId: run!.id,
+					customerId: customer!.id,
+					nodeId,
+					nodeType: 'action_push',
+					config,
+				})
+			return { db, customer: customer!, step }
+		}
+
+		const config = {
+			title: 'We miss you',
+			body: 'Your table is waiting',
+			path: '/menu',
+		}
+
+		it('sends the text as written, without personal data, and records it once', async () => {
+			const { db, customer, step } = await setup()
+
+			const result = await step(config)
+			expect(result).toMatchObject({ success: true, status: 'delivered' })
+			expect(provider.sent).toHaveLength(1)
+			const sent = provider.sent[0]!
+			expect(sent).toMatchObject({
+				token: TOKEN,
+				title: 'We miss you',
+				body: 'Your table is waiting',
+				data: {
+					kind: 'marketing',
+					url: '/menu',
+					messageId: result.executionId,
+				},
+			})
+			expect(JSON.stringify(sent)).not.toContain('Lina')
+			expect(JSON.stringify(sent)).not.toContain('+1555')
+
+			const messages = await db.select().from(marketingMessages).all()
+			expect(messages).toEqual([
+				expect.objectContaining({ customerId: customer.id, channel: 'push' }),
+			])
+			const execution = await db
+				.select()
+				.from(journeyStepExecutions)
+				.where(eq(journeyStepExecutions.id, result.executionId!))
+				.get()
+			expect(execution).toMatchObject({
+				status: 'delivered',
+				nodeType: 'action_push',
+				stepType: 'push',
+			})
+
+			// A workflow retry of the same step does not push again.
+			expect(await step(config)).toMatchObject({ status: 'delivered' })
+			expect(provider.sent).toHaveLength(1)
+		})
+
+		it('does not need email or text consent', async () => {
+			const { step } = await setup()
+			// No setCustomerSubscription: push has its own opt-in.
+			expect(await step(config)).toMatchObject({ status: 'delivered' })
+		})
+
+		it.each([
+			['no_consent', { optIn: false }],
+			['no_device', { device: false }],
+		] as const)('skips as %s', async (reason, options) => {
+			const { db, step } = await setup(options)
+			const result = await step(config)
+			expect(result).toMatchObject({ success: true, status: 'skipped', reason })
+			expect(provider.sent).toEqual([])
+			const execution = await db
+				.select()
+				.from(journeyStepExecutions)
+				.where(eq(journeyStepExecutions.id, result.executionId!))
+				.get()
+			expect(JSON.parse(execution!.executionDetails as string)).toEqual({
+				skipReason: reason,
+				channel: 'push',
+			})
+			expect(await db.select().from(marketingMessages).all()).toEqual([])
+		})
+
+		it('skips as push_disabled when KSA push is not approved', async () => {
+			vi.stubEnv('DATA_REGION', 'ksa')
+			syncEnvFromProcess()
+			const { step } = await setup()
+			expect(await step(config)).toMatchObject({
+				status: 'skipped',
+				reason: 'push_disabled',
+			})
+			expect(provider.sent).toEqual([])
+		})
+
+		it('refuses merge tags and fails an invalid step without sending', async () => {
+			const { step } = await setup()
+			const result = await step({ title: 'Hi {{firstName}}', body: 'x' })
+			expect(result).toMatchObject({
+				success: false,
+				status: 'failed',
+				statusCode: 422,
+			})
+			expect(result.error).toContain('merge tags')
+			expect(provider.sent).toEqual([])
+		})
+
+		it('fails when the push service accepts none of the notifications', async () => {
+			const { step } = await setup()
+			provider.invalidTokens.add(TOKEN)
+			expect(await step(config)).toMatchObject({
+				success: false,
+				status: 'failed',
+				statusCode: 502,
+			})
+		})
+
+		it('records an unknown outcome instead of resending after a dropped connection', async () => {
+			const { db, step } = await setup()
+			setCustomerPushProvider({
+				name: 'broken',
+				send: async () => {
+					throw Object.assign(new Error('socket hang up'), {
+						code: 'ECONNRESET',
+					})
+				},
+				receipts: async () => [],
+			})
+			const result = await step(config)
+			expect(result).toMatchObject({ success: true, status: 'unknown' })
+
+			// The retry does not reach the push service again.
+			setCustomerPushProvider(provider)
+			await step(config)
+			expect(provider.sent).toEqual([])
 			expect(await db.select().from(marketingMessages).all()).toEqual([])
 		})
 	})

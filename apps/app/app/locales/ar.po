@@ -440,6 +440,16 @@ msgstr "{0, plural, one {صورتك} two {صورتاك} few {صورك الـ #} 
 msgid "{0} / 1600 chars"
 msgstr "{0} / 1600 حرف"
 
+#. placeholder {0}: data.body?.length || 0
+#: ../../packages/marketing-workflow/src/node-inspector.tsx:499
+msgid "{0} / 240 chars"
+msgstr "{0} / 240 حرفًا"
+
+#. placeholder {0}: data.title?.length || 0
+#: ../../packages/marketing-workflow/src/node-inspector.tsx:480
+msgid "{0} / 80 chars"
+msgstr "{0} / 80 حرفًا"
+
 #. placeholder {0}: emailBlocks.length
 #: ../../packages/marketing-workflow/src/node-inspector.tsx:357
 msgid "{0} blocks · rendered in your website branding"
@@ -726,7 +736,7 @@ msgstr "{failed, plural, one {بصمة واحدة تحتاج إلى مدير} tw
 msgid "{failedTerm}: {failedTermError}"
 msgstr "{failedTerm}: {failedTermError}"
 
-#: ../../packages/marketing-workflow/src/workflow-labels.ts:356
+#: ../../packages/marketing-workflow/src/workflow-labels.ts:376
 msgid "{field}"
 msgstr "{field}"
 
@@ -1148,7 +1158,7 @@ msgstr "تم تحديد {selectedRoleCount} من الأدوار و{selectedMembe
 msgid "{skipped, plural, one {# section was skipped.} other {# sections were skipped.}}"
 msgstr "{skipped, plural, one {تم تخطي قسم واحد.} two {تم تخطي قسمين.} few {تم تخطي # أقسام.} many {تم تخطي # قسمًا.} other {تم تخطي # قسم.}}"
 
-#: ../../packages/marketing-workflow/src/workflow-labels.ts:354
+#: ../../packages/marketing-workflow/src/workflow-labels.ts:374
 msgid "{status}"
 msgstr "{status}"
 
@@ -1200,7 +1210,7 @@ msgstr "{totalNotes} ملاحظة إجمالية"
 msgid "{trend}%"
 msgstr "{trend}٪"
 
-#: ../../packages/marketing-workflow/src/workflow-labels.ts:352
+#: ../../packages/marketing-workflow/src/workflow-labels.ts:372
 msgid "{unit}"
 msgstr "{unit}"
 
@@ -1320,11 +1330,11 @@ msgstr "**مطبوعاتك في الطريق**"
 #. placeholder {0}: data.field === 'phoneVerified' ? 'Verification Status' : conditionFieldLabel(data.field || 'email')
 #. placeholder {1}: data.field === 'phoneVerified' ? ' is ' : data.operator === 'equals' ? ' equals ' : data.operator === 'not_equals' ? ' does not equal ' : ' contains '
 #. placeholder {2}: data.field === 'phoneVerified' ? data.value === 'true' ? 'Verified' : 'Not Verified' : data.value || '...'
-#: ../../packages/marketing-workflow/src/node-inspector.tsx:574
+#: ../../packages/marketing-workflow/src/node-inspector.tsx:642
 msgid "• If Customer {0}{1}<0>{2}</0> → <1>True branch</1>"
 msgstr "• إذا كان العميل {0}{1}<0>{2}</0> → <1>فرع صحيح</1>"
 
-#: ../../packages/marketing-workflow/src/node-inspector.tsx:600
+#: ../../packages/marketing-workflow/src/node-inspector.tsx:668
 msgid "• Otherwise → <0>False branch</0>"
 msgstr "• وإلا → <0>فرع خاطئ</0>"
 
@@ -1359,7 +1369,7 @@ msgstr "<0>{scheduled}</0> في اليوم، والحد <1>{limit}</1>"
 msgid "<0>{scheduled}</0> in a week, limit <1>{limit}</1>"
 msgstr "<0>{scheduled}</0> في الأسبوع، والحد <1>{limit}</1>"
 
-#: ../../packages/marketing-workflow/src/workflow-labels.ts:126
+#: ../../packages/marketing-workflow/src/workflow-labels.ts:130
 msgid "<p>Hi {{name}},</p><p>Check out our latest update.</p>"
 msgstr "<p>مرحباً {{name}}،</p><p>اطّلع على آخر تحديثاتنا.</p>"
 
@@ -1367,7 +1377,7 @@ msgstr "<p>مرحباً {{name}}،</p><p>اطّلع على آخر تحديثات
 msgid "<p>Hi {{name}},</p><p>Welcome to our service!</p>"
 msgstr "<p>مرحباً {{name}}،</p><p>مرحباً بك في خدمتنا!</p>"
 
-#: ../../packages/marketing-workflow/src/workflow-labels.ts:135
+#: ../../packages/marketing-workflow/src/workflow-labels.ts:144
 msgid "<p>Hi {{name}},</p><p>Your organization {{organizationName}} is ready.</p>"
 msgstr "<p>مرحباً {{name}}،</p><p>منظمتك {{organizationName}} جاهزة.</p>"
 
@@ -1459,7 +1469,7 @@ msgstr "2026-03-31 (السنة أولًا)"
 msgid "3 to 6 photos from your media library."
 msgstr "من 3 إلى 6 صور من مكتبة الوسائط."
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:170
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:184
 msgid "30 days before"
 msgstr "قبل 30 يومًا"
 
@@ -1487,7 +1497,7 @@ msgstr "رمز من 6 أرقام"
 msgid "6-digit verification code"
 msgstr "رمز التحقق المكوّن من 6 أرقام"
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:172
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:186
 msgid "7 days before"
 msgstr "قبل 7 أيام"
 
@@ -1735,6 +1745,10 @@ msgstr "تم أخذ عنوان صفحة أثناء الاستيراد. حاول 
 msgid "A page in that file has too many sections."
 msgstr "تحتوي صفحة في هذا الملف على أقسام كثيرة جدًا."
 
+#: ../../packages/marketing-workflow/src/node-inspector.tsx:523
+msgid "A page of your site, such as /menu. Leave it empty to open the app."
+msgstr "صفحة من موقعك، مثل /menu. اتركه فارغًا لفتح التطبيق."
+
 #: app/components/print/print-labels.ts:46
 msgid "A page on your website"
 msgstr "صفحة على موقعك"
@@ -1803,7 +1817,7 @@ msgstr "لا يمكن لإشعار الدفع استخدام وسوم الدمج
 msgid "A re-send is available 48 hours after the broadcast finished."
 msgstr "يتوفر إعادة الإرسال بعد 48 ساعة من انتهاء البث."
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:211
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:225
 msgid "A removed tier"
 msgstr "مستوى محذوف"
 
@@ -2053,7 +2067,7 @@ msgstr "تفعيل المدفوعات"
 msgid "Activate payouts"
 msgstr "تفعيل التحويلات"
 
-#: ../../packages/marketing-workflow/src/workflow-labels.ts:333
+#: ../../packages/marketing-workflow/src/workflow-labels.ts:353
 msgid "active"
 msgstr "نشط"
 
@@ -2099,7 +2113,7 @@ msgstr "إضافة"
 #~ msgid "Add {0}"
 #~ msgstr "إضافة {0}"
 
-#: ../../packages/marketing-workflow/src/node-palette.tsx:52
+#: ../../packages/marketing-workflow/src/node-palette.tsx:53
 #: app/components/chat/chat-group-settings-dialog.tsx:137
 #: app/components/phone-agent/flow-editor/node-palette.tsx:80
 msgid "Add {label}"
@@ -3339,8 +3353,8 @@ msgstr "أي مراجعة"
 msgid "Any status"
 msgstr "أي حالة"
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:209
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:216
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:223
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:230
 #: app/components/loyalty/loyalty-audience-field.tsx:79
 msgid "Any tier"
 msgstr "أي مستوى"
@@ -3582,7 +3596,7 @@ msgstr "أرشفة هذه المطبوعة"
 msgid "Archive this print?"
 msgstr "أرشفة هذه المطبوعة؟"
 
-#: ../../packages/marketing-workflow/src/workflow-labels.ts:335
+#: ../../packages/marketing-workflow/src/workflow-labels.ts:355
 msgid "archived"
 msgstr "مؤرشف"
 
@@ -3743,11 +3757,11 @@ msgstr "تعليمات المساعد"
 msgid "at {time} ({zone})"
 msgstr "الساعة {time} ({zone})"
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:306
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:320
 msgid "At least this many points about to expire"
 msgstr "النقاط التي ستنتهي صلاحيتها قريبًا لا تقل عن"
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:270
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:284
 msgid "At least this many points earned in total"
 msgstr "إجمالي النقاط المكتسبة لا يقل عن"
 
@@ -6202,19 +6216,19 @@ msgstr "أكمل التسجيل للانضمام إلى المنظمة"
 msgid "Completed"
 msgstr "مكتمل"
 
-#: ../../packages/marketing-workflow/src/workflow-labels.ts:119
+#: ../../packages/marketing-workflow/src/workflow-labels.ts:123
 msgid "Condition Branch"
 msgstr "فرع شرطي"
 
-#: ../../packages/marketing-workflow/src/validation.ts:24
+#: ../../packages/marketing-workflow/src/validation.ts:31
 msgid "Condition comparison field is required."
 msgstr "حقل مقارنة الشرط مطلوب."
 
-#: ../../packages/marketing-workflow/src/node-inspector.tsx:529
+#: ../../packages/marketing-workflow/src/node-inspector.tsx:597
 msgid "Condition Logic"
 msgstr "منطق الشرط"
 
-#: ../../packages/marketing-workflow/src/validation.ts:25
+#: ../../packages/marketing-workflow/src/validation.ts:32
 msgid "Condition operator is required."
 msgstr "عامل الشرط مطلوب."
 
@@ -6516,7 +6530,7 @@ msgstr "وسيلة التواصل المطلوب جمعها"
 msgid "Contacts"
 msgstr "جهات الاتصال"
 
-#: ../../packages/marketing-workflow/src/node-inspector.tsx:548
+#: ../../packages/marketing-workflow/src/node-inspector.tsx:616
 msgid "Contains (Partial Match)"
 msgstr "يحتوي (تطابق جزئي)"
 
@@ -7360,7 +7374,7 @@ msgstr "صوت مخصص"
 msgid "Custom: what you have now"
 msgstr "مخصص: ما لديك الآن"
 
-#: ../../packages/marketing-workflow/src/workflow-labels.ts:289
+#: ../../packages/marketing-workflow/src/workflow-labels.ts:309
 msgid "customer"
 msgstr "عميل"
 
@@ -7373,7 +7387,7 @@ msgstr "هاتف <0>العميل</0> {0}<1>موثّق</1>"
 msgid "Customer and business data"
 msgstr "بيانات العملاء والأعمال"
 
-#: ../../packages/marketing-workflow/src/node-inspector.tsx:468
+#: ../../packages/marketing-workflow/src/node-inspector.tsx:536
 msgid "Customer Attribute"
 msgstr "سمة العميل"
 
@@ -7407,7 +7421,7 @@ msgstr "العملاء"
 msgid "Customers appear here after they sign up on your site."
 msgstr "يظهر العملاء هنا بعد تسجيلهم في موقعك."
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:181
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:195
 msgid "Customers are checked when the event is processed, usually within a few minutes of it. Only those who match start this automation. Leave empty to start it for everyone."
 msgstr "يُفحص العملاء عند معالجة الحدث، عادةً خلال دقائق من وقوعه. لا تبدأ هذه الأتمتة إلا لمن يطابق الشروط. اتركها فارغة لبدئها للجميع."
 
@@ -7550,7 +7564,7 @@ msgstr "التواريخ"
 msgid "Day"
 msgstr "يوم"
 
-#: ../../packages/marketing-workflow/src/workflow-labels.ts:327
+#: ../../packages/marketing-workflow/src/workflow-labels.ts:347
 msgid "days"
 msgstr "أيام"
 
@@ -7717,11 +7731,11 @@ msgstr "الافتراضية: {defaultLanguage}. أول لغة تختارها ه
 msgid "Define role details and select what permissions members receive."
 msgstr "حدّد تفاصيل الدور واختر الصلاحيات التي يحصل عليها الأعضاء."
 
-#: ../../packages/marketing-workflow/src/validation.ts:17
+#: ../../packages/marketing-workflow/src/validation.ts:18
 msgid "Delay duration must be at least 1."
 msgstr "يجب أن تكون مدة التأخير 1 على الأقل."
 
-#: ../../packages/marketing-workflow/src/validation.ts:18
+#: ../../packages/marketing-workflow/src/validation.ts:19
 msgid "Delay unit is required."
 msgstr "وحدة التأخير مطلوبة."
 
@@ -8308,7 +8322,7 @@ msgstr "عدم إظهار الأجر"
 msgid "Do you have a licence for this font?"
 msgstr "هل لديك ترخيص لهذا الخط؟"
 
-#: ../../packages/marketing-workflow/src/node-inspector.tsx:545
+#: ../../packages/marketing-workflow/src/node-inspector.tsx:613
 msgid "Does Not Equal"
 msgstr "لا يساوي"
 
@@ -8446,7 +8460,7 @@ msgstr "تنزيل قائمتك"
 msgid "Download zone and stop"
 msgstr "تنزيل الملف والتوقف"
 
-#: ../../packages/marketing-workflow/src/workflow-labels.ts:332
+#: ../../packages/marketing-workflow/src/workflow-labels.ts:352
 msgid "draft"
 msgstr "مسودة"
 
@@ -8602,7 +8616,7 @@ msgstr "تكرار"
 msgid "Duration"
 msgstr "المدة"
 
-#: ../../packages/marketing-workflow/src/node-inspector.tsx:560
+#: ../../packages/marketing-workflow/src/node-inspector.tsx:628
 msgid "e.g. @gmail.com"
 msgstr "مثال: @gmail.com"
 
@@ -8983,12 +8997,12 @@ msgstr "أرسل تقريرًا محفوظًا أو ملخصًا يوميًا ب
 msgid "Email address"
 msgstr "البريد الإلكتروني"
 
-#: ../../packages/marketing-workflow/src/node-inspector.tsx:488
-#: ../../packages/marketing-workflow/src/workflow-labels.ts:339
+#: ../../packages/marketing-workflow/src/node-inspector.tsx:556
+#: ../../packages/marketing-workflow/src/workflow-labels.ts:359
 msgid "Email Address"
 msgstr "عنوان البريد الإلكتروني"
 
-#: ../../packages/marketing-workflow/src/validation.ts:20
+#: ../../packages/marketing-workflow/src/validation.ts:21
 msgid "Email body content is required."
 msgstr "محتوى نص البريد الإلكتروني مطلوب."
 
@@ -9058,7 +9072,7 @@ msgstr "إرسال البريد الإلكتروني"
 msgid "Email sent again"
 msgstr "تم إرسال البريد مرة أخرى"
 
-#: ../../packages/marketing-workflow/src/validation.ts:19
+#: ../../packages/marketing-workflow/src/validation.ts:20
 msgid "Email subject line is required."
 msgstr "سطر موضوع البريد الإلكتروني مطلوب."
 
@@ -9107,6 +9121,10 @@ msgstr "موظف"
 #: ../../packages/marketing-workflow/src/nodes/action-sms-node.tsx:20
 msgid "Empty message"
 msgstr "رسالة فارغة"
+
+#: ../../packages/marketing-workflow/src/nodes/action-push-node.tsx:20
+msgid "Empty notification"
+msgstr "إشعار فارغ"
 
 #: ../../packages/marketing-workflow/src/nodes/action-email-node.tsx:22
 msgid "Empty subject"
@@ -9347,7 +9365,7 @@ msgstr "أدخل نهاية صحيحة بعد البداية."
 msgid "Enter a valid start date and time."
 msgstr "أدخل تاريخ ووقت بداية صحيحين."
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:120
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:134
 msgid "Enter a whole number from {min} to {LOYALTY_MAX_BALANCE}."
 msgstr "أدخل عددًا صحيحًا من {min} إلى {LOYALTY_MAX_BALANCE}."
 
@@ -9591,7 +9609,7 @@ msgstr "الخطة المؤسسية"
 msgid "Entity"
 msgstr "الكيان"
 
-#: ../../packages/marketing-workflow/src/workflow-labels.ts:137
+#: ../../packages/marketing-workflow/src/workflow-labels.ts:146
 msgid "Epic Startup Team"
 msgstr "فريق Epic Startup"
 
@@ -9795,7 +9813,7 @@ msgstr "في كل مكان"
 msgid "Exact time (no rounding)"
 msgstr "الوقت الدقيق (بدون تقريب)"
 
-#: ../../packages/marketing-workflow/src/node-inspector.tsx:542
+#: ../../packages/marketing-workflow/src/node-inspector.tsx:610
 msgid "Exactly Equals"
 msgstr "يساوي تماماً"
 
@@ -10049,7 +10067,7 @@ msgstr "فشل جلب معلومات المستخدم الحالي"
 msgid "Failed to find original journey"
 msgstr "فشل العثور على الرحلة الأصلية"
 
-#: ../../packages/marketing-workflow/src/validation.ts:15
+#: ../../packages/marketing-workflow/src/validation.ts:16
 msgid "Failed to format graph for validation"
 msgstr "فشل تنسيق الرسم البياني للتحقق"
 
@@ -11079,7 +11097,7 @@ msgstr "رئيسية، رمضان، مشروبات"
 msgid "Hi"
 msgstr "مرحباً"
 
-#: ../../packages/marketing-workflow/src/workflow-labels.ts:127
+#: ../../packages/marketing-workflow/src/workflow-labels.ts:131
 msgid "Hi {{name}}, Check out our latest update."
 msgstr "مرحباً {{name}}، اطّلع على آخر تحديثاتنا."
 
@@ -11087,11 +11105,11 @@ msgstr "مرحباً {{name}}، اطّلع على آخر تحديثاتنا."
 msgid "Hi {{name}}, Welcome to our service!"
 msgstr "مرحباً {{name}}، مرحباً بك في خدمتنا!"
 
-#: ../../packages/marketing-workflow/src/workflow-labels.ts:131
+#: ../../packages/marketing-workflow/src/workflow-labels.ts:135
 msgid "Hi {{name}}, your account update is ready!"
 msgstr "مرحباً {{name}}، تحديث حسابك جاهز!"
 
-#: ../../packages/marketing-workflow/src/workflow-labels.ts:140
+#: ../../packages/marketing-workflow/src/workflow-labels.ts:149
 msgid "Hi {{name}}, your Epic Startup account is ready."
 msgstr "مرحباً {{name}}، حسابك في Epic Startup جاهز."
 
@@ -11099,7 +11117,7 @@ msgstr "مرحباً {{name}}، حسابك في Epic Startup جاهز."
 msgid "Hi {{name}}, your order has been confirmed!"
 msgstr "مرحباً {{name}}، تم تأكيد طلبك!"
 
-#: ../../packages/marketing-workflow/src/workflow-labels.ts:136
+#: ../../packages/marketing-workflow/src/workflow-labels.ts:145
 msgid "Hi {{name}}, Your organization {{organizationName}} is ready."
 msgstr "مرحباً {{name}}، منظمتك {{organizationName}} جاهزة."
 
@@ -11172,7 +11190,7 @@ msgstr "عالية"
 msgid "High impact"
 msgstr "تأثير كبير"
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:251
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:265
 msgid "Highest balance"
 msgstr "أعلى رصيد"
 
@@ -11340,7 +11358,7 @@ msgstr "بالساعة"
 msgid "Hourly rate"
 msgstr "الأجر بالساعة"
 
-#: ../../packages/marketing-workflow/src/workflow-labels.ts:326
+#: ../../packages/marketing-workflow/src/workflow-labels.ts:346
 #: app/components/staff/labor-core-rules.tsx:310
 #: app/components/staff/labor-core-rules.tsx:366
 #: app/components/staff/labor-policy-editor.tsx:760
@@ -12039,7 +12057,7 @@ msgstr "ستظهر الفواتير هنا بمجرد أن يكون لديك ا�
 msgid "IP Address"
 msgstr "عنوان IP"
 
-#: ../../packages/marketing-workflow/src/node-inspector.tsx:517
+#: ../../packages/marketing-workflow/src/node-inspector.tsx:585
 msgid "Is Verified (True)"
 msgstr "موثّق (صحيح)"
 
@@ -13273,7 +13291,7 @@ msgstr "تقييم منخفض"
 msgid "Low ratings"
 msgstr "التقييمات المنخفضة"
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:242
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:256
 msgid "Lowest balance"
 msgstr "أقل رصيد"
 
@@ -13282,7 +13300,7 @@ msgstr "أقل رصيد"
 msgid "Loyalty"
 msgstr "الولاء"
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:178
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:192
 #: app/components/loyalty/loyalty-audience-field.tsx:41
 msgid "Loyalty audience"
 msgstr "جمهور الولاء"
@@ -13794,6 +13812,7 @@ msgstr "أوقفت منزا هذا لمطعمك."
 msgid "Menuza turned this on for your restaurant."
 msgstr "فعّلت منزا هذا لمطعمك."
 
+#: ../../packages/marketing-workflow/src/node-inspector.tsx:496
 #: ../../packages/marketing/src/components/campaign-detail.tsx:103
 #: ../../packages/marketing/src/components/campaign-form.tsx:241
 #: app/components/phone-agent/flow-editor/node-inspector.tsx:415
@@ -13898,7 +13917,7 @@ msgstr "الحد الأدنى للنقاط المكتسبة مدى الحياة"
 msgid "Minimum spend (smallest unit)"
 msgstr "الحد الأدنى للإنفاق (أصغر وحدة)"
 
-#: ../../packages/marketing-workflow/src/workflow-labels.ts:325
+#: ../../packages/marketing-workflow/src/workflow-labels.ts:345
 #: app/components/staff/labor-core-rules.tsx:349
 #: app/components/staff/labor-policy-fields.tsx:194
 msgid "minutes"
@@ -14209,8 +14228,8 @@ msgstr "رابط جدولي"
 msgid "My support requests"
 msgstr "طلبات الدعم الخاصة بي"
 
-#: ../../packages/marketing-workflow/src/node-inspector.tsx:497
-#: ../../packages/marketing-workflow/src/workflow-labels.ts:342
+#: ../../packages/marketing-workflow/src/node-inspector.tsx:565
+#: ../../packages/marketing-workflow/src/workflow-labels.ts:362
 #: app/components/dashboard/dashboard-name-dialog.tsx:124
 #: app/components/loyalty/loyalty-page.tsx:550
 #: app/components/loyalty/promotions-panel.tsx:538
@@ -15503,7 +15522,7 @@ msgstr "لن يصل بريد إلى أحد."
 msgid "Nobody would receive this: no one in the audience is subscribed."
 msgstr "لن يستلمها أحد: لا يوجد مشترك في الجمهور."
 
-#: ../../packages/marketing-workflow/src/node-palette.tsx:50
+#: ../../packages/marketing-workflow/src/node-palette.tsx:51
 #: ../../packages/marketing-workflow/src/workflow-toolbar.tsx:289
 msgid "Nodes"
 msgstr "العُقد"
@@ -15727,7 +15746,7 @@ msgstr "لا يستخدمه موقعك."
 msgid "Not used in any notes, comments, or pages"
 msgstr "غير مستخدم في أي ملاحظات أو تعليقات أو صفحات"
 
-#: ../../packages/marketing-workflow/src/node-inspector.tsx:520
+#: ../../packages/marketing-workflow/src/node-inspector.tsx:588
 msgid "Not Verified (False)"
 msgstr "غير موثّق (خاطئ)"
 
@@ -15995,14 +16014,34 @@ msgstr "لا شيء بعد."
 msgid "Notice only"
 msgstr "إشعار فقط"
 
+#: ../../packages/marketing-workflow/src/validation.ts:28
+msgid "Notification message exceeds 240 characters maximum."
+msgstr "تتجاوز رسالة الإشعار الحد الأقصى البالغ 240 حرفًا."
+
+#: ../../packages/marketing-workflow/src/validation.ts:27
+msgid "Notification message is required."
+msgstr "رسالة الإشعار مطلوبة."
+
 #: app/components/settings/cards/notification-preferences-card.tsx:310
 msgid "Notification Preferences"
 msgstr "تفضيلات الإشعارات"
+
+#: ../../packages/marketing-workflow/src/validation.ts:26
+msgid "Notification title exceeds 80 characters maximum."
+msgstr "يتجاوز عنوان الإشعار الحد الأقصى البالغ 80 حرفًا."
+
+#: ../../packages/marketing-workflow/src/validation.ts:25
+msgid "Notification title is required."
+msgstr "عنوان الإشعار مطلوب."
 
 #: app/components/app-sidebar.tsx:542
 #: app/components/workspace-breadcrumb.tsx:66
 msgid "Notifications"
 msgstr "الإشعارات"
+
+#: ../../packages/marketing-workflow/src/validation.ts:29
+msgid "Notifications cannot use merge tags such as {{name}}."
+msgstr "لا يمكن أن تستخدم الإشعارات وسوم الدمج مثل {{name}}."
 
 #: app/components/settings/cards/notification-preferences-card.tsx:40
 msgid "Notifications when someone comments on your notes"
@@ -16011,6 +16050,10 @@ msgstr "إشعارات عندما يعلق شخص ما على ملاحظاتك"
 #: app/components/settings/cards/notification-preferences-card.tsx:39
 msgid "Notifications when you are mentioned in a comment"
 msgstr "إشعارات عندما يتم ذكرك في تعليق"
+
+#: ../../packages/marketing-workflow/src/workflow-labels.ts:120
+msgid "Notify the customer's phone through your app"
+msgstr "أرسل إشعارًا إلى هاتف العميل عبر تطبيقك"
 
 #: app/components/loyalty/promotions-panel.tsx:291
 #: app/routes/_app+/$orgSlug_+/website+/announcements.tsx:549
@@ -16614,6 +16657,10 @@ msgstr "افتح الدعم لقراءة الرد والإجابة عليه."
 msgid "Open team chat"
 msgstr "افتح دردشة الفريق"
 
+#: ../../packages/marketing-workflow/src/workflow-labels.ts:139
+msgid "Open the app to see what's new."
+msgstr "افتح التطبيق لترى الجديد."
+
 #: app/utils/staffing/alert-copy.ts:102
 msgid "Open the applicants to take a look."
 msgstr "افتح المتقدّمين لإلقاء نظرة."
@@ -16711,11 +16758,15 @@ msgstr "تم فتح {routeTitle}"
 msgid "Opening hours"
 msgstr "ساعات العمل"
 
+#: ../../packages/marketing-workflow/src/node-inspector.tsx:513
+msgid "Opens page (optional)"
+msgstr "الصفحة التي يفتحها (اختياري)"
+
 #: app/components/settings/cards/sessions-card.tsx:277
 msgid "Operating System"
 msgstr "نظام التشغيل"
 
-#: ../../packages/marketing-workflow/src/workflow-labels.ts:310
+#: ../../packages/marketing-workflow/src/workflow-labels.ts:330
 msgid "operator"
 msgstr "مشغّل"
 
@@ -17286,7 +17337,7 @@ msgstr "إيقاف مؤقت"
 #~ msgid "Pause transfers"
 #~ msgstr "إيقاف التحويلات مؤقتًا"
 
-#: ../../packages/marketing-workflow/src/workflow-labels.ts:334
+#: ../../packages/marketing-workflow/src/workflow-labels.ts:354
 msgid "paused"
 msgstr "متوقف مؤقتاً"
 
@@ -17660,8 +17711,8 @@ msgstr "تعمل روابط الهاتف فقط على الأجهزة القاد
 msgid "Phone number"
 msgstr "رقم الهاتف"
 
-#: ../../packages/marketing-workflow/src/node-inspector.tsx:491
-#: ../../packages/marketing-workflow/src/workflow-labels.ts:340
+#: ../../packages/marketing-workflow/src/node-inspector.tsx:559
+#: ../../packages/marketing-workflow/src/workflow-labels.ts:360
 msgid "Phone Number"
 msgstr "رقم الهاتف"
 
@@ -17673,8 +17724,8 @@ msgstr "أرقام الهاتف"
 msgid "Phone push"
 msgstr "إشعارات الهاتف"
 
-#: ../../packages/marketing-workflow/src/node-inspector.tsx:494
-#: ../../packages/marketing-workflow/src/workflow-labels.ts:341
+#: ../../packages/marketing-workflow/src/node-inspector.tsx:562
+#: ../../packages/marketing-workflow/src/workflow-labels.ts:361
 msgid "Phone Verification Status"
 msgstr "حالة توثيق الهاتف"
 
@@ -17903,7 +17954,7 @@ msgstr "نص عادي احتياطي (اختياري)"
 msgid "Plan a customer email"
 msgstr "خطّط لرسالة إلى العملاء"
 
-#: ../../packages/marketing-workflow/src/workflow-labels.ts:344
+#: ../../packages/marketing-workflow/src/workflow-labels.ts:364
 msgid "Plan Name"
 msgstr "اسم الخطة"
 
@@ -18509,7 +18560,7 @@ msgstr "سياسة الخصوصية"
 msgid "Private"
 msgstr "خاص"
 
-#: ../../packages/marketing-workflow/src/node-palette.tsx:40
+#: ../../packages/marketing-workflow/src/node-palette.tsx:41
 #: ../../packages/marketing/src/components/campaign-form.tsx:198
 msgid "Pro"
 msgstr "احترافي"
@@ -18809,6 +18860,10 @@ msgstr "سُجّل أثناء انقطاع اتصال الجهاز اللوحي 
 #: app/components/kiosk/kiosk-chrome.tsx:214
 msgid "Punches a manager needs to add"
 msgstr "بصمات يحتاج المدير إلى إضافتها"
+
+#: ../../packages/marketing-workflow/src/nodes/action-push-node.tsx:19
+msgid "Push"
+msgstr "إشعار"
 
 #: app/components/hiring/applicant-labels.ts:31
 #: app/components/print/print-labels.ts:66
@@ -20279,7 +20334,7 @@ msgstr "يقرّب وقت الحضور والانصراف عند جمع السا
 msgid "Route incoming traffic from an old path to a new destination."
 msgstr "وجّه الزيارات الواردة من مسار قديم إلى وجهة جديدة."
 
-#: ../../packages/marketing-workflow/src/node-inspector.tsx:571
+#: ../../packages/marketing-workflow/src/node-inspector.tsx:639
 msgid "Routing Logic:"
 msgstr "منطق التوجيه:"
 
@@ -20758,7 +20813,7 @@ msgstr "تم الحفظ على هذا الجهاز. سيُسجَّل عند عو
 msgid "Saved reports"
 msgstr "التقارير المحفوظة"
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:211
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:225
 #: app/components/loyalty/loyalty-audience-field.tsx:83
 msgid "Saved tier"
 msgstr "المستوى المحفوظ"
@@ -21400,7 +21455,7 @@ msgstr "اختر مشكلة للانتقال إلى خطوتها."
 msgid "Select at least one language."
 msgstr "اختر لغة واحدة على الأقل."
 
-#: ../../packages/marketing-workflow/src/node-inspector.tsx:484
+#: ../../packages/marketing-workflow/src/node-inspector.tsx:552
 msgid "Select attribute"
 msgstr "اختر السمة"
 
@@ -21416,7 +21471,7 @@ msgstr "اختر صورة"
 msgid "Select languages"
 msgstr "اختر اللغات"
 
-#: ../../packages/marketing-workflow/src/node-inspector.tsx:538
+#: ../../packages/marketing-workflow/src/node-inspector.tsx:606
 msgid "Select operator"
 msgstr "اختر العامل"
 
@@ -21424,7 +21479,7 @@ msgstr "اختر العامل"
 msgid "Select Organization"
 msgstr "اختر المنظمة"
 
-#: ../../packages/marketing-workflow/src/node-inspector.tsx:513
+#: ../../packages/marketing-workflow/src/node-inspector.tsx:581
 msgid "Select status"
 msgstr "اختر الحالة"
 
@@ -21571,6 +21626,10 @@ msgstr "إرسال رسالة"
 msgid "Send now"
 msgstr "إرسال الآن"
 
+#: ../../packages/marketing-workflow/src/workflow-labels.ts:119
+msgid "Send Push"
+msgstr "إرسال إشعار"
+
 #: app/routes/_app+/$orgSlug_+/support.tsx:320
 msgid "Send reply"
 msgstr "إرسال الرد"
@@ -21688,6 +21747,10 @@ msgstr "أُرسل إلى {formatted}"
 #: app/components/help/help-dialog.tsx:63
 msgid "Sent to Menuza support"
 msgstr "تم الإرسال إلى دعم Menuza"
+
+#: ../../packages/marketing-workflow/src/node-inspector.tsx:467
+msgid "Sent to the customer's phones through your app, only if they turned on marketing notifications. The text is sent exactly as written: notifications pass through Apple and Google, so merge tags such as names are not allowed."
+msgstr "يُرسل إلى هواتف العميل عبر تطبيقك، فقط إذا فعّل إشعارات التسويق. يُرسل النص كما كُتب تمامًا: تمر الإشعارات عبر Apple وGoogle، لذلك لا يُسمح بوسوم الدمج مثل الأسماء."
 
 #: app/components/print/print-order-labels.ts:14
 msgid "Sent to the printer"
@@ -22425,7 +22488,7 @@ msgstr "الأصغر"
 msgid "SMS"
 msgstr "الرسائل النصية"
 
-#: ../../packages/marketing-workflow/src/validation.ts:23
+#: ../../packages/marketing-workflow/src/validation.ts:24
 msgid "SMS message exceeds 1600 characters maximum."
 msgstr "تتجاوز الرسالة النصية الحد الأقصى 1600 حرفاً."
 
@@ -22433,7 +22496,7 @@ msgstr "تتجاوز الرسالة النصية الحد الأقصى 1600 حر
 msgid "SMS Message Text"
 msgstr "نص الرسالة النصية"
 
-#: ../../packages/marketing-workflow/src/validation.ts:22
+#: ../../packages/marketing-workflow/src/validation.ts:23
 msgid "SMS message text is required."
 msgstr "نص الرسالة النصية مطلوب."
 
@@ -22562,6 +22625,10 @@ msgstr "هناك شيء غير صالح في النموذج. تحقق منه و�
 msgid "Something is broken"
 msgstr "هناك شيء معطّل"
 
+#: ../../packages/marketing-workflow/src/workflow-labels.ts:138
+msgid "Something new for you"
+msgstr "شيء جديد لك"
+
 #: app/components/phone-agent/phrase-fields.tsx:87
 msgid "Something went wrong"
 msgstr "حدث خطأ ما"
@@ -22633,7 +22700,7 @@ msgstr "التقسيم حسب ساعات العمل"
 msgid "Split by position percentage"
 msgstr "التقسيم حسب نسبة كل وظيفة"
 
-#: ../../packages/marketing-workflow/src/workflow-labels.ts:120
+#: ../../packages/marketing-workflow/src/workflow-labels.ts:124
 msgid "Split path based on rules (True / False)"
 msgstr "تفرّع المسار بناءً على قواعد (صحيح / خاطئ)"
 
@@ -22778,7 +22845,7 @@ msgstr "ابدأ مكالمة لترى ما تقوله أنت والوكيل ف�
 msgid "Start a test call"
 msgstr "بدء مكالمة تجريبية"
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:279
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:293
 msgid "Start at"
 msgstr "البدء عند"
 
@@ -23329,7 +23396,7 @@ msgstr "الأجهزة اللوحية تقبل تسجيل الحضور"
 msgid "Tag name"
 msgstr "اسم الوسم"
 
-#: ../../packages/marketing-workflow/src/workflow-labels.ts:343
+#: ../../packages/marketing-workflow/src/workflow-labels.ts:363
 #: app/components/phone-agent/agent-details.tsx:57
 #: app/components/phone-agent/call-follow-up.tsx:213
 #: app/routes/_app+/$orgSlug_+/media.tsx:2320
@@ -23418,7 +23485,7 @@ msgstr "الهدف {target}"
 msgid "Target {target}, not applied"
 msgstr "الهدف {target}، غير مطبَّق"
 
-#: ../../packages/marketing-workflow/src/node-inspector.tsx:556
+#: ../../packages/marketing-workflow/src/node-inspector.tsx:624
 msgid "Target Value"
 msgstr "القيمة المستهدفة"
 
@@ -23447,7 +23514,7 @@ msgstr "مهام يجب إنجازها عند انضمام شخص جديد."
 msgid "Teal"
 msgstr "فيروزي"
 
-#: ../../packages/marketing-workflow/src/workflow-labels.ts:128
+#: ../../packages/marketing-workflow/src/workflow-labels.ts:132
 #: app/components/app-sidebar.tsx:403
 #: app/components/command-menu.tsx:133
 #: app/components/staff/announcements/announcements-page.tsx:114
@@ -24521,7 +24588,7 @@ msgstr "الملف فارغ."
 msgid "The file is too large. Split it into smaller files."
 msgstr "الملف كبير جدًا. قسّمه إلى ملفات أصغر."
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:173
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:187
 msgid "The first notice (30 or 7 days before)"
 msgstr "أول تنبيه (قبل 30 أو 7 أيام)"
 
@@ -24634,6 +24701,10 @@ msgstr "تم الوصول إلى حد الإرسال التجريبي. حاول 
 msgid "The link in their earlier emails stops working right away. They get a new one in the next schedule email."
 msgstr "يتوقف الرابط في رسائلهم السابقة عن العمل فورًا. سيصلهم رابط جديد في رسالة الجدول القادمة."
 
+#: ../../packages/marketing-workflow/src/validation.ts:30
+msgid "The link must be a page of your site, starting with /."
+msgstr "يجب أن يكون الرابط صفحة من موقعك تبدأ بـ /."
+
 #: app/components/phone-agent/flow-editor/node-inspector.tsx:517
 msgid "The link opens your website. It's texted to the number they're calling from."
 msgstr "يفتح الرابط موقعك الإلكتروني. ويُرسل برسالة نصية إلى الرقم الذي يتصلون منه."
@@ -24642,7 +24713,7 @@ msgstr "يفتح الرابط موقعك الإلكتروني. ويُرسل بر
 msgid "The link was turned off."
 msgstr "تم إيقاف الرابط."
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:265
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:279
 msgid "The lowest balance cannot be above the highest."
 msgstr "لا يمكن أن يكون أقل رصيد أعلى من أعلى رصيد."
 
@@ -26029,7 +26100,7 @@ msgstr "هذا يجعل شخصًا يتجاوز حد الساعات. اذكر س
 msgid "This test has already ended."
 msgstr "انتهت هذه التجربة بالفعل."
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:231
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:245
 msgid "This tier was removed, so the automation starts for nobody. Choose another tier."
 msgstr "حُذف هذا المستوى، لذلك لن تبدأ الأتمتة لأحد. اختر مستوى آخر."
 
@@ -26118,7 +26189,7 @@ msgstr "ثلاثة أحرف، مثل USD."
 msgid "Thursday"
 msgstr "الخميس"
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:190
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:204
 #: app/components/loyalty/loyalty-audience-field.tsx:75
 #: app/components/loyalty/loyalty-page.tsx:556
 msgid "Tier"
@@ -26343,6 +26414,7 @@ msgstr "تظهر هنا إكراميات الطلبات عبر الإنترنت 
 msgid "Tips on online orders that count toward sales, by business day. How a pool is split between people is set on the Labor page."
 msgstr "البقشيش على الطلبات عبر الإنترنت المحتسبة ضمن المبيعات، حسب يوم العمل. تُحدَّد طريقة توزيع الصندوق بين الأشخاص في صفحة العمالة."
 
+#: ../../packages/marketing-workflow/src/node-inspector.tsx:477
 #: app/components/phone-agent/training-rules-section.tsx:516
 #: app/components/staff/announcements/announcements-page.tsx:306
 #: app/routes/_app+/$orgSlug_+/website+/pages.$pageId.tsx:4112
@@ -26709,7 +26781,7 @@ msgstr "حدث المحفّز"
 msgid "Trigger Event Type"
 msgstr "نوع حدث المحفّز"
 
-#: ../../packages/marketing-workflow/src/validation.ts:16
+#: ../../packages/marketing-workflow/src/validation.ts:17
 msgid "Trigger event type is required."
 msgstr "نوع حدث المحفّز مطلوب."
 
@@ -27095,7 +27167,7 @@ msgstr "التراجع عن المسودة"
 msgid "Undo redirect"
 msgstr "التراجع عن إعادة التوجيه"
 
-#: ../../packages/marketing-workflow/src/validation.ts:21
+#: ../../packages/marketing-workflow/src/validation.ts:22
 msgid "Unedited boilerplate text detected in email body."
 msgstr "تم اكتشاف نص قالب غير معدَّل في نص البريد الإلكتروني."
 
@@ -27819,7 +27891,7 @@ msgstr "رمز التحقق"
 msgid "Verification is locked for an hour after too many wrong codes."
 msgstr "تم قفل التحقق لمدة ساعة بسبب كثرة الرموز الخاطئة."
 
-#: ../../packages/marketing-workflow/src/node-inspector.tsx:506
+#: ../../packages/marketing-workflow/src/node-inspector.tsx:574
 msgid "Verification Status"
 msgstr "حالة التوثيق"
 
@@ -28762,7 +28834,7 @@ msgstr "النشرة الأسبوعية"
 msgid "Weekly overtime"
 msgstr "العمل الإضافي الأسبوعي"
 
-#: ../../packages/marketing-workflow/src/workflow-labels.ts:328
+#: ../../packages/marketing-workflow/src/workflow-labels.ts:348
 msgid "weeks"
 msgstr "أسابيع"
 
@@ -28803,7 +28875,7 @@ msgstr "تم منح مكافأة الترحيب."
 msgid "Welcome Bonus Paid"
 msgstr "تم دفع مكافأة الترحيب"
 
-#: ../../packages/marketing-workflow/src/workflow-labels.ts:134
+#: ../../packages/marketing-workflow/src/workflow-labels.ts:143
 msgid "Welcome to Epic Startup, {{organizationName}}"
 msgstr "مرحباً بك في Epic Startup، {{organizationName}}"
 
@@ -29319,7 +29391,7 @@ msgstr "نوع العامل"
 msgid "Workflow Error:"
 msgstr "خطأ في سير العمل:"
 
-#: ../../packages/marketing-workflow/src/validation.ts:14
+#: ../../packages/marketing-workflow/src/validation.ts:15
 msgid "Workflow must contain at least one Trigger node."
 msgstr "يجب أن يحتوي سير العمل على عقدة محفّز واحدة على الأقل."
 
@@ -29984,7 +30056,7 @@ msgstr "نطاقاتك"
 msgid "Your email design has changes that haven't been saved. Leaving now will lose them."
 msgstr "تصميم بريدك يحتوي على تغييرات لم تُحفظ. المغادرة الآن ستفقدها."
 
-#: ../../packages/marketing-workflow/src/workflow-labels.ts:125
+#: ../../packages/marketing-workflow/src/workflow-labels.ts:129
 msgid "Your Exclusive Update"
 msgstr "تحديثك الحصري"
 

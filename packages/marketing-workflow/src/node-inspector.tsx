@@ -461,6 +461,74 @@ export function NodeInspector({
 						</div>
 					)}
 
+					{node.type === 'action_push' && (
+						<div className="space-y-4">
+							<p className="text-muted-foreground text-xs">
+								<Trans>
+									Sent to the customer's phones through your app, only if they
+									turned on marketing notifications. The text is sent exactly as
+									written: notifications pass through Apple and Google, so merge
+									tags such as names are not allowed.
+								</Trans>
+							</p>
+							<div className="space-y-1.5">
+								<div className="flex items-center justify-between">
+									<Label htmlFor="pushTitle" className="text-xs font-medium">
+										<Trans>Title</Trans>
+									</Label>
+									<span className="text-muted-foreground font-mono text-xs">
+										<Trans>{data.title?.length || 0} / 80 chars</Trans>
+									</span>
+								</div>
+								<Input
+									id="pushTitle"
+									maxLength={80}
+									value={data.title || ''}
+									onChange={(event) =>
+										handleChange('title', event.target.value)
+									}
+									className="text-xs"
+								/>
+							</div>
+							<div className="space-y-1.5">
+								<div className="flex items-center justify-between">
+									<Label htmlFor="pushBody" className="text-xs font-medium">
+										<Trans>Message</Trans>
+									</Label>
+									<span className="text-muted-foreground font-mono text-xs">
+										<Trans>{data.body?.length || 0} / 240 chars</Trans>
+									</span>
+								</div>
+								<Textarea
+									id="pushBody"
+									rows={4}
+									maxLength={240}
+									value={data.body || ''}
+									onChange={(event) => handleChange('body', event.target.value)}
+									className="text-xs"
+								/>
+							</div>
+							<div className="space-y-1.5">
+								<Label htmlFor="pushPath" className="text-xs font-medium">
+									<Trans>Opens page (optional)</Trans>
+								</Label>
+								<Input
+									id="pushPath"
+									placeholder="/menu"
+									value={data.path || ''}
+									onChange={(event) => handleChange('path', event.target.value)}
+									className="font-mono text-xs"
+								/>
+								<p className="text-muted-foreground text-xs">
+									<Trans>
+										A page of your site, such as /menu. Leave it empty to open
+										the app.
+									</Trans>
+								</p>
+							</div>
+						</div>
+					)}
+
 					{node.type === 'condition' && (
 						<div className="space-y-4">
 							<div className="space-y-1.5">

@@ -188,3 +188,44 @@ describe('validateFlowCanvas', () => {
 		expect(validation.errors).toHaveLength(0)
 	})
 })
+
+describe('push step', () => {
+	const trigger: Node = {
+		id: 't1',
+		type: 'trigger',
+		position: { x: 0, y: 0 },
+		data: { triggerType: 'phone_verified' },
+	}
+	const edges: Edge[] = [{ id: 'e', source: 't1', target: 'p1' }]
+	const push = (data: Record<string, unknown>): Node => ({
+		id: 'p1',
+		type: 'action_push',
+		position: { x: 0, y: 100 },
+		data,
+	})
+
+	it('accepts a title, a message and a site page', () => {
+		const validation = validateFlowCanvas(
+			[trigger, push({ title: 'Hi', body: 'New menu', path: '/menu' })],
+			edges,
+		)
+		expect(validation.nodeErrors.p1 ?? []).toEqual([])
+		expect(validation.valid).toBe(true)
+	})
+
+	it('flags merge tags, a missing message and an outside link', () => {
+		const validation = validateFlowCanvas(
+			[
+				trigger,
+				push({ title: 'Hi {{name}}', body: ' ', path: 'https://x.test' }),
+			],
+			edges,
+		)
+		expect(validation.valid).toBe(false)
+		expect(validation.nodeErrors.p1).toEqual([
+			'Notification message is required.',
+			'Notifications cannot use merge tags such as {{name}}.',
+			'The link must be a page of your site, starting with /.',
+		])
+	})
+})

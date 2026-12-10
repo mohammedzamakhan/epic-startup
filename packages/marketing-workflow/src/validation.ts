@@ -1,5 +1,6 @@
 import { type MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/macro'
+import { customerPushPathSchema } from '@repo/common/push'
 import {
 	validateWorkflowDAG as validateTenantWorkflowDAG,
 	type DAGValidationResult,
@@ -21,6 +22,12 @@ export const VALIDATION_MSGS = {
 	emailBoilerplate: msg`Unedited boilerplate text detected in email body.`,
 	smsMessageRequired: msg`SMS message text is required.`,
 	smsMessageTooLong: msg`SMS message exceeds 1600 characters maximum.`,
+	pushTitleRequired: msg`Notification title is required.`,
+	pushTitleTooLong: msg`Notification title exceeds 80 characters maximum.`,
+	pushBodyRequired: msg`Notification message is required.`,
+	pushBodyTooLong: msg`Notification message exceeds 240 characters maximum.`,
+	pushNoMergeTags: msg`Notifications cannot use merge tags such as {{name}}.`,
+	pushPathInvalid: msg`The link must be a page of your site, starting with /.`,
 	conditionFieldRequired: msg`Condition comparison field is required.`,
 	conditionOperatorRequired: msg`Condition operator is required.`,
 } as const
@@ -138,6 +145,27 @@ export function validateFlowCanvas(
 					errs.push(t(VALIDATION_MSGS.smsMessageTooLong, translate))
 				}
 				break
+			case 'action_push': {
+				const title = typeof data.title === 'string' ? data.title.trim() : ''
+				const body = typeof data.body === 'string' ? data.body.trim() : ''
+				if (!title) errs.push(t(VALIDATION_MSGS.pushTitleRequired, translate))
+				else if (title.length > 80)
+					errs.push(t(VALIDATION_MSGS.pushTitleTooLong, translate))
+				if (!body) errs.push(t(VALIDATION_MSGS.pushBodyRequired, translate))
+				else if (body.length > 240)
+					errs.push(t(VALIDATION_MSGS.pushBodyTooLong, translate))
+				if (title.includes('{{') || body.includes('{{')) {
+					errs.push(t(VALIDATION_MSGS.pushNoMergeTags, translate))
+				}
+				if (
+					typeof data.path === 'string' &&
+					data.path !== '' &&
+					!customerPushPathSchema.safeParse(data.path).success
+				) {
+					errs.push(t(VALIDATION_MSGS.pushPathInvalid, translate))
+				}
+				break
+			}
 			case 'condition':
 				if (
 					!data.field ||
