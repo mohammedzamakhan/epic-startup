@@ -332,8 +332,8 @@ describe('runDueReportSchedules', () => {
 		expect(row.lastRunKey).toBe('2026-03-10')
 		expect(row.lastSentAt).not.toBeNull()
 	})
-	it('does not count a not-yet-upgraded region (400) as a failed day for the summary', async () => {
-		const { schedule } = await seed()
+	it('defers the summary when the region answers 400 (not upgraded yet): no failed day, tried again', async () => {
+		const { user, schedule } = await seed()
 		await db
 			.update(ReportSchedule)
 			.set({ savedReportId: null, builtIn: 'daily_summary' })
@@ -342,8 +342,26 @@ describe('runDueReportSchedules', () => {
 		const summary = await runDueReportSchedules(deps())
 		expect(summary).toMatchObject({ due: 1, failed: 0, paused: 0 })
 		const row = await reload(schedule.id)
+		// Visible, not a failed day, and the day is still open.
+		expect(row.lastError).toBe('region_400')
 		expect(row.failureDays).toBe(0)
 		expect(row.pausedAt).toBeNull()
+		expect(row.lastRunKey).toBeNull()
+		const [recipient] = await db
+			.select()
+			.from(ReportScheduleRecipient)
+			.where(eq(ReportScheduleRecipient.userId, user.id))
+		expect(recipient!.lastStatus).toBe('skipped_region_not_ready')
+
+		// The region is upgraded by the next tick: it sends, and the error clears.
+		post.mockResolvedValue(ok([{ userId: user.id, status: 'sent' }]))
+		const next = await runDueReportSchedules(
+			deps(new Date('2026-03-10T09:05:00Z')),
+		)
+		expect(next).toMatchObject({ due: 1, sent: 1 })
+		const after = await reload(schedule.id)
+		expect(after.lastRunKey).toBe('2026-03-10')
+		expect(after.lastError).toBeNull()
 	})
 })
 

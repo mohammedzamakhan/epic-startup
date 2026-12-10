@@ -211,6 +211,17 @@ export async function runDueReportSchedules(
 		const outcome = await runOneSchedule({ schedule, runKey, post }).catch(
 			(): RunOutcome => ({ kind: 'failed', reason: 'send_failed' }),
 		)
+		if (outcome.kind === 'deferred') {
+			// The region cannot take the request yet (not upgraded). Leave the day
+			// open, so the next hourly tick tries again within the catch-up window,
+			// show why, and do not count a failed day.
+			summary.skipped += 1
+			await db
+				.update(ReportSchedule)
+				.set({ lastError: outcome.reason })
+				.where(eq(ReportSchedule.id, schedule.id))
+			return
+		}
 		if (outcome.kind === 'sent' || outcome.kind === 'skipped') {
 			if (outcome.kind === 'sent') summary.sent += 1
 			else summary.skipped += 1
@@ -271,7 +282,11 @@ export async function runDueReportSchedules(
 }
 
 type RunOutcome =
-	{ kind: 'sent' } | { kind: 'skipped' } | { kind: 'failed'; reason: string }
+	| { kind: 'sent' }
+	| { kind: 'skipped' }
+	/** Not sent and not a failure: the day stays open and is tried again. */
+	| { kind: 'deferred'; reason: string }
+	| { kind: 'failed'; reason: string }
 
 async function recordStatuses(
 	scheduleId: string,
@@ -432,12 +447,16 @@ async function runOneSchedule(input: {
 		return { kind: 'failed', reason: 'region_unreachable' }
 	}
 	// A region that has not been upgraded yet answers 400 to the summary's
-	// request shape (this body was validated here first). Skip the day, so the
-	// rollout does not count it as a failed day and pause the schedule.
+	// request shape (this body was validated here first). Defer, so the rollout
+	// does not count a failed day and pause the schedule, and the send is tried
+	// again on the next ticks instead of being dropped.
 	if (response.status === 400 && !savedReportId) {
 		void response.body?.cancel().catch(() => undefined)
+		for (const recipient of recipients) {
+			statuses.set(recipient.userId, 'skipped_region_not_ready')
+		}
 		await recordStatuses(schedule.id, statuses)
-		return { kind: 'skipped' }
+		return { kind: 'deferred', reason: 'region_400' }
 	}
 	if (response.status === 422) {
 		return { kind: 'failed', reason: REPORT_HAS_PERSONAL_FIELDS }
