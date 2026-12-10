@@ -188,4 +188,22 @@ describe('createReportPageFetcher', () => {
 			regional()({ offset: 0, limit: 10 }, new AbortController().signal),
 		).rejects.toThrow('Still refused')
 	})
+
+	it('keeps every retry after refreshing the token', async () => {
+		vi.useFakeTimers()
+		stubFetch([
+			() => json({ token: 't1' }),
+			() => json({ error: 'unauthorized' }, 401),
+			() => json({ token: 't2' }),
+			() => json({ error: 'unavailable' }, 503, { 'Retry-After': '1' }),
+			() => json({ error: 'unavailable' }, 503, { 'Retry-After': '1' }),
+			() => json(listResult),
+		])
+		const pending = regional()(
+			{ offset: 0, limit: 10 },
+			new AbortController().signal,
+		)
+		await vi.advanceTimersByTimeAsync(2000)
+		await expect(pending).resolves.toMatchObject({ total: 1 })
+	})
 })

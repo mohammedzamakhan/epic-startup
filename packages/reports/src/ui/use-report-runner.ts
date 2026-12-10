@@ -271,8 +271,10 @@ export function createReportPageFetcher(options: {
 		signal: AbortSignal,
 	): Promise<ReportResult> {
 		let refreshedToken = false
+		// Counts only 429 and 5xx answers; the one token refresh is extra.
+		let attempts = 1
 		let response: Response
-		for (let attempt = 1; ; attempt += 1) {
+		for (;;) {
 			response = await request(page, signal)
 			// A token can expire on any attempt, a retry's included: fetch a
 			// new one once, and stop on a second 401.
@@ -283,9 +285,10 @@ export function createReportPageFetcher(options: {
 			}
 			if (
 				(response.status === 429 || response.status >= 500) &&
-				attempt < PAGE_ATTEMPTS
+				attempts < PAGE_ATTEMPTS
 			) {
-				await waitFor(retryDelayMs(response, attempt), signal)
+				await waitFor(retryDelayMs(response, attempts), signal)
+				attempts += 1
 				continue
 			}
 			break
