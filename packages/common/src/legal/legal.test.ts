@@ -248,6 +248,139 @@ describe('regions and consent defaults', () => {
 		expect(legalRegionFor({})).toBe('us')
 	})
 
+	it('does not take place names that merely contain a country word', () => {
+		for (const address of [
+			'1 George St, Sydney, New South Wales, Australia',
+			'5 Main St, New England',
+			'12 Mulberry St, Little Italy',
+			'100 Long Rd, Greece, NY 14612',
+			'1 Market St, Hungary Hill',
+		]) {
+			expect(legalRegionFor({ address }), address).toBe('us')
+		}
+		expect(
+			legalRegionFor({ address: '1 George St, Sydney, New South Wales' }),
+		).not.toBe('uk')
+	})
+
+	it('reads the country from the last part of the address', () => {
+		expect(legalRegionFor({ address: '3 Rue Cler, 75007 Paris, France' })).toBe(
+			'eu',
+		)
+		expect(
+			legalRegionFor({ address: 'Hauptstr. 1\n10115 Berlin\nDeutschland' }),
+		).toBe('eu')
+		expect(legalRegionFor({ address: '1 Quay St, Dublin, Ireland' })).toBe('eu')
+		expect(legalRegionFor({ address: '2 Castle St, Cardiff, Wales' })).toBe(
+			'uk',
+		)
+		expect(
+			legalRegionFor({ address: '4 Donegall Sq, Belfast, Northern Ireland' }),
+		).toBe('uk')
+		expect(legalRegionFor({ address: '4 Donegall Sq, Belfast BT1 5GS' })).toBe(
+			'uk',
+		)
+		expect(legalRegionFor({ address: '10 Downing St, London SW1A 2AA' })).toBe(
+			'uk',
+		)
+		expect(legalRegionFor({ address: 'Torstr. 1, Berlin, DE 10119' })).toBe(
+			'eu',
+		)
+	})
+
+	it('reads a spaced or alphanumeric postcode before the country', () => {
+		expect(
+			legalRegionFor({
+				address: '10 Downing St London SW1A 2AA United Kingdom',
+			}),
+		).toBe('uk')
+		expect(
+			legalRegionFor({ address: '1 Grafton St Dublin D02 X285 Ireland' }),
+		).toBe('eu')
+	})
+
+	it('reads The United Kingdom and The Netherlands', () => {
+		expect(
+			legalRegionFor({ address: '1 High St, London, The United Kingdom' }),
+		).toBe('uk')
+		expect(
+			legalRegionFor({ address: '1 Dam, Amsterdam, the Netherlands' }),
+		).toBe('eu')
+	})
+
+	it('a Saudi word in the street or name does not beat a UK or US address', () => {
+		expect(
+			legalRegionFor({ address: 'Riyadh Street, Manchester M1 1AE' }),
+		).toBe('uk')
+		expect(
+			legalRegionFor({
+				address: 'Jeddah Grill, 5 Court St, Brooklyn, NY 11201',
+			}),
+		).toBe('us')
+		expect(
+			legalRegionFor({ address: '9 Olaya St, Riyadh, Saudi Arabia' }),
+		).toBe('ksa')
+		expect(legalRegionFor({ address: 'شارع التحلية، جدة، السعودية' })).toBe(
+			'ksa',
+		)
+		expect(legalRegionFor({ address: 'طريق الملك فهد، الرياض' })).toBe('ksa')
+	})
+
+	it('copes with trailing punctuation, a trailing postcode part, accents and native names', () => {
+		expect(legalRegionFor({ address: '10 Downing St, London SW1A 2AA.' })).toBe(
+			'uk',
+		)
+		expect(legalRegionFor({ address: 'Rt 31, Greece, NY 14612.' })).toBe('us')
+		expect(legalRegionFor({ address: 'Westminster, London, GIR 0AA' })).toBe(
+			'uk',
+		)
+		expect(
+			legalRegionFor({ address: 'Torstr. 1, Berlin, Germany, 10119' }),
+		).toBe('eu')
+		for (const address of [
+			'Václavské náměstí 1, Praha, Česko',
+			'Fő utca 1, Budapest, Magyarország',
+			'Strada Lipscani 1, București, România',
+			'Rue du Fossé 1, Luxemburg',
+			'Ερμού 1, Αθήνα, Ελλάδα',
+		]) {
+			expect(legalRegionFor({ address }), address).toBe('eu')
+		}
+	})
+
+	it('keeps an explicit country before a postal fragment, and a country that ends the city part', () => {
+		for (const address of [
+			'Torstr. 1, Berlin, Germany, DE 10119',
+			'Torstr. 1, Berlin, Germany, D-10119',
+			'3 Rue Cler, 75007 Paris France',
+			'3 Rue Cler 75007 Paris France',
+			'Strada 1, Valletta, Malta, MT 1234',
+			'Torstr. 1, Berlin, DE 10119',
+			'Calle Mayor 1, Madrid, ES-28013',
+			'Damrak 1, Amsterdam, The Netherlands',
+			'Drottninggatan 1, 114 32 Stockholm Sweden',
+			'ul. Marszałkowska 1, 00-001 Warszawa Poland',
+			'Wenceslas Sq 1, 110 00 Praha Czechia',
+			'Syntagma 1, 105 63 Athens Greece',
+		]) {
+			expect(legalRegionFor({ address }), address).toBe('eu')
+		}
+		// Still US, still not a country.
+		for (const address of [
+			'100 Long Rd, Greece, NY 14612',
+			'12 Mulberry St Little Italy',
+			'5 Main St, New England',
+			'1 George St, Sydney New South Wales',
+			'1 Main St, Poland, OH 44514',
+			'1 Market St, Wilmington, DE 19801',
+			'9 Main St, Orange Greece',
+			'4 Dock Rd, Fort Ireland',
+			'7 High St, M. Ireland',
+		]) {
+			expect(legalRegionFor({ address }), address).toBe('us')
+		}
+	})
+
 	it('Required for the EU, UK and KSA, Notice only for the US', () => {
 		expect(defaultConsentMode('eu')).toBe('required')
 		expect(defaultConsentMode('uk')).toBe('required')
