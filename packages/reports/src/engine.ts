@@ -707,8 +707,9 @@ function listResult(
 	const at = (record: ReportRecord) =>
 		asDate(record[definition.timeframe.field])?.getTime() ?? 0
 	// Rows at the same instant need one order on every page of an export, and
-	// the sources return them in no promised order: break ties on the id, or
-	// on the row's own values when it has none.
+	// the sources return them in no promised order: break ties on the id every
+	// record source sets. A record without one falls back to its own values,
+	// which keep their order unless the row is edited mid-export.
 	const keys = new Map(matched.map((record) => [record, recordKey(record)]))
 	const sorted = [...matched].sort(
 		(a, b) => at(b) - at(a) || compareKeys(keys.get(a)!, keys.get(b)!),

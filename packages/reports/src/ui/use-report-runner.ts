@@ -209,7 +209,11 @@ export function createReportPageFetcher(options: {
 }) {
 	const subject = getSubject(options.catalog, options.definition.subject)
 	const regional = subject?.source === 'tenant-api'
-	const asOf = new Date().toISOString()
+	// The browser's clock starts it; the first page's `refreshedAt` (the
+	// server's own cut, which replaces an instant ahead of its clock) then
+	// holds it for every later page.
+	let asOf = new Date().toISOString()
+	let asOfPinned = false
 	let token: string | null = null
 
 	async function regionalToken(signal: AbortSignal) {
@@ -266,19 +270,25 @@ export function createReportPageFetcher(options: {
 		page: ReportListPage,
 		signal: AbortSignal,
 	): Promise<ReportResult> {
-		let response = await request(page, signal)
-		if (regional && response.status === 401) {
-			token = null
+		let refreshedToken = false
+		let response: Response
+		for (let attempt = 1; ; attempt += 1) {
 			response = await request(page, signal)
-		}
-		for (
-			let attempt = 1;
-			attempt < PAGE_ATTEMPTS &&
-			(response.status === 429 || response.status >= 500);
-			attempt += 1
-		) {
-			await waitFor(retryDelayMs(response, attempt), signal)
-			response = await request(page, signal)
+			// A token can expire on any attempt, a retry's included: fetch a
+			// new one once, and stop on a second 401.
+			if (regional && response.status === 401 && !refreshedToken) {
+				refreshedToken = true
+				token = null
+				continue
+			}
+			if (
+				(response.status === 429 || response.status >= 500) &&
+				attempt < PAGE_ATTEMPTS
+			) {
+				await waitFor(retryDelayMs(response, attempt), signal)
+				continue
+			}
+			break
 		}
 		const payload = await readJson(response)
 		if (
@@ -291,6 +301,11 @@ export function createReportPageFetcher(options: {
 					: 'Failed to run report.',
 			)
 		}
-		return payload as ReportResult
+		const result = payload as ReportResult
+		if (!asOfPinned && typeof result.refreshedAt === 'string') {
+			asOf = result.refreshedAt
+			asOfPinned = true
+		}
+		return result
 	}
 }

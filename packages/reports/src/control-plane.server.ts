@@ -48,6 +48,7 @@ export async function fetchControlPlaneRecords(options: {
 			if (!viewerUserId) return []
 			const rows = await db
 				.select({
+					id: OrganizationNote.id,
 					createdAt: OrganizationNote.createdAt,
 					updatedAt: OrganizationNote.updatedAt,
 					title: OrganizationNote.title,
@@ -85,6 +86,8 @@ export async function fetchControlPlaneRecords(options: {
 		if (subject === 'members') {
 			const rows = await db
 				.select({
+					// One membership per user here; the user id keys it.
+					id: UserOrganization.userId,
 					createdAt: UserOrganization.createdAt,
 					name: User.name,
 					email: User.email,
@@ -110,6 +113,7 @@ export async function fetchControlPlaneRecords(options: {
 		if (subject === 'feedback') {
 			const rows = await db
 				.select({
+					id: Feedback.id,
 					createdAt: Feedback.createdAt,
 					type: Feedback.type,
 				})
@@ -123,6 +127,7 @@ export async function fetchControlPlaneRecords(options: {
 	if (subject === 'organizations') {
 		return db
 			.select({
+				id: Organization.id,
 				createdAt: Organization.createdAt,
 				name: Organization.name,
 				slug: Organization.slug,
@@ -137,6 +142,7 @@ export async function fetchControlPlaneRecords(options: {
 	if (subject === 'users') {
 		return db
 			.select({
+				id: User.id,
 				createdAt: User.createdAt,
 				name: User.name,
 				username: User.username,
@@ -148,6 +154,7 @@ export async function fetchControlPlaneRecords(options: {
 	if (subject === 'waitlist') {
 		return db
 			.select({
+				id: WaitlistEntry.id,
 				createdAt: WaitlistEntry.createdAt,
 				hasEarlyAccess: WaitlistEntry.hasEarlyAccess,
 				hasJoinedDiscord: WaitlistEntry.hasJoinedDiscord,
@@ -157,17 +164,21 @@ export async function fetchControlPlaneRecords(options: {
 	if (subject === 'feedback') {
 		return db
 			.select({
+				id: Feedback.id,
 				createdAt: Feedback.createdAt,
 				type: Feedback.type,
 			})
 			.from(Feedback)
 	}
 	if (subject === 'sessions') {
-		return db.select({ createdAt: Session.createdAt }).from(Session)
+		return db
+			.select({ id: Session.id, createdAt: Session.createdAt })
+			.from(Session)
 	}
 	if (subject === 'audit_logs') {
 		return db
 			.select({
+				id: AuditLog.id,
 				createdAt: AuditLog.createdAt,
 				action: AuditLog.action,
 				severity: AuditLog.severity,

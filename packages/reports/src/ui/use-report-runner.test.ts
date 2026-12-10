@@ -87,7 +87,8 @@ describe('createReportPageFetcher', () => {
 		expect(calls[1]!.body!.page).toEqual({ offset: 0, limit: 2000 })
 		expect(calls[2]!.body!.page).toEqual({ offset: 2000, limit: 2000 })
 		expect(calls[1]!.body!.asOf).toBeTypeOf('string')
-		expect(calls[2]!.body!.asOf).toBe(calls[1]!.body!.asOf)
+		// Later pages carry the first page's own cut.
+		expect(calls[2]!.body!.asOf).toBe(listResult.refreshedAt)
 	})
 
 	it('fetches a new token once after a 401', async () => {
@@ -143,5 +144,48 @@ describe('createReportPageFetcher', () => {
 		expect(calls[0]!.url).toBe('/org/reports/run')
 		expect(calls[0]!.body).toMatchObject({ page: { offset: 0, limit: 10 } })
 		expect(calls[0]!.body!.asOf).toBeTypeOf('string')
+	})
+
+	it('cuts later pages at the instant the first page was cut', async () => {
+		const calls = stubFetch([
+			() => json({ token: 't1' }),
+			() => json({ ...listResult, refreshedAt: '2026-12-10T08:00:00.000Z' }),
+			() => json(listResult),
+		])
+		const fetchPage = regional()
+		const signal = new AbortController().signal
+		await fetchPage({ offset: 0, limit: 10 }, signal)
+		await fetchPage({ offset: 10, limit: 10 }, signal)
+		expect(calls[2]!.body!.asOf).toBe('2026-12-10T08:00:00.000Z')
+	})
+
+	it('fetches a new token when a retried page meets an expired one', async () => {
+		vi.useFakeTimers()
+		const calls = stubFetch([
+			() => json({ token: 't1' }),
+			() => json({ error: 'unavailable' }, 503, { 'Retry-After': '1' }),
+			() => json({ error: 'unauthorized' }, 401),
+			() => json({ token: 't2' }),
+			() => json(listResult),
+		])
+		const pending = regional()(
+			{ offset: 0, limit: 10 },
+			new AbortController().signal,
+		)
+		await vi.advanceTimersByTimeAsync(1000)
+		await expect(pending).resolves.toMatchObject({ total: 1 })
+		expect(calls.filter((call) => call.url.endsWith('/token'))).toHaveLength(2)
+	})
+
+	it('stops on a second 401', async () => {
+		stubFetch([
+			() => json({ token: 't1' }),
+			() => json({ message: 'Expired' }, 401),
+			() => json({ token: 't2' }),
+			() => json({ message: 'Still refused' }, 401),
+		])
+		await expect(
+			regional()({ offset: 0, limit: 10 }, new AbortController().signal),
+		).rejects.toThrow('Still refused')
 	})
 })
