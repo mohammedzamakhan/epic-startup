@@ -349,6 +349,16 @@ export function AdminOrganizationDetail({
 									</a>
 								}
 							/>
+							<Button
+								variant="outline"
+								size="sm"
+								role="link"
+								render={
+									<a href={`/organizations/${organization.id}/customer-app`}>
+										<Trans>Customer app</Trans>
+									</a>
+								}
+							/>
 						</div>
 					</CardContent>
 				</Card>

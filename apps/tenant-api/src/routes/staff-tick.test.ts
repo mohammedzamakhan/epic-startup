@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { BUILTIN_LABOR_POLICY } from '@repo/staffing'
 import { sendSms } from '@repo/sms'
 import {
+	customerPushDevices,
 	customers,
 	customerSubscriptions,
 	destroyTenantDb,
@@ -287,6 +288,39 @@ describe('POST /api/staff/tick for one organization', () => {
 			status: 'skipped',
 			reason: 'no_database',
 		})
+	})
+})
+
+describe('POST /api/staff/tick housekeeping', () => {
+	async function signedOutDevice(orgId: string) {
+		const db = await getTenantDb(orgId)
+		const [customer] = await db
+			.insert(customers)
+			.values({ name: 'Sam', phone: `+1555${Math.floor(Math.random() * 1e7)}` })
+			.returning()
+		const old = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000)
+		await db.insert(customerPushDevices).values({
+			customerId: customer!.id,
+			pushToken: `ExponentPushToken[${orgId}-abcdefgh]`,
+			platform: 'ios',
+			createdAt: old,
+			lastSeenAt: old,
+		})
+		return db
+	}
+
+	it('forgets signed-out push devices for one organization and for the fan-out', async () => {
+		const one = await signedOutDevice(ORG_A)
+		expect((await post({ orgId: ORG_A })).status).toBe(200)
+		await vi.waitFor(async () =>
+			expect(await one.select().from(customerPushDevices)).toHaveLength(0),
+		)
+
+		const all = await signedOutDevice(ORG_B)
+		expect((await post({})).status).toBe(200)
+		await vi.waitFor(async () =>
+			expect(await all.select().from(customerPushDevices)).toHaveLength(0),
+		)
 	})
 })
 

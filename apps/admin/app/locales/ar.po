@@ -26,14 +26,6 @@ msgstr "(منتهي الصلاحية)"
 msgid "{0} / 1600 chars"
 msgstr "{0} / 1600 حرف"
 
-#: ../../packages/marketing-workflow/src/node-inspector.tsx:499
-#~ msgid "{0} / 240 chars"
-#~ msgstr "{0} / 240 حرفًا"
-
-#: ../../packages/marketing-workflow/src/node-inspector.tsx:480
-#~ msgid "{0} / 80 chars"
-#~ msgstr "{0} / 80 حرفًا"
-
 #. placeholder {0}: emailBlocks.length
 #: ../../packages/marketing-workflow/src/node-inspector.tsx:359
 msgid "{0} blocks · rendered in your website branding"
@@ -242,6 +234,10 @@ msgstr "مستخدم واحد"
 #: app/routes/_admin+/roles+/index.tsx:336
 msgid "1-10 (higher = more permissions)"
 msgstr "1-10 (أعلى = صلاحيات أكثر)"
+
+#: app/routes/_admin+/organizations+/$organizationId_+/customer-app.tsx:118
+msgid "10 letters and digits. Empty: no iOS file is served."
+msgstr "10 أحرف وأرقام. فارغ: لا يُقدَّم ملف iOS."
 
 #: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:184
 msgid "30 days before"
@@ -621,6 +617,14 @@ msgstr "تم عرض عرض تفضيلي."
 msgid "Android"
 msgstr "أندرويد"
 
+#: app/routes/_admin+/organizations+/$organizationId_+/customer-app.tsx:147
+msgid "Android package"
+msgstr "حزمة Android"
+
+#: app/routes/_admin+/organizations+/$organizationId_+/customer-app.tsx:170
+msgid "Android signing certificate fingerprints"
+msgstr "بصمات شهادة توقيع Android"
+
 #: app/components/admin-support-card.tsx:87
 msgid "Another account already uses that address."
 msgstr "حساب آخر يستخدم هذا العنوان بالفعل."
@@ -646,10 +650,18 @@ msgstr "أي عضو (لنفسه فقط)"
 msgid "Any tier"
 msgstr "أي مستوى"
 
+#: app/routes/_admin+/organizations+/$organizationId_+/customer-app.tsx:81
+msgid "App link files"
+msgstr "ملفات روابط التطبيق"
+
 #: app/components/admin-sidebar.tsx:171
 #: app/routes/_admin+/app-versions.tsx:143
 msgid "App versions"
 msgstr "إصدارات التطبيق"
+
+#: app/routes/_admin+/organizations+/$organizationId_+/customer-app.tsx:104
+msgid "Apple team ID"
+msgstr "معرّف فريق Apple"
 
 #: ../../packages/reports/src/ui/report-labels.ts:72
 msgid "Applicant funnel"
@@ -838,6 +850,7 @@ msgid "Back to nodes"
 msgstr "العودة إلى العُقد"
 
 #: app/routes/_admin+/organizations+/$organizationId_+/chat-retention.tsx:46
+#: app/routes/_admin+/organizations+/$organizationId_+/customer-app.tsx:63
 msgid "Back to organization"
 msgstr "العودة إلى المؤسسة"
 
@@ -1427,9 +1440,15 @@ msgstr "عميل"
 msgid "Customer <0>Phone</0> is {0}<1>Verified</1>"
 msgstr "هاتف <0>العميل</0> {0}<1>موثّق</1>"
 
+#: app/components/admin-organization-detail.tsx:358
 #: app/routes/_admin+/app-versions.tsx:27
+#: app/routes/_admin+/organizations+/$organizationId_+/customer-app.tsx:69
 msgid "Customer app"
 msgstr "تطبيق العميل"
+
+#: app/routes/_admin+/organizations+/$organizationId_+/customer-app.server.ts:127
+msgid "Customer app saved"
+msgstr "حُفظ تطبيق العملاء"
 
 #: ../../packages/marketing-workflow/src/node-inspector.tsx:530
 msgid "Customer Attribute"
@@ -1821,6 +1840,10 @@ msgstr "إشعار فارغ"
 msgid "Empty subject"
 msgstr "موضوع فارغ"
 
+#: app/routes/_admin+/organizations+/$organizationId_+/customer-app.tsx:161
+msgid "Empty: the same as the iOS bundle ID."
+msgstr "فارغ: مثل معرّف حزمة iOS."
+
 #: app/components/sso-configuration-overview.tsx:132
 #: app/routes/_admin+/print-shop.tsx:477
 msgid "Enable"
@@ -1857,6 +1880,14 @@ msgstr "تاريخ النهاية"
 #~ msgid "End Date"
 #~ msgstr "تاريخ الانتهاء"
 
+#: app/routes/_admin+/organizations+/$organizationId_+/customer-app.tsx:142
+msgid "Enter a bundle ID such as com.example.app."
+msgstr "أدخل معرّف حزمة مثل com.example.app."
+
+#: app/routes/_admin+/organizations+/$organizationId_+/customer-app.tsx:165
+msgid "Enter a package name such as com.example.app."
+msgstr "أدخل اسم حزمة مثل com.example.app."
+
 #: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:134
 msgid "Enter a whole number from {min} to {LOYALTY_MAX_BALANCE}."
 msgstr "أدخل عددًا صحيحًا من {min} إلى {LOYALTY_MAX_BALANCE}."
@@ -1872,6 +1903,10 @@ msgstr "أدخل مبلغًا أكبر من صفر ولا يتجاوز المت�
 #: app/routes/_admin+/sign-in-help.tsx:157
 msgid "Enter an email address or a phone number."
 msgstr "أدخل عنوان بريد إلكتروني أو رقم هاتف."
+
+#: app/routes/_admin+/organizations+/$organizationId_+/customer-app.tsx:193
+msgid "Enter each fingerprint as 32 pairs of hex digits separated by colons."
+msgstr "أدخل كل بصمة على شكل 32 زوجًا من الأرقام السداسية العشرية تفصل بينها نقطتان."
 
 #: app/routes/_admin+/roles+/$roleId.tsx:839
 msgid "Enter feature description"
@@ -1904,6 +1939,10 @@ msgstr "أدخل اسم الصلاحية"
 #: app/routes/_admin+/ip-addresses+/index.tsx:386
 msgid "Enter reason for blacklisting this IP address..."
 msgstr "أدخل سبب إدراج عنوان IP هذا في القائمة السوداء..."
+
+#: app/routes/_admin+/organizations+/$organizationId_+/customer-app.tsx:124
+msgid "Enter the 10-character Apple team ID."
+msgstr "أدخل معرّف فريق Apple المكوّن من 10 أحرف."
 
 #: app/routes/_admin+/print-shop.tsx:639
 msgid "Enter the order id the vendor shows for each reference. Nothing is sent again; tracking, cancelling and refunds then follow the vendor's order."
@@ -2446,6 +2485,10 @@ msgstr "تنسيق الرسم البياني غير صالح"
 msgid "iOS"
 msgstr "iOS"
 
+#: app/routes/_admin+/organizations+/$organizationId_+/customer-app.tsx:129
+msgid "iOS bundle ID"
+msgstr "معرّف حزمة iOS"
+
 #: app/routes/_admin+/ip-addresses+/$ip.tsx:90
 #: app/routes/_admin+/ip-addresses+/index.tsx:211
 msgid "IP Address"
@@ -2664,6 +2707,10 @@ msgstr "رابط (اختياري)"
 #: app/routes/_admin+/legal-agreements.tsx:219
 msgid "Link to the full text"
 msgstr "رابط النص الكامل"
+
+#: app/routes/_admin+/organizations+/$organizationId_+/customer-app.tsx:72
+msgid "Links to the {organizationName} site open its app when it is installed."
+msgstr "تفتح روابط موقع {organizationName} تطبيقه عند تثبيته."
 
 #: app/components/admin-contacts-card.tsx:133
 #: app/routes/_admin+/feedback_.$requestId.tsx:171
@@ -4434,6 +4481,10 @@ msgstr "حفظ التغييرات"
 msgid "Save Configuration"
 msgstr "حفظ الإعداد"
 
+#: app/routes/_admin+/organizations+/$organizationId_+/customer-app.tsx:204
+msgid "Save customer app"
+msgstr "حفظ تطبيق العملاء"
+
 #: ../../packages/marketing-workflow/src/workflow-toolbar.tsx:193
 msgid "Save draft"
 msgstr "حفظ المسودة"
@@ -4741,6 +4792,10 @@ msgstr "عيّن القيم الافتراضية للنظام وتجاوزها �
 #: app/routes/_admin+/audit-logs.tsx:277
 msgid "Severity"
 msgstr "مستوى الخطورة"
+
+#: app/routes/_admin+/organizations+/$organizationId_+/customer-app.tsx:185
+msgid "SHA-256, one per line, up to {MAX_ANDROID_FINGERPRINTS}. Include the Play app signing key. Empty: no Android file is served."
+msgstr "SHA-256، واحدة في كل سطر، حتى {MAX_ANDROID_FINGERPRINTS}. أدرج مفتاح توقيع التطبيق في Play. فارغ: لا يُقدَّم ملف Android."
 
 #: app/routes/_admin+/print-shop.tsx:72
 msgid "Shipped"
@@ -5382,6 +5437,18 @@ msgstr "لم يكتمل الطلب"
 #: app/routes/_admin+/legal-agreements.tsx:126
 msgid "The required-by date has passed: these owners are blocked until they accept."
 msgstr "انقضى تاريخ \"مطلوبة قبل\": هؤلاء المالكون محجوبون إلى أن يقبلوا."
+
+#: app/routes/_admin+/organizations+/$organizationId_+/customer-app.tsx:95
+msgid "The saved values cannot be read, so the site serves no app link files. Save new values or clear them."
+msgstr "تتعذر قراءة القيم المحفوظة، لذلك لا يقدّم الموقع ملفات روابط التطبيق. احفظ قيمًا جديدة أو امسحها."
+
+#: app/routes/_admin+/organizations+/$organizationId_+/customer-app.tsx:84
+msgid "The site serves apple-app-site-association and assetlinks.json from these values. Use the identity of the white-label build the platform publishes for this organization. Leave every field empty to stop serving the files."
+msgstr "يقدّم الموقع ملفي apple-app-site-association وassetlinks.json من هذه القيم. استخدم هوية نسخة العلامة البيضاء التي تنشرها المنصة لهذه المؤسسة. اترك كل الحقول فارغة لإيقاف تقديم الملفات."
+
+#: app/routes/_admin+/organizations+/$organizationId_+/customer-app.server.ts:129
+msgid "The site serves the new app link files within an hour."
+msgstr "يقدّم الموقع ملفات روابط التطبيق الجديدة خلال ساعة."
 
 #: app/routes/_admin+/print-shop.tsx:98
 msgid "The vendor cancelled or failed the order after it shipped: check before refunding"

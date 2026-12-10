@@ -1,0 +1,1 @@
+CREATE INDEX `idx_customer_push_devices_last_seen` ON `customer_push_devices` (`last_seen_at`);

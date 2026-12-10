@@ -187,6 +187,8 @@ export const customerPushDevices = sqliteTable(
 	(table) => [
 		uniqueIndex('uniq_customer_push_devices_token').on(table.pushToken),
 		index('idx_customer_push_devices_customer').on(table.customerId),
+		// The hourly signed-out prune looks at devices not seen for an hour.
+		index('idx_customer_push_devices_last_seen').on(table.lastSeenAt),
 	],
 )
 

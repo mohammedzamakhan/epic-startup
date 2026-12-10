@@ -1,4 +1,4 @@
-import { ENV } from 'varlock/env'
+import { postToApp } from './app-service.server.ts'
 
 /**
  * What App should purge from the public site KV cache: one organization's
@@ -7,46 +7,30 @@ import { ENV } from 'varlock/env'
 export type SiteCachePurgeTarget = { organizationId: string }
 
 /**
- * Asks App to purge public site KV cache. Fire-and-forget: callers must not
- * fail their own work when App is down or misconfigured.
+ * Asks App to purge public site KV cache, over the `APP` service binding when
+ * there is one (a public fetch between Workers on the same zone does not reach
+ * App). Never rejects: callers must not fail their own work when App is down
+ * or misconfigured. Await it: on Workers a fetch left running after the
+ * response is sent can be cancelled.
  */
-export function requestSiteCachePurge(target: SiteCachePurgeTarget) {
-	void purgeViaApp(target).catch((error) => {
-		console.error(
-			'Failed to request site cache purge for',
-			describe(target),
-			error instanceof Error ? error.message : 'unknown error',
-		)
+export async function requestSiteCachePurge(
+	target: SiteCachePurgeTarget,
+): Promise<void> {
+	const result = await postToApp('/resources/sites/cache-purge', target, {
+		timeoutMs: 10_000,
 	})
-}
-
-function describe(target: SiteCachePurgeTarget) {
-	return `organization ${target.organizationId}`
-}
-
-async function purgeViaApp(target: SiteCachePurgeTarget) {
-	const base = ENV.APP_URL?.replace(/\/$/, '')
-	const token = ENV.INTERNAL_COMMAND_TOKEN
-	if (!base || !token) {
+	const where = `organization ${target.organizationId}`
+	if (result.status === 'not_configured') {
 		console.error(
 			'Skipping site cache purge: APP_URL or INTERNAL_COMMAND_TOKEN is not set.',
 		)
-		return
-	}
-	const response = await fetch(`${base}/resources/sites/cache-purge`, {
-		method: 'POST',
-		headers: {
-			Authorization: `Bearer ${token}`,
-			'Content-Type': 'application/json',
-		},
-		body: JSON.stringify(target),
-		signal: AbortSignal.timeout(15_000),
-	})
-	if (!response.ok) {
+	} else if (result.status === 'unreachable') {
+		console.error('Site cache purge request failed for', where, 'unreachable')
+	} else if (!result.response.ok) {
 		console.error(
 			'Site cache purge request failed for',
-			describe(target),
-			response.status,
+			where,
+			result.response.status,
 		)
 	}
 }

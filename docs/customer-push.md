@@ -87,9 +87,13 @@ the app hides its notification settings.
   when notifications are already allowed (a token can change) and removes the
   device on sign-out. The profile screen removes the device **before** the
   session ends, because the call needs the customer's token. A session that
-  expires on its own cannot remove its device; the next send to a dead token
-  deletes it, and the next customer to **register** this phone (which needs
-  notifications allowed) takes the row over.
+  expires on its own (or is revoked) cannot remove its device: the hourly tick
+  (`pruneSignedOutDevices`, from the staff-tick housekeeping) forgets the
+  devices of a customer with no live refresh token (unrevoked, unrotated,
+  unexpired) once they are over an hour old. A customer still signed in on
+  another phone keeps every device, since devices are per customer, not per
+  session; there the next send to a dead token deletes it, and the next customer
+  to **register** the phone takes the row over.
 - The profile screen shows **Notifications**: a "Turn on notifications" button,
   then a separate "Send me offers and news" switch (off by default).
 - White-label builds need an Expo project id for tokens: set `easProjectId` in
@@ -103,10 +107,11 @@ the app hides its notification settings.
   and payloads carry no personal data, but someone who learns a token could
   redirect that phone's service messages. A signed registration nonce, or
   notifying the previous owner on takeover, is a follow-up.
-- **Failed removal on sign-out** leaves the device registered until Expo refuses
-  the token or the next customer on that phone registers it. A "pending removal"
-  retry and a server-side expiry for devices with a stale `last_seen_at` are
-  follow-ups.
+- **Failed removal on sign-out** leaves the device registered until the customer
+  is signed out everywhere (the hourly prune), Expo refuses the token, or the
+  next customer on that phone registers it. A "pending removal" retry, and
+  linking a device to the session that registered it (so one phone's expiry does
+  not wait for the others), are follow-ups.
 - **Consent history.** `customer_push_preferences` keeps the current opt-in and
   when it changed, not an append-only log; a consent log shared with the
   email/SMS model is a follow-up.
@@ -127,11 +132,38 @@ another host (`lib/push/tap.ts`):
 `PushLifecycle` (mounted in the signed-in tabs) handles a tap from a cold start
 and while the app runs, once per message id.
 
-The app's URL scheme (`tenant-<slug>://profile`) already opens screens through
-expo-router. **Universal links and app links** (an `https://` site link opening
-the app) are not part of this release: they need the site to serve
-`apple-app-site-association` and `assetlinks.json` for each white-label build,
-which is a Sites and build-pipeline change.
+The app's URL scheme (`tenant-<slug>://profile`) opens screens through
+expo-router.
+
+### Universal links and app links
+
+An `https://` link to a screen the app has (today `/profile`, with or without a
+site language prefix such as `/ar/profile`) opens the app when it is installed;
+every other link keeps opening the website. Three parts:
+
+1. **Admin, organization, Customer app**: a platform admin enters the build's
+   public identity (Apple team ID, iOS bundle ID, Android package, Android
+   SHA-256 signing fingerprints, including the Play app signing key). It is
+   stored as `Organization.customerApp` (`customerAppBindingSchema` in
+   `@repo/common/customer-app`), audited, and sent to Sites with the site.
+2. **Sites** serves `/.well-known/apple-app-site-association` and
+   `/.well-known/assetlinks.json` from it (`src/lib/app-association.ts`). They
+   claim only `customerAppLinkPaths()`. A host with no site, no identity, or no
+   identity for that platform answers 404; a failed site lookup answers 503 so
+   phones do not cache a miss. The files are cached for an hour.
+3. **The build**: `"appLinks": true` in `tenants/<slug>.json` adds
+   `applinks:<site host>` (iOS Associated Domains) and verified Android intent
+   filters for the same paths. Turn it on only once the App ID has the
+   Associated Domains capability and step 1 is done. `app/+native-intent.tsx`
+   drops the language prefix so `/ar/profile` opens the profile screen.
+
+The site host is the one in `site.origin`. A custom domain added later needs a
+new build that claims it.
+
+The claimed paths live in three places that must agree:
+`CUSTOMER_APP_SCREEN_PATHS` (`@repo/common/customer-app`), `APP_SCREENS`
+(`lib/push/tap.ts`) and `APP_LINK_SCREENS` (`app.config.ts`). The app imports no
+workspace package.
 
 ## Not included
 
