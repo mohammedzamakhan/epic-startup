@@ -8130,7 +8130,7 @@ msgstr "لم تستلم البريد الإلكتروني؟ تحقق من مجل
 
 #: app/components/phone-agent/call-data.ts:175
 msgid "Didn't understand the caller"
-msgstr "لم يفهم المتصل"
+msgstr "لم يفهم ما قاله المتصل"
 
 #: app/routes/_app+/$orgSlug_+/media.tsx:2173
 msgid "Dimensions:"
