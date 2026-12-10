@@ -174,7 +174,7 @@ msgid "{0, plural, one {# day has no sales yet and is left out of the share.} ot
 msgstr "{0, plural, one {يوم واحد بلا مبيعات بعد، ويُستبعد من النسبة.} two {يومان بلا مبيعات بعد، ويُستبعدان من النسبة.} few {# أيام بلا مبيعات بعد، وتُستبعد من النسبة.} many {# يومًا بلا مبيعات بعد، وتُستبعد من النسبة.} other {# يوم بلا مبيعات بعد، وتُستبعد من النسبة.}}"
 
 #. placeholder {0}: parsed.rows.length
-#: app/components/staff/labor/sales-import-dialog.tsx:219
+#: app/components/staff/labor/sales-import-dialog.tsx:230
 msgid "{0, plural, one {# day is ready to import.} other {# days are ready to import.}}"
 msgstr "{0, plural, one {يوم واحد جاهز للاستيراد.} two {يومان جاهزان للاستيراد.} few {# أيام جاهزة للاستيراد.} many {# يومًا جاهزًا للاستيراد.} other {# يوم جاهز للاستيراد.}}"
 
@@ -199,7 +199,7 @@ msgid "{0, plural, one {# is already on the schedule and is skipped.} other {# a
 msgstr "{0, plural, one {وردية واحدة موجودة في الجدول وتم تخطيها.} two {ورديتان موجودتان في الجدول وتم تخطيهما.} few {# ورديات موجودة في الجدول وتم تخطيها.} many {# وردية موجودة في الجدول وتم تخطيها.} other {# وردية موجودة في الجدول وتم تخطيها.}}"
 
 #. placeholder {0}: parsed.errors.length
-#: app/components/staff/labor/sales-import-dialog.tsx:225
+#: app/components/staff/labor/sales-import-dialog.tsx:236
 msgid "{0, plural, one {# line was skipped.} other {# lines were skipped.}}"
 msgstr "{0, plural, one {تم تخطي سطر واحد.} two {تم تخطي سطرين.} few {تم تخطي # أسطر.} many {تم تخطي # سطرًا.} other {تم تخطي # سطر.}}"
 
@@ -347,7 +347,7 @@ msgid "{0, plural, one {# would be an open shift, because its person cannot work
 msgstr "{0, plural, one {ستصبح وردية واحدة شاغرة لأن صاحبها لا يستطيع العمل فيها:} two {ستصبح ورديتان شاغرتين لأن صاحبيهما لا يستطيعان العمل فيهما:} few {ستصبح # ورديات شاغرة لأن أصحابها لا يستطيعون العمل فيها:} many {ستصبح # وردية شاغرة لأن أصحابها لا يستطيعون العمل فيها:} other {ستصبح # وردية شاغرة لأن أصحابها لا يستطيعون العمل فيها:}}"
 
 #. placeholder {0}: parsed.errors.length - SHOWN_ERRORS
-#: app/components/staff/labor/sales-import-dialog.tsx:264
+#: app/components/staff/labor/sales-import-dialog.tsx:275
 msgid "{0, plural, one {and # more line} other {and # more lines}}"
 msgstr "{0, plural, one {وسطر واحد آخر} two {وسطران آخران} few {و# أسطر أخرى} many {و# سطرًا آخر} other {و# سطر آخر}}"
 
@@ -1355,7 +1355,7 @@ msgstr "${basePriceValue} يُفوتر سنوياً"
 msgid "0 turns it off."
 msgstr "القيمة 0 توقف الميزة."
 
-#: app/components/staff/labor/sales-import-dialog.tsx:146
+#: app/components/staff/labor/sales-import-dialog.tsx:156
 msgid "03/31/2026 (month first)"
 msgstr "03/31/2026 (الشهر أولًا)"
 
@@ -1423,7 +1423,7 @@ msgstr "2 تعني الضعف: يحصل العميل على الزيادة فو�
 msgid "201-500 people"
 msgstr "201-500 شخص"
 
-#: app/components/staff/labor/sales-import-dialog.tsx:145
+#: app/components/staff/labor/sales-import-dialog.tsx:155
 msgid "2026-03-31 (year first)"
 msgstr "2026-03-31 (السنة أولًا)"
 
@@ -1431,7 +1431,7 @@ msgstr "2026-03-31 (السنة أولًا)"
 msgid "3 to 6 photos from your media library."
 msgstr "من 3 إلى 6 صور من مكتبة الوسائط."
 
-#: app/components/staff/labor/sales-import-dialog.tsx:147
+#: app/components/staff/labor/sales-import-dialog.tsx:157
 msgid "31/03/2026 (day first)"
 msgstr "31/03/2026 (اليوم أولًا)"
 
@@ -4680,7 +4680,7 @@ msgstr "تعذّر إرسال رسالة نصية إلى هذا الرقم"
 #: app/components/staff/kiosk-manager.tsx:371
 #: app/components/staff/kiosk-manager.tsx:610
 #: app/components/staff/kiosk-manager.tsx:907
-#: app/components/staff/labor/sales-import-dialog.tsx:284
+#: app/components/staff/labor/sales-import-dialog.tsx:295
 #: app/components/staff/labor/tip-settings-dialog.tsx:288
 #: app/components/staff/notes-tab.tsx:196
 #: app/components/staff/onboarding/certificate-form.tsx:159
@@ -5328,7 +5328,7 @@ msgstr "اختر جهة اتصال."
 msgid "Choose a CSV file"
 msgstr "اختيار ملف CSV"
 
-#: app/components/staff/labor/sales-import-dialog.tsx:172
+#: app/components/staff/labor/sales-import-dialog.tsx:182
 msgid "Choose a CSV or Excel file"
 msgstr "اختر ملف CSV أو Excel"
 
@@ -5366,7 +5366,7 @@ msgstr "اختر تصميمًا ونوع المطبوعة واسمًا."
 msgid "Choose a different week to copy from."
 msgstr "اختر أسبوعًا مختلفًا للنسخ منه."
 
-#: app/components/staff/labor/sales-import-dialog.tsx:184
+#: app/components/staff/labor/sales-import-dialog.tsx:194
 msgid "Choose a file"
 msgstr "اختيار ملف"
 
@@ -7174,7 +7174,7 @@ msgstr "حرجة"
 msgid "Crop focus saved"
 msgstr "تم حفظ بؤرة القص"
 
-#: app/components/staff/labor/sales-import-dialog.tsx:201
+#: app/components/staff/labor/sales-import-dialog.tsx:212
 msgid "CSV text"
 msgstr "نص CSV"
 
@@ -9714,8 +9714,8 @@ msgid "Example shift"
 msgstr "وردية نموذجية"
 
 #: app/components/staff/labor/sales-import-dialog.tsx:106
-msgid "Excel dates were converted to year-first dates."
-msgstr "تم تحويل تواريخ Excel إلى صيغة السنة أولاً."
+#~ msgid "Excel dates were converted to year-first dates."
+#~ msgstr "تم تحويل تواريخ Excel إلى صيغة السنة أولاً."
 
 #: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.runs.tsx:302
 msgid "Execution History ({runCount})"
@@ -11307,7 +11307,7 @@ msgstr "كيف يمكنني تنفيذ هذا؟"
 msgid "How can we help?"
 msgstr "كيف يمكننا مساعدتك؟"
 
-#: app/components/staff/labor/sales-import-dialog.tsx:206
+#: app/components/staff/labor/sales-import-dialog.tsx:217
 msgid "How dates are written in the file"
 msgstr "كيف تُكتب التواريخ في الملف"
 
@@ -11519,7 +11519,7 @@ msgstr "إبطال جميع الرموز المميزة لهذا العميل ف
 msgid "Impersonating <0>{targetName}</0>"
 msgstr "انتحال شخصية <0>{targetName}</0>"
 
-#: app/components/staff/labor/sales-import-dialog.tsx:291
+#: app/components/staff/labor/sales-import-dialog.tsx:302
 #: app/components/workspace-breadcrumb.tsx:27
 msgid "Import"
 msgstr "استيراد"
@@ -11534,7 +11534,7 @@ msgstr "استيراد ملف"
 msgid "Import current members"
 msgstr "استيراد الأعضاء الحاليين"
 
-#: app/components/staff/labor/sales-import-dialog.tsx:155
+#: app/components/staff/labor/sales-import-dialog.tsx:165
 msgid "Import daily sales"
 msgstr "استيراد المبيعات اليومية"
 
@@ -11583,7 +11583,7 @@ msgstr "مهم:"
 #~ msgid "Imported {imported} pages as drafts. {skipped} sections were skipped."
 #~ msgstr "تم استيراد {imported} صفحات كمسودات. تم تخطي {skipped} أقسام."
 
-#: app/components/staff/labor/sales-import-dialog.tsx:136
+#: app/components/staff/labor/sales-import-dialog.tsx:146
 msgid "Imported: {created} added, {updated} changed, {unchanged} already the same."
 msgstr "تم الاستيراد: أُضيف {created}، وتغيّر {updated}، وبقي {unchanged} كما هو."
 
@@ -11595,7 +11595,7 @@ msgstr "جارٍ الاستيراد من Canva…"
 msgid "Importing..."
 msgstr "جارٍ الاستيراد..."
 
-#: app/components/staff/labor/sales-import-dialog.tsx:291
+#: app/components/staff/labor/sales-import-dialog.tsx:302
 #: app/routes/_app+/$orgSlug_+/staff+/team.import.tsx:222
 msgid "Importing…"
 msgstr "جارٍ الاستيراد…"
@@ -12736,7 +12736,7 @@ msgstr "ألوان باستيل فاتحة ومساحة واسعة"
 msgid "Limited access for temporary collaborators"
 msgstr "وصول محدود للمتعاونين المؤقتين"
 
-#: app/components/staff/labor/sales-import-dialog.tsx:300
+#: app/components/staff/labor/sales-import-dialog.tsx:311
 msgid "Line {line}: "
 msgstr "السطر {line}: "
 
@@ -15747,7 +15747,7 @@ msgstr "لم يتغير شيء. يسري الطلب في {date}، نهاية ف�
 msgid "Nothing here yet!"
 msgstr "لا شيء هنا بعد!"
 
-#: app/components/staff/labor/sales-import-dialog.tsx:223
+#: app/components/staff/labor/sales-import-dialog.tsx:234
 msgid "Nothing in this file can be imported yet."
 msgstr "لا يوجد في هذا الملف ما يمكن استيراده بعد."
 
@@ -16593,7 +16593,7 @@ msgstr "أو تابع باستخدام البريد الإلكتروني أو ا
 msgid "Or match your own style"
 msgstr "أو طابق نمطك الخاص"
 
-#: app/components/staff/labor/sales-import-dialog.tsx:187
+#: app/components/staff/labor/sales-import-dialog.tsx:197
 msgid "or paste it below"
 msgstr "أو الصقه أدناه"
 
@@ -18171,7 +18171,7 @@ msgstr "الضغط على 0 لن يصل إلى أي أحد حتى تضبط رق�
 msgid "Preview"
 msgstr "معاينة"
 
-#: app/components/staff/labor/sales-import-dialog.tsx:234
+#: app/components/staff/labor/sales-import-dialog.tsx:245
 msgid "Preview of the first days"
 msgstr "معاينة الأيام الأولى"
 
@@ -23687,15 +23687,15 @@ msgstr "تعذر العثور على هذا الحدث."
 msgid "That event is not finished yet."
 msgstr "هذا الحدث لم ينتهِ بعد."
 
-#: app/components/staff/labor/sales-import-dialog.tsx:113
+#: app/components/staff/labor/sales-import-dialog.tsx:122
 msgid "That Excel file could not be read. Save it as CSV and try again."
 msgstr "تعذّرت قراءة ملف Excel هذا. احفظه بصيغة CSV وحاول مرة أخرى."
 
-#: app/components/staff/labor/sales-import-dialog.tsx:89
+#: app/components/staff/labor/sales-import-dialog.tsx:97
 msgid "That Excel file is too large. The limit is 2 MB."
 msgstr "ملف Excel هذا كبير جداً. الحد الأقصى 2 ميغابايت."
 
-#: app/components/staff/labor/sales-import-dialog.tsx:114
+#: app/components/staff/labor/sales-import-dialog.tsx:124
 msgid "That file could not be read. Try another file."
 msgstr "تعذّرت قراءة هذا الملف. جرّب ملفاً آخر."
 
@@ -23707,7 +23707,7 @@ msgstr "يحتوي هذا الملف على صفحات أكثر مما يمكن 
 msgid "That file is too large."
 msgstr "هذا الملف كبير جدًا."
 
-#: app/components/staff/labor/sales-import-dialog.tsx:90
+#: app/components/staff/labor/sales-import-dialog.tsx:98
 msgid "That file is too large. Split it into smaller files."
 msgstr "هذا الملف كبير جدًا. قسّمه إلى ملفات أصغر."
 
@@ -27339,7 +27339,7 @@ msgstr "استخدم رمز احتياطي بدلاً من ذلك"
 #~ msgid "Use a CSV file with a Date column and a Net sales column. Days you have already entered are replaced."
 #~ msgstr "استخدم ملف CSV فيه عمود للتاريخ وعمود لصافي المبيعات. تُستبدل الأيام التي أدخلتها سابقًا."
 
-#: app/components/staff/labor/sales-import-dialog.tsx:158
+#: app/components/staff/labor/sales-import-dialog.tsx:168
 msgid "Use a CSV or Excel file with a Date column and a Net sales column. Days you have already entered are replaced."
 msgstr "استخدم ملف CSV أو Excel يحتوي على عمود التاريخ وعمود صافي المبيعات. تُستبدل الأيام التي أدخلتها من قبل."
 

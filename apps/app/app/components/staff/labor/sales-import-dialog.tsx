@@ -39,6 +39,7 @@ import { formatDateLabel } from '#app/utils/staffing/timesheet-view.ts'
 import {
 	isXlsxFile,
 	readSalesWorkbook,
+	xlsxRowsToSalesCsv,
 } from '#app/utils/staffing/xlsx-sales.ts'
 
 /** A workbook is zipped XML, so it is larger than the CSV it turns into. */
@@ -67,12 +68,19 @@ export function SalesImportDialog({
 }) {
 	const { _, i18n } = useLingui()
 	const locale = i18n.locale
-	const [text, setText] = useState('')
+	const [pastedText, setPastedText] = useState('')
+	// An Excel file is kept as rows so its dates follow the date order chosen below.
+	const [sheetRows, setSheetRows] = useState<string[][] | null>(null)
 	const [dateOrder, setDateOrder] = useState<SalesCsvDateOrder>('iso')
 	const [fileProblem, setFileProblem] = useState<string | null>(null)
 	const fileRef = useRef<HTMLInputElement>(null)
 	const readRequest = useRef(0)
 	const action = useStaffAction(describeLaborError)
+
+	const text = useMemo(
+		() => (sheetRows ? xlsxRowsToSalesCsv(sheetRows, dateOrder) : pastedText),
+		[sheetRows, pastedText, dateOrder],
+	)
 
 	const parsed = useMemo(
 		() => (text.trim() === '' ? null : parseSalesCsv(text, { dateOrder })),
@@ -95,19 +103,19 @@ export function SalesImportDialog({
 		try {
 			if (!xlsx) {
 				const content = await file.text()
-				if (request === readRequest.current) setText(content)
+				if (request === readRequest.current) {
+					setSheetRows(null)
+					setPastedText(content)
+				}
 				return
 			}
-			const workbook = await readSalesWorkbook(file)
+			const rows = await readSalesWorkbook(file)
 			if (request !== readRequest.current) return
-			setText(workbook.text)
-			if (workbook.datesConverted) {
-				setDateOrder('iso')
-				toast.info(_(t`Excel dates were converted to year-first dates.`))
-			}
+			setSheetRows(rows)
 		} catch {
 			if (request !== readRequest.current) return
-			setText('')
+			setSheetRows(null)
+			setPastedText('')
 			setFileProblem(
 				xlsx
 					? _(
@@ -195,7 +203,8 @@ export function SalesImportDialog({
 						onChange={(event) => {
 							readRequest.current += 1
 							setFileProblem(null)
-							setText(event.target.value)
+							setSheetRows(null)
+							setPastedText(event.target.value)
 						}}
 						rows={5}
 						dir="ltr"

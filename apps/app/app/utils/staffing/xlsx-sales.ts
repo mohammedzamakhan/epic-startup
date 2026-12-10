@@ -1,5 +1,5 @@
 import { isZipMagicBytes, parseXlsxToRows } from '@repo/common/xlsx'
-import { isSalesDateHeader } from '@repo/staffing'
+import { isSalesDateHeader, type SalesCsvDateOrder } from '@repo/staffing'
 
 /** Excel day zero. Day 1 is 1900-01-01, but Excel counts a 1900-02-29 that never existed. */
 const EXCEL_EPOCH_MS = Date.UTC(1899, 11, 30)
@@ -14,6 +14,14 @@ export function excelSerialToIsoDate(cell: string): string | null {
 	return new Date(EXCEL_EPOCH_MS + serial * DAY_MS).toISOString().slice(0, 10)
 }
 
+/** A year-first day written the way the chosen date order reads it. */
+function dayInOrder(iso: string, order: SalesCsvDateOrder): string {
+	const [year, month, day] = iso.split('-')
+	if (order === 'mdy') return `${month}/${day}/${year}`
+	if (order === 'dmy') return `${day}/${month}/${year}`
+	return iso
+}
+
 function csvCell(value: string): string {
 	return /[",\r\n]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value
 }
@@ -24,14 +32,14 @@ const HEADER_SEARCH_ROWS = 10
  * Turns the first sheet of a workbook into comma separated text for the sales
  * parser. The header row is the first of the top ten rows with a date column,
  * so a title above it is dropped. Excel keeps dates as serial numbers, so a
- * Date column is rewritten to year-first dates one cell at a time, so a totals
- * label or a date typed as text stays as written and the preview names it.
- * `datesConverted` tells the caller to read the text as `iso`.
+ * Date column is written in the chosen date order one cell at a time, so a
+ * totals label or a date typed as text stays as written and the preview names
+ * it.
  */
-export function xlsxRowsToSalesCsv(allRows: string[][]): {
-	text: string
-	datesConverted: boolean
-} {
+export function xlsxRowsToSalesCsv(
+	allRows: string[][],
+	order: SalesCsvDateOrder = 'iso',
+): string {
 	const headerIndex = Math.max(
 		0,
 		allRows
@@ -47,31 +55,26 @@ export function xlsxRowsToSalesCsv(allRows: string[][]): {
 	const padded = rows.map((row) =>
 		Array.from({ length: width }, (_, column) => row[column] ?? ''),
 	)
-	let datesConverted = false
 	const lines = padded.map((cells, index) =>
 		cells
 			.map((cell, column) => {
 				if (index === 0 || column !== dateColumn) return cell
 				const iso = excelSerialToIsoDate(cell)
 				if (!iso) return cell
-				datesConverted = true
-				return iso
+				return dayInOrder(iso, order)
 			})
 			.map(csvCell)
 			.join(','),
 	)
-	return { text: lines.join('\n'), datesConverted }
+	return lines.join('\n')
 }
 
 export function isXlsxFile(file: File): boolean {
 	return /\.xlsx$/i.test(file.name)
 }
 
-export async function readSalesWorkbook(file: File): Promise<{
-	text: string
-	datesConverted: boolean
-}> {
+export async function readSalesWorkbook(file: File): Promise<string[][]> {
 	const bytes = new Uint8Array(await file.arrayBuffer())
 	if (!isZipMagicBytes(bytes)) throw new Error('not_xlsx')
-	return xlsxRowsToSalesCsv(await parseXlsxToRows(bytes))
+	return parseXlsxToRows(bytes)
 }
