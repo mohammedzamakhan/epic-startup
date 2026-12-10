@@ -455,15 +455,18 @@ type RawEvent = {
 }
 
 function readDuration(value: string): number | null {
-	const m = /^P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?)?$/u.exec(
-		value.trim(),
-	)
+	// RFC 5545 dur-value, seconds included (Outlook writes `PT1H0M0S`).
+	const m =
+		/^\+?P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/u.exec(
+			value.trim(),
+		)
 	if (!m) return null
 	return (
 		Number(m[1] ?? 0) * 7 * 1440 +
 		Number(m[2] ?? 0) * 1440 +
 		Number(m[3] ?? 0) * 60 +
-		Number(m[4] ?? 0)
+		Number(m[4] ?? 0) +
+		Math.round(Number(m[5] ?? 0) / 60)
 	)
 }
 

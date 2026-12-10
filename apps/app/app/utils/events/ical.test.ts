@@ -82,6 +82,28 @@ describe('one-off events', () => {
 		})
 	})
 
+	it('reads a duration written with seconds, as Outlook does', () => {
+		const { occurrences } = parse(
+			calendar(
+				event([
+					'UID:outlook@x',
+					'SUMMARY:Outlook',
+					'DTSTART:20260314T200000',
+					'DURATION:P0DT2H30M0S',
+				]),
+				event([
+					'UID:short@x',
+					'SUMMARY:Short',
+					'DTSTART:20260315T200000',
+					'DURATION:PT1H0M0S',
+				]),
+			),
+		)
+		const byTitle = Object.fromEntries(occurrences.map((o) => [o.title, o]))
+		expect(byTitle.Outlook).toMatchObject({ endLocal: '2026-03-14T22:30' })
+		expect(byTitle.Short).toMatchObject({ endLocal: '2026-03-15T21:00' })
+	})
+
 	it('treats an unknown TZID as the calendar zone and an all-day event as the whole day', () => {
 		const { occurrences } = parse(
 			calendar(

@@ -94,6 +94,31 @@ describe('expandOccurrences', () => {
 		expect(next!.start.slice(11, 16)).toBe('20:00')
 	})
 
+	it('keeps a counted rule running past three years', () => {
+		// 300 weekly Tuesdays from October 2026 run into mid-2032.
+		const counted: SiteEventSchedule = {
+			...trivia,
+			recurrence: {
+				frequency: 'weekly',
+				weekdays: [2],
+				interval: 1,
+				count: 300,
+			},
+		}
+		const now = Date.parse('2031-06-01T00:00:00Z')
+		const [next] = expandOccurrences(counted, { fromMs: now, limit: 1 })
+		expect(next?.date).toBe('2031-06-03')
+		expect(eventPhase(counted, now)).toBe('upcoming')
+		const all = expandOccurrences(counted, {
+			fromMs: Number.NEGATIVE_INFINITY,
+			limit: 500,
+		})
+		expect(all).toHaveLength(300)
+		// The 300th Tuesday: 299 weeks after the first.
+		expect(all.at(-1)!.date).toBe('2032-07-13')
+		expect(lastOccurrenceEndMs(counted)).toBe(all.at(-1)!.endMs)
+	})
+
 	it('shows at most 12 occurrences of an endless event', () => {
 		expect(expandOccurrences(trivia, { fromMs: 0 })).toHaveLength(12)
 	})

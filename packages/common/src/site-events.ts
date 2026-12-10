@@ -240,7 +240,14 @@ function* ruleDates(
 		count === null && aroundDate && aroundDate > firstDate
 			? addDays(aroundDate, -2)
 			: null
-	const limit = addDays(jumpTo ?? firstDate, MAX_WALK_DAYS)
+	// A counted rule has to walk from its first date (the count includes the
+	// dates already past), so it may run past MAX_WALK_DAYS: weekly every 8
+	// weeks for 500 times is 77 years. The count bounds it; this only stops a
+	// rule whose dates never land (a fifth weekday) from walking forever.
+	const limit =
+		count !== null
+			? addDays(firstDate, Math.max(MAX_WALK_DAYS, count * 366))
+			: addDays(jumpTo ?? firstDate, MAX_WALK_DAYS)
 	let produced = 0
 	const emit = (date: string) => {
 		if (date < firstDate) return false

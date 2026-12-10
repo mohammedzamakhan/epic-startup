@@ -8,6 +8,7 @@ import { useLingui } from '@lingui/react'
 import { requireUserId } from '@repo/auth'
 import { eventPhase, nextOccurrence } from '@repo/common/site-events'
 import { pickLocalized } from '@repo/common/site-locales'
+import { addDays, formatDate, localParts } from '@repo/common/zoned-time'
 import {
 	and,
 	asc,
@@ -157,7 +158,10 @@ export async function action({ request, params }: ActionFunctionArgs) {
 			{ status: 400 },
 		)
 	}
-	const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10)
+	// Tomorrow in the website's time zone, which the event's times use.
+	const timezone = await getSiteTimeZone(organization.id)
+	const today = localParts(Date.now(), timezone)
+	const tomorrow = addDays(formatDate(today.year, today.month, today.day), 1)
 	const defaultLocale = organization.siteDefaultLocale || 'en'
 	const [created] = await db
 		.insert(SiteEvent)
@@ -168,7 +172,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
 			title: JSON.stringify({ [defaultLocale]: 'New event' }),
 			startLocal: `${tomorrow}T19:00`,
 			endLocal: `${tomorrow}T21:00`,
-			timezone: await getSiteTimeZone(organization.id),
+			timezone,
 		})
 		.returning({ id: SiteEvent.id })
 	return redirect(`/${organization.slug}/website/events/${created!.id}`)
