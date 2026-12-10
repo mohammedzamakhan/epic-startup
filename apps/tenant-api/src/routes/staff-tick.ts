@@ -8,6 +8,7 @@ import {
 	timingSafeEqualString,
 } from '../lib/secrets.ts'
 import { runBirthdayJourneys } from '../services/birthday-journeys.ts'
+import { pruneSignedOutDevicesForOrg } from '../services/customer-push.ts'
 import { startBroadcastTickForOrg } from '../services/broadcast-dispatch.ts'
 import { pruneSmsInboundEventsForOrg } from '../services/sms-inbound.ts'
 import { pruneSmsSendEventsForOrg } from '../services/sms-send-limits.ts'
@@ -96,6 +97,7 @@ staffTickRoutes.post('/tick', async (c) => {
 		// response.
 		runDetached(c)(pruneSmsSendEventsForOrg(parsed.data.orgId))
 		runDetached(c)(pruneSmsInboundEventsForOrg(parsed.data.orgId))
+		runDetached(c)(pruneSignedOutDevicesForOrg(parsed.data.orgId))
 		// Birthday journeys due now (never throws; claims make a repeat harmless).
 		await runBirthdayJourneys(parsed.data.orgId)
 		// Points expiry and its advance notices (flag-gated, never throws).
@@ -115,6 +117,7 @@ staffTickRoutes.post('/tick', async (c) => {
 			// slot that a later organization's broadcasts are waiting for.
 			runDetached(c)(pruneSmsSendEventsForOrg(orgId))
 			runDetached(c)(pruneSmsInboundEventsForOrg(orgId))
+			runDetached(c)(pruneSignedOutDevicesForOrg(orgId))
 			await runBirthdayJourneys(orgId)
 			await runLoyaltyTickForOrg(orgId)
 			await runLoyaltyJourneys(orgId)

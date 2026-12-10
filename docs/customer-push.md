@@ -78,9 +78,13 @@ the app hides its notification settings.
   when notifications are already allowed (a token can change) and removes the
   device on sign-out. The profile screen removes the device **before** the
   session ends, because the call needs the customer's token. A session that
-  expires on its own cannot remove its device; the next send to a dead token
-  deletes it, and the next customer to **register** this phone (which needs
-  notifications allowed) takes the row over.
+  expires on its own (or is revoked) cannot remove its device: the hourly tick
+  (`pruneSignedOutDevices`, from the staff-tick housekeeping) forgets the
+  devices of a customer with no live refresh token (unrevoked, unrotated,
+  unexpired) once they are over an hour old. A customer still signed in on
+  another phone keeps every device, since devices are per customer, not per
+  session; there the next send to a dead token deletes it, and the next customer
+  to **register** the phone takes the row over.
 - The profile screen shows **Notifications**: a "Turn on notifications" button,
   then a separate "Send me offers and news" switch (off by default).
 - White-label builds need an Expo project id for tokens: set `easProjectId` in
@@ -94,10 +98,11 @@ the app hides its notification settings.
   and payloads carry no personal data, but someone who learns a token could
   redirect that phone's service messages. A signed registration nonce, or
   notifying the previous owner on takeover, is a follow-up.
-- **Failed removal on sign-out** leaves the device registered until Expo refuses
-  the token or the next customer on that phone registers it. A "pending removal"
-  retry and a server-side expiry for devices with a stale `last_seen_at` are
-  follow-ups.
+- **Failed removal on sign-out** leaves the device registered until the customer
+  is signed out everywhere (the hourly prune), Expo refuses the token, or the
+  next customer on that phone registers it. A "pending removal" retry, and
+  linking a device to the session that registered it (so one phone's expiry does
+  not wait for the others), are follow-ups.
 - **Consent history.** `customer_push_preferences` keeps the current opt-in and
   when it changed, not an append-only log; a consent log shared with the
   email/SMS model is a follow-up.

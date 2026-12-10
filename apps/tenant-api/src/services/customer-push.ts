@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { and, asc, eq, inArray } from 'drizzle-orm'
+import { and, asc, eq, inArray, lt, sql } from 'drizzle-orm'
 import { ExpoPushProvider, type PushProvider } from '@repo/common/expo-push'
 import {
 	customerPushPayloadSchema,
@@ -10,6 +10,8 @@ import {
 import {
 	customerPushDevices,
 	customerPushPreferences,
+	customerRefreshTokens,
+	getTenantDb,
 	type TenantDatabase,
 } from '@repo/tenant-db'
 import { isPushEnabled } from '../lib/push-switch.ts'
@@ -230,4 +232,51 @@ export async function sendCustomerPush(
 		)
 	}
 	return { status: 'sent', accepted, failed, removed: gone.length }
+}
+
+/**
+ * A device registered moments ago is kept even if the session that registered
+ * it is not visible yet (registration and sign-in are separate requests).
+ */
+export const SIGNED_OUT_DEVICE_GRACE_MS = 60 * 60 * 1000
+
+/**
+ * Forgets the devices of customers who are signed out everywhere: no refresh
+ * token that is unrevoked, unrotated and unexpired. Signing out in the app
+ * removes its device at once; this covers a session that simply expired (or
+ * was revoked), which otherwise kept its device until the next send reached a
+ * dead token. A customer signed in on another phone keeps every device: the
+ * registry is per customer, not per session. Returns the number removed.
+ */
+export async function pruneSignedOutDevices(
+	db: TenantDatabase,
+	now: Date = new Date(),
+): Promise<number> {
+	const nowSeconds = Math.floor(now.getTime() / 1000)
+	const removed = await db
+		.delete(customerPushDevices)
+		.where(
+			and(
+				lt(
+					customerPushDevices.lastSeenAt,
+					new Date(now.getTime() - SIGNED_OUT_DEVICE_GRACE_MS),
+				),
+				sql`NOT EXISTS (SELECT 1 FROM ${customerRefreshTokens} t WHERE t.customer_id = ${customerPushDevices.customerId} AND t.revoked_at IS NULL AND t.rotated_at IS NULL AND t.expires_at > ${nowSeconds})`,
+			),
+		)
+		.returning({ id: customerPushDevices.id })
+		.all()
+	return removed.length
+}
+
+/** `pruneSignedOutDevices` for the hourly tick: never throws, ids only in logs. */
+export async function pruneSignedOutDevicesForOrg(orgId: string) {
+	try {
+		await pruneSignedOutDevices(await getTenantDb(orgId))
+	} catch (error) {
+		console.error('Signed-out push device prune failed', {
+			orgId,
+			error: error instanceof Error ? error.name : 'unknown',
+		})
+	}
 }
