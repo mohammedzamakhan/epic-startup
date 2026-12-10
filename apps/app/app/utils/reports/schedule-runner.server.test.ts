@@ -314,15 +314,100 @@ describe('runDueReportSchedules', () => {
 		expect(row!.lastStatus).toBe('skipped_invalid_recipient')
 	})
 
-	it('skips the built-in daily summary, which has no sender', async () => {
-		const { schedule } = await seed()
+	it('sends the built-in daily summary: the region builds it, no definition crosses', async () => {
+		const { user, schedule } = await seed()
 		await db
 			.update(ReportSchedule)
 			.set({ savedReportId: null, builtIn: 'daily_summary' })
 			.where(eq(ReportSchedule.id, schedule.id))
+		post.mockResolvedValue(ok([{ userId: user.id, status: 'sent' }]))
 		const summary = await runDueReportSchedules(deps())
-		expect(summary.skipped).toBe(1)
-		expect(post).not.toHaveBeenCalled()
+		expect(summary).toMatchObject({ due: 1, sent: 1, failed: 0 })
+		const call = post.mock.calls[0]![0]
+		expect(call.path).toBe('send')
+		expect(call.body.report).toEqual({ kind: 'daily_summary' })
+		expect(call.body.reportUrl).toMatch(/\/reports$/)
+		expect(call.body.recipients[0].userId).toBe(user.id)
+		const row = await reload(schedule.id)
+		expect(row.lastRunKey).toBe('2026-03-10')
+		expect(row.lastSentAt).not.toBeNull()
+	})
+	it('a deferred retry outside its catch-up window is dropped, not posted on every tick', async () => {
+		const { schedule } = await seed()
+		await db
+			.update(ReportSchedule)
+			.set({
+				savedReportId: null,
+				builtIn: 'daily_summary',
+				// An earlier attempt failed and scheduled a retry for the same day.
+				lastRunKey: '2026-03-10',
+				retryCount: 1,
+				nextAttemptAt: new Date('2026-03-10T14:00:00Z'),
+				lastError: 'region_500',
+			})
+			.where(eq(ReportSchedule.id, schedule.id))
+		post.mockResolvedValue(new Response('{}', { status: 400 }))
+		// 15:05 is past the 6-hour catch-up window for an 08:00 schedule.
+		const late = new Date('2026-03-10T15:05:00Z')
+		await runDueReportSchedules(deps(late))
+		const row = await reload(schedule.id)
+		expect(row.lastError).toBe('region_400')
+		expect(row.nextAttemptAt).toBeNull()
+		expect(row.failureDays).toBe(0)
+		const calls = post.mock.calls.length
+		await runDueReportSchedules(deps(new Date('2026-03-10T16:05:00Z')))
+		expect(post.mock.calls).toHaveLength(calls)
+	})
+
+	it('a deferred retry inside its window is tried again the next hour', async () => {
+		const { schedule } = await seed()
+		await db
+			.update(ReportSchedule)
+			.set({
+				savedReportId: null,
+				builtIn: 'daily_summary',
+				lastRunKey: '2026-03-10',
+				retryCount: 1,
+				nextAttemptAt: new Date('2026-03-10T08:30:00Z'),
+			})
+			.where(eq(ReportSchedule.id, schedule.id))
+		post.mockResolvedValue(new Response('{}', { status: 400 }))
+		await runDueReportSchedules(deps(new Date('2026-03-10T09:05:00Z')))
+		const row = await reload(schedule.id)
+		expect(row.nextAttemptAt!.toISOString()).toBe('2026-03-10T10:05:00.000Z')
+		expect(row.retryCount).toBe(1)
+	})
+
+	it('defers the summary when the region answers 400 (not upgraded yet): no failed day, tried again', async () => {
+		const { user, schedule } = await seed()
+		await db
+			.update(ReportSchedule)
+			.set({ savedReportId: null, builtIn: 'daily_summary' })
+			.where(eq(ReportSchedule.id, schedule.id))
+		post.mockResolvedValue(new Response('{}', { status: 400 }))
+		const summary = await runDueReportSchedules(deps())
+		expect(summary).toMatchObject({ due: 1, failed: 0, paused: 0 })
+		const row = await reload(schedule.id)
+		// Visible, not a failed day, and the day is still open.
+		expect(row.lastError).toBe('region_400')
+		expect(row.failureDays).toBe(0)
+		expect(row.pausedAt).toBeNull()
+		expect(row.lastRunKey).toBeNull()
+		const [recipient] = await db
+			.select()
+			.from(ReportScheduleRecipient)
+			.where(eq(ReportScheduleRecipient.userId, user.id))
+		expect(recipient!.lastStatus).toBe('skipped_region_not_ready')
+
+		// The region is upgraded by the next tick: it sends, and the error clears.
+		post.mockResolvedValue(ok([{ userId: user.id, status: 'sent' }]))
+		const next = await runDueReportSchedules(
+			deps(new Date('2026-03-10T09:05:00Z')),
+		)
+		expect(next).toMatchObject({ due: 1, sent: 1 })
+		const after = await reload(schedule.id)
+		expect(after.lastRunKey).toBe('2026-03-10')
+		expect(after.lastError).toBeNull()
 	})
 })
 

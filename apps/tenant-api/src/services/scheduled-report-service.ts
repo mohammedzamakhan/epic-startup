@@ -1,4 +1,9 @@
 import {
+	DAILY_SUMMARY_METRICS,
+	dailySummaryCopy,
+	dailySummaryDefinition,
+	dailySummaryRows,
+	dailySummaryWindows,
 	getCatalog,
 	isReportRunError,
 	personalFieldsUsed,
@@ -111,6 +116,8 @@ type Built =
 			title: string
 			subtitle: string | null
 			rows: string[][]
+			/** Whether the email may carry a CSV link (a saved report only). */
+			csv?: boolean
 	  }
 
 /** The run's local date (`YYYY-MM-DD`) as a long date in the recipient's language. */
@@ -122,12 +129,72 @@ function runDateText(runKey: string, locale: EmailLocale) {
 	}).format(new Date(Date.UTC(y, m - 1, d)))
 }
 
+/**
+ * The built-in daily summary: yesterday against the same weekday last week,
+ * one counted line per subject the recipient's grants cover. A subject the
+ * grants refuse is left out of that recipient's email; with none left it is
+ * `no_access`. Any other failure fails the run (and is retried by the App).
+ */
+async function buildDailySummary(
+	req: ReportRunSpec,
+	grants: ReportGrants,
+): Promise<Built> {
+	const locale = req.locale as EmailLocale
+	const windows = dailySummaryWindows(req.runKey, req.timeZone)
+	const lines: Array<{
+		id: (typeof DAILY_SUMMARY_METRICS)[number]['id']
+		yesterday: number
+		lastWeek: number
+	}> = []
+	// Independent reads: every metric and both windows at once. Recipients with
+	// the same grants share one build (see `sendScheduledReport`).
+	const runs = await Promise.all(
+		DAILY_SUMMARY_METRICS.map(async (metric) => ({
+			metric,
+			runs: await Promise.all(
+				[windows.yesterday, windows.lastWeek].map((window) =>
+					runReportInRegion({
+						orgId: req.orgId,
+						definition: dailySummaryDefinition(metric, window, locale),
+						grants,
+						timeZone: req.timeZone,
+						asOf: new Date(req.now),
+					}),
+				),
+			),
+		})),
+	)
+	for (const { metric, runs: pair } of runs) {
+		// Any failure other than a refused subject fails the whole run (the App
+		// retries it) rather than emailing a summary with a line missing.
+		const failure = pair.find((run) => !run.ok && run.kind === 'failed')
+		if (failure && !failure.ok)
+			return { kind: 'failed', reason: failure.reason }
+		if (pair.some((run) => !run.ok)) continue
+		const [yesterday, lastWeek] = pair.map((run) =>
+			run.ok ? run.result.total : 0,
+		)
+		lines.push({ id: metric.id, yesterday: yesterday!, lastWeek: lastWeek! })
+	}
+	if (lines.length === 0) return { kind: 'no_access' }
+	return {
+		kind: 'table',
+		title: dailySummaryCopy(locale).title,
+		subtitle: runDateText(windows.yesterday.date, locale),
+		rows: dailySummaryRows(locale, lines),
+		csv: false,
+	}
+}
+
 /** What one recipient's email holds: the report's rows, cut with that recipient's grants. */
 export async function buildForGrants(
 	req: ReportRunSpec,
 	grants: ReportGrants,
 ): Promise<Built> {
 	const locale = req.locale as EmailLocale
+	if (req.report.kind === 'daily_summary') {
+		return buildDailySummary(req, grants)
+	}
 	const run = await runReportInRegion({
 		orgId: req.orgId,
 		definition: req.report.definition,
@@ -179,11 +246,13 @@ export class ReportHasPersonalFieldsError extends Error {
 export async function sendScheduledReport(
 	req: ReportSendRequest,
 ): Promise<ReportSendResponse> {
-	const personal = personalFieldsUsed(
-		getCatalog('organization'),
-		req.report.definition,
-	)
-	if (personal.length > 0) throw new ReportHasPersonalFieldsError()
+	if (req.report.kind === 'saved') {
+		const personal = personalFieldsUsed(
+			getCatalog('organization'),
+			req.report.definition,
+		)
+		if (personal.length > 0) throw new ReportHasPersonalFieldsError()
+	}
 	if (!isReportEmailEnabled()) {
 		return {
 			results: req.recipients.map((r) => ({
@@ -228,7 +297,7 @@ export async function sendScheduledReport(
 		// The CSV link needs this node's trusted public origin; without one the
 		// email still goes, with the report in the body and no link.
 		let csvUrl: string | null = null
-		if (base) {
+		if (base && content.csv !== false) {
 			const token = signReportCsvToken({
 				o: req.orgId,
 				u: recipient.userId,

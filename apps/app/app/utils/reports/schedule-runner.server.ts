@@ -13,6 +13,7 @@ import {
 } from '@repo/database'
 import { sendEmail } from '@repo/email'
 import {
+	DAILY_SUMMARY_METRICS,
 	definitionAllowed,
 	dueRunKey,
 	getCatalog,
@@ -210,6 +211,31 @@ export async function runDueReportSchedules(
 		const outcome = await runOneSchedule({ schedule, runKey, post }).catch(
 			(): RunOutcome => ({ kind: 'failed', reason: 'send_failed' }),
 		)
+		if (outcome.kind === 'deferred') {
+			// The region cannot take the request yet (not upgraded). It is not a
+			// failure and not a send: show why, and settle the retry state so a
+			// stale day is never posted outside its morning window.
+			// - a new run stays open (no `lastRunKey`), so the next tick starts it
+			//   again while the catch-up window lasts, and a retry still pending
+			//   from an earlier day is given up and counted, once, here;
+			// - a retry of the day in `lastRunKey` is tried hourly only while that
+			//   day's window is open, then dropped.
+			const isRetry = runKey === schedule.lastRunKey
+			summary.skipped += 1
+			await db
+				.update(ReportSchedule)
+				.set({
+					lastError: outcome.reason,
+					failureDays,
+					retryCount: isRetry ? retryCount : 0,
+					nextAttemptAt:
+						isRetry && key === runKey
+							? new Date(failedAt().getTime() + 60 * 60 * 1000)
+							: null,
+				})
+				.where(eq(ReportSchedule.id, schedule.id))
+			return
+		}
 		if (outcome.kind === 'sent' || outcome.kind === 'skipped') {
 			if (outcome.kind === 'sent') summary.sent += 1
 			else summary.skipped += 1
@@ -270,7 +296,11 @@ export async function runDueReportSchedules(
 }
 
 type RunOutcome =
-	{ kind: 'sent' } | { kind: 'skipped' } | { kind: 'failed'; reason: string }
+	| { kind: 'sent' }
+	| { kind: 'skipped' }
+	/** Not sent and not a failure: the day stays open and is tried again. */
+	| { kind: 'deferred'; reason: string }
+	| { kind: 'failed'; reason: string }
 
 async function recordStatuses(
 	scheduleId: string,
@@ -295,8 +325,8 @@ async function runOneSchedule(input: {
 	post: typeof postRegionalReports
 }): Promise<RunOutcome> {
 	const { schedule, runKey, post } = input
-	// The built-in daily summary has no figures here: nothing to send.
-	if (!schedule.savedReportId) return { kind: 'skipped' }
+	// The built-in daily summary (no saved report) is built by the region.
+	const savedReportId = schedule.savedReportId
 	const [org] = await db
 		.select({
 			id: Organization.id,
@@ -310,22 +340,26 @@ async function runOneSchedule(input: {
 		.limit(1)
 	if (!org || !org.hasProvisionedDb) return { kind: 'skipped' }
 
-	const [report] = await db
-		.select()
-		.from(SavedReport)
-		.where(
-			and(
-				eq(SavedReport.id, schedule.savedReportId),
-				eq(SavedReport.organizationId, org.id),
-			),
-		)
-		.limit(1)
-	if (!report) return { kind: 'failed', reason: 'report_deleted' }
-	const definition: ReportDefinition = parseDefinition(report.definition)
 	const catalog = getCatalog('organization')
-	// A report edited to read a personal field since it was scheduled is not sent.
-	if (personalFieldsUsed(catalog, definition).length > 0) {
-		return { kind: 'failed', reason: REPORT_HAS_PERSONAL_FIELDS }
+	let report: typeof SavedReport.$inferSelect | undefined
+	let definition: ReportDefinition | null = null
+	if (savedReportId) {
+		;[report] = await db
+			.select()
+			.from(SavedReport)
+			.where(
+				and(
+					eq(SavedReport.id, savedReportId),
+					eq(SavedReport.organizationId, org.id),
+				),
+			)
+			.limit(1)
+		if (!report) return { kind: 'failed', reason: 'report_deleted' }
+		definition = parseDefinition(report.definition)
+		// A report edited to read a personal field since it was scheduled is not sent.
+		if (personalFieldsUsed(catalog, definition).length > 0) {
+			return { kind: 'failed', reason: REPORT_HAS_PERSONAL_FIELDS }
+		}
 	}
 
 	const rows = await db
@@ -354,7 +388,21 @@ async function runOneSchedule(input: {
 			organizationId: org.id,
 		})
 		// The report must be one this member may still run.
-		if (!definitionAllowed(catalog, definition, grants.subjects)) {
+		// The summary needs at least one subject it counts; the region still cuts
+		// each line to the member's grants.
+		if (
+			!definition &&
+			!DAILY_SUMMARY_METRICS.some((metric) =>
+				grants.subjects.includes(metric.subject),
+			)
+		) {
+			statuses.set(row.userId, 'skipped_no_access')
+			continue
+		}
+		if (
+			definition &&
+			!definitionAllowed(catalog, definition, grants.subjects)
+		) {
 			statuses.set(row.userId, 'skipped_no_access')
 			continue
 		}
@@ -391,8 +439,11 @@ async function runOneSchedule(input: {
 		timeZone: schedule.timeZone,
 		locale: schedule.locale,
 		organizationName: org.name.slice(0, 120),
-		reportUrl: `${base}/${org.slug}/reports/${schedule.savedReportId}`,
-		report: { kind: 'saved', title: report.title.slice(0, 120), definition },
+		reportUrl: `${base}/${org.slug}/reports${savedReportId ? `/${savedReportId}` : ''}`,
+		report:
+			report && definition
+				? { kind: 'saved', title: report.title.slice(0, 120), definition }
+				: { kind: 'daily_summary' },
 		recipients,
 	})
 	if (!body.success) {
@@ -408,6 +459,18 @@ async function runOneSchedule(input: {
 		})
 	} catch {
 		return { kind: 'failed', reason: 'region_unreachable' }
+	}
+	// A region that has not been upgraded yet answers 400 to the summary's
+	// request shape (this body was validated here first). Defer, so the rollout
+	// does not count a failed day and pause the schedule, and the send is tried
+	// again on the next ticks instead of being dropped.
+	if (response.status === 400 && !savedReportId) {
+		void response.body?.cancel().catch(() => undefined)
+		for (const recipient of recipients) {
+			statuses.set(recipient.userId, 'skipped_region_not_ready')
+		}
+		await recordStatuses(schedule.id, statuses)
+		return { kind: 'deferred', reason: 'region_400' }
 	}
 	if (response.status === 422) {
 		return { kind: 'failed', reason: REPORT_HAS_PERSONAL_FIELDS }

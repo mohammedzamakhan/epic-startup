@@ -44,11 +44,15 @@ export const reportSendRequestSchema = z.object({
 	organizationName: z.string().max(120),
 	/** Where "Open this report" leads (the App page). */
 	reportUrl: z.string().url().max(600),
-	report: z.object({
-		kind: z.literal('saved'),
-		title: z.string().min(1).max(120),
-		definition: reportDefinitionSchema,
-	}),
+	report: z.discriminatedUnion('kind', [
+		z.object({
+			kind: z.literal('saved'),
+			title: z.string().min(1).max(120),
+			definition: reportDefinitionSchema,
+		}),
+		/** The built-in daily summary: the region builds it, so nothing else is sent. */
+		z.object({ kind: z.literal('daily_summary') }),
+	]),
 	recipients: z.array(reportSendRecipientSchema).min(1).max(20),
 })
 export type ReportSendRequest = z.infer<typeof reportSendRequestSchema>
