@@ -285,8 +285,8 @@ export function ReportSchedulesScreen({
 					title={<Trans>No scheduled reports yet</Trans>}
 					description={
 						<Trans>
-							Start with the daily summary: yesterday&apos;s sales, orders, tips
-							and more, every morning.
+							Start with the daily summary: yesterday&apos;s new customers, shop
+							orders and phone calls, every morning.
 						</Trans>
 					}
 					icons={['calendar', 'clock', 'users']}

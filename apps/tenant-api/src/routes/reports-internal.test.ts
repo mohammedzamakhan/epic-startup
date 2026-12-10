@@ -72,6 +72,18 @@ const customerReport = createReportDefinition({
 
 let dir: string
 let seq = 0
+async function addCustomerAt(orgId: string, createdAt: string) {
+	seq += 1
+	const db = await getTenantDb(orgId)
+	await db.insert(customers).values({
+		name: `Private Person ${seq}`,
+		email: `private${seq}@example.com`,
+		phone: `+1555000${String(seq).padStart(4, '0')}`,
+		phoneVerified: true,
+		createdAt: new Date(createdAt),
+	})
+}
+
 async function addCustomer(orgId: string, verified: boolean) {
 	seq += 1
 	const db = await getTenantDb(orgId)
@@ -173,6 +185,85 @@ afterEach(async () => {
 })
 
 describe('POST /internal/reports/send', () => {
+	describe('the built-in daily summary', () => {
+		// The run is 2026-11-27 in Chicago: yesterday is the 26th, the same
+		// weekday last week the 19th (whole local days, UTC-6).
+		const summaryRequest = (grants = GRANTS) =>
+			request({
+				report: { kind: 'daily_summary' },
+				recipients: [
+					{
+						userId: 'usr_owner',
+						email: 'owner@example.com',
+						grants,
+						unsubscribeUrl: 'https://app.example.test/unsub?t=abc',
+					},
+				],
+			})
+
+		beforeEach(async () => {
+			await addCustomerAt(ORG, '2026-11-26T15:00:00Z')
+			await addCustomerAt(ORG, '2026-11-26T20:00:00Z')
+			await addCustomerAt(ORG, '2026-11-19T15:00:00Z')
+			// Just outside yesterday's local day on both sides, and another org.
+			await addCustomerAt(ORG, '2026-11-26T05:59:00Z')
+			await addCustomerAt(ORG, '2026-11-27T06:00:00Z')
+			for (let i = 0; i < 5; i += 1) {
+				await addCustomerAt(ORG_B, '2026-11-26T15:00:00Z')
+			}
+		})
+
+		it('emails yesterday against the same weekday last week, with the recipient grants', async () => {
+			const res = await post(summaryRequest())
+			expect(res.status).toBe(200)
+			expect(((await res.json()) as SendResult).results).toEqual([
+				{ userId: 'usr_owner', status: 'sent' },
+			])
+			const sent = emailMock.mock.calls[0]![0]
+			expect(sent.subject).toContain('Daily summary')
+			expect(sent.text).toContain('New customers | 2 | 1 | +100%')
+			// Phone calls and shop orders are restricted subjects this recipient lacks.
+			expect(sent.text).not.toContain('Phone calls')
+			expect(sent.text).not.toContain('Shop orders')
+			// Counts only, and no CSV to download for a summary.
+			expect(sent.html + sent.text).not.toMatch(/Private Person|private\d+@/)
+			expect(sent.text).not.toContain('Download CSV')
+			expect(sent.text).toContain('https://app.example.test/unsub?t=abc')
+		})
+
+		it('adds a line for each subject the recipient may read', async () => {
+			await post(
+				summaryRequest({
+					subjects: ['customers', 'shop_orders', 'phone_calls'],
+					scopeIds: null,
+				}),
+			)
+			const text = emailMock.mock.calls[0]![0].text
+			expect(text).toContain('New customers | 2 | 1 | +100%')
+			expect(text).toContain('Shop orders | 0 | 0 | -')
+			expect(text).toContain('Phone calls | 0 | 0 | -')
+		})
+
+		it('answers skipped_no_access for a recipient who may read none of it', async () => {
+			const res = await post(summaryRequest({ subjects: [], scopeIds: null }))
+			expect(((await res.json()) as SendResult).results).toEqual([
+				{
+					userId: 'usr_owner',
+					status: 'skipped_no_access',
+					reason: 'no_access',
+				},
+			])
+			expect(emailMock).not.toHaveBeenCalled()
+		})
+
+		it('writes the summary in Arabic for an Arabic schedule', async () => {
+			await post({ ...summaryRequest(), locale: 'ar' })
+			const sent = emailMock.mock.calls[0]![0]
+			expect(sent.subject).toContain('الملخص اليومي')
+			expect(sent.text).toContain('عملاء جدد')
+		})
+	})
+
 	it('refuses a missing, wrong or operator-style token', async () => {
 		expect((await post(request(), null)).status).toBe(401)
 		expect(
@@ -386,7 +477,7 @@ describe('POST /internal/reports/send', () => {
 			['an org id with a path in it', request({ orgId: '../etc/passwd' })],
 			[
 				'an unsupported report kind',
-				request({ report: { kind: 'daily_summary', reviews: null } }),
+				request({ report: { kind: 'weekly_summary' } }),
 			],
 			[
 				'a recipient with a bad address',

@@ -67,7 +67,18 @@ would carry (`subjects`, `scopeIds`), then POSTs only ids, member emails and the
 report definition to the organization's regional node
 (`POST /internal/reports/send`); the answer is a status per recipient. Report
 data never passes through the US plane, and the response of the job carries
-counts only. The built-in daily summary has no sender here and is skipped.
+counts only.
+
+The built-in **daily summary** (a schedule with no saved report) goes through
+the same job and the same `POST /internal/reports/send`, with
+`report: { kind: 'daily_summary' }` and no definition: the region builds it
+(`buildDailySummary`). It is yesterday against the same weekday last week, as
+whole local days in the schedule's zone, for new customers, shop orders and
+phone calls (`DAILY_SUMMARY_METRICS` in `@repo/reports`). Each line is a counted
+run of the same analytics route with the recipient's own grants, so a recipient
+who may not read a subject does not get that line, and one who may read none is
+`skipped_no_access`. It has no CSV link. Add a metric by adding it to
+`DAILY_SUMMARY_METRICS` and its copy in `daily-summary.ts`.
 
 Two more App routes serve the region and the email:
 

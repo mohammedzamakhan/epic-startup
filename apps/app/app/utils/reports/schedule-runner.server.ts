@@ -295,8 +295,8 @@ async function runOneSchedule(input: {
 	post: typeof postRegionalReports
 }): Promise<RunOutcome> {
 	const { schedule, runKey, post } = input
-	// The built-in daily summary has no figures here: nothing to send.
-	if (!schedule.savedReportId) return { kind: 'skipped' }
+	// The built-in daily summary (no saved report) is built by the region.
+	const savedReportId = schedule.savedReportId
 	const [org] = await db
 		.select({
 			id: Organization.id,
@@ -310,22 +310,26 @@ async function runOneSchedule(input: {
 		.limit(1)
 	if (!org || !org.hasProvisionedDb) return { kind: 'skipped' }
 
-	const [report] = await db
-		.select()
-		.from(SavedReport)
-		.where(
-			and(
-				eq(SavedReport.id, schedule.savedReportId),
-				eq(SavedReport.organizationId, org.id),
-			),
-		)
-		.limit(1)
-	if (!report) return { kind: 'failed', reason: 'report_deleted' }
-	const definition: ReportDefinition = parseDefinition(report.definition)
 	const catalog = getCatalog('organization')
-	// A report edited to read a personal field since it was scheduled is not sent.
-	if (personalFieldsUsed(catalog, definition).length > 0) {
-		return { kind: 'failed', reason: REPORT_HAS_PERSONAL_FIELDS }
+	let report: typeof SavedReport.$inferSelect | undefined
+	let definition: ReportDefinition | null = null
+	if (savedReportId) {
+		;[report] = await db
+			.select()
+			.from(SavedReport)
+			.where(
+				and(
+					eq(SavedReport.id, savedReportId),
+					eq(SavedReport.organizationId, org.id),
+				),
+			)
+			.limit(1)
+		if (!report) return { kind: 'failed', reason: 'report_deleted' }
+		definition = parseDefinition(report.definition)
+		// A report edited to read a personal field since it was scheduled is not sent.
+		if (personalFieldsUsed(catalog, definition).length > 0) {
+			return { kind: 'failed', reason: REPORT_HAS_PERSONAL_FIELDS }
+		}
 	}
 
 	const rows = await db
@@ -354,7 +358,10 @@ async function runOneSchedule(input: {
 			organizationId: org.id,
 		})
 		// The report must be one this member may still run.
-		if (!definitionAllowed(catalog, definition, grants.subjects)) {
+		if (
+			definition &&
+			!definitionAllowed(catalog, definition, grants.subjects)
+		) {
 			statuses.set(row.userId, 'skipped_no_access')
 			continue
 		}
@@ -391,8 +398,11 @@ async function runOneSchedule(input: {
 		timeZone: schedule.timeZone,
 		locale: schedule.locale,
 		organizationName: org.name.slice(0, 120),
-		reportUrl: `${base}/${org.slug}/reports/${schedule.savedReportId}`,
-		report: { kind: 'saved', title: report.title.slice(0, 120), definition },
+		reportUrl: `${base}/${org.slug}/reports${savedReportId ? `/${savedReportId}` : ''}`,
+		report:
+			report && definition
+				? { kind: 'saved', title: report.title.slice(0, 120), definition }
+				: { kind: 'daily_summary' },
 		recipients,
 	})
 	if (!body.success) {

@@ -314,15 +314,23 @@ describe('runDueReportSchedules', () => {
 		expect(row!.lastStatus).toBe('skipped_invalid_recipient')
 	})
 
-	it('skips the built-in daily summary, which has no sender', async () => {
-		const { schedule } = await seed()
+	it('sends the built-in daily summary: the region builds it, no definition crosses', async () => {
+		const { user, schedule } = await seed()
 		await db
 			.update(ReportSchedule)
 			.set({ savedReportId: null, builtIn: 'daily_summary' })
 			.where(eq(ReportSchedule.id, schedule.id))
+		post.mockResolvedValue(ok([{ userId: user.id, status: 'sent' }]))
 		const summary = await runDueReportSchedules(deps())
-		expect(summary.skipped).toBe(1)
-		expect(post).not.toHaveBeenCalled()
+		expect(summary).toMatchObject({ due: 1, sent: 1, failed: 0 })
+		const call = post.mock.calls[0]![0]
+		expect(call.path).toBe('send')
+		expect(call.body.report).toEqual({ kind: 'daily_summary' })
+		expect(call.body.reportUrl).toMatch(/\/reports$/)
+		expect(call.body.recipients[0].userId).toBe(user.id)
+		const row = await reload(schedule.id)
+		expect(row.lastRunKey).toBe('2026-03-10')
+		expect(row.lastSentAt).not.toBeNull()
 	})
 })
 
