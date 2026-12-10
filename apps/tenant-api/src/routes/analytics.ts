@@ -16,6 +16,7 @@ import {
 	organizationCatalog,
 	type ReportDefinition,
 	reportDefinitionSchema,
+	reportListPageSchema,
 	referencedFieldIds,
 	resolveReportTimeZone,
 	timeframeLoadWindow,
@@ -54,6 +55,8 @@ const querySchema = z.object({
 	 * future: it can only look back over data the token already reads.
 	 */
 	asOf: z.string().datetime().optional(),
+	/** A list report's page, for an export read page by page. */
+	page: reportListPageSchema.optional(),
 })
 
 const TENANT_ANALYTICS_SUBJECTS = new Set([
@@ -75,6 +78,8 @@ const REPEAT_CALLER_WINDOW_MS = 30 * 86_400_000
 export const PHONE_CALL_REPORT_MAX_ROWS = 50_000
 
 export type PhoneCallReportRow = {
+	/** Keys the row, so a list export keeps tied rows in one order. */
+	id?: string
 	startedAt: Date
 	callerPhone: string | null
 	channel: string
@@ -125,6 +130,7 @@ export function mapPhoneCalls(
 				)
 			: false
 		return {
+			id: row.id,
 			startedAt: row.startedAt,
 			callerPhone: row.callerPhone ?? '',
 			channel: row.channel,
@@ -176,6 +182,7 @@ export async function loadPhoneCallRecords(
 
 	const loaded = await db
 		.select({
+			id: voiceCalls.id,
 			startedAt: voiceCalls.startedAt,
 			callerPhone: voiceCalls.callerPhone,
 			channel: voiceCalls.channel,
@@ -191,7 +198,7 @@ export async function loadPhoneCallRecords(
 		})
 		.from(voiceCalls)
 		.where(window.length ? and(...window) : undefined)
-		.orderBy(desc(voiceCalls.startedAt))
+		.orderBy(desc(voiceCalls.startedAt), desc(voiceCalls.id))
 		.limit(maxRows + 1)
 	const truncated = loaded.length > maxRows
 	const rows = truncated ? loaded.slice(0, maxRows) : loaded
@@ -223,6 +230,7 @@ export async function loadPhoneCallRecords(
 }
 
 function mapCustomer(row: {
+	id: string
 	createdAt: Date | null
 	phoneVerified: boolean | null
 	email: string | null
@@ -230,6 +238,7 @@ function mapCustomer(row: {
 	phone: string | null
 }): ReportRecord {
 	return {
+		id: row.id,
 		createdAt: row.createdAt,
 		phoneVerified: Boolean(row.phoneVerified),
 		hasEmail: Boolean(row.email && row.email.length > 0),
@@ -240,6 +249,7 @@ function mapCustomer(row: {
 }
 
 function mapShopOrder(row: {
+	id: string
 	createdAt: Date | null
 	status: string
 	productName: string
@@ -251,6 +261,7 @@ function mapShopOrder(row: {
 	customerEmail: string | null
 }): ReportRecord {
 	return {
+		id: row.id,
 		createdAt: row.createdAt,
 		status: row.status,
 		productName: row.productName,
@@ -443,6 +454,7 @@ analyticsRoutes.post('/query', async (c) => {
 	} else if (definition.subject === 'customers') {
 		const rows = await db
 			.select({
+				id: customers.id,
 				createdAt: customers.createdAt,
 				phoneVerified: customers.phoneVerified,
 				email: customers.email,
@@ -459,6 +471,7 @@ analyticsRoutes.post('/query', async (c) => {
 	} else {
 		const rows = await db
 			.select({
+				id: shopOrders.id,
 				createdAt: shopOrders.createdAt,
 				status: shopOrders.status,
 				productName: shopOrders.productName,
@@ -476,6 +489,7 @@ analyticsRoutes.post('/query', async (c) => {
 
 	const result = runReport(organizationCatalog, definition, records, now, {
 		timeZone,
+		listPage: parsed.data.page,
 	})
 	if (isReportRunError(result)) {
 		const status = result.error === 'missing_group_by' ? 422 : 400

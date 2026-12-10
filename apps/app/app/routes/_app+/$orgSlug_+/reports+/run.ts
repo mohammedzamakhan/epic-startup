@@ -4,15 +4,23 @@ import {
 	getSubject,
 	isReportRunError,
 	reportDefinitionSchema,
+	reportListPageSchema,
 	reportTimeZoneForRequest,
 	runReport,
 } from '@repo/reports'
 import { fetchControlPlaneRecords } from '@repo/reports/server'
 import { isPermissionGatedReportSubject } from '@repo/reports/token'
 import { data } from 'react-router'
+import { z } from 'zod'
 import { requireUserOrganization } from '#app/utils/organization/loader.server.ts'
 import { permissionGatedReportSubjects } from '#app/utils/staffing/report-grants.server.ts'
 import { type Route } from './+types/run.ts'
+
+const exportRequestSchema = z.object({
+	page: reportListPageSchema.optional(),
+	/** Never in the future; a later instant falls back to now. */
+	asOf: z.iso.datetime().optional(),
+})
 
 export async function action({ request, params }: Route.ActionArgs) {
 	const userId = await requireUserId(request)
@@ -77,8 +85,29 @@ export async function action({ request, params }: Route.ActionArgs) {
 		organizationId: organization.id,
 		viewerUserId: userId,
 	})
-	const result = runReport(catalog, parsed.data, records, new Date(), {
+	// A list report's page and the instant the export is cut at, for an export
+	// read page by page. Both are refused when malformed, as the region does:
+	// a page ignored here would hand back the first rows again.
+	const extras = exportRequestSchema.safeParse(
+		body && typeof body === 'object' ? body : {},
+	)
+	if (!extras.success) {
+		return data(
+			{
+				error: 'invalid_definition' as const,
+				message: extras.error.issues[0]?.message || 'Invalid export page',
+			},
+			{ status: 400 },
+		)
+	}
+	const requestedAsOf = extras.data.asOf ? new Date(extras.data.asOf) : null
+	const now =
+		requestedAsOf && requestedAsOf.getTime() <= Date.now()
+			? requestedAsOf
+			: new Date()
+	const result = runReport(catalog, parsed.data, records, now, {
 		timeZone: reportTimeZoneForRequest(parsed.data, body),
+		listPage: extras.data.page,
 	})
 	if (isReportRunError(result)) {
 		return data(result, {

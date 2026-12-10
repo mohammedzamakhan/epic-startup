@@ -301,6 +301,8 @@ export async function loadTimeEntryRecords(
 		const scope = await names.get(entry.scopeId, entry.timeZone)
 		const arrival = arrivalOf(entry, shiftIndex)
 		const record: ReportRecord = {
+			// Keys the row, so a list export keeps tied rows in one order.
+			id: entry.id,
 			clockInAt: new Date(entry.clockInAt),
 			clockOutAt: entry.clockOutAt === null ? null : new Date(entry.clockOutAt),
 			employee: personName(live.staff.firstName, live.staff.lastName),
@@ -397,15 +399,16 @@ export async function loadShiftRecords(
 	const records: ReportRecord[] = []
 	for (const row of kept) {
 		const scope = await names.get(row.shift.scopeId, row.shift.timeZone)
-		records.push(
-			shiftRecord(row.shift, {
+		records.push({
+			id: row.shift.id,
+			...shiftRecord(row.shift, {
 				employee: row.firstName
 					? personName(row.firstName, row.lastName ?? '')
 					: '',
 				position: row.positionName ?? '',
 				scope: scope.name,
 			}),
-		)
+		})
 	}
 	return { records, truncated }
 }
@@ -469,6 +472,7 @@ export function laborDailyRecords(input: {
 		const scheduledMinutes = scheduled?.minutes ?? 0
 		const tipMinor = input.tips?.get(`${day.date}|${currency}`) ?? 0
 		records.push({
+			id: `${input.scopeName}|${day.date}`,
 			date: new Date(
 				zonedLocalToUtc(
 					parseDate(day.date).year,
@@ -723,6 +727,7 @@ export async function loadApplicationRecords(
 	const dates = loadDates(definition, ctx.now)
 	const rows = await ctx.db
 		.select({
+			id: hiringApplications.id,
 			createdAt: hiringApplications.createdAt,
 			positionName: hiringApplications.positionName,
 			postingTitle: hiringApplications.postingTitle,
@@ -752,12 +757,13 @@ export async function loadApplicationRecords(
 		const facts = row.scopeId
 			? await names.get(row.scopeId)
 			: { name: '', timeZone: 'UTC' }
-		records.push(
-			applicationRecord(row, {
+		records.push({
+			id: row.id,
+			...applicationRecord(row, {
 				scope: facts.name,
 				timeZone: facts.timeZone,
 			}),
-		)
+		})
 	}
 	return { records, truncated }
 }

@@ -668,12 +668,32 @@ export function referencedFieldIds(
 	return ids
 }
 
+/** A stable sort key: the id when there is one, else the row's own values. */
+function recordKey(record: ReportRecord): string {
+	if (typeof record.id === 'string' || typeof record.id === 'number') {
+		return String(record.id)
+	}
+	return JSON.stringify(
+		Object.keys(record)
+			.sort()
+			.map((key) => {
+				const value = record[key]
+				return [key, value instanceof Date ? value.toISOString() : value]
+			}),
+	)
+}
+
+function compareKeys(a: string, b: string): number {
+	return a < b ? -1 : a > b ? 1 : 0
+}
+
 function listResult(
 	subject: ReportSubject,
 	definition: ReportDefinition,
 	matched: ReportRecord[],
 	now: Date,
 	zones: ZoneContext,
+	page: ReportListPage | undefined,
 ): ReportResult {
 	const columnIds =
 		definition.columns.length > 0
@@ -684,13 +704,20 @@ function listResult(
 		.filter((field): field is ReportField => Boolean(field))
 		.map((field) => ({ id: field.id, label: field.label }))
 
-	const sorted = [...matched].sort((a, b) => {
-		const left = asDate(a[definition.timeframe.field])?.getTime() ?? 0
-		const right = asDate(b[definition.timeframe.field])?.getTime() ?? 0
-		return right - left
-	})
-	const truncated = sorted.length > MAX_LIST_ROWS
-	const visible = sorted.slice(0, MAX_LIST_ROWS)
+	const at = (record: ReportRecord) =>
+		asDate(record[definition.timeframe.field])?.getTime() ?? 0
+	// Rows at the same instant need one order on every page of an export, and
+	// the sources return them in no promised order: break ties on the id every
+	// record source sets. A record without one falls back to its own values,
+	// which keep their order unless the row is edited mid-export.
+	const keys = new Map(matched.map((record) => [record, recordKey(record)]))
+	const sorted = [...matched].sort(
+		(a, b) => at(b) - at(a) || compareKeys(keys.get(a)!, keys.get(b)!),
+	)
+	const offset = page?.offset ?? 0
+	const limit = page?.limit ?? MAX_LIST_ROWS
+	const truncated = sorted.length > offset + limit
+	const visible = sorted.slice(offset, offset + limit)
 	const rows = visible.map((record) => {
 		const row: Record<string, string> = {}
 		const zone = zoneOf(record, zones)
@@ -720,7 +747,14 @@ export type RunReportOptions = {
 	 * {@link resolveReportTimeZone}). UTC when omitted.
 	 */
 	timeZone?: string
+	/**
+	 * A list report's rows from `offset`, at most `limit` of them, for an
+	 * export read page by page. Ignored by every other report.
+	 */
+	listPage?: ReportListPage
 }
+
+export type ReportListPage = { offset: number; limit: number }
 
 export function runReport(
 	catalog: ReportCatalog,
@@ -746,7 +780,14 @@ export function runReport(
 	)
 
 	if (isListReport(definition)) {
-		return listResult(subject, definition, matched, now, zones)
+		return listResult(
+			subject,
+			definition,
+			matched,
+			now,
+			zones,
+			options.listPage,
+		)
 	}
 
 	const measured = measuredValue(subject, definition, matched)

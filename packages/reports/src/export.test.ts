@@ -10,6 +10,8 @@ import {
 	exportProgress,
 	formatEta,
 	jpegToPdf,
+	EXPORT_MAX_ROWS,
+	listReportChunks,
 	reportToCsv,
 	runChunkedCsvExport,
 	type ExportChunk,
@@ -558,5 +560,120 @@ describe('runChunkedCsvExport', () => {
 		const text = await result.blob.text()
 		expect(text).not.toMatch(/(^|,|\n)=/)
 		expect(text).not.toMatch(/(^|,|\n)@/)
+	})
+})
+
+describe('listReportChunks', () => {
+	/** A list of `matching` rows served a page at a time, like the run endpoint. */
+	function pagedList(matching: number) {
+		const pages: Array<{ offset: number; limit: number }> = []
+		const fetchListPage = async (page: { offset: number; limit: number }) => {
+			pages.push(page)
+			const count = Math.max(0, Math.min(page.limit, matching - page.offset))
+			const result: ReportResult = {
+				total: matching,
+				segments: [],
+				columns: [
+					{ id: 'name', label: 'Name' },
+					{ id: 'email', label: 'Email' },
+				],
+				rows: Array.from({ length: count }, (_, i) => ({
+					name: `n${page.offset + i}`,
+					email: `e${page.offset + i}`,
+				})),
+				truncated: page.offset + page.limit < matching,
+				refreshedAt: '2026-12-10T00:00:00.000Z',
+			}
+			return result
+		}
+		return { pages, fetchListPage }
+	}
+
+	it('reads every row of a long list, page by page', async () => {
+		const { pages, fetchListPage } = pagedList(4_500)
+		const outcome = await runChunkedCsvExport({
+			fetchChunk: listReportChunks(tableDefinition(), fetchListPage),
+			yieldTurn: async () => {},
+		})
+		expect(outcome.status).toBe('done')
+		if (outcome.status !== 'done') return
+		expect(pages).toEqual([
+			{ offset: 0, limit: EXPORT_CHUNK_ROWS },
+			{ offset: 2_000, limit: EXPORT_CHUNK_ROWS },
+			{ offset: 4_000, limit: EXPORT_CHUNK_ROWS },
+		])
+		const lines = (await outcome.blob.text()).trim().split(/\r?\n/)
+		expect(lines[0]).toBe('Name,Email')
+		expect(lines).toHaveLength(4_501)
+		expect(lines.at(-1)).toBe('n4499,e4499')
+		expect(outcome.truncated).toBe(false)
+	})
+
+	it('stops at the export cap and says how many rows matched', async () => {
+		const { pages, fetchListPage } = pagedList(EXPORT_MAX_ROWS + 10)
+		const outcome = await runChunkedCsvExport({
+			fetchChunk: listReportChunks(tableDefinition(), fetchListPage),
+			yieldTurn: async () => {},
+		})
+		expect(outcome.status).toBe('done')
+		if (outcome.status !== 'done') return
+		expect(pages.at(-1)).toEqual({ offset: 48_000, limit: EXPORT_CHUNK_ROWS })
+		expect(outcome.rowCount).toBe(EXPORT_MAX_ROWS)
+		expect(outcome.truncated).toBe(true)
+		expect((await outcome.blob.text()).trim().split(/\r?\n/).at(-1)).toBe(
+			'"Cut at 50,000 of 50,010 rows. Narrow the filters to export the rest."',
+		)
+	})
+
+	it('writes the header alone for an empty list', async () => {
+		const { fetchListPage } = pagedList(0)
+		const outcome = await runChunkedCsvExport({
+			fetchChunk: listReportChunks(tableDefinition(), fetchListPage),
+			yieldTurn: async () => {},
+		})
+		expect(
+			outcome.status === 'done' && (await outcome.blob.text()).trim(),
+		).toBe('Name,Email')
+	})
+
+	it('fails when the data changes between pages', async () => {
+		let calls = 0
+		const fetchChunk = listReportChunks(tableDefinition(), async (page) => {
+			calls += 1
+			return {
+				total: calls === 1 ? 4_000 : 3_999,
+				segments: [],
+				columns: [{ id: 'name', label: 'Name' }],
+				rows: Array.from({ length: page.limit }, () => ({ name: 'x' })),
+				truncated: true,
+				refreshedAt: '2026-12-10T00:00:00.000Z',
+			}
+		})
+		await expect(
+			runChunkedCsvExport({ fetchChunk, yieldTurn: async () => {} }),
+		).rejects.toThrow('The data changed while it was exporting')
+	})
+
+	it('fails on a page longer than it asked for', async () => {
+		const fetchChunk = listReportChunks(tableDefinition(), async () => ({
+			total: 5_000,
+			segments: [],
+			columns: [{ id: 'name', label: 'Name' }],
+			rows: Array.from({ length: 2_001 }, () => ({ name: 'x' })),
+			truncated: true,
+			refreshedAt: '2026-12-10T00:00:00.000Z',
+		}))
+		await expect(
+			fetchChunk(null, new AbortController().signal),
+		).rejects.toThrow('The data changed')
+	})
+
+	it('refuses a cursor that is not a row offset', async () => {
+		const fetchChunk = listReportChunks(tableDefinition(), async () => {
+			throw new Error('should not be called')
+		})
+		await expect(
+			fetchChunk('abc', new AbortController().signal),
+		).rejects.toThrow('lost its place')
 	})
 })

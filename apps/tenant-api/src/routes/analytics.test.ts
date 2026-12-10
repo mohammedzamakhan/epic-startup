@@ -350,7 +350,10 @@ describe('POST /query shop reports', () => {
 		fs.rmSync(tempDir, { recursive: true, force: true })
 	})
 
-	async function queryTemplate(id: string) {
+	async function queryTemplate(
+		id: string,
+		extra: Record<string, unknown> = {},
+	) {
 		const { definition } = organizationTemplates().find(
 			(template) => template.id === id,
 		)!
@@ -367,7 +370,7 @@ describe('POST /query shop reports', () => {
 				Authorization: `Bearer ${token}`,
 				'Content-Type': 'application/json',
 			},
-			body: JSON.stringify({ definition }),
+			body: JSON.stringify({ definition, ...extra }),
 		})
 		return {
 			status: res.status,
@@ -427,5 +430,24 @@ describe('POST /query shop reports', () => {
 			['Mug', '$6.50'],
 			['Hoodie', '$25.00'],
 		])
+	})
+
+	it('returns one page of a list for an export', async () => {
+		await insertShopOrders()
+		const { status, body } = await queryTemplate('shop-order-list', {
+			page: { offset: 1, limit: 2 },
+		})
+		expect(status).toBe(200)
+		const rows = body.rows as Array<Record<string, string>>
+		expect(rows.map((row) => row.productName)).toEqual(['Hoodie', 'Mug'])
+		expect(body.total).toBe(4)
+		expect(body.truncated).toBe(true)
+	})
+
+	it('refuses a page larger than an export page', async () => {
+		const { status } = await queryTemplate('shop-order-list', {
+			page: { offset: 0, limit: 5_000 },
+		})
+		expect(status).toBe(400)
 	})
 })

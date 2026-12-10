@@ -320,6 +320,69 @@ describe('runReport', () => {
 		)
 	})
 
+	it('returns one page of a list report', () => {
+		const records = Array.from({ length: 5 }, (_, i) => ({
+			createdAt: `2026-08-0${i + 1}T00:00:00.000Z`,
+			name: `c${i + 1}`,
+			email: '',
+			phone: '',
+		}))
+		const definition = createReportDefinition({
+			subject: 'customers',
+			timeframe: { field: 'createdAt', preset: 'all_time' },
+			groupBy: [],
+			columns: ['name'],
+			visualization: {
+				chartStyle: 'table',
+				measure: 'count',
+				sortBy: 'none',
+				hideCounts: false,
+			},
+			settings: { title: 'Customer list', notes: '', timezone: 'UTC' },
+		})
+		const page = (offset: number) => {
+			const result = runReport(organizationCatalog, definition, records, now, {
+				listPage: { offset, limit: 2 },
+			})
+			if (isReportRunError(result)) throw new Error(result.message)
+			return result
+		}
+		// Newest first, as the list view shows them.
+		expect(page(0).rows?.map((row) => row.name)).toEqual(['c5', 'c4'])
+		expect(page(0).truncated).toBe(true)
+		expect(page(4).rows?.map((row) => row.name)).toEqual(['c1'])
+		expect(page(4).truncated).toBe(false)
+		expect(page(4).total).toBe(5)
+	})
+
+	it('orders rows at the same instant the same way whatever the load order', () => {
+		const definition = createReportDefinition({
+			subject: 'customers',
+			timeframe: { field: 'createdAt', preset: 'all_time' },
+			groupBy: [],
+			columns: ['name'],
+			visualization: {
+				chartStyle: 'table',
+				measure: 'count',
+				sortBy: 'none',
+				hideCounts: false,
+			},
+			settings: { title: 'Customer list', notes: '', timezone: 'UTC' },
+		})
+		const at = '2026-08-01T00:00:00.000Z'
+		// No ids, as the sources load them.
+		const records = ['Cy', 'Ada', 'Bo'].map((name) => ({ createdAt: at, name }))
+		const names = (rows: typeof records) => {
+			const result = runReport(organizationCatalog, definition, rows, now, {
+				listPage: { offset: 0, limit: 10 },
+			})
+			if (isReportRunError(result)) throw new Error(result.message)
+			return result.rows?.map((row) => row.name)
+		}
+		expect(names(records)).toEqual(names([...records].reverse()))
+		expect(names(records)).toHaveLength(3)
+	})
+
 	it('returns list rows for a table without groupBy', () => {
 		const result = runReport(
 			organizationCatalog,

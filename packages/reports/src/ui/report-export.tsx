@@ -9,6 +9,7 @@ import {
 } from '@repo/ui/dialog'
 import { Input } from '@repo/ui/input'
 import { Label } from '@repo/ui/label'
+import { Progress } from '@repo/ui/progress'
 import {
 	Select,
 	SelectContent,
@@ -18,22 +19,28 @@ import {
 } from '@repo/ui/select'
 import { Switch } from '@repo/ui/switch'
 import { Icon } from '@repo/ui/icon'
-import { type RefObject, useMemo, useState } from 'react'
+import { type RefObject, useEffect, useMemo, useRef, useState } from 'react'
 import {
 	type ReportDefinition,
 	type ReportResult,
 	type ReportRunError,
+	isListReport,
 } from '../dsl.ts'
+import { type ReportListPage } from '../engine.ts'
 import {
 	type ChartExportFormat,
+	type ExportProgress,
 	buildSingleNumberSvg,
 	canExportReport,
 	chartExportFormats,
 	composeExportSvg,
 	exportKind,
+	formatEta,
 	jpegToPdf,
+	listReportChunks,
 	parseExportSize,
 	reportToCsv,
+	runChunkedCsvExport,
 	slugFilename,
 } from '../export.ts'
 import { formatResultHeadline } from '../format.ts'
@@ -207,17 +214,51 @@ function dialogTitle(reportTitle: string, format: ChartExportFormat) {
 	return `Export ${reportTitle} to an image`
 }
 
+function etaText(etaMs: number | null): string {
+	const eta = formatEta(etaMs)
+	if (eta.unit === 'unknown') return 'Working out the time left…'
+	if (eta.unit === 'seconds') {
+		return `About ${eta.value} second${eta.value === 1 ? '' : 's'} left`
+	}
+	return `About ${eta.value} minute${eta.value === 1 ? '' : 's'} left`
+}
+
+type ChunkedState = {
+	controller: AbortController
+	progress: ExportProgress | null
+	error: string | null
+}
+
 export function ReportExportMenu({
 	definition,
 	result,
 	error,
 	chartRef,
+	createListPageFetcher,
 }: {
 	definition: ReportDefinition
 	result: ReportResult | null
 	error: ReportRunError | string | null
 	chartRef: RefObject<HTMLDivElement | null>
+	/**
+	 * Makes a reader of list report pages, one per export. With it, a CSV of a
+	 * list longer than the view is read page by page with progress and a
+	 * Cancel button, instead of holding only the rows on screen.
+	 */
+	createListPageFetcher?: () => (
+		page: ReportListPage,
+		signal: AbortSignal,
+	) => Promise<ReportResult>
 }) {
+	const [chunked, setChunked] = useState<ChunkedState | null>(null)
+	// What a screen reader hears: the start, each quarter, the end. The
+	// progress line itself changes on every page and is not announced.
+	const [announcement, setAnnouncement] = useState('')
+	const announcedStep = useRef(-1)
+	const chunkedRef = useRef<ChunkedState | null>(null)
+	chunkedRef.current = chunked
+	// Leaving the page stops an export in flight.
+	useEffect(() => () => chunkedRef.current?.controller.abort(), [])
 	const [open, setOpen] = useState(false)
 	const [busy, setBusy] = useState(false)
 	const [format, setFormat] = useState<ChartExportFormat>('png')
@@ -241,8 +282,68 @@ export function ReportExportMenu({
 		[kind],
 	)
 
+	async function exportAllRows() {
+		if (!createListPageFetcher) return
+		const fetchListPage = createListPageFetcher()
+		const controller = new AbortController()
+		const update = (patch: Partial<ChunkedState>) =>
+			setChunked((current) =>
+				current && current.controller === controller
+					? { ...current, ...patch }
+					: current,
+			)
+		setChunked({ controller, progress: null, error: null })
+		announcedStep.current = 0
+		setAnnouncement('Export started.')
+		try {
+			const outcome = await runChunkedCsvExport({
+				fetchChunk: listReportChunks(definition, fetchListPage),
+				signal: controller.signal,
+				onProgress: (progress) => {
+					update({ progress })
+					const step = Math.floor(progress.percent / 25)
+					if (step > announcedStep.current && step < 4) {
+						announcedStep.current = step
+						setAnnouncement(`Export ${step * 25}% done.`)
+					}
+				},
+			})
+			if (outcome.status === 'cancelled') {
+				setAnnouncement('Export cancelled.')
+				return
+			}
+			downloadBlob(
+				new Blob(['\uFEFF', outcome.blob], { type: 'text/csv;charset=utf-8' }),
+				slugFilename(title, 'csv'),
+			)
+			setChunked((current) =>
+				current?.controller === controller ? null : current,
+			)
+			setAnnouncement(
+				`Export downloaded: ${outcome.rowCount.toLocaleString()} rows.`,
+			)
+		} catch (caught) {
+			const message =
+				caught instanceof Error
+					? caught.message
+					: 'Could not export this report.'
+			update({ error: message })
+			setAnnouncement(`Export failed. ${message}`)
+		}
+	}
+
+	function cancelChunked() {
+		chunked?.controller.abort()
+		setChunked(null)
+	}
+
 	function exportCsv() {
-		if (!result) return
+		if (!result || chunked) return
+		// The view holds only the first rows of a long list: read them all.
+		if (createListPageFetcher && isListReport(definition) && result.truncated) {
+			void exportAllRows()
+			return
+		}
 		downloadText(
 			`\uFEFF${reportToCsv(definition, result)}`,
 			slugFilename(title, 'csv'),
@@ -251,6 +352,7 @@ export function ReportExportMenu({
 	}
 
 	function openDialog() {
+		if (chunked) return
 		if (kind === 'csv') {
 			exportCsv()
 			return
@@ -329,7 +431,13 @@ export function ReportExportMenu({
 
 	return (
 		<>
-			<Button variant="outline" disabled={!enabled} onClick={openDialog}>
+			{/* Not `disabled` while exporting: the progress dialog returns focus here. */}
+			<Button
+				variant="outline"
+				disabled={!enabled}
+				aria-disabled={chunked !== null || undefined}
+				onClick={openDialog}
+			>
 				<Icon name="download" data-icon="inline-start" />
 				Export
 			</Button>
@@ -408,6 +516,55 @@ export function ReportExportMenu({
 							disabled={!canSubmit || busy}
 						>
 							{busy ? 'Exporting…' : 'Export'}
+						</Button>
+					</DialogFooter>
+				</DialogContent>
+			</Dialog>
+			<p role="status" className="sr-only">
+				{announcement}
+			</p>
+			<Dialog
+				open={chunked !== null}
+				// A stray click outside must not throw away a long export; Esc and
+				// Cancel still stop it.
+				disablePointerDismissal={!chunked?.error}
+				onOpenChange={(next) => {
+					if (!next) cancelChunked()
+				}}
+			>
+				<DialogContent className="sm:max-w-md">
+					<DialogHeader>
+						<DialogTitle>{dialogTitle(title, 'csv')}</DialogTitle>
+						<DialogDescription>
+							Every row is read from the report, a page at a time. The file
+							downloads when the last page arrives; cancelling keeps nothing.
+						</DialogDescription>
+					</DialogHeader>
+					{chunked?.error ? (
+						<p role="alert" className="text-destructive text-sm">
+							{chunked.error}
+						</p>
+					) : (
+						<div className="space-y-2">
+							<Progress
+								value={chunked?.progress?.percent ?? 0}
+								aria-label="Export progress"
+								getAriaValueText={() =>
+									chunked?.progress
+										? `${chunked.progress.rowsDone.toLocaleString()} of ${chunked.progress.rowsTotal.toLocaleString()} rows`
+										: 'Starting'
+								}
+							/>
+							<p className="text-muted-foreground text-sm tabular-nums">
+								{chunked?.progress
+									? `${chunked.progress.rowsDone.toLocaleString()} of ${chunked.progress.rowsTotal.toLocaleString()} rows · ${etaText(chunked.progress.etaMs)}`
+									: 'Starting…'}
+							</p>
+						</div>
+					)}
+					<DialogFooter>
+						<Button variant="outline" onClick={cancelChunked}>
+							{chunked?.error ? 'Close' : 'Cancel'}
 						</Button>
 					</DialogFooter>
 				</DialogContent>
