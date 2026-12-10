@@ -13,6 +13,7 @@ import { phoneCallsErrorMessage } from '#app/hooks/use-phone-calls.ts'
 import {
 	type CallSummary,
 	FOLLOW_UP_LABELS,
+	REVIEW_VERDICT_LABELS,
 	SENTIMENT_LABELS,
 	TRANSFER_RESULT_LABELS,
 } from './call-data.ts'
@@ -45,6 +46,12 @@ export function CallInsightBadges({
 		<>
 			{showFollowUp && call.followUpStatus === 'open' ? (
 				<Badge variant="default">{_(FOLLOW_UP_LABELS.open)}</Badge>
+			) : null}
+			{call.reviewVerdict === 'needs_improvement' ? (
+				<Badge variant="outline">
+					<Icon name="frown" />
+					{_(REVIEW_VERDICT_LABELS.needs_improvement)}
+				</Badge>
 			) : null}
 			{call.voicemail ? (
 				<Badge variant="outline">

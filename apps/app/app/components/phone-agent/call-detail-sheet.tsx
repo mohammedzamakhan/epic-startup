@@ -40,6 +40,7 @@ import {
 import { CallFollowUpPanel, type CallTagOption } from './call-follow-up.tsx'
 import { CallRecordingPlayer } from './call-recording-player.tsx'
 import { CallRequestCard } from './call-request-card.tsx'
+import { CallReviewPanel, reviewVerdictOf } from './call-review-panel.tsx'
 import { useVerticalLabels } from './vertical-labels.ts'
 import { phoneAgentVerticalUi } from './vertical-ui.tsx'
 
@@ -113,6 +114,11 @@ type CallDetailProps = {
 	onCallChanged?: (
 		callId: string,
 		patch: Pick<CallDetail['call'], 'followUpStatus' | 'tags'>,
+	) => void
+	/** The call's review state for the list after the member saved or removed theirs. */
+	onReviewChanged?: (
+		callId: string,
+		reviewVerdict: CallDetail['call']['reviewVerdict'],
 	) => void
 }
 
@@ -214,6 +220,7 @@ function CallDetailView({
 	requestRevision,
 	tags = [],
 	onCallChanged,
+	onReviewChanged,
 	frame,
 }: CallDetailProps & { frame: CallDetailFrame }) {
 	const { _, i18n } = useLingui()
@@ -409,6 +416,20 @@ function CallDetailView({
 							}}
 						/>
 					) : null}
+
+					<CallReviewPanel
+						key={call.id}
+						callId={call.id}
+						reviews={detail.reviews}
+						canUpdate={canUpdate}
+						request={request}
+						onChanged={(reviews) => {
+							setDetail((current) =>
+								current ? { ...current, reviews } : current,
+							)
+							onReviewChanged?.(call.id, reviewVerdictOf(reviews))
+						}}
+					/>
 
 					<section className="flex flex-col gap-2">
 						<h3 className="text-sm font-medium">

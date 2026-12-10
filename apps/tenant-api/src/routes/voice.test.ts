@@ -9,6 +9,7 @@ import {
 	getTenantDb,
 	provisionTenantDb,
 	voiceCallRequests,
+	voiceCallReviews,
 	voiceCalls,
 	voiceLineVerifications,
 	voiceLinkHandoffs,
@@ -1330,6 +1331,198 @@ describe('voice routes', () => {
 			})
 			expect(dueRow.followUpResolvedAt).toBeInstanceOf(Date)
 			expect((await callRow(later)).followUpStatus).toBe('open')
+		})
+	})
+
+	describe('call reviews', () => {
+		const transcript = [
+			{ role: 'caller', text: 'Hi', at: 0 },
+			{ role: 'agent', text: 'Hello', at: 1 },
+		]
+		async function reviewToken(sub: string, canUpdate = true) {
+			return new SignJWT({
+				orgId,
+				role: 'operator',
+				scope: 'phone_calls',
+				...(canUpdate ? { canUpdate: true } : {}),
+			})
+				.setSubject(sub)
+				.setProtectedHeader({ alg: 'HS256' })
+				.setAudience('tenant-api-operator')
+				.setIssuer(brand.shortName)
+				.setExpirationTime('1h')
+				.sign(new TextEncoder().encode(operatorSecret))
+		}
+		const send = async (
+			method: string,
+			route: string,
+			token: string,
+			body?: unknown,
+		) =>
+			app.request(route, {
+				method,
+				headers: {
+					Authorization: `Bearer ${token}`,
+					'Content-Type': 'application/json',
+				},
+				body: body === undefined ? undefined : JSON.stringify(body),
+			})
+		async function finishedCall(room: string) {
+			const callId = await startCall(room)
+			await internal(`/api/voice/calls/${callId}/finish`, {
+				orgId,
+				outcome: 'resolved',
+				transcript,
+				durationSeconds: 10,
+			})
+			return callId
+		}
+		type Detail = {
+			reviews: Array<{
+				verdict: string
+				reasons: string[]
+				note: string | null
+				mine: boolean
+				reviewerId?: string
+			}>
+		}
+		type List = { calls: Array<{ id: string; reviewVerdict: string | null }> }
+
+		it('keeps one editable review per member and shows only which is mine', async () => {
+			const callId = await finishedCall('review-one')
+			const alice = await reviewToken('user_alice')
+			const bob = await reviewToken('user_bob')
+			const route = `/operator/calls/${callId}/review`
+
+			const first = await send('PUT', route, alice, { verdict: 'good' })
+			expect(first.status).toBe(200)
+			const edited = await send('PUT', route, alice, {
+				verdict: 'needs_improvement',
+				reasons: ['didnt_understand', 'didnt_understand'],
+				note: '  Missed the question  ',
+				transcriptOffset: 1,
+			})
+			expect(edited.status).toBe(200)
+			await send('PUT', route, bob, { verdict: 'good' })
+
+			const detail = (await (
+				await send('GET', `/operator/calls/${callId}`, alice)
+			).json()) as Detail
+			expect(detail.reviews).toHaveLength(2)
+			const mine = detail.reviews.find((review) => review.mine)
+			expect(mine).toMatchObject({
+				verdict: 'needs_improvement',
+				reasons: ['didnt_understand'],
+				note: 'Missed the question',
+			})
+			expect(detail.reviews.filter((review) => review.mine)).toHaveLength(1)
+			expect(detail.reviews[0]).not.toHaveProperty('reviewerId')
+
+			// Bob removes only his own review.
+			expect((await send('DELETE', route, bob)).status).toBe(200)
+			expect((await send('DELETE', route, bob)).status).toBe(404)
+			const db = await getTenantDb(orgId)
+			const rows = await db
+				.select()
+				.from(voiceCallReviews)
+				.where(eq(voiceCallReviews.callId, callId))
+			expect(rows.map((row) => row.reviewerId)).toEqual(['user_alice'])
+		})
+
+		it('refuses invalid reviews, read-only tokens and unknown calls', async () => {
+			const callId = await finishedCall('review-invalid')
+			const token = await reviewToken('user_alice')
+			const route = `/operator/calls/${callId}/review`
+			for (const body of [
+				{ verdict: 'needs_improvement' },
+				{ verdict: 'good', reasons: ['other'] },
+				{ verdict: 'great' },
+				{ verdict: 'good', transcriptOffset: 2 },
+				{ verdict: 'good', note: 'x'.repeat(1001) },
+			]) {
+				expect((await send('PUT', route, token, body)).status).toBe(400)
+			}
+			const readOnly = await reviewToken('user_alice', false)
+			expect(
+				(await send('PUT', route, readOnly, { verdict: 'good' })).status,
+			).toBe(403)
+			expect(
+				(
+					await send('PUT', '/operator/calls/missing/review', token, {
+						verdict: 'good',
+					})
+				).status,
+			).toBe(404)
+			const noSubject = await operatorJwt('phone_calls', { canUpdate: true })
+			expect(
+				(await send('PUT', route, noSubject, { verdict: 'good' })).status,
+			).toBe(401)
+		})
+
+		it('filters the list by review state', async () => {
+			const good = await finishedCall('review-good')
+			const bad = await finishedCall('review-bad')
+			const none = await finishedCall('review-none')
+			const alice = await reviewToken('user_alice')
+			const bob = await reviewToken('user_bob')
+			await send('PUT', `/operator/calls/${good}/review`, alice, {
+				verdict: 'good',
+			})
+			await send('PUT', `/operator/calls/${bad}/review`, alice, {
+				verdict: 'good',
+			})
+			await send('PUT', `/operator/calls/${bad}/review`, bob, {
+				verdict: 'needs_improvement',
+				reasons: ['too_slow_or_wordy'],
+			})
+			const list = async (query: string) =>
+				(await (
+					await send('GET', `/operator/calls${query}`, alice)
+				).json()) as List
+
+			const all = await list('')
+			expect(
+				Object.fromEntries(all.calls.map((c) => [c.id, c.reviewVerdict])),
+			).toEqual({ [good]: 'good', [bad]: 'needs_improvement', [none]: null })
+			expect(
+				(await list('?review=needs_improvement')).calls.map((c) => c.id),
+			).toEqual([bad])
+			expect((await list('?review=unreviewed')).calls.map((c) => c.id)).toEqual(
+				[none],
+			)
+			expect(
+				(await send('GET', '/operator/calls?review=bad', alice)).status,
+			).toBe(400)
+		})
+
+		it('clears notes with the transcript and removes reviews with the call', async () => {
+			const callId = await finishedCall('review-retention')
+			const token = await reviewToken('user_alice')
+			await send('PUT', `/operator/calls/${callId}/review`, token, {
+				verdict: 'needs_improvement',
+				reasons: ['other'],
+				note: 'Caller Pat asked twice',
+				transcriptOffset: 0,
+			})
+			const db = await getTenantDb(orgId)
+			await db
+				.update(voiceCalls)
+				.set({ transcriptExpiresAt: new Date(Date.now() - 1000) })
+				.where(eq(voiceCalls.id, callId))
+			expect((await purge()).status).toBe(200)
+			const [review] = await db.select().from(voiceCallReviews)
+			expect(review).toMatchObject({
+				verdict: 'needs_improvement',
+				reasons: ['other'],
+				note: null,
+				transcriptOffset: null,
+			})
+
+			const deleter = await operatorJwt('phone_calls', { canDelete: true })
+			expect(
+				(await send('DELETE', `/operator/calls/${callId}`, deleter)).status,
+			).toBe(200)
+			expect(await db.select().from(voiceCallReviews)).toEqual([])
 		})
 	})
 

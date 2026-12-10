@@ -1,6 +1,6 @@
 import { Trans, msg } from '@lingui/macro'
 import { useLingui } from '@lingui/react'
-import { type CallPurpose } from '@repo/phone-agent'
+import { type CallPurpose, type CallReviewFilter } from '@repo/phone-agent'
 import { cn } from '@repo/ui'
 import { Badge } from '@repo/ui/badge'
 import { Button } from '@repo/ui/button'
@@ -59,6 +59,7 @@ const PAGE_SIZE = 50
 type PurposeFilter = CallPurpose | 'all'
 type ChannelFilter = 'all' | 'phone' | 'web_test'
 type FollowUpFilter = 'all' | 'open' | 'resolved'
+type ReviewFilter = 'all' | CallReviewFilter
 type RequestStatusFilter = 'open' | 'done'
 
 export async function loader({ request, params }: Route.LoaderArgs) {
@@ -86,6 +87,7 @@ export default function PhoneAgentCallsRoute() {
 	const [channel, setChannel] = useState<ChannelFilter>('all')
 	const [followUp, setFollowUp] = useState<FollowUpFilter>('all')
 	const [tagFilter, setTagFilter] = useState<string>('all')
+	const [reviewFilter, setReviewFilter] = useState<ReviewFilter>('all')
 	const [openFollowUps, setOpenFollowUps] = useState(0)
 	const [calls, setCalls] = useState<CallSummary[]>([])
 	const [purposeCounts, setPurposeCounts] = useState<
@@ -134,10 +136,11 @@ export default function PhoneAgentCallsRoute() {
 			if (channel !== 'all') params.set('channel', channel)
 			if (followUp !== 'all') params.set('followUp', followUp)
 			if (tagFilter !== 'all') params.set('tag', tagFilter)
+			if (reviewFilter !== 'all') params.set('review', reviewFilter)
 			if (cursor) params.set('cursor', cursor)
 			return `/?${params}`
 		},
-		[purpose, channel, followUp, tagFilter],
+		[purpose, channel, followUp, tagFilter, reviewFilter],
 	)
 
 	useEffect(() => {
@@ -310,6 +313,11 @@ export default function PhoneAgentCallsRoute() {
 		{ value: 'open', label: _(msg`Needs follow-up`) },
 		{ value: 'resolved', label: _(msg`Complete`) },
 	]
+	const reviewItems = [
+		{ value: 'all', label: _(msg`Any review`) },
+		{ value: 'needs_improvement', label: _(msg`Needs work`) },
+		{ value: 'unreviewed', label: _(msg`Not reviewed`) },
+	]
 	const tagItems = [
 		{ value: 'all', label: _(msg`All tags`) },
 		...tags.map((tag) => ({ value: tag.id, label: tag.name })),
@@ -318,7 +326,8 @@ export default function PhoneAgentCallsRoute() {
 		purpose !== 'all' ||
 		channel !== 'all' ||
 		followUp !== 'all' ||
-		tagFilter !== 'all'
+		tagFilter !== 'all' ||
+		reviewFilter !== 'all'
 	const callerLabel = (call: CallSummary) =>
 		call.channel === 'web_test'
 			? _(msg`Test call`)
@@ -437,6 +446,27 @@ export default function PhoneAgentCallsRoute() {
 								</SelectTrigger>
 								<SelectContent>
 									{followUpItems.map((item) => (
+										<SelectItem key={item.value} value={item.value}>
+											{item.label}
+										</SelectItem>
+									))}
+								</SelectContent>
+							</Select>
+							<Select
+								items={reviewItems}
+								value={reviewFilter}
+								onValueChange={(value) => {
+									if (value) setReviewFilter(value as ReviewFilter)
+								}}
+							>
+								<SelectTrigger
+									className="w-36"
+									aria-label={_(msg`Filter by review`)}
+								>
+									<SelectValue />
+								</SelectTrigger>
+								<SelectContent>
+									{reviewItems.map((item) => (
 										<SelectItem key={item.value} value={item.value}>
 											{item.label}
 										</SelectItem>
@@ -581,6 +611,7 @@ export default function PhoneAgentCallsRoute() {
 											setChannel('all')
 											setFollowUp('all')
 											setTagFilter('all')
+											setReviewFilter('all')
 										}}
 									>
 										<Trans>Clear filters</Trans>
@@ -760,6 +791,13 @@ export default function PhoneAgentCallsRoute() {
 							Math.max(0, count + (patch.followUpStatus === 'open' ? 1 : -1)),
 						)
 					}
+				}}
+				onReviewChanged={(callId, reviewVerdict) => {
+					setCalls((current) =>
+						current.map((call) =>
+							call.id === callId ? { ...call, reviewVerdict } : call,
+						),
+					)
 				}}
 				onDeleted={(callId) => {
 					selectCall(null)
