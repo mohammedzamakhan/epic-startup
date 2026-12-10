@@ -668,6 +668,25 @@ export function referencedFieldIds(
 	return ids
 }
 
+/** A stable sort key: the id when there is one, else the row's own values. */
+function recordKey(record: ReportRecord): string {
+	if (typeof record.id === 'string' || typeof record.id === 'number') {
+		return String(record.id)
+	}
+	return JSON.stringify(
+		Object.keys(record)
+			.sort()
+			.map((key) => {
+				const value = record[key]
+				return [key, value instanceof Date ? value.toISOString() : value]
+			}),
+	)
+}
+
+function compareKeys(a: string, b: string): number {
+	return a < b ? -1 : a > b ? 1 : 0
+}
+
 function listResult(
 	subject: ReportSubject,
 	definition: ReportDefinition,
@@ -687,16 +706,12 @@ function listResult(
 
 	const at = (record: ReportRecord) =>
 		asDate(record[definition.timeframe.field])?.getTime() ?? 0
-	// An export reads a list page by page at one fixed instant (`now`): a row
-	// added after it would push every later row down a page, so it is left out.
-	const pool = page
-		? matched.filter((record) => at(record) <= now.getTime())
-		: matched
-	const sorted = [...pool].sort(
-		(a, b) =>
-			at(b) - at(a) ||
-			// Rows at the same instant keep one order on every page.
-			String(a.id ?? '').localeCompare(String(b.id ?? '')),
+	// Rows at the same instant need one order on every page of an export, and
+	// the sources return them in no promised order: break ties on the id, or
+	// on the row's own values when it has none.
+	const keys = new Map(matched.map((record) => [record, recordKey(record)]))
+	const sorted = [...matched].sort(
+		(a, b) => at(b) - at(a) || compareKeys(keys.get(a)!, keys.get(b)!),
 	)
 	const offset = page?.offset ?? 0
 	const limit = page?.limit ?? MAX_LIST_ROWS
@@ -715,7 +730,7 @@ function listResult(
 	})
 
 	return {
-		total: pool.length,
+		total: matched.length,
 		segments: [],
 		columns,
 		rows,
