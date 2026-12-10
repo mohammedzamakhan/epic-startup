@@ -587,7 +587,9 @@ export async function emitPointsExpiring(
 				)
 				.limit(1)
 			if (fired) continue
-			// A miss here is not claimed: a later notice stage may match.
+			// A stage or points miss is not claimed: a later notice may match. The
+			// standing is checked by `startOne`, which settles a miss as handled,
+			// like every other loyalty trigger.
 			const audience = journey.audience
 			if (!audience) continue
 			if (
@@ -600,9 +602,6 @@ export async function emitPointsExpiring(
 				audience.minExpiringPoints !== null &&
 				input.points < audience.minExpiringPoints
 			) {
-				continue
-			}
-			if (!(await standingMatches(db, input.customerId, audience.standing))) {
 				continue
 			}
 			const result = await startOne(

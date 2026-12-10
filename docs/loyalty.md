@@ -518,8 +518,9 @@ the journey's `triggerConfig` and validated on save
   changes. A tier that was deleted matches nobody.
 - `loyalty_points_expiring` only: `expiringNoticeDays` (`30` or `7`: start at
   that notice instead of the first one) and `minExpiringPoints` (the points in
-  the lot about to lapse). A miss here is not claimed, so the 7 day notice can
-  still start a journey that the 30 day notice did not.
+  the lot about to lapse). A miss on these is not claimed, so the 7 day notice
+  can still start a journey that the 30 day notice did not. A standing miss is
+  settled as handled, as for every other trigger.
 - A stored audience that cannot be read starts nobody (never everyone). Other
   config keys, left over from a trigger type the node had before, are ignored.
 

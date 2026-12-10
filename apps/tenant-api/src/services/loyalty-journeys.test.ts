@@ -674,6 +674,27 @@ describe('loyalty journey triggers', () => {
 		expect(evaluateAndSpawnTriggers).not.toHaveBeenCalled()
 	})
 
+	it('points expiring: a standing miss is handled, not reconsidered on later sweeps', async () => {
+		await journey('loyalty_points_expiring', {
+			loyaltyAudience: { minBalance: 50 },
+		})
+		await give(sam, 10, 'low')
+		const input = {
+			customerId: sam,
+			expiresAt: NOW + 86_400_000,
+			stage: 30,
+			points: 10,
+			now: NOW,
+		}
+		expect(await emitPointsExpiring(db, ORG, input)).toBe(0)
+		await give(sam, 100, 'high')
+		expect(await emitPointsExpiring(db, ORG, { ...input, stage: 7 })).toBe(0)
+		expect(evaluateAndSpawnTriggers).not.toHaveBeenCalled()
+		const emissions = await db.select().from(marketingTriggerEmissions)
+		expect(emissions).toHaveLength(1)
+		expect(emissions[0]!.status).toBe('fired')
+	})
+
 	it('points expiring: the notice stage and points filters wait for a later stage', async () => {
 		await journey('loyalty_points_expiring', {
 			expiringNoticeDays: 7,
