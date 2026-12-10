@@ -1,30 +1,50 @@
 import { Extension } from '@tiptap/core'
 import { Plugin, PluginKey } from '@tiptap/pm/state'
+import { type EditorView } from '@tiptap/pm/view'
+
+const KEY = new PluginKey('safeTextInput')
+
+/** Runs the other plugins' `handleTextInput` for one character, as typing does. */
+function typeCharacter(view: EditorView, from: number, to: number, ch: string) {
+	for (const plugin of view.state.plugins) {
+		if (plugin.spec.key === KEY) continue
+		const handler = plugin.props.handleTextInput
+		if (handler?.call(plugin, view, from, to, ch, () => view.state.tr)) return
+	}
+	view.dispatch(view.state.tr.insertText(ch, from, to))
+}
 
 /**
- * Insert text that arrives as one multi-character input (mobile predictive
- * text and autocorrect, IME commits, dictation, browser automation) as plain
- * text, without running the editor's markdown input rules on it.
+ * Treat text that arrives as one multi-character input (mobile predictive
+ * text and autocorrect, IME commits, dictation, browser automation) exactly as
+ * if it had been typed one character at a time.
  *
- * TipTap's input rules assume the match starts before the inserted text. When
- * the whole match is inside a longer insert (typing `**bold**` as part of
- * `hello **bold**` in one go) the range it computes lies past the end of the
- * document and throws `RangeError: Position N out of range`. That leaves the
- * editor stuck: the text is drawn over the placeholder and Send stays off.
- * One character at a time (normal typing) still gets the input rules.
+ * TipTap's markdown input rules assume the match starts before the inserted
+ * text. When a whole message arrives at once and the match (`**bold**` inside
+ * `hello **bold**`) lies wholly within it, the range they compute is wrong:
+ * past the end of the document (`RangeError: Position N out of range`, leaving
+ * the editor stuck with the text over the placeholder and Send off) or, with a
+ * selection, silently inside the text. A single character always gets a
+ * correct range, so each one is fed through the normal handlers in turn: list
+ * and mark shortcuts still apply, and the result is the same as typing it.
  */
 export const SafeTextInput = Extension.create({
 	name: 'safeTextInput',
-	// Ahead of the input rules plugin, which would otherwise see the text first.
+	// Ahead of the input rules plugin, so this is the one that sees the text.
 	priority: 1000,
 	addProseMirrorPlugins() {
 		return [
 			new Plugin({
-				key: new PluginKey('safeTextInput'),
+				key: KEY,
 				props: {
 					handleTextInput(view, from, to, text) {
-						if ([...text].length <= 1) return false
-						view.dispatch(view.state.tr.insertText(text, from, to))
+						const characters = [...text]
+						if (characters.length <= 1) return false
+						characters.forEach((ch, index) => {
+							const { from: start, to: end } =
+								index === 0 ? { from, to } : view.state.selection
+							typeCharacter(view, start, end, ch)
+						})
 						return true
 					},
 				},
