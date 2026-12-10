@@ -25,6 +25,7 @@ import { Markdown } from 'tiptap-markdown'
 import { CommentImagePreview } from '#app/components/note/comment-image-preview.tsx'
 import { CommentImageUpload } from '#app/components/note/comment-image-upload.tsx'
 import { EmojiPickerButton } from '#app/components/note/emoji-picker-button.tsx'
+import { SafeTextInput } from '#app/components/note/safe-text-input.ts'
 import getSuggestions from '#app/components/note/suggestions.tsx'
 import { ChatEmoji } from './chat-emoji.ts'
 import { CHAT_MENTION_PLUGIN_KEY, ChatMention } from './chat-mention.ts'
@@ -144,6 +145,7 @@ export function ChatComposer({
 		immediatelyRender: false,
 		extensions: [
 			StarterKit.configure({ heading: false }),
+			SafeTextInput,
 			Markdown.configure({ html: false }),
 			Placeholder.configure({ placeholder: () => placeholderRef.current }),
 			ChatMention.configure({

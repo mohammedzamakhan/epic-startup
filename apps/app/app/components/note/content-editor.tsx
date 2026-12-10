@@ -3,6 +3,7 @@ import { useEditor, EditorContent, type Editor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import { useEffect, useImperativeHandle, forwardRef, useRef } from 'react'
 import { Markdown } from 'tiptap-markdown'
+import { SafeTextInput } from './safe-text-input.ts'
 
 function isEditorReady(editor: Editor): boolean {
 	return !editor.isDestroyed && editor.isInitialized
@@ -43,7 +44,7 @@ export const ContentEditor = forwardRef<ContentEditorRef, ContentEditorProps>(
 		const isInternalUpdate = useRef(false)
 
 		const editor = useEditor({
-			extensions: [StarterKit, Markdown],
+			extensions: [StarterKit, SafeTextInput, Markdown],
 			content: value,
 			editorProps: {
 				attributes: {

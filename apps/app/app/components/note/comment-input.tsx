@@ -19,6 +19,7 @@ import { CommentImagePreview } from './comment-image-preview'
 import { CommentImageUpload } from './comment-image-upload'
 import { EmojiPickerButton } from './emoji-picker-button'
 import { default as getEmojiSuggestion } from './emoji-suggestions'
+import { SafeTextInput } from './safe-text-input'
 import getSuggestions from './suggestions'
 
 export interface MentionUser {
@@ -80,6 +81,7 @@ const CommentInput: React.FC<CommentInputProps> = ({
 	const editor = useEditor({
 		extensions: [
 			StarterKit,
+			SafeTextInput,
 			Placeholder.configure({
 				placeholder: resolvedPlaceholder,
 			}),
