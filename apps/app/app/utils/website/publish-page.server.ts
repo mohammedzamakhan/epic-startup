@@ -1,6 +1,11 @@
 import { and, db, eq, Organization, WebsitePage } from '@repo/database'
 import { sql, type SQL } from 'drizzle-orm'
 import {
+	cancelScheduleStatement,
+	noRunningScheduleSql,
+	ScheduleRunningError,
+} from './scheduled-publish.server.ts'
+import {
 	insertVersionStatement,
 	loadDraftSections,
 	pruneVersionsStatement,
@@ -23,6 +28,12 @@ export type PublishOptions = {
 	publishedById?: string | null
 	/** Set when the draft being published came from a restored version. */
 	restoredFromId?: string | null
+	/**
+	 * A person publishing now (not the scheduler): the publish writes nothing
+	 * while a claimed schedule of the page is running, and replaces the
+	 * page's pending schedule in the same batch. Pass the page's organization.
+	 */
+	manualPublishOf?: { organizationId: string }
 }
 
 /**
@@ -49,13 +60,47 @@ export async function publishWebsitePage(
 	const batch = (writer as { batch?: typeof db.batch }).batch
 	if (typeof batch === 'function') {
 		// The page, its version and the pruning commit together or not at all.
-		await batch.call(
+		const results = await batch.call(
 			writer,
 			statements as unknown as Parameters<typeof db.batch>[0],
 		)
+		if (options.manualPublishOf) {
+			const updated = results[0] as unknown as { id: string }[]
+			if (updated.length === 0) throw new ScheduleRunningError()
+		}
 	} else {
 		// A transaction (`db.transaction`) has no batch: it is the atomic unit.
 		for (const statement of statements) await statement
+	}
+}
+
+/**
+ * Unpublishes a page and cancels its pending schedule in one batch. Writes
+ * nothing and throws `ScheduleRunningError` while a claimed schedule of the
+ * page is running (it would republish its older snapshot).
+ */
+export async function unpublishWebsitePage(
+	organizationId: string,
+	pageId: string,
+) {
+	const noRunning = noRunningScheduleSql(organizationId, pageId)
+	const update = db
+		.update(WebsitePage)
+		.set({ status: 'draft' })
+		.where(
+			and(
+				eq(WebsitePage.id, pageId),
+				eq(WebsitePage.organizationId, organizationId),
+				noRunning,
+			),
+		)
+		.returning({ id: WebsitePage.id })
+	const results = await db.batch([
+		update,
+		cancelScheduleStatement(organizationId, pageId, 'unpublished', noRunning),
+	] as unknown as [typeof update])
+	if ((results[0] as unknown as { id: string }[]).length === 0) {
+		throw new ScheduleRunningError()
 	}
 }
 
@@ -87,10 +132,18 @@ export async function buildPublishWebsitePageUpdate(
 	const publishedSections = await loadDraftSections(pageId, writer)
 	const snapshot = JSON.stringify(publishedSections)
 	const previous = parseSnapshotSections(page.publishedData)
+	const manual = options.manualPublishOf
+	if (manual && manual.organizationId !== page.organizationId) {
+		throw new Error('Page not found')
+	}
+	if (manual) {
+		onlyIf = and(onlyIf, noRunningScheduleSql(page.organizationId, pageId))
+	}
 	const update = writer
 		.update(WebsitePage)
 		.set({ status: 'published', publishedData: snapshot })
 		.where(and(eq(WebsitePage.id, pageId), onlyIf))
+		.returning({ id: WebsitePage.id })
 	const { id: versionId, statement: insertVersion } = insertVersionStatement(
 		writer,
 		{
@@ -114,7 +167,22 @@ export async function buildPublishWebsitePageUpdate(
 	})
 	return {
 		update,
-		statements: [update, insertVersion, prune],
+		statements: [
+			update,
+			insertVersion,
+			prune,
+			// The pending schedule would publish older content over this.
+			...(manual
+				? [
+						cancelScheduleStatement(
+							page.organizationId,
+							pageId,
+							'published_now',
+							onlyIf,
+						),
+					]
+				: []),
+		],
 		versionId,
 		organizationId: page.organizationId,
 	}

@@ -29,6 +29,7 @@ export {
 export { alias } from 'drizzle-orm/sqlite-core'
 export {
 	bindCloudflareD1,
+	unbindCloudflareD1,
 	db,
 	isD1Bound,
 	resetSqliteClientForTests,

@@ -19,11 +19,16 @@ import { purgeOrganizationSiteCache } from '#app/utils/sites/kv-cache.server.ts'
 import { insertTestUser } from '#tests/dashboard-utils.ts'
 import { createTestOrganization } from '#tests/test-utils.ts'
 import {
+	publishWebsitePage,
+	unpublishWebsitePage,
+} from './publish-page.server.ts'
+import {
 	cancelSchedule,
 	claimSchedule,
 	isScheduleTimeValid,
 	MAX_SCHEDULE_ATTEMPTS,
 	publishDueSchedules,
+	ScheduleRunningError,
 	scheduleWebsitePublish,
 } from './scheduled-publish.server.ts'
 
@@ -325,6 +330,105 @@ describe('scheduled publish of a page (#180)', () => {
 		)
 		expect(ran.published).toBe(1)
 		expect((await pageRow(ctx)).status).toBe('published')
+	})
+})
+
+describe('a manual publish or unpublish against a schedule (#718)', () => {
+	beforeEach(() => {
+		vi.mocked(purgeOrganizationSiteCache).mockReset().mockResolvedValue(true)
+	})
+
+	async function claimedNow(ctx: Ctx) {
+		const runAt = new Date(NOW.getTime() + 10 * MINUTE)
+		const { id } = await schedule(ctx, runAt)
+		// A worker claims it right now (the real clock the guard reads).
+		const claimed = await claimSchedule(id, new Date())
+		expect(claimed).not.toBeNull()
+		return id
+	}
+
+	const rowOf = async (id: string) =>
+		(
+			await db
+				.select()
+				.from(WebsiteScheduledPublish)
+				.where(eq(WebsiteScheduledPublish.id, id))
+		)[0]!
+
+	it('publishing now cancels the pending schedule in the same step', async () => {
+		const ctx = await setup()
+		const { id } = await schedule(ctx, new Date(NOW.getTime() + 10 * MINUTE))
+		await publishWebsitePage(ctx.pageId, db, {
+			publishedById: ctx.user.id,
+			manualPublishOf: { organizationId: ctx.organization.id },
+		})
+		expect((await pageRow(ctx)).status).toBe('published')
+		const row = await rowOf(id)
+		expect(row.status).toBe('cancelled')
+		expect(row.lastError).toBe('published_now')
+	})
+
+	it('refuses to publish while a claimed schedule is running, and writes nothing', async () => {
+		const ctx = await setup()
+		const id = await claimedNow(ctx)
+		await expect(
+			publishWebsitePage(ctx.pageId, db, {
+				publishedById: ctx.user.id,
+				manualPublishOf: { organizationId: ctx.organization.id },
+			}),
+		).rejects.toBeInstanceOf(ScheduleRunningError)
+		expect((await pageRow(ctx)).status).toBe('draft')
+		expect(
+			await db
+				.select()
+				.from(WebsiteVersion)
+				.where(eq(WebsiteVersion.pageId, ctx.pageId)),
+		).toHaveLength(0)
+		// The claim is untouched, so the worker still finishes it.
+		expect((await rowOf(id)).status).toBe('running')
+	})
+
+	it('refuses to unpublish while a claimed schedule is running', async () => {
+		const ctx = await setup()
+		await publishWebsitePage(ctx.pageId, db, { publishedById: ctx.user.id })
+		const id = await claimedNow(ctx)
+		await expect(
+			unpublishWebsitePage(ctx.organization.id, ctx.pageId),
+		).rejects.toBeInstanceOf(ScheduleRunningError)
+		expect((await pageRow(ctx)).status).toBe('published')
+		expect((await rowOf(id)).status).toBe('running')
+	})
+
+	it('unpublishing cancels the pending schedule', async () => {
+		const ctx = await setup()
+		await publishWebsitePage(ctx.pageId, db, { publishedById: ctx.user.id })
+		const { id } = await schedule(ctx, new Date(NOW.getTime() + 10 * MINUTE))
+		await unpublishWebsitePage(ctx.organization.id, ctx.pageId)
+		expect((await pageRow(ctx)).status).toBe('draft')
+		expect((await rowOf(id)).status).toBe('cancelled')
+	})
+
+	it('a claim abandoned by a dead worker does not block a manual publish', async () => {
+		const ctx = await setup()
+		const runAt = new Date(NOW.getTime() + 10 * MINUTE)
+		const { id } = await schedule(ctx, runAt)
+		await claimSchedule(id, new Date(runAt.getTime() + MINUTE))
+		// Claimed at a past time: long past the stale limit by the real clock.
+		await publishWebsitePage(ctx.pageId, db, {
+			publishedById: ctx.user.id,
+			manualPublishOf: { organizationId: ctx.organization.id },
+		})
+		expect((await pageRow(ctx)).status).toBe('published')
+		expect((await rowOf(id)).status).toBe('cancelled')
+	})
+
+	it('a publish for another organization is refused', async () => {
+		const ctx = await setup()
+		await expect(
+			publishWebsitePage(ctx.pageId, db, {
+				manualPublishOf: { organizationId: 'someone-else' },
+			}),
+		).rejects.toThrow('Page not found')
 	})
 })
 

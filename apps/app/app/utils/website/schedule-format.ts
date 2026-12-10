@@ -104,3 +104,30 @@ export function fromDateTimeInputValue(
 		? new Date(ms)
 		: null
 }
+
+/**
+ * The instant a form's time field means. While the field was not edited the
+ * browser sends the stored instant (`iso`) next to the displayed wall time
+ * (`local`); that instant is used when it still shows as `local` in the zone,
+ * so the repeated hour when clocks go back is never read as the wrong one
+ * (#721). Otherwise the wall time is converted.
+ */
+export function resolveFormInstant(
+	local: string | null | undefined,
+	iso: string | null | undefined,
+	timeZone: string,
+): Date | null {
+	const wall = local?.trim()
+	if (!wall) return null
+	const stored = iso?.trim()
+	if (stored) {
+		const date = new Date(stored)
+		if (
+			Number.isFinite(date.getTime()) &&
+			toDateTimeInputValue(date, timeZone) === wall
+		) {
+			return date
+		}
+	}
+	return fromDateTimeInputValue(wall, timeZone)
+}

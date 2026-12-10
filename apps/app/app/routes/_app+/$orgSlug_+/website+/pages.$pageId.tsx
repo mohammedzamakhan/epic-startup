@@ -211,9 +211,11 @@ import {
 import { heroVideoEnabled } from '#app/utils/website/hero-video/service.server.ts'
 import { HOME_PAGE_SLUG } from '#app/utils/website/home-page.ts'
 import { ensureSiteChrome } from '#app/utils/website/locked-chrome.server.ts'
+import { SCHEDULE_RUNNING_ERROR } from '#app/utils/website/publish-errors.ts'
 import {
 	buildPublishWebsitePageUpdate,
 	publishWebsitePage,
+	unpublishWebsitePage,
 } from '#app/utils/website/publish-page.server.ts'
 import {
 	automaticRedirectStatements,
@@ -223,7 +225,10 @@ import {
 } from '#app/utils/website/redirects.server.ts'
 import {
 	cancelSchedule,
+	hasRunningSchedule,
 	listActiveSchedules,
+	noRunningScheduleSql,
+	ScheduleRunningError,
 	scheduleWebsitePublish,
 } from '#app/utils/website/scheduled-publish.server.ts'
 import {
@@ -1737,9 +1742,18 @@ export async function action({ request, params, context }: ActionFunctionArgs) {
 			} catch {}
 		}
 
-		if (theme) {
-			// The page and the theme go live together or not at all.
-			try {
+		// A claimed schedule is about to publish its own snapshot; refuse
+		// before anything is written (the writes re-check it atomically).
+		if (await hasRunningSchedule(organization.id, page.id)) {
+			return Response.json(
+				{ status: 'error', error: SCHEDULE_RUNNING_ERROR },
+				{ status: 409 },
+			)
+		}
+		const manualPublishOf = { organizationId: organization.id }
+		try {
+			if (theme) {
+				// The page and the theme go live together or not at all.
 				await updateSiteTheme(
 					organization.id,
 					(current) => ({ ...current, ...theme }),
@@ -1748,20 +1762,38 @@ export async function action({ request, params, context }: ActionFunctionArgs) {
 							page.id,
 							db,
 							themeUnchanged,
-							{ publishedById: userId },
+							{ publishedById: userId, manualPublishOf },
 						)
 						return statements
 					},
+					noRunningScheduleSql(organization.id, page.id),
 				)
-			} catch (error) {
-				if (!(error instanceof SiteThemeConflictError)) throw error
+			} else {
+				await publishWebsitePage(page.id, db, {
+					publishedById: userId,
+					manualPublishOf,
+				})
+			}
+		} catch (error) {
+			if (error instanceof ScheduleRunningError) {
 				return Response.json(
-					{ status: 'error', error: error.message },
+					{ status: 'error', error: SCHEDULE_RUNNING_ERROR },
 					{ status: 409 },
 				)
 			}
-		} else {
-			await publishWebsitePage(page.id, db, { publishedById: userId })
+			if (!(error instanceof SiteThemeConflictError)) throw error
+			// The theme write also waits on the schedule guard: a claim that
+			// started after the check above looks like a conflict from there.
+			if (await hasRunningSchedule(organization.id, page.id)) {
+				return Response.json(
+					{ status: 'error', error: SCHEDULE_RUNNING_ERROR },
+					{ status: 409 },
+				)
+			}
+			return Response.json(
+				{ status: 'error', error: error.message },
+				{ status: 409 },
+			)
 		}
 		await logWebsiteActivity({
 			action: AuditAction.WEBSITE_PAGE_PUBLISHED,
@@ -1776,7 +1808,6 @@ export async function action({ request, params, context }: ActionFunctionArgs) {
 			organization.slug,
 			organization.customDomain,
 		)
-		await cancelSchedule(organization.id, page.id, 'published_now')
 		runAfterResponse(context, () =>
 			notifyIndexNowForPages(organization.id, [page.id]),
 		)
@@ -1790,10 +1821,15 @@ export async function action({ request, params, context }: ActionFunctionArgs) {
 				error: 'Cannot unpublish the home page',
 			})
 		}
-		await db
-			.update(WebsitePage)
-			.set({ status: 'draft' })
-			.where(eq(WebsitePage.id, page.id))
+		try {
+			await unpublishWebsitePage(organization.id, page.id)
+		} catch (error) {
+			if (!(error instanceof ScheduleRunningError)) throw error
+			return Response.json(
+				{ status: 'error', error: SCHEDULE_RUNNING_ERROR },
+				{ status: 409 },
+			)
+		}
 		await logWebsiteActivity({
 			action: AuditAction.WEBSITE_PAGE_UNPUBLISHED,
 			organizationId: organization.id,
@@ -1807,7 +1843,6 @@ export async function action({ request, params, context }: ActionFunctionArgs) {
 			organization.slug,
 			organization.customDomain,
 		)
-		await cancelSchedule(organization.id, page.id, 'unpublished')
 		return Response.json({ status: 'success' })
 	}
 
@@ -5750,7 +5785,7 @@ export default function PageBuilderRoute() {
 		assetUrl?: string
 		error?: string
 	}>()
-	const publishFetcher = useFetcher<typeof action>()
+	const publishFetcher = useFetcher<{ status?: string; error?: string }>()
 
 	const { locales } = parseSiteLocalesConfig(
 		organization.siteLocales,
@@ -6068,6 +6103,20 @@ export default function PageBuilderRoute() {
 	const handleUnpublish = useCallback(() => {
 		void publishFetcher.submit({ intent: unpublishIntent }, { method: 'POST' })
 	}, [publishFetcher])
+
+	// A refused publish or unpublish says why and stays retryable.
+	useEffect(() => {
+		if (publishFetcher.state !== 'idle') return
+		const data = publishFetcher.data
+		if (data?.status !== 'error') return
+		toast.error(
+			data.error === SCHEDULE_RUNNING_ERROR
+				? _(
+						msg`A scheduled publish is running right now. Try again in a minute.`,
+					)
+				: (data.error ?? _(msg`The page could not be updated. Try again.`)),
+		)
+	}, [publishFetcher.state, publishFetcher.data, _])
 
 	const optimisticStatus =
 		publishFetcher.formData?.get('intent') === publishIntent

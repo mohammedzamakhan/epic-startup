@@ -12,7 +12,10 @@ import {
 import {
 	loadDraftSections,
 	markPageVersionsDeletedStatement,
+	readDraftFingerprint,
+	replaceDraftSectionsIfUnchanged,
 	replaceDraftSectionsStatements,
+	StaleDraftError,
 } from './versions.server.ts'
 import {
 	canonicalJson,
@@ -106,18 +109,24 @@ export async function restoreVersion(input: {
 		if (version.pageId !== input.pageId) {
 			return { ok: false, error: 'version_not_found' }
 		}
+		// Read the fingerprint before the sections: an edit saved after it
+		// makes the replacement below refuse, even one that restores the
+		// same content.
+		const fingerprint = await readDraftFingerprint(input.pageId)
 		const current = await hashSections(await loadDraftSections(input.pageId))
 		if (current !== input.expectedDraftHash) {
 			return { ok: false, error: 'stale_version' }
 		}
 		const sections = parseSnapshotSections(version.snapshot)
 		const missingMedia = await findMissingMedia(input.organizationId, sections)
-		await db.batch(
-			replaceDraftSectionsStatements(
-				input.pageId,
-				sections,
-			) as unknown as Parameters<typeof db.batch>[0],
-		)
+		try {
+			await replaceDraftSectionsIfUnchanged(input.pageId, sections, fingerprint)
+		} catch (error) {
+			if (error instanceof StaleDraftError) {
+				return { ok: false, error: 'stale_version' }
+			}
+			throw error
+		}
 		return {
 			ok: true,
 			kind: 'page',
