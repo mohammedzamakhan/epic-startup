@@ -63,6 +63,7 @@ export function useForgotPassword() {
 	const [requestedFor, setRequestedFor] = useState<string | null>(null)
 	const [error, setError] = useState<AuthFlowError | null>(null)
 	const generation = useRef(0)
+	const { clear: clearCooldown } = cooldown
 
 	const request = useCallback(
 		async (email: string): Promise<boolean> => {
@@ -110,12 +111,16 @@ export function useForgotPassword() {
 		requestedFor,
 		secondsLeft: cooldown.secondsLeft,
 		canSend: cooldown.ready && !isSending,
+		// The server's wait is per address, so choosing another address starts
+		// with no wait (the same address again meets the server's 429 and waits
+		// as long as it asks).
 		reset: useCallback(() => {
 			generation.current += 1
+			clearCooldown()
 			setIsSending(false)
 			setRequestedFor(null)
 			setError(null)
-		}, []),
+		}, [clearCooldown]),
 	}
 }
 

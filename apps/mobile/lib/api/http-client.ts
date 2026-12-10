@@ -272,10 +272,19 @@ export class HttpClient {
 
 		// Handle specific error types
 		if (response.status === 429) {
+			// How long the server says to wait: its JSON field, else Retry-After.
+			const header = Number(response.headers.get('retry-after'))
+			const waited =
+				typeof errorData?.retryAfterSeconds === 'number'
+					? errorData.retryAfterSeconds
+					: header
 			return {
 				success: false,
 				error: 'rate_limit_exceeded',
 				message: 'Too many requests. Please try again later.',
+				...(Number.isFinite(waited) && waited > 0
+					? { retryAfterSeconds: waited }
+					: {}),
 				status: response.status,
 			}
 		}

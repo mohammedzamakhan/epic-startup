@@ -8,6 +8,7 @@ import {
 	FORGOT_PASSWORD_RATE_LIMIT,
 	RESEND_CODE_ADDRESS_RATE_LIMIT,
 	RESEND_CODE_COOLDOWN_SECONDS,
+	peekRateLimit,
 } from '#app/utils/rate-limit.server.ts'
 import { type Route } from './+types/auth.forgot-password.ts'
 
@@ -58,15 +59,27 @@ export async function action({ request }: Route.ActionArgs) {
 			{ type: 'ip', value: getClientIp(request) },
 			FORGOT_PASSWORD_RATE_LIMIT,
 		)
-		const blocked = !byIp.allowed
-			? byIp
-			: await (async () => {
-					const byAddress = await checkRateLimit(
-						{ type: 'token', value: `reset-password:${email.toLowerCase()}` },
-						RESEND_CODE_ADDRESS_RATE_LIMIT,
-					)
-					return !byAddress.allowed ? byAddress : null
-				})()
+		const addressKey = {
+			type: 'token' as const,
+			value: `reset-password:${email.toLowerCase()}`,
+		}
+		// A blocked IP never spends the address's budget, but the address limit is
+		// still read: a caller told to wait only until the IP limit lifts would
+		// otherwise come back to a second 429 from the address limit. This tells a
+		// blocked IP whether that address was asked for in the last minute, which
+		// any other IP already learns from the address's own 429 (the limit is
+		// keyed on the string, so it says nothing about whether an account
+		// exists).
+		const byAddress = byIp.allowed
+			? await checkRateLimit(addressKey, RESEND_CODE_ADDRESS_RATE_LIMIT)
+			: await peekRateLimit(addressKey, RESEND_CODE_ADDRESS_RATE_LIMIT)
+		const deniedResets = [byIp, byAddress]
+			.filter((limit) => !limit.allowed)
+			.map((limit) => limit.resetAt.getTime())
+		const blocked =
+			deniedResets.length > 0
+				? { resetAt: new Date(Math.max(...deniedResets)) }
+				: null
 		if (blocked) {
 			const retryAfter = Math.max(
 				1,

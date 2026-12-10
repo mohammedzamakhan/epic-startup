@@ -39,11 +39,21 @@ function isOffline(response: Pick<ApiResponse, 'error' | 'status'>): boolean {
 
 /** Reads a failed API answer into one of the kinds above. */
 export function failureFromResponse(
-	response: Pick<ApiResponse, 'error' | 'message' | 'status'>,
+	response: Pick<
+		ApiResponse,
+		'error' | 'message' | 'status' | 'retryAfterSeconds'
+	>,
 ): AuthFlowError {
 	if (isOffline(response)) return new AuthFlowError('offline')
 	if (response.status === 429 || response.error === 'rate_limit_exceeded') {
-		return new AuthFlowError('rate_limited', undefined, RESEND_COOLDOWN_SECONDS)
+		// Wait as long as the server says (it may be the IP's limit, not the
+		// address's minute), within reason; a minute when it did not say.
+		const told = response.retryAfterSeconds
+		const seconds =
+			typeof told === 'number' && Number.isFinite(told) && told > 0
+				? Math.min(Math.ceil(told), MAX_RETRY_AFTER_SECONDS)
+				: RESEND_COOLDOWN_SECONDS
+		return new AuthFlowError('rate_limited', undefined, seconds)
 	}
 	if (response.error === 'code_expired')
 		return new AuthFlowError('code_expired')
@@ -57,6 +67,8 @@ export function failureFromResponse(
 
 /** The server allows one code a minute per address; the button waits as long. */
 export const RESEND_COOLDOWN_SECONDS = 60
+/** A server-given wait is trusted up to an hour (the IP limit's window). */
+const MAX_RETRY_AFTER_SECONDS = 60 * 60
 
 /** Whole seconds until `readyAt` (ms), never negative; 0 when there is no wait. */
 export function secondsUntil(readyAt: number | null, now: number): number {
@@ -93,5 +105,11 @@ export function useResendCooldown(now: () => number = Date.now) {
 		setReadyAt(nowRef.current() + seconds * 1000)
 	}, [])
 
-	return { secondsLeft, ready: secondsLeft === 0, start }
+	/** Drops the wait, e.g. when the screen moves on to another address. */
+	const clear = useCallback(() => {
+		setReadyAt(null)
+		setSecondsLeft(0)
+	}, [])
+
+	return { secondsLeft, ready: secondsLeft === 0, start, clear }
 }

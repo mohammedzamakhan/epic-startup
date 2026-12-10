@@ -32,6 +32,32 @@ describe('failureFromResponse (#346)', () => {
 	})
 })
 
+describe('failureFromResponse server wait', () => {
+	it('waits as long as the server says, within an hour', () => {
+		expect(
+			failureFromResponse({
+				error: 'rate_limit_exceeded',
+				status: 429,
+				retryAfterSeconds: 42,
+			}).retryAfterSeconds,
+		).toBe(42)
+		expect(
+			failureFromResponse({
+				error: 'rate_limit_exceeded',
+				status: 429,
+				retryAfterSeconds: 999_999,
+			}).retryAfterSeconds,
+		).toBe(3600)
+		expect(
+			failureFromResponse({
+				error: 'rate_limit_exceeded',
+				status: 429,
+				retryAfterSeconds: 0,
+			}).retryAfterSeconds,
+		).toBe(RESEND_COOLDOWN_SECONDS)
+	})
+})
+
 describe('secondsUntil', () => {
 	it('counts whole seconds up, never below zero', () => {
 		expect(secondsUntil(null, 1000)).toBe(0)
