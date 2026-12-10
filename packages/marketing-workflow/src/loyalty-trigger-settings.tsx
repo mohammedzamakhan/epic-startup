@@ -40,6 +40,23 @@ function parseCount(text: string): number | undefined | null {
 }
 
 /**
+ * The value an out-of-range or unfinished entry settles on when the field is
+ * left: a number is rounded down and brought into range (`2.5` is 2, never
+ * 25); text that is not a number falls back to what is saved.
+ */
+export function countOnBlur(
+	text: string,
+	min: number,
+	saved: number | undefined,
+): number | undefined {
+	const value = text.trim()
+	if (value === '') return undefined
+	const n = Number(value)
+	if (!Number.isFinite(n)) return saved
+	return Math.min(Math.max(Math.floor(n), min), LOYALTY_MAX_BALANCE)
+}
+
+/**
  * A points field that keeps what the person types: an out-of-range or
  * unfinished value is marked invalid (and explained) instead of being
  * rewritten under the cursor, and is brought into range on blur.
@@ -106,12 +123,9 @@ function CountField({
 				}}
 				onBlur={() => {
 					if (!outOfRange) return
-					const n = Math.floor(Number(text.replace(/[^\d]/g, '')))
-					const next = Number.isFinite(n)
-						? Math.min(Math.max(n, min), LOYALTY_MAX_BALANCE)
-						: undefined
+					const next = countOnBlur(text, min, committed)
 					setText(next === undefined ? '' : String(next))
-					commit(next)
+					if (next !== committed) commit(next)
 				}}
 				className="h-11"
 			/>

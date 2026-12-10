@@ -1,6 +1,9 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { LoyaltyTriggerSettings } from './loyalty-trigger-settings.tsx'
+import {
+	countOnBlur,
+	LoyaltyTriggerSettings,
+} from './loyalty-trigger-settings.tsx'
 
 const TIERS = [
 	{ id: 't-silver', name: 'Silver' },
@@ -69,5 +72,22 @@ describe('LoyaltyTriggerSettings', () => {
 			/id="loyaltyMinBalance"[^>]*aria-invalid="true"[^>]*aria-describedby="loyaltyBalanceRangeError"|aria-invalid="true"[^>]*aria-describedby="loyaltyBalanceRangeError"[^>]*id="loyaltyMinBalance"/,
 		)
 		expect(html).toContain('aria-describedby="loyaltyTierError"')
+	})
+})
+
+describe('countOnBlur', () => {
+	it('rounds a decimal down instead of joining its digits', () => {
+		expect(countOnBlur('2.5', 1, 7)).toBe(2)
+		expect(countOnBlur('0.5', 1, 7)).toBe(1)
+	})
+	it('brings a number into range', () => {
+		expect(countOnBlur('0', 1, undefined)).toBe(1)
+		expect(countOnBlur('-4', 0, undefined)).toBe(0)
+		expect(countOnBlur('99999999999', 0, undefined)).toBe(10_000_000)
+	})
+	it('keeps what is saved for text that is not a number', () => {
+		expect(countOnBlur('12abc', 0, 7)).toBe(7)
+		expect(countOnBlur('abc', 0, undefined)).toBeUndefined()
+		expect(countOnBlur('  ', 0, 7)).toBeUndefined()
 	})
 })
