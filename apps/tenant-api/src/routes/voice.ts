@@ -1497,6 +1497,11 @@ export async function eraseCallerVoiceData(
 
 	const callIds = calls.map((call) => call.id)
 	if (callIds.length) {
+		// Review notes may quote the caller. They cascade with the call, but are
+		// deleted here too so erasure never depends on foreign keys being on.
+		await db
+			.delete(voiceCallReviews)
+			.where(inJsonList(voiceCallReviews.callId, callIds))
 		await db.delete(voiceCalls).where(inJsonList(voiceCalls.id, callIds))
 	}
 	let requestsDeleted = 0

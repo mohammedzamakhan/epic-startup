@@ -40,6 +40,7 @@ const COVERED: Record<string, string> = {
 	'voice_calls.caller_phone': 'call deleted by phone or customer id',
 	'voice_calls.summary': 'call deleted',
 	'voice_calls.transcript': 'call deleted',
+	'voice_call_reviews.note': 'deleted with its call',
 	'voice_call_requests.caller_name': 'deleted by phone',
 	'voice_call_requests.caller_phone': 'deleted by phone',
 	'voice_call_requests.details': 'deleted by phone',

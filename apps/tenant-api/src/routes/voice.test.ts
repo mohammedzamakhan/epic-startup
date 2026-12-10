@@ -1597,6 +1597,30 @@ describe('voice routes', () => {
 			).toBe(400)
 		})
 
+		it('erases review notes with the caller', async () => {
+			const callId = await startCall('review-erase', {
+				callerPhone: '+12125550177',
+			})
+			await internal(`/api/voice/calls/${callId}/finish`, {
+				orgId,
+				outcome: 'resolved',
+				transcript,
+				durationSeconds: 10,
+			})
+			await send(
+				'PUT',
+				`/operator/calls/${callId}/review`,
+				await reviewToken('user_alice'),
+				{ verdict: 'needs_improvement', reasons: ['other'], note: 'Pat again' },
+			)
+			expect(
+				(await command('/api/voice/erase', { orgId, phone: '+12125550177' }))
+					.status,
+			).toBe(200)
+			const db = await getTenantDb(orgId)
+			expect(await db.select().from(voiceCallReviews)).toEqual([])
+		})
+
 		it('clears notes with the transcript and removes reviews with the call', async () => {
 			const callId = await finishedCall('review-retention')
 			const token = await reviewToken('user_alice')
