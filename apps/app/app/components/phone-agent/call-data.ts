@@ -140,6 +140,13 @@ export const callReviewSchema = z.object({
 })
 export type CallReview = z.infer<typeof callReviewSchema>
 
+/** What saving or removing a review answers: every current review and the rollup. */
+export const callReviewSetSchema = z.object({
+	reviews: tolerantArray(callReviewSchema),
+	reviewVerdict: z.enum(CALL_REVIEW_VERDICTS).nullable().catch(null),
+})
+export type CallReviewSet = z.infer<typeof callReviewSetSchema>
+
 export const callDetailSchema = z.object({
 	call: callSummarySchema.extend({
 		flowVersionId: z.string().nullable(),

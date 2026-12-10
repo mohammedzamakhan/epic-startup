@@ -40,7 +40,7 @@ import {
 import { CallFollowUpPanel, type CallTagOption } from './call-follow-up.tsx'
 import { CallRecordingPlayer } from './call-recording-player.tsx'
 import { CallRequestCard } from './call-request-card.tsx'
-import { CallReviewPanel, reviewVerdictOf } from './call-review-panel.tsx'
+import { CallReviewPanel } from './call-review-panel.tsx'
 import { useVerticalLabels } from './vertical-labels.ts'
 import { phoneAgentVerticalUi } from './vertical-ui.tsx'
 
@@ -55,6 +55,7 @@ const eraseResultSchema = z.object({
 
 type CallAuditEvent =
 	| { event: 'call_deleted'; callId: string }
+	| { event: 'call_review_removed'; callId: string; reviewId: string }
 	| ({ event: 'caller_erased'; phoneLast4: string } & z.infer<
 			typeof eraseResultSchema
 	  >)
@@ -422,12 +423,20 @@ function CallDetailView({
 						callId={call.id}
 						reviews={detail.reviews}
 						canUpdate={canUpdate}
+						canDelete={canDelete}
 						request={request}
-						onChanged={(reviews) => {
+						onChanged={({ reviews, reviewVerdict }, removedReviewId) => {
 							setDetail((current) =>
 								current ? { ...current, reviews } : current,
 							)
-							onReviewChanged?.(call.id, reviewVerdictOf(reviews))
+							onReviewChanged?.(call.id, reviewVerdict)
+							if (removedReviewId) {
+								reportCallAudit(orgSlug, {
+									event: 'call_review_removed',
+									callId: call.id,
+									reviewId: removedReviewId,
+								})
+							}
 						}}
 					/>
 

@@ -938,9 +938,17 @@ msgstr "{openCallFollowUps} need follow-up"
 msgid "{openFollowUps} need follow-up"
 msgstr "{openFollowUps} need follow-up"
 
+#: app/components/phone-agent/call-review-panel.tsx:163
+msgid "{otherGood, plural, one {# said it was handled well} other {# said it was handled well}}"
+msgstr "{otherGood, plural, one {# said it was handled well} other {# said it was handled well}}"
+
 #: app/components/website/domain/connect-card.tsx:232
 msgid "{otherLive} is live. Two domains for one restaurant can hurt search ranking: add this one as an extra domain that redirects, rather than a second site."
 msgstr "{otherLive} is live. Two domains for one restaurant can hurt search ranking: add this one as an extra domain that redirects, rather than a second site."
+
+#: app/components/phone-agent/call-review-panel.tsx:171
+msgid "{otherNeedsWork, plural, one {# said it needs work} other {# said it needs work}}"
+msgstr "{otherNeedsWork, plural, one {# said it needs work} other {# said it needs work}}"
 
 #: app/components/staff/staff-roster.tsx:73
 msgid "{others, plural, one {+# more} other {+# more}}"
@@ -1902,7 +1910,7 @@ msgstr "A workplace"
 msgid "A wrong change could stop email from arriving. Nothing is changed until you confirm, and these records must stay:"
 msgstr "A wrong change could stop email from arriving. Nothing is changed until you confirm, and these records must stay:"
 
-#: app/components/phone-agent/call-data.ts:182
+#: app/components/phone-agent/call-data.ts:189
 msgid "Abandoned"
 msgstr "Abandoned"
 
@@ -2821,7 +2829,7 @@ msgstr "After the replays, the call follows the \"No choice\" connection, or han
 msgid "After-hours calls"
 msgstr "After-hours calls"
 
-#: app/components/phone-agent/call-detail-sheet.tsx:465
+#: app/components/phone-agent/call-detail-sheet.tsx:474
 #: app/components/phone-agent/settings-nav.tsx:52
 #: app/components/phone-agent/test-call-panel.tsx:679
 #: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:583
@@ -3923,7 +3931,7 @@ msgstr "Back to blocks"
 msgid "Back to broadcasts"
 msgstr ""
 
-#: app/components/phone-agent/call-detail-sheet.tsx:182
+#: app/components/phone-agent/call-detail-sheet.tsx:183
 msgid "Back to calls"
 msgstr "Back to calls"
 
@@ -4462,7 +4470,7 @@ msgstr "Calendar"
 msgid "Call {number}"
 msgstr "Call {number}"
 
-#: app/components/phone-agent/call-detail-sheet.tsx:197
+#: app/components/phone-agent/call-detail-sheet.tsx:198
 msgid "Call back"
 msgstr "Call back"
 
@@ -4475,8 +4483,8 @@ msgstr "Call comes in"
 msgid "Call controls"
 msgstr "Call controls"
 
-#: app/components/phone-agent/call-detail-sheet.tsx:173
-#: app/components/phone-agent/call-detail-sheet.tsx:338
+#: app/components/phone-agent/call-detail-sheet.tsx:174
+#: app/components/phone-agent/call-detail-sheet.tsx:339
 msgid "Call details"
 msgstr "Call details"
 
@@ -4538,7 +4546,7 @@ msgstr "Callbacks, complaints, and other requests your agent takes will appear h
 msgid "Called"
 msgstr "Called"
 
-#: app/components/phone-agent/call-detail-sheet.tsx:467
+#: app/components/phone-agent/call-detail-sheet.tsx:476
 msgid "Caller"
 msgstr "Caller"
 
@@ -4580,7 +4588,7 @@ msgstr "Calls {phone}"
 #~ msgid "Calls go straight to your business line. If no line is known, callers hear an apology."
 #~ msgstr "Calls go straight to your business line. If no line is known, callers hear an apology."
 
-#: app/components/mailbox/calls-tab.tsx:444
+#: app/components/mailbox/calls-tab.tsx:452
 msgid "Calls that need a person"
 msgstr "Calls that need a person"
 
@@ -4659,7 +4667,7 @@ msgstr "Can't text that number"
 #: app/components/note/comment-input.tsx:263
 #: app/components/note/comment-item.tsx:299
 #: app/components/note/share-note-button.tsx:357
-#: app/components/phone-agent/call-detail-sheet.tsx:609
+#: app/components/phone-agent/call-detail-sheet.tsx:618
 #: app/components/phone-agent/flow-editor/flow-canvas.tsx:773
 #: app/components/phone-agent/phone-number-dialogs.tsx:446
 #: app/components/phone-agent/phone-number-dialogs.tsx:616
@@ -5509,7 +5517,7 @@ msgstr "Choose at least one day."
 msgid "Choose at least one print and how many copies."
 msgstr "Choose at least one print and how many copies."
 
-#: app/components/phone-agent/call-review-panel.tsx:222
+#: app/components/phone-agent/call-review-panel.tsx:262
 msgid "Choose at least one reason."
 msgstr "Choose at least one reason."
 
@@ -6081,7 +6089,7 @@ msgstr "Complaints"
 msgid "complete"
 msgstr ""
 
-#: app/components/phone-agent/call-data.ts:188
+#: app/components/phone-agent/call-data.ts:195
 #: app/routes/_app+/$orgSlug_+/phone-agent+/calls.tsx:314
 #: app/routes/mock-payments+/stripe.connect.onboard.$linkId.tsx:82
 msgid "Complete"
@@ -6710,11 +6718,11 @@ msgstr "Could not copy. Select the PIN and copy it yourself."
 msgid "Could not create a draft. Try again."
 msgstr "Could not create a draft. Try again."
 
-#: app/components/phone-agent/call-detail-sheet.tsx:282
+#: app/components/phone-agent/call-detail-sheet.tsx:283
 msgid "Could not delete this call. Try again."
 msgstr "Could not delete this call. Try again."
 
-#: app/components/phone-agent/call-detail-sheet.tsx:323
+#: app/components/phone-agent/call-detail-sheet.tsx:324
 msgid "Could not erase this caller's data. Try again."
 msgstr "Could not erase this caller's data. Try again."
 
@@ -6744,7 +6752,11 @@ msgstr "Could not reach the customer data service. Check your connection and try
 msgid "Could not reach the time clock. Check the connection and try again."
 msgstr "Could not reach the time clock. Check the connection and try again."
 
-#: app/components/phone-agent/call-review-panel.tsx:128
+#: app/components/phone-agent/call-review-panel.tsx:145
+msgid "Could not remove that review. Try again."
+msgstr "Could not remove that review. Try again."
+
+#: app/components/phone-agent/call-review-panel.tsx:130
 msgid "Could not remove your review. Try again."
 msgstr "Could not remove your review. Try again."
 
@@ -6760,7 +6772,7 @@ msgstr "Could not save the schedule. Try again."
 msgid "Could not save your choice. Try again."
 msgstr "Could not save your choice. Try again."
 
-#: app/components/phone-agent/call-review-panel.tsx:106
+#: app/components/phone-agent/call-review-panel.tsx:117
 msgid "Could not save your review. Try again."
 msgstr "Could not save your review. Try again."
 
@@ -7730,8 +7742,8 @@ msgstr "Delete announcement?"
 msgid "Delete application…"
 msgstr "Delete application…"
 
-#: app/components/phone-agent/call-detail-sheet.tsx:543
-#: app/components/phone-agent/call-detail-sheet.tsx:623
+#: app/components/phone-agent/call-detail-sheet.tsx:552
+#: app/components/phone-agent/call-detail-sheet.tsx:632
 msgid "Delete call"
 msgstr "Delete call"
 
@@ -7872,7 +7884,7 @@ msgstr "Delete template {templateName}"
 msgid "Delete this broadcast?"
 msgstr "Delete this broadcast?"
 
-#: app/components/phone-agent/call-detail-sheet.tsx:592
+#: app/components/phone-agent/call-detail-sheet.tsx:601
 msgid "Delete this call?"
 msgstr "Delete this call?"
 
@@ -7917,7 +7929,7 @@ msgid "Deleted training rule \"{title}\""
 msgstr "Deleted training rule \"{title}\""
 
 #: app/components/hiring/erase-dialog.tsx:89
-#: app/components/phone-agent/call-detail-sheet.tsx:619
+#: app/components/phone-agent/call-detail-sheet.tsx:628
 #: app/components/roles/tenant-role-access-manager.tsx:1363
 #: app/components/staff/notes-tab.tsx:205
 #: app/components/staff/timesheets/card-sheet.tsx:437
@@ -8089,7 +8101,7 @@ msgstr "Didn't catch that"
 msgid "Didn't receive the email? Check your spam folder, or try again with a different email address."
 msgstr ""
 
-#: app/components/phone-agent/call-data.ts:168
+#: app/components/phone-agent/call-data.ts:175
 msgid "Didn't understand the caller"
 msgstr "Didn't understand the caller"
 
@@ -9526,15 +9538,15 @@ msgstr "Entity"
 msgid "Epic Startup Team"
 msgstr ""
 
-#: app/components/phone-agent/call-detail-sheet.tsx:578
+#: app/components/phone-agent/call-detail-sheet.tsx:587
 msgid "Erase all data for this caller?"
 msgstr "Erase all data for this caller?"
 
-#: app/components/phone-agent/call-detail-sheet.tsx:552
+#: app/components/phone-agent/call-detail-sheet.tsx:561
 msgid "Erase caller's data"
 msgstr "Erase caller's data"
 
-#: app/components/phone-agent/call-detail-sheet.tsx:621
+#: app/components/phone-agent/call-detail-sheet.tsx:630
 #: app/routes/_app+/$orgSlug_+/customers.tsx:867
 msgid "Erase data"
 msgstr "Erase data"
@@ -9562,7 +9574,7 @@ msgstr "Error handling"
 msgid "Errors"
 msgstr ""
 
-#: app/components/phone-agent/call-data.ts:180
+#: app/components/phone-agent/call-data.ts:187
 msgid "Escalated"
 msgstr "Escalated"
 
@@ -9624,7 +9636,7 @@ msgstr "Every active member can read and post."
 msgid "Every call"
 msgstr "Every call"
 
-#: app/components/phone-agent/call-detail-sheet.tsx:581
+#: app/components/phone-agent/call-detail-sheet.tsx:590
 msgid "Every call from {erasePhoneLabel} is permanently deleted, with its transcripts, recordings, texted links, requests, and text message history. Use this when a caller asks you to delete their data. This cannot be undone."
 msgstr "Every call from {erasePhoneLabel} is permanently deleted, with its transcripts, recordings, texted links, requests, and text message history. Use this when a caller asks you to delete their data. This cannot be undone."
 
@@ -9907,7 +9919,7 @@ msgid "Fail authentication"
 msgstr "Fail authentication"
 
 #: ../../packages/marketing/src/i18n/campaign-labels.ts:10
-#: app/components/phone-agent/call-data.ts:183
+#: app/components/phone-agent/call-data.ts:190
 #: app/components/print/print-order-labels.ts:19
 #: app/components/settings/cards/organization/email-sending-card.tsx:78
 #: app/components/settings/cards/organization/shop-card.tsx:51
@@ -10894,11 +10906,11 @@ msgstr "Hand a caller to a person when the agent can't help, when they press 0, 
 msgid "Hand the call to your AI assistant to help the caller."
 msgstr "Hand the call to your AI assistant to help the caller."
 
-#: app/components/phone-agent/call-data.ts:204
+#: app/components/phone-agent/call-data.ts:211
 msgid "Handed to the business line"
 msgstr "Handed to the business line"
 
-#: app/components/phone-agent/call-data.ts:162
+#: app/components/phone-agent/call-data.ts:169
 msgid "Handled well"
 msgstr "Handled well"
 
@@ -11341,7 +11353,7 @@ msgstr "How can we help?"
 msgid "How dates are written in the file"
 msgstr "How dates are written in the file"
 
-#: app/components/phone-agent/call-review-panel.tsx:149
+#: app/components/phone-agent/call-review-panel.tsx:193
 msgid "How did the agent do?"
 msgstr "How did the agent do?"
 
@@ -12813,7 +12825,7 @@ msgstr ""
 msgid "Link label for {locale} is too long"
 msgstr "Link label for {locale} is too long"
 
-#: app/components/phone-agent/call-data.ts:179
+#: app/components/phone-agent/call-data.ts:186
 #: app/components/phone-agent/phrase-fields.tsx:95
 msgid "Link sent"
 msgstr "Link sent"
@@ -12835,7 +12847,7 @@ msgstr ""
 msgid "Link URL is required when a link is enabled"
 msgstr "Link URL is required when a link is enabled"
 
-#: app/components/phone-agent/call-detail-sheet.tsx:84
+#: app/components/phone-agent/call-detail-sheet.tsx:85
 #: app/routes/_app+/$orgSlug_+/phone-agent+/handling.tsx:108
 msgid "Links sent"
 msgstr "Links sent"
@@ -12904,11 +12916,11 @@ msgstr "Loading assistant…"
 msgid "Loading broadcast…"
 msgstr "Loading broadcast…"
 
-#: app/components/phone-agent/call-detail-sheet.tsx:357
+#: app/components/phone-agent/call-detail-sheet.tsx:358
 msgid "Loading call"
 msgstr "Loading call"
 
-#: app/components/phone-agent/call-detail-sheet.tsx:349
+#: app/components/phone-agent/call-detail-sheet.tsx:350
 msgid "Loading call…"
 msgstr "Loading call…"
 
@@ -13735,7 +13747,7 @@ msgstr "Message content is required"
 msgid "Message is too long."
 msgstr "Message is too long."
 
-#: app/components/phone-agent/call-data.ts:181
+#: app/components/phone-agent/call-data.ts:188
 msgid "Message taken"
 msgstr "Message taken"
 
@@ -14227,7 +14239,7 @@ msgstr "Needs attention"
 msgid "Needs attention:"
 msgstr "Needs attention:"
 
-#: app/components/phone-agent/call-data.ts:187
+#: app/components/phone-agent/call-data.ts:194
 #: app/routes/_app+/$orgSlug_+/phone-agent+/calls.tsx:313
 msgid "Needs follow-up"
 msgstr "Needs follow-up"
@@ -14238,12 +14250,12 @@ msgstr "Needs follow-up"
 msgid "Needs review"
 msgstr "Needs review"
 
-#: app/components/phone-agent/call-data.ts:163
+#: app/components/phone-agent/call-data.ts:170
 #: app/routes/_app+/$orgSlug_+/phone-agent+/calls.tsx:318
 msgid "Needs work"
 msgstr "Needs work"
 
-#: app/components/phone-agent/call-data.ts:194
+#: app/components/phone-agent/call-data.ts:201
 msgid "Negative"
 msgstr "Negative"
 
@@ -14255,7 +14267,7 @@ msgstr ""
 msgid "Net sales are sales before tax, tips and fees. Days you leave empty are not counted as zero: they are left out of the labor share."
 msgstr "Net sales are sales before tax, tips and fees. Days you leave empty are not counted as zero: they are left out of the labor share."
 
-#: app/components/phone-agent/call-data.ts:193
+#: app/components/phone-agent/call-data.ts:200
 #: app/components/phone-agent/voice-picker.tsx:66
 #: app/components/staff/position-color-field.tsx:26
 msgid "Neutral"
@@ -15223,7 +15235,7 @@ msgid "No submissions yet"
 msgstr "No submissions yet"
 
 #: app/components/mailbox/calls-tab.tsx:370
-#: app/components/phone-agent/call-detail-sheet.tsx:439
+#: app/components/phone-agent/call-detail-sheet.tsx:448
 msgid "No summary for this call."
 msgstr "No summary for this call."
 
@@ -15299,11 +15311,11 @@ msgstr ""
 msgid "No training rules yet"
 msgstr "No training rules yet"
 
-#: app/components/phone-agent/call-detail-sheet.tsx:479
+#: app/components/phone-agent/call-detail-sheet.tsx:488
 msgid "No transcript was saved for this call."
 msgstr "No transcript was saved for this call."
 
-#: app/components/phone-agent/call-data.ts:201
+#: app/components/phone-agent/call-data.ts:208
 msgid "No transfer"
 msgstr "No transfer"
 
@@ -15347,7 +15359,7 @@ msgstr ""
 msgid "Nobody"
 msgstr "Nobody"
 
-#: app/components/phone-agent/call-data.ts:203
+#: app/components/phone-agent/call-data.ts:210
 #: app/components/phone-agent/phrase-fields.tsx:63
 msgid "Nobody answered"
 msgstr "Nobody answered"
@@ -15556,7 +15568,7 @@ msgstr "Not on your plan"
 msgid "Not on your plan. Included in {planName}."
 msgstr "Not on your plan. Included in {planName}."
 
-#: app/components/phone-agent/call-detail-sheet.tsx:509
+#: app/components/phone-agent/call-detail-sheet.tsx:518
 msgid "Not opened yet"
 msgstr "Not opened yet"
 
@@ -15644,7 +15656,7 @@ msgstr ""
 msgid "Note"
 msgstr "Note"
 
-#: app/components/phone-agent/call-review-panel.tsx:231
+#: app/components/phone-agent/call-review-panel.tsx:271
 msgid "Note (optional)"
 msgstr "Note (optional)"
 
@@ -16584,7 +16596,7 @@ msgstr "Open, export and unrestrict the responses of forms marked Restricted (al
 msgid "Opened {0}"
 msgstr ""
 
-#: app/components/phone-agent/call-detail-sheet.tsx:96
+#: app/components/phone-agent/call-detail-sheet.tsx:97
 msgid "Opened {openedAt}"
 msgstr "Opened {openedAt}"
 
@@ -16789,16 +16801,20 @@ msgid "Other pages"
 msgstr "Other pages"
 
 #: app/components/phone-agent/call-review-panel.tsx:289
-msgid "Others: {otherGood} handled well"
-msgstr "Others: {otherGood} handled well"
+#~ msgid "Others: {otherGood} handled well"
+#~ msgstr "Others: {otherGood} handled well"
 
 #: app/components/phone-agent/call-review-panel.tsx:283
-msgid "Others: {otherGood} handled well, {otherNeedsWork} needs work"
-msgstr "Others: {otherGood} handled well, {otherNeedsWork} needs work"
+#~ msgid "Others: {otherGood} handled well, {otherNeedsWork} needs work"
+#~ msgstr "Others: {otherGood} handled well, {otherNeedsWork} needs work"
 
 #: app/components/phone-agent/call-review-panel.tsx:287
-msgid "Others: {otherNeedsWork} needs work"
-msgstr "Others: {otherNeedsWork} needs work"
+#~ msgid "Others: {otherNeedsWork} needs work"
+#~ msgstr "Others: {otherNeedsWork} needs work"
+
+#: app/components/phone-agent/call-review-panel.tsx:320
+msgid "Others: {othersSummary}"
+msgstr "Others: {othersSummary}"
 
 #: app/components/chat/chat-compose-dialog.tsx:326
 msgid "Otherwise, they only see messages sent after they join."
@@ -18093,7 +18109,7 @@ msgstr "Positions such as Server or Line cook let you say what each person does 
 msgid "Positions: {positionCount}"
 msgstr "Positions: {positionCount}"
 
-#: app/components/phone-agent/call-data.ts:192
+#: app/components/phone-agent/call-data.ts:199
 msgid "Positive"
 msgstr "Positive"
 
@@ -19415,7 +19431,7 @@ msgstr ""
 msgid "Remove member"
 msgstr ""
 
-#: app/components/phone-agent/call-review-panel.tsx:265
+#: app/components/phone-agent/call-review-panel.tsx:302
 msgid "Remove my review"
 msgstr "Remove my review"
 
@@ -19487,6 +19503,10 @@ msgstr "Remove this note"
 #: app/components/staff/access-tab.tsx:238
 msgid "Remove this PIN?"
 msgstr "Remove this PIN?"
+
+#: app/components/phone-agent/call-review-panel.tsx:351
+msgid "Remove this review"
+msgstr "Remove this review"
 
 #: app/components/staff/schedule/shift-editor-sheet.tsx:721
 msgid "Remove this shift?"
@@ -19739,7 +19759,7 @@ msgid "Requesting your authorization"
 msgstr ""
 
 #: app/components/my-schedule/my-schedule-page.tsx:226
-#: app/components/phone-agent/call-detail-sheet.tsx:522
+#: app/components/phone-agent/call-detail-sheet.tsx:531
 #: app/routes/_app+/$orgSlug_+/phone-agent+/calls.tsx:426
 msgid "Requests"
 msgstr "Requests"
@@ -19867,7 +19887,7 @@ msgstr "Reset to the usual columns"
 msgid "Resetting…"
 msgstr "Resetting…"
 
-#: app/components/phone-agent/call-data.ts:178
+#: app/components/phone-agent/call-data.ts:185
 msgid "Resolved"
 msgstr "Resolved"
 
@@ -19996,7 +20016,12 @@ msgstr "Review list"
 msgid "Review profile"
 msgstr "Review profile"
 
-#: app/components/phone-agent/call-review-panel.tsx:269
+#: app/components/phone-agent/call-review-panel.tsx:134
+#: app/components/phone-agent/call-review-panel.tsx:148
+msgid "Review removed."
+msgstr "Review removed."
+
+#: app/components/phone-agent/call-review-panel.tsx:121
 msgid "Review saved."
 msgstr "Review saved."
 
@@ -20531,7 +20556,7 @@ msgstr "Save record"
 msgid "Save referrals"
 msgstr "Save referrals"
 
-#: app/components/phone-agent/call-review-panel.tsx:256
+#: app/components/phone-agent/call-review-panel.tsx:293
 msgid "Save review"
 msgstr "Save review"
 
@@ -21215,7 +21240,7 @@ msgstr "Select {name}"
 msgid "Select {name}, {primary}"
 msgstr "Select {name}, {primary}"
 
-#: app/components/mailbox/calls-tab.tsx:447
+#: app/components/mailbox/calls-tab.tsx:455
 msgid "Select a call to read the summary and transcript, call the customer back, and mark it complete."
 msgstr "Select a call to read the summary and transcript, call the customer back, and mark it complete."
 
@@ -21543,7 +21568,7 @@ msgstr "Sent late"
 msgid "sent later"
 msgstr "sent later"
 
-#: app/components/phone-agent/call-detail-sheet.tsx:90
+#: app/components/phone-agent/call-detail-sheet.tsx:91
 msgid "Sent to {formatted}"
 msgstr "Sent to {formatted}"
 
@@ -21934,7 +21959,7 @@ msgstr "Short notice."
 msgid "Short shots that cut from photo to photo."
 msgstr "Short shots that cut from photo to photo."
 
-#: app/components/phone-agent/call-data.ts:170
+#: app/components/phone-agent/call-data.ts:177
 msgid "Should have transferred"
 msgstr "Should have transferred"
 
@@ -22403,7 +22428,7 @@ msgstr "Someone else changed this time card. Reload it to see their changes, the
 msgid "Someone on your team already has this email or phone number. Check the team list before hiring."
 msgstr "Someone on your team already has this email or phone number. Check the team list before hiring."
 
-#: app/components/phone-agent/call-data.ts:174
+#: app/components/phone-agent/call-data.ts:181
 #: app/utils/billing/cancel-request-labels.ts:33
 msgid "Something else"
 msgstr "Something else"
@@ -22562,7 +22587,7 @@ msgstr "Staff phone"
 #~ msgid "Staff phone: {staffPhone}"
 #~ msgstr "Staff phone: {staffPhone}"
 
-#: app/components/phone-agent/call-data.ts:202
+#: app/components/phone-agent/call-data.ts:209
 msgid "Staff picked up"
 msgstr "Staff picked up"
 
@@ -23059,7 +23084,7 @@ msgstr "Summarize my notes"
 msgid "Summarize this note"
 msgstr ""
 
-#: app/components/phone-agent/call-detail-sheet.tsx:436
+#: app/components/phone-agent/call-detail-sheet.tsx:445
 #: app/components/staff/timesheets/timesheets-page.tsx:538
 #: app/routes/_app+/$orgSlug_+/marketing+/print.orders.$orderId.tsx:304
 msgid "Summary"
@@ -23500,8 +23525,8 @@ msgid "Test again"
 msgstr "Test again"
 
 #: app/components/mailbox/calls-tab.tsx:226
-#: app/components/phone-agent/call-detail-sheet.tsx:333
-#: app/components/phone-agent/call-detail-sheet.tsx:383
+#: app/components/phone-agent/call-detail-sheet.tsx:334
+#: app/components/phone-agent/call-detail-sheet.tsx:384
 #: app/components/phone-agent/test-call-sheet.tsx:51
 #: app/components/phone-agent/test-call-sheet.tsx:102
 #: app/components/workspace-breadcrumb.tsx:54
@@ -24872,7 +24897,7 @@ msgstr "The times do not add up. Fix the start or the end."
 msgid "The top of the range must be at least the bottom."
 msgstr "The top of the range must be at least the bottom."
 
-#: app/components/phone-agent/call-detail-sheet.tsx:595
+#: app/components/phone-agent/call-detail-sheet.tsx:604
 msgid "The transcript, summary, recording, texted links, and requests from this call are permanently deleted. This cannot be undone."
 msgstr "The transcript, summary, recording, texted links, and requests from this call are permanently deleted. This cannot be undone."
 
@@ -26323,11 +26348,11 @@ msgstr "Too many wrong PINs. Try again in {seconds} seconds."
 msgid "Too old to send"
 msgstr "Too old to send"
 
-#: app/components/phone-agent/call-data.ts:173
+#: app/components/phone-agent/call-data.ts:180
 msgid "Too slow or wordy"
 msgstr "Too slow or wordy"
 
-#: app/components/phone-agent/call-data.ts:172
+#: app/components/phone-agent/call-data.ts:179
 msgid "Took the request down wrong"
 msgstr "Took the request down wrong"
 
@@ -26402,7 +26427,7 @@ msgstr "Training rules"
 #~ msgid "Training rules teach the agent your answers. <0>{activeRuleCount}</0> active."
 #~ msgstr "Training rules teach the agent your answers. <0>{activeRuleCount}</0> active."
 
-#: app/components/phone-agent/call-detail-sheet.tsx:449
+#: app/components/phone-agent/call-detail-sheet.tsx:458
 msgid "Transcript"
 msgstr "Transcript"
 
@@ -26479,7 +26504,7 @@ msgstr "Transfer when"
 msgid "Transferred to Menuza"
 msgstr "Transferred to Menuza"
 
-#: app/components/phone-agent/call-data.ts:171
+#: app/components/phone-agent/call-data.ts:178
 msgid "Transferred when it didn't need to"
 msgstr "Transferred when it didn't need to"
 
@@ -26623,7 +26648,7 @@ msgstr ""
 #: app/components/mailbox/calls-tab.tsx:289
 #: app/components/media-library/photo-studio-dialog.tsx:946
 #: app/components/my-schedule/my-schedule-page.tsx:197
-#: app/components/phone-agent/call-detail-sheet.tsx:374
+#: app/components/phone-agent/call-detail-sheet.tsx:375
 #: app/components/phone-agent/call-recording-player.tsx:154
 #: app/components/phone-agent/voice-picker.tsx:456
 #: app/components/staff/announcements/announcements-page.tsx:510
@@ -26640,7 +26665,7 @@ msgstr ""
 #: app/components/turnstile-widget.tsx:252
 #: app/components/website/domain/site-domains-card.tsx:214
 #: app/routes/_app+/$orgSlug_+/mailbox.tsx:408
-#: app/routes/_app+/$orgSlug_+/phone-agent+/calls.tsx:844
+#: app/routes/_app+/$orgSlug_+/phone-agent+/calls.tsx:852
 #: app/routes/_app+/$orgSlug_+/settings+/payouts.tsx:139
 #: app/routes/_app+/$orgSlug_+/staff+/positions.tsx:159
 #: app/routes/_app+/$orgSlug_+/staff+/team_.$staffId.tsx:227
@@ -26904,7 +26929,7 @@ msgstr "Unable to load submissions. Try again."
 msgid "Unable to load the funnel. Try again."
 msgstr "Unable to load the funnel. Try again."
 
-#: app/components/phone-agent/call-detail-sheet.tsx:259
+#: app/components/phone-agent/call-detail-sheet.tsx:260
 msgid "Unable to load this call. Try again."
 msgstr "Unable to load this call. Try again."
 
@@ -26958,7 +26983,7 @@ msgid "Unknown"
 msgstr "Unknown"
 
 #: app/components/mailbox/calls-tab.tsx:229
-#: app/components/phone-agent/call-detail-sheet.tsx:336
+#: app/components/phone-agent/call-detail-sheet.tsx:337
 #: app/components/phone-agent/call-request-card.tsx:45
 #: app/routes/_app+/$orgSlug_+/phone-agent+/calls.tsx:336
 msgid "Unknown caller"
@@ -27204,7 +27229,7 @@ msgstr "Update payment method"
 msgid "Update Profile Photo"
 msgstr ""
 
-#: app/components/phone-agent/call-review-panel.tsx:256
+#: app/components/phone-agent/call-review-panel.tsx:293
 msgid "Update review"
 msgstr "Update review"
 
@@ -28765,7 +28790,7 @@ msgstr "What to print"
 msgid "What tools can help?"
 msgstr ""
 
-#: app/components/phone-agent/call-review-panel.tsx:191
+#: app/components/phone-agent/call-review-panel.tsx:233
 msgid "What went wrong?"
 msgstr "What went wrong?"
 
@@ -29305,7 +29330,7 @@ msgstr "Writing the {language} version. Anything you leave blank is shown in {fa
 msgid "Wrong key"
 msgstr "Wrong key"
 
-#: app/components/phone-agent/call-data.ts:169
+#: app/components/phone-agent/call-data.ts:176
 msgid "Wrong or missing answer"
 msgstr "Wrong or missing answer"
 
@@ -29641,7 +29666,7 @@ msgstr "You reached the hourly limit for AI photos. Try again later."
 msgid "You receive"
 msgstr ""
 
-#: app/components/phone-agent/call-review-panel.tsx:275
+#: app/components/phone-agent/call-review-panel.tsx:309
 msgid "You said: {myVerdict}"
 msgstr "You said: {myVerdict}"
 
@@ -30017,7 +30042,7 @@ msgstr "Your restaurant and the place you were working in"
 msgid "Your restaurant's name"
 msgstr "Your restaurant's name"
 
-#: app/components/phone-agent/call-review-panel.tsx:152
+#: app/components/phone-agent/call-review-panel.tsx:196
 msgid "Your review helps the team see which calls to learn from. Only your team sees it."
 msgstr "Your review helps the team see which calls to learn from. Only your team sees it."
 
@@ -30109,7 +30134,7 @@ msgstr "Your templates"
 msgid "Your title"
 msgstr "Your title"
 
-#: app/components/phone-agent/call-review-panel.tsx:162
+#: app/components/phone-agent/call-review-panel.tsx:206
 msgid "Your verdict"
 msgstr "Your verdict"
 

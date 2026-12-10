@@ -63,6 +63,23 @@ describe('phone call audit route', () => {
 		)
 	})
 
+	it('audits removing another member’s call review', async () => {
+		const audit = vi.spyOn(auditService, 'log').mockResolvedValue(undefined)
+		await post({
+			event: 'call_review_removed',
+			callId: 'call_1',
+			reviewId: 'review_1',
+		})
+		expect(audit).toHaveBeenCalledWith(
+			expect.objectContaining({
+				action: AuditAction.PHONE_AGENT_CALL_REVIEW_REMOVED,
+				resourceType: 'phone_call',
+				resourceId: 'call_1',
+				metadata: { callId: 'call_1', reviewId: 'review_1' },
+			}),
+		)
+	})
+
 	it('audits a caller erasure with only the last four digits and counts', async () => {
 		const audit = vi.spyOn(auditService, 'log').mockResolvedValue(undefined)
 		await post({

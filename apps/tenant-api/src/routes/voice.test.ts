@@ -1339,12 +1339,17 @@ describe('voice routes', () => {
 			{ role: 'caller', text: 'Hi', at: 0 },
 			{ role: 'agent', text: 'Hello', at: 1 },
 		]
-		async function reviewToken(sub: string, canUpdate = true) {
+		async function reviewToken(
+			sub: string,
+			canUpdate = true,
+			canDelete = false,
+		) {
 			return new SignJWT({
 				orgId,
 				role: 'operator',
 				scope: 'phone_calls',
 				...(canUpdate ? { canUpdate: true } : {}),
+				...(canDelete ? { canDelete: true } : {}),
 			})
 				.setSubject(sub)
 				.setProtectedHeader({ alg: 'HS256' })
@@ -1418,8 +1423,13 @@ describe('voice routes', () => {
 			expect(detail.reviews.filter((review) => review.mine)).toHaveLength(1)
 			expect(detail.reviews[0]).not.toHaveProperty('reviewerId')
 
-			// Bob removes only his own review.
-			expect((await send('DELETE', route, bob)).status).toBe(200)
+			// Bob removes only his own review; the answer is the current set.
+			const removed = await send('DELETE', route, bob)
+			expect(removed.status).toBe(200)
+			expect(await removed.json()).toMatchObject({
+				reviewVerdict: 'needs_improvement',
+				reviews: [{ verdict: 'needs_improvement', mine: false }],
+			})
 			expect((await send('DELETE', route, bob)).status).toBe(404)
 			const db = await getTenantDb(orgId)
 			const rows = await db
@@ -1427,6 +1437,98 @@ describe('voice routes', () => {
 				.from(voiceCallReviews)
 				.where(eq(voiceCallReviews.callId, callId))
 			expect(rows.map((row) => row.reviewerId)).toEqual(['user_alice'])
+		})
+
+		it('answers a save with every current review and the rollup', async () => {
+			const callId = await finishedCall('review-save-set')
+			const route = `/operator/calls/${callId}/review`
+			await send('PUT', route, await reviewToken('user_bob'), {
+				verdict: 'needs_improvement',
+				reasons: ['other'],
+			})
+			const saved = await send('PUT', route, await reviewToken('user_alice'), {
+				verdict: 'good',
+			})
+			const body = (await saved.json()) as {
+				reviewVerdict: string
+				reviews: Array<{ verdict: string; mine: boolean }>
+			}
+			expect(body.reviewVerdict).toBe('needs_improvement')
+			expect(
+				body.reviews.map((review) => [review.verdict, review.mine]).sort(),
+			).toEqual([
+				['good', true],
+				['needs_improvement', false],
+			])
+		})
+
+		it('shows read-only members only the verdicts of other reviews', async () => {
+			const callId = await finishedCall('review-read-only')
+			await send(
+				'PUT',
+				`/operator/calls/${callId}/review`,
+				await reviewToken('user_alice'),
+				{
+					verdict: 'needs_improvement',
+					reasons: ['other'],
+					note: 'Caller Pat asked twice',
+					transcriptOffset: 1,
+				},
+			)
+			const readOnly = await reviewToken('user_viewer', false)
+			const detail = (await (
+				await send('GET', `/operator/calls/${callId}`, readOnly)
+			).json()) as Detail & {
+				reviews: Array<{ transcriptOffset: number | null }>
+			}
+			expect(detail.reviews).toEqual([
+				expect.objectContaining({
+					verdict: 'needs_improvement',
+					reasons: [],
+					note: null,
+					transcriptOffset: null,
+					mine: false,
+				}),
+			])
+			expect(JSON.stringify(detail)).not.toContain('Caller Pat')
+		})
+
+		it('lets members who can delete calls remove anyone’s review', async () => {
+			const callId = await finishedCall('review-admin-remove')
+			await send(
+				'PUT',
+				`/operator/calls/${callId}/review`,
+				await reviewToken('user_left'),
+				{ verdict: 'needs_improvement', reasons: ['other'] },
+			)
+			const db = await getTenantDb(orgId)
+			const [row] = await db.select().from(voiceCallReviews)
+			const route = `/operator/calls/${callId}/reviews/${row!.id}`
+
+			// Update alone is not enough, nor is another call's id.
+			expect(
+				(await send('DELETE', route, await reviewToken('user_alice'))).status,
+			).toBe(403)
+			const admin = await reviewToken('user_admin', true, true)
+			const other = await finishedCall('review-admin-other')
+			expect(
+				(
+					await send(
+						'DELETE',
+						`/operator/calls/${other}/reviews/${row!.id}`,
+						admin,
+					)
+				).status,
+			).toBe(404)
+
+			const removed = await send('DELETE', route, admin)
+			expect(removed.status).toBe(200)
+			expect(await removed.json()).toEqual({
+				success: true,
+				reviews: [],
+				reviewVerdict: null,
+			})
+			expect(await db.select().from(voiceCallReviews)).toEqual([])
 		})
 
 		it('refuses invalid reviews, read-only tokens and unknown calls', async () => {

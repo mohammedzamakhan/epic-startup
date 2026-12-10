@@ -6,7 +6,7 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { type CallReview } from './call-data.ts'
-import { CallReviewPanel, reviewVerdictOf } from './call-review-panel.tsx'
+import { CallReviewPanel } from './call-review-panel.tsx'
 
 const review = (overrides: Partial<CallReview> = {}): CallReview => ({
 	id: 'review_1',
@@ -36,7 +36,7 @@ function renderPanel(
 			/>
 		</I18nProvider>,
 	)
-	return { request: props.request ?? request, onChanged }
+	return { onChanged }
 }
 
 describe('CallReviewPanel', () => {
@@ -46,25 +46,30 @@ describe('CallReviewPanel', () => {
 
 	afterEach(() => cleanup())
 
-	it('needs a reason before saving a needs-work review', async () => {
+	it('needs a reason, then saves and takes the set tenant-api answers', async () => {
 		const user = userEvent.setup()
-		const request = vi.fn().mockResolvedValue({
-			review: review({
-				id: 'mine',
-				verdict: 'needs_improvement',
-				reasons: ['too_slow_or_wordy'],
-				note: 'Too long',
-				mine: true,
-			}),
+		const mine = review({
+			id: 'mine',
+			verdict: 'needs_improvement',
+			reasons: ['too_slow_or_wordy'],
+			note: 'Too long',
+			mine: true,
 		})
-		const other = review({ id: 'other', note: 'Fine by me' })
-		const { onChanged } = renderPanel({ request, reviews: [other] })
+		// Someone else reviewed while the sheet was open: the answer has them too.
+		const newcomer = review({ id: 'newcomer', verdict: 'needs_improvement' })
+		const request = vi.fn().mockResolvedValue({
+			success: true,
+			reviews: [mine, newcomer],
+			reviewVerdict: 'needs_improvement',
+		})
+		const { onChanged } = renderPanel({ request, reviews: [] })
 
 		const save = screen.getByRole('button', { name: 'Save review' })
-		expect(save).toBeDisabled()
+		expect(save).toHaveAttribute('aria-disabled', 'true')
+		await user.click(save)
+		expect(request).not.toHaveBeenCalled()
 		await user.click(screen.getByRole('button', { name: /Needs work/ }))
 		expect(screen.getByText('Choose at least one reason.')).toBeInTheDocument()
-		expect(save).toBeDisabled()
 
 		await user.click(screen.getByRole('button', { name: 'Too slow or wordy' }))
 		await user.type(screen.getByLabelText('Note (optional)'), '  Too long ')
@@ -79,31 +84,76 @@ describe('CallReviewPanel', () => {
 				transcriptOffset: null,
 			}),
 		})
-		await waitFor(() => expect(onChanged).toHaveBeenCalled())
-		expect(onChanged.mock.calls[0]![0].map((r: CallReview) => r.id)).toEqual([
-			'mine',
-			'other',
-		])
-		expect(screen.getByText('Review saved.')).toBeInTheDocument()
-		expect(screen.getByText('Others: 1 handled well')).toBeInTheDocument()
-		expect(screen.getByText('Fine by me')).toBeInTheDocument()
+		await waitFor(() =>
+			expect(onChanged).toHaveBeenCalledWith({
+				reviews: [mine, newcomer],
+				reviewVerdict: 'needs_improvement',
+			}),
+		)
+		expect(screen.getByRole('status')).toHaveTextContent('Review saved.')
 	})
 
-	it('removes only my review and keeps the others', async () => {
+	it('removes my review, announces it and keeps focus in the panel', async () => {
 		const user = userEvent.setup()
-		const request = vi.fn().mockResolvedValue({ success: true })
-		const mine = review({ id: 'mine', mine: true })
-		const other = review({
-			id: 'other',
-			verdict: 'needs_improvement',
-			reasons: ['other'],
+		const other = review({ id: 'other', verdict: 'needs_improvement' })
+		const request = vi.fn().mockResolvedValue({
+			success: true,
+			reviews: [other],
+			reviewVerdict: 'needs_improvement',
 		})
-		const { onChanged } = renderPanel({ request, reviews: [mine, other] })
+		const { onChanged } = renderPanel({
+			request,
+			reviews: [review({ id: 'mine', mine: true }), other],
+		})
 
-		expect(screen.getByRole('button', { name: 'Update review' })).toBeDisabled()
 		await user.click(screen.getByRole('button', { name: 'Remove my review' }))
 		expect(request).toHaveBeenCalledWith('/call_1/review', { method: 'DELETE' })
-		await waitFor(() => expect(onChanged).toHaveBeenCalledWith([other]))
+		await waitFor(() => expect(onChanged).toHaveBeenCalled())
+		expect(screen.getByRole('status')).toHaveTextContent('Review removed.')
+		expect(
+			screen.getByRole('heading', { name: 'How did the agent do?' }),
+		).toHaveFocus()
+	})
+
+	it('lets people who can delete calls remove another member’s review', async () => {
+		const user = userEvent.setup()
+		const request = vi
+			.fn()
+			.mockResolvedValue({ success: true, reviews: [], reviewVerdict: null })
+		const { onChanged } = renderPanel({
+			request,
+			canDelete: true,
+			reviews: [review({ id: 'gone', verdict: 'needs_improvement' })],
+		})
+		await user.click(screen.getByRole('button', { name: 'Remove this review' }))
+		expect(request).toHaveBeenCalledWith('/call_1/reviews/gone', {
+			method: 'DELETE',
+		})
+		await waitFor(() =>
+			expect(onChanged).toHaveBeenCalledWith(
+				{ reviews: [], reviewVerdict: null },
+				'gone',
+			),
+		)
+	})
+
+	it('summarizes the others with plurals and shows no remove without delete', () => {
+		renderPanel({
+			reviews: [
+				review({ id: 'a' }),
+				review({ id: 'b' }),
+				review({ id: 'c', verdict: 'needs_improvement', note: 'Slow' }),
+			],
+		})
+		expect(
+			screen.getByText(
+				'Others: 2 said it was handled well and 1 said it needs work',
+			),
+		).toBeInTheDocument()
+		expect(screen.getByText('Slow')).toBeInTheDocument()
+		expect(
+			screen.queryByRole('button', { name: 'Remove this review' }),
+		).toBeNull()
 	})
 
 	it('shows an error when saving fails and is read-only without update', async () => {
@@ -120,13 +170,5 @@ describe('CallReviewPanel', () => {
 		renderPanel({ canUpdate: false, reviews: [review({ mine: true })] })
 		expect(screen.queryByRole('button', { name: /review/ })).toBeNull()
 		expect(screen.getByText('You said: Handled well')).toBeInTheDocument()
-	})
-
-	it('rolls reviews up the way the list shows them', () => {
-		expect(reviewVerdictOf([])).toBeNull()
-		expect(reviewVerdictOf([review()])).toBe('good')
-		expect(
-			reviewVerdictOf([review(), review({ verdict: 'needs_improvement' })]),
-		).toBe('needs_improvement')
 	})
 })

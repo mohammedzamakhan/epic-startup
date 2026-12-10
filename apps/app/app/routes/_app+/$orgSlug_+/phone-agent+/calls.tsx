@@ -793,10 +793,18 @@ export default function PhoneAgentCallsRoute() {
 					}
 				}}
 				onReviewChanged={(callId, reviewVerdict) => {
+					// A row that no longer matches the review filter leaves the list.
+					const stillMatches =
+						reviewFilter === 'all' ||
+						(reviewFilter === 'needs_improvement'
+							? reviewVerdict === 'needs_improvement'
+							: reviewVerdict === null)
 					setCalls((current) =>
-						current.map((call) =>
-							call.id === callId ? { ...call, reviewVerdict } : call,
-						),
+						stillMatches
+							? current.map((call) =>
+									call.id === callId ? { ...call, reviewVerdict } : call,
+								)
+							: current.filter((call) => call.id !== callId),
 					)
 				}}
 				onDeleted={(callId) => {

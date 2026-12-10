@@ -936,9 +936,17 @@ msgstr "{openCallFollowUps} بحاجة إلى متابعة"
 msgid "{openFollowUps} need follow-up"
 msgstr "{openFollowUps} بحاجة إلى متابعة"
 
+#: app/components/phone-agent/call-review-panel.tsx:163
+msgid "{otherGood, plural, one {# said it was handled well} other {# said it was handled well}}"
+msgstr "{otherGood, plural, zero {لم يقل أحد إن الأداء كان جيدًا} one {قال شخص واحد إن الأداء كان جيدًا} two {قال شخصان إن الأداء كان جيدًا} few {قال # أشخاص إن الأداء كان جيدًا} many {قال # شخصًا إن الأداء كان جيدًا} other {قال # شخص إن الأداء كان جيدًا}}"
+
 #: app/components/website/domain/connect-card.tsx:232
 msgid "{otherLive} is live. Two domains for one restaurant can hurt search ranking: add this one as an extra domain that redirects, rather than a second site."
 msgstr "{otherLive} يعمل حاليًا. وجود نطاقين لمطعم واحد قد يضر بترتيب البحث: أضف هذا النطاق كنطاق إضافي يُحوَّل إلى الأساسي بدل موقع ثانٍ."
+
+#: app/components/phone-agent/call-review-panel.tsx:171
+msgid "{otherNeedsWork, plural, one {# said it needs work} other {# said it needs work}}"
+msgstr "{otherNeedsWork, plural, zero {لم يقل أحد إنه يحتاج إلى تحسين} one {قال شخص واحد إنه يحتاج إلى تحسين} two {قال شخصان إنه يحتاج إلى تحسين} few {قال # أشخاص إنه يحتاج إلى تحسين} many {قال # شخصًا إنه يحتاج إلى تحسين} other {قال # شخص إنه يحتاج إلى تحسين}}"
 
 #: app/components/staff/staff-roster.tsx:73
 msgid "{others, plural, one {+# more} other {+# more}}"
@@ -1900,7 +1908,7 @@ msgstr "مكان عمل"
 msgid "A wrong change could stop email from arriving. Nothing is changed until you confirm, and these records must stay:"
 msgstr "قد يؤدي تغيير خاطئ إلى توقف وصول البريد. لن يتغير شيء حتى تؤكد، ويجب أن تبقى هذه السجلات:"
 
-#: app/components/phone-agent/call-data.ts:182
+#: app/components/phone-agent/call-data.ts:189
 msgid "Abandoned"
 msgstr "متروكة"
 
@@ -2819,7 +2827,7 @@ msgstr "بعد انتهاء التكرارات، تتبع المكالمة وص�
 msgid "After-hours calls"
 msgstr "المكالمات خارج ساعات العمل"
 
-#: app/components/phone-agent/call-detail-sheet.tsx:465
+#: app/components/phone-agent/call-detail-sheet.tsx:474
 #: app/components/phone-agent/settings-nav.tsx:52
 #: app/components/phone-agent/test-call-panel.tsx:679
 #: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:583
@@ -3921,7 +3929,7 @@ msgstr "العودة إلى الكتل"
 msgid "Back to broadcasts"
 msgstr "العودة إلى البثّات"
 
-#: app/components/phone-agent/call-detail-sheet.tsx:182
+#: app/components/phone-agent/call-detail-sheet.tsx:183
 msgid "Back to calls"
 msgstr "العودة إلى المكالمات"
 
@@ -4460,7 +4468,7 @@ msgstr "التقويم"
 msgid "Call {number}"
 msgstr "اتصل بـ {number}"
 
-#: app/components/phone-agent/call-detail-sheet.tsx:197
+#: app/components/phone-agent/call-detail-sheet.tsx:198
 msgid "Call back"
 msgstr "معاودة الاتصال"
 
@@ -4473,8 +4481,8 @@ msgstr "ورود مكالمة"
 msgid "Call controls"
 msgstr "أدوات التحكم في المكالمة"
 
-#: app/components/phone-agent/call-detail-sheet.tsx:173
-#: app/components/phone-agent/call-detail-sheet.tsx:338
+#: app/components/phone-agent/call-detail-sheet.tsx:174
+#: app/components/phone-agent/call-detail-sheet.tsx:339
 msgid "Call details"
 msgstr "تفاصيل المكالمة"
 
@@ -4536,7 +4544,7 @@ msgstr "ستظهر هنا طلبات معاودة الاتصال والشكاو�
 msgid "Called"
 msgstr "وقت الاتصال"
 
-#: app/components/phone-agent/call-detail-sheet.tsx:467
+#: app/components/phone-agent/call-detail-sheet.tsx:476
 msgid "Caller"
 msgstr "المتصل"
 
@@ -4578,7 +4586,7 @@ msgstr "يتصل بـ {phone}"
 #~ msgid "Calls go straight to your business line. If no line is known, callers hear an apology."
 #~ msgstr "تُحوَّل المكالمات مباشرة إلى خط نشاطك التجاري. إذا لم يكن هناك خط معروف، يسمع المتصلون اعتذارًا."
 
-#: app/components/mailbox/calls-tab.tsx:444
+#: app/components/mailbox/calls-tab.tsx:452
 msgid "Calls that need a person"
 msgstr "مكالمات تحتاج إلى شخص"
 
@@ -4657,7 +4665,7 @@ msgstr "تعذّر إرسال رسالة نصية إلى هذا الرقم"
 #: app/components/note/comment-input.tsx:263
 #: app/components/note/comment-item.tsx:299
 #: app/components/note/share-note-button.tsx:357
-#: app/components/phone-agent/call-detail-sheet.tsx:609
+#: app/components/phone-agent/call-detail-sheet.tsx:618
 #: app/components/phone-agent/flow-editor/flow-canvas.tsx:773
 #: app/components/phone-agent/phone-number-dialogs.tsx:446
 #: app/components/phone-agent/phone-number-dialogs.tsx:616
@@ -5507,7 +5515,7 @@ msgstr "اختر يومًا واحدًا على الأقل."
 msgid "Choose at least one print and how many copies."
 msgstr "اختر مطبوعة واحدة على الأقل وعدد النسخ."
 
-#: app/components/phone-agent/call-review-panel.tsx:222
+#: app/components/phone-agent/call-review-panel.tsx:262
 msgid "Choose at least one reason."
 msgstr "اختر سببًا واحدًا على الأقل."
 
@@ -6079,7 +6087,7 @@ msgstr "الشكاوى"
 msgid "complete"
 msgstr "مكتمل"
 
-#: app/components/phone-agent/call-data.ts:188
+#: app/components/phone-agent/call-data.ts:195
 #: app/routes/_app+/$orgSlug_+/phone-agent+/calls.tsx:314
 #: app/routes/mock-payments+/stripe.connect.onboard.$linkId.tsx:82
 msgid "Complete"
@@ -6708,11 +6716,11 @@ msgstr "تعذّر النسخ. حدّد الرمز وانسخه بنفسك."
 msgid "Could not create a draft. Try again."
 msgstr "تعذّر إنشاء المسودة. حاول مرة أخرى."
 
-#: app/components/phone-agent/call-detail-sheet.tsx:282
+#: app/components/phone-agent/call-detail-sheet.tsx:283
 msgid "Could not delete this call. Try again."
 msgstr "تعذّر حذف هذه المكالمة. حاول مرة أخرى."
 
-#: app/components/phone-agent/call-detail-sheet.tsx:323
+#: app/components/phone-agent/call-detail-sheet.tsx:324
 msgid "Could not erase this caller's data. Try again."
 msgstr "تعذّر مسح بيانات هذا المتصل. حاول مرة أخرى."
 
@@ -6742,7 +6750,11 @@ msgstr "تعذّر الوصول إلى خدمة بيانات العملاء. ت�
 msgid "Could not reach the time clock. Check the connection and try again."
 msgstr "تعذّر الوصول إلى ساعة الدوام. تحقق من الاتصال وحاول مرة أخرى."
 
-#: app/components/phone-agent/call-review-panel.tsx:128
+#: app/components/phone-agent/call-review-panel.tsx:145
+msgid "Could not remove that review. Try again."
+msgstr "تعذّرت إزالة تلك المراجعة. حاول مرة أخرى."
+
+#: app/components/phone-agent/call-review-panel.tsx:130
 msgid "Could not remove your review. Try again."
 msgstr "تعذّرت إزالة مراجعتك. حاول مرة أخرى."
 
@@ -6758,7 +6770,7 @@ msgstr "تعذّر حفظ الجدول. حاول مرة أخرى."
 msgid "Could not save your choice. Try again."
 msgstr "تعذّر حفظ اختيارك. حاول مرة أخرى."
 
-#: app/components/phone-agent/call-review-panel.tsx:106
+#: app/components/phone-agent/call-review-panel.tsx:117
 msgid "Could not save your review. Try again."
 msgstr "تعذّر حفظ مراجعتك. حاول مرة أخرى."
 
@@ -7728,8 +7740,8 @@ msgstr "هل تريد حذف الإعلان؟"
 msgid "Delete application…"
 msgstr "حذف الطلب…"
 
-#: app/components/phone-agent/call-detail-sheet.tsx:543
-#: app/components/phone-agent/call-detail-sheet.tsx:623
+#: app/components/phone-agent/call-detail-sheet.tsx:552
+#: app/components/phone-agent/call-detail-sheet.tsx:632
 msgid "Delete call"
 msgstr "حذف المكالمة"
 
@@ -7870,7 +7882,7 @@ msgstr "حذف القالب {templateName}"
 msgid "Delete this broadcast?"
 msgstr "حذف هذه الرسالة الجماعية؟"
 
-#: app/components/phone-agent/call-detail-sheet.tsx:592
+#: app/components/phone-agent/call-detail-sheet.tsx:601
 msgid "Delete this call?"
 msgstr "حذف هذه المكالمة؟"
 
@@ -7915,7 +7927,7 @@ msgid "Deleted training rule \"{title}\""
 msgstr "تم حذف قاعدة التدريب \"{title}\""
 
 #: app/components/hiring/erase-dialog.tsx:89
-#: app/components/phone-agent/call-detail-sheet.tsx:619
+#: app/components/phone-agent/call-detail-sheet.tsx:628
 #: app/components/roles/tenant-role-access-manager.tsx:1363
 #: app/components/staff/notes-tab.tsx:205
 #: app/components/staff/timesheets/card-sheet.tsx:437
@@ -8087,7 +8099,7 @@ msgstr "لم أفهم ذلك"
 msgid "Didn't receive the email? Check your spam folder, or try again with a different email address."
 msgstr "لم تستلم البريد الإلكتروني؟ تحقق من مجلد البريد العشوائي، أو حاول مرة أخرى بعنوان بريد إلكتروني مختلف."
 
-#: app/components/phone-agent/call-data.ts:168
+#: app/components/phone-agent/call-data.ts:175
 msgid "Didn't understand the caller"
 msgstr "لم يفهم المتصل"
 
@@ -9524,15 +9536,15 @@ msgstr "الكيان"
 msgid "Epic Startup Team"
 msgstr "فريق Epic Startup"
 
-#: app/components/phone-agent/call-detail-sheet.tsx:578
+#: app/components/phone-agent/call-detail-sheet.tsx:587
 msgid "Erase all data for this caller?"
 msgstr "مسح جميع بيانات هذا المتصل؟"
 
-#: app/components/phone-agent/call-detail-sheet.tsx:552
+#: app/components/phone-agent/call-detail-sheet.tsx:561
 msgid "Erase caller's data"
 msgstr "مسح بيانات المتصل"
 
-#: app/components/phone-agent/call-detail-sheet.tsx:621
+#: app/components/phone-agent/call-detail-sheet.tsx:630
 #: app/routes/_app+/$orgSlug_+/customers.tsx:867
 msgid "Erase data"
 msgstr "مسح البيانات"
@@ -9560,7 +9572,7 @@ msgstr "معالجة الأخطاء"
 msgid "Errors"
 msgstr "أخطاء"
 
-#: app/components/phone-agent/call-data.ts:180
+#: app/components/phone-agent/call-data.ts:187
 msgid "Escalated"
 msgstr "مُصعَّدة"
 
@@ -9622,7 +9634,7 @@ msgstr "يمكن لكل عضو نشط القراءة والنشر."
 msgid "Every call"
 msgstr "كل مكالمة"
 
-#: app/components/phone-agent/call-detail-sheet.tsx:581
+#: app/components/phone-agent/call-detail-sheet.tsx:590
 msgid "Every call from {erasePhoneLabel} is permanently deleted, with its transcripts, recordings, texted links, requests, and text message history. Use this when a caller asks you to delete their data. This cannot be undone."
 msgstr "تُحذف كل مكالمة من {erasePhoneLabel} نهائيًا، مع نصوصها وتسجيلاتها والروابط المرسلة والطلبات وسجل الرسائل النصية. استخدم هذا عندما يطلب منك متصل حذف بياناته. لا يمكن التراجع عن هذا."
 
@@ -9905,7 +9917,7 @@ msgid "Fail authentication"
 msgstr "فشل المصادقة"
 
 #: ../../packages/marketing/src/i18n/campaign-labels.ts:10
-#: app/components/phone-agent/call-data.ts:183
+#: app/components/phone-agent/call-data.ts:190
 #: app/components/print/print-order-labels.ts:19
 #: app/components/settings/cards/organization/email-sending-card.tsx:78
 #: app/components/settings/cards/organization/shop-card.tsx:51
@@ -10892,11 +10904,11 @@ msgstr "حوّل المتصل إلى شخص عندما لا يستطيع الو�
 msgid "Hand the call to your AI assistant to help the caller."
 msgstr "سلّم المكالمة إلى مساعد الذكاء الاصطناعي لمساعدة المتصل."
 
-#: app/components/phone-agent/call-data.ts:204
+#: app/components/phone-agent/call-data.ts:211
 msgid "Handed to the business line"
 msgstr "حُوّلت إلى خط النشاط التجاري"
 
-#: app/components/phone-agent/call-data.ts:162
+#: app/components/phone-agent/call-data.ts:169
 msgid "Handled well"
 msgstr "أداء جيد"
 
@@ -11339,7 +11351,7 @@ msgstr "كيف يمكننا مساعدتك؟"
 msgid "How dates are written in the file"
 msgstr "كيف تُكتب التواريخ في الملف"
 
-#: app/components/phone-agent/call-review-panel.tsx:149
+#: app/components/phone-agent/call-review-panel.tsx:193
 msgid "How did the agent do?"
 msgstr "كيف كان أداء الوكيل؟"
 
@@ -12811,7 +12823,7 @@ msgstr "تسمية الرابط"
 msgid "Link label for {locale} is too long"
 msgstr "نص الرابط بلغة {locale} طويل جدًا"
 
-#: app/components/phone-agent/call-data.ts:179
+#: app/components/phone-agent/call-data.ts:186
 #: app/components/phone-agent/phrase-fields.tsx:95
 msgid "Link sent"
 msgstr "تم إرسال الرابط"
@@ -12833,7 +12845,7 @@ msgstr "عنوان الرابط"
 msgid "Link URL is required when a link is enabled"
 msgstr "رابط URL مطلوب عند تفعيل الرابط"
 
-#: app/components/phone-agent/call-detail-sheet.tsx:84
+#: app/components/phone-agent/call-detail-sheet.tsx:85
 #: app/routes/_app+/$orgSlug_+/phone-agent+/handling.tsx:108
 msgid "Links sent"
 msgstr "الروابط المرسلة"
@@ -12902,11 +12914,11 @@ msgstr "جارٍ تحميل المساعد…"
 msgid "Loading broadcast…"
 msgstr "جارٍ تحميل البث…"
 
-#: app/components/phone-agent/call-detail-sheet.tsx:357
+#: app/components/phone-agent/call-detail-sheet.tsx:358
 msgid "Loading call"
 msgstr "جارٍ تحميل المكالمة"
 
-#: app/components/phone-agent/call-detail-sheet.tsx:349
+#: app/components/phone-agent/call-detail-sheet.tsx:350
 msgid "Loading call…"
 msgstr "جارٍ تحميل المكالمة…"
 
@@ -13733,7 +13745,7 @@ msgstr "محتوى الرسالة مطلوب"
 msgid "Message is too long."
 msgstr "الرسالة طويلة جداً."
 
-#: app/components/phone-agent/call-data.ts:181
+#: app/components/phone-agent/call-data.ts:188
 msgid "Message taken"
 msgstr "تم أخذ رسالة"
 
@@ -14225,7 +14237,7 @@ msgstr "يحتاج إلى انتباه"
 msgid "Needs attention:"
 msgstr "يحتاج إلى انتباه:"
 
-#: app/components/phone-agent/call-data.ts:187
+#: app/components/phone-agent/call-data.ts:194
 #: app/routes/_app+/$orgSlug_+/phone-agent+/calls.tsx:313
 msgid "Needs follow-up"
 msgstr "تحتاج إلى متابعة"
@@ -14236,12 +14248,12 @@ msgstr "تحتاج إلى متابعة"
 msgid "Needs review"
 msgstr "يحتاج إلى مراجعة"
 
-#: app/components/phone-agent/call-data.ts:163
+#: app/components/phone-agent/call-data.ts:170
 #: app/routes/_app+/$orgSlug_+/phone-agent+/calls.tsx:318
 msgid "Needs work"
 msgstr "يحتاج إلى تحسين"
 
-#: app/components/phone-agent/call-data.ts:194
+#: app/components/phone-agent/call-data.ts:201
 msgid "Negative"
 msgstr "سلبي"
 
@@ -14253,7 +14265,7 @@ msgstr "ملاحظات سلبية"
 msgid "Net sales are sales before tax, tips and fees. Days you leave empty are not counted as zero: they are left out of the labor share."
 msgstr "صافي المبيعات هو المبيعات قبل الضريبة والإكراميات والرسوم. الأيام التي تتركها فارغة لا تُحتسب صفرًا، بل تُستبعد من نسبة العمالة."
 
-#: app/components/phone-agent/call-data.ts:193
+#: app/components/phone-agent/call-data.ts:200
 #: app/components/phone-agent/voice-picker.tsx:66
 #: app/components/staff/position-color-field.tsx:26
 msgid "Neutral"
@@ -15221,7 +15233,7 @@ msgid "No submissions yet"
 msgstr "لا توجد ردود بعد"
 
 #: app/components/mailbox/calls-tab.tsx:370
-#: app/components/phone-agent/call-detail-sheet.tsx:439
+#: app/components/phone-agent/call-detail-sheet.tsx:448
 msgid "No summary for this call."
 msgstr "لا يوجد ملخص لهذه المكالمة."
 
@@ -15297,11 +15309,11 @@ msgstr "لا توجد أدوات متاحة."
 msgid "No training rules yet"
 msgstr "لا توجد قواعد تدريب بعد"
 
-#: app/components/phone-agent/call-detail-sheet.tsx:479
+#: app/components/phone-agent/call-detail-sheet.tsx:488
 msgid "No transcript was saved for this call."
 msgstr "لم يُحفظ نص مكتوب لهذه المكالمة."
 
-#: app/components/phone-agent/call-data.ts:201
+#: app/components/phone-agent/call-data.ts:208
 msgid "No transfer"
 msgstr "بلا تحويل"
 
@@ -15345,7 +15357,7 @@ msgstr "لا تقلق، سنرسل لك تعليمات إعادة التعيين
 msgid "Nobody"
 msgstr "لا أحد"
 
-#: app/components/phone-agent/call-data.ts:203
+#: app/components/phone-agent/call-data.ts:210
 #: app/components/phone-agent/phrase-fields.tsx:63
 msgid "Nobody answered"
 msgstr "لم يرد أحد"
@@ -15554,7 +15566,7 @@ msgstr "ليس في خطتك"
 msgid "Not on your plan. Included in {planName}."
 msgstr "ليس في خطتك. مشمول في {planName}."
 
-#: app/components/phone-agent/call-detail-sheet.tsx:509
+#: app/components/phone-agent/call-detail-sheet.tsx:518
 msgid "Not opened yet"
 msgstr "لم يُفتح بعد"
 
@@ -15642,7 +15654,7 @@ msgstr "ملاحظة"
 msgid "Note"
 msgstr "ملاحظة"
 
-#: app/components/phone-agent/call-review-panel.tsx:231
+#: app/components/phone-agent/call-review-panel.tsx:271
 msgid "Note (optional)"
 msgstr "ملاحظة (اختيارية)"
 
@@ -16582,7 +16594,7 @@ msgstr "فتح ردود النماذج المعلَّمة «مقيّدة» (ال
 msgid "Opened {0}"
 msgstr "فُتِح {0}"
 
-#: app/components/phone-agent/call-detail-sheet.tsx:96
+#: app/components/phone-agent/call-detail-sheet.tsx:97
 msgid "Opened {openedAt}"
 msgstr "فُتح في {openedAt}"
 
@@ -16787,16 +16799,20 @@ msgid "Other pages"
 msgstr "صفحات أخرى"
 
 #: app/components/phone-agent/call-review-panel.tsx:289
-msgid "Others: {otherGood} handled well"
-msgstr "الآخرون: {otherGood} أداء جيد"
+#~ msgid "Others: {otherGood} handled well"
+#~ msgstr "الآخرون: {otherGood} أداء جيد"
 
 #: app/components/phone-agent/call-review-panel.tsx:283
-msgid "Others: {otherGood} handled well, {otherNeedsWork} needs work"
-msgstr "الآخرون: {otherGood} أداء جيد، {otherNeedsWork} يحتاج إلى تحسين"
+#~ msgid "Others: {otherGood} handled well, {otherNeedsWork} needs work"
+#~ msgstr "الآخرون: {otherGood} أداء جيد، {otherNeedsWork} يحتاج إلى تحسين"
 
 #: app/components/phone-agent/call-review-panel.tsx:287
-msgid "Others: {otherNeedsWork} needs work"
-msgstr "الآخرون: {otherNeedsWork} يحتاج إلى تحسين"
+#~ msgid "Others: {otherNeedsWork} needs work"
+#~ msgstr "الآخرون: {otherNeedsWork} يحتاج إلى تحسين"
+
+#: app/components/phone-agent/call-review-panel.tsx:320
+msgid "Others: {othersSummary}"
+msgstr "الآخرون: {othersSummary}"
 
 #: app/components/chat/chat-compose-dialog.tsx:326
 msgid "Otherwise, they only see messages sent after they join."
@@ -18091,7 +18107,7 @@ msgstr "تتيح لك المناصب مثل النادل أو الطاهي تح�
 msgid "Positions: {positionCount}"
 msgstr "المناصب: {positionCount}"
 
-#: app/components/phone-agent/call-data.ts:192
+#: app/components/phone-agent/call-data.ts:199
 msgid "Positive"
 msgstr "إيجابي"
 
@@ -19413,7 +19429,7 @@ msgstr "إزالة الوسائط"
 msgid "Remove member"
 msgstr "إزالة العضو"
 
-#: app/components/phone-agent/call-review-panel.tsx:265
+#: app/components/phone-agent/call-review-panel.tsx:302
 msgid "Remove my review"
 msgstr "إزالة مراجعتي"
 
@@ -19485,6 +19501,10 @@ msgstr "إزالة هذه الملاحظة"
 #: app/components/staff/access-tab.tsx:238
 msgid "Remove this PIN?"
 msgstr "إزالة رمز PIN هذا؟"
+
+#: app/components/phone-agent/call-review-panel.tsx:351
+msgid "Remove this review"
+msgstr "إزالة هذه المراجعة"
 
 #: app/components/staff/schedule/shift-editor-sheet.tsx:721
 msgid "Remove this shift?"
@@ -19737,7 +19757,7 @@ msgid "Requesting your authorization"
 msgstr "جاري طلب التفويض"
 
 #: app/components/my-schedule/my-schedule-page.tsx:226
-#: app/components/phone-agent/call-detail-sheet.tsx:522
+#: app/components/phone-agent/call-detail-sheet.tsx:531
 #: app/routes/_app+/$orgSlug_+/phone-agent+/calls.tsx:426
 msgid "Requests"
 msgstr "الطلبات"
@@ -19865,7 +19885,7 @@ msgstr "إعادة الأعمدة المعتادة"
 msgid "Resetting…"
 msgstr "جارٍ إعادة التعيين…"
 
-#: app/components/phone-agent/call-data.ts:178
+#: app/components/phone-agent/call-data.ts:185
 msgid "Resolved"
 msgstr "تم الحل"
 
@@ -19994,7 +20014,12 @@ msgstr "مراجعة القائمة"
 msgid "Review profile"
 msgstr "مراجعة الملف"
 
-#: app/components/phone-agent/call-review-panel.tsx:269
+#: app/components/phone-agent/call-review-panel.tsx:134
+#: app/components/phone-agent/call-review-panel.tsx:148
+msgid "Review removed."
+msgstr "تمت إزالة المراجعة."
+
+#: app/components/phone-agent/call-review-panel.tsx:121
 msgid "Review saved."
 msgstr "تم حفظ المراجعة."
 
@@ -20529,7 +20554,7 @@ msgstr "حفظ السجل"
 msgid "Save referrals"
 msgstr "حفظ الدعوات"
 
-#: app/components/phone-agent/call-review-panel.tsx:256
+#: app/components/phone-agent/call-review-panel.tsx:293
 msgid "Save review"
 msgstr "حفظ المراجعة"
 
@@ -21213,7 +21238,7 @@ msgstr "تحديد {name}"
 msgid "Select {name}, {primary}"
 msgstr "تحديد {name}، {primary}"
 
-#: app/components/mailbox/calls-tab.tsx:447
+#: app/components/mailbox/calls-tab.tsx:455
 msgid "Select a call to read the summary and transcript, call the customer back, and mark it complete."
 msgstr "اختر مكالمة لقراءة الملخص والنص، ومعاودة الاتصال بالعميل، ثم وضع علامة مكتملة عليها."
 
@@ -21541,7 +21566,7 @@ msgstr "أُرسل متأخرًا"
 msgid "sent later"
 msgstr "أُرسل لاحقًا"
 
-#: app/components/phone-agent/call-detail-sheet.tsx:90
+#: app/components/phone-agent/call-detail-sheet.tsx:91
 msgid "Sent to {formatted}"
 msgstr "أُرسل إلى {formatted}"
 
@@ -21932,7 +21957,7 @@ msgstr "مهلة قصيرة."
 msgid "Short shots that cut from photo to photo."
 msgstr "لقطات قصيرة تنتقل من صورة إلى أخرى."
 
-#: app/components/phone-agent/call-data.ts:170
+#: app/components/phone-agent/call-data.ts:177
 msgid "Should have transferred"
 msgstr "كان يجب تحويل المكالمة"
 
@@ -22401,7 +22426,7 @@ msgstr "عدّل شخص آخر بطاقة الدوام هذه. أعد تحميل
 msgid "Someone on your team already has this email or phone number. Check the team list before hiring."
 msgstr "يوجد شخص في فريقك بهذا البريد الإلكتروني أو رقم الهاتف. راجع قائمة الفريق قبل التوظيف."
 
-#: app/components/phone-agent/call-data.ts:174
+#: app/components/phone-agent/call-data.ts:181
 #: app/utils/billing/cancel-request-labels.ts:33
 msgid "Something else"
 msgstr "شيء آخر"
@@ -22560,7 +22585,7 @@ msgstr "هاتف الفريق"
 #~ msgid "Staff phone: {staffPhone}"
 #~ msgstr "هاتف الفريق: {staffPhone}"
 
-#: app/components/phone-agent/call-data.ts:202
+#: app/components/phone-agent/call-data.ts:209
 msgid "Staff picked up"
 msgstr "ردّ الفريق"
 
@@ -23057,7 +23082,7 @@ msgstr "لخّص ملاحظاتي"
 msgid "Summarize this note"
 msgstr "تلخيص هذه الملاحظة"
 
-#: app/components/phone-agent/call-detail-sheet.tsx:436
+#: app/components/phone-agent/call-detail-sheet.tsx:445
 #: app/components/staff/timesheets/timesheets-page.tsx:538
 #: app/routes/_app+/$orgSlug_+/marketing+/print.orders.$orderId.tsx:304
 msgid "Summary"
@@ -23498,8 +23523,8 @@ msgid "Test again"
 msgstr "الاختبار مرة أخرى"
 
 #: app/components/mailbox/calls-tab.tsx:226
-#: app/components/phone-agent/call-detail-sheet.tsx:333
-#: app/components/phone-agent/call-detail-sheet.tsx:383
+#: app/components/phone-agent/call-detail-sheet.tsx:334
+#: app/components/phone-agent/call-detail-sheet.tsx:384
 #: app/components/phone-agent/test-call-sheet.tsx:51
 #: app/components/phone-agent/test-call-sheet.tsx:102
 #: app/components/workspace-breadcrumb.tsx:54
@@ -24870,7 +24895,7 @@ msgstr "الأوقات غير منطقية. صحّح البدء أو الانت�
 msgid "The top of the range must be at least the bottom."
 msgstr "يجب ألا يقل الحد الأعلى للنطاق عن الحد الأدنى."
 
-#: app/components/phone-agent/call-detail-sheet.tsx:595
+#: app/components/phone-agent/call-detail-sheet.tsx:604
 msgid "The transcript, summary, recording, texted links, and requests from this call are permanently deleted. This cannot be undone."
 msgstr "يُحذف نص هذه المكالمة وملخصها وتسجيلها والروابط المرسلة والطلبات نهائيًا. لا يمكن التراجع عن هذا."
 
@@ -26321,11 +26346,11 @@ msgstr "أرقام سرية خاطئة كثيرة. حاول مرة أخرى بع
 msgid "Too old to send"
 msgstr "أصبحت قديمة للإرسال"
 
-#: app/components/phone-agent/call-data.ts:173
+#: app/components/phone-agent/call-data.ts:180
 msgid "Too slow or wordy"
 msgstr "بطيء جدًا أو كثير الكلام"
 
-#: app/components/phone-agent/call-data.ts:172
+#: app/components/phone-agent/call-data.ts:179
 msgid "Took the request down wrong"
 msgstr "سجّل الطلب بشكل خاطئ"
 
@@ -26400,7 +26425,7 @@ msgstr "قواعد التدريب"
 #~ msgid "Training rules teach the agent your answers. <0>{activeRuleCount}</0> active."
 #~ msgstr "تعلّم قواعد التدريب الوكيلَ إجاباتك. <0>{activeRuleCount}</0> نشطة."
 
-#: app/components/phone-agent/call-detail-sheet.tsx:449
+#: app/components/phone-agent/call-detail-sheet.tsx:458
 msgid "Transcript"
 msgstr "النص المكتوب"
 
@@ -26477,7 +26502,7 @@ msgstr "التحويل عندما"
 msgid "Transferred to Menuza"
 msgstr "تم نقله إلى Menuza"
 
-#: app/components/phone-agent/call-data.ts:171
+#: app/components/phone-agent/call-data.ts:178
 msgid "Transferred when it didn't need to"
 msgstr "حوّل المكالمة دون حاجة"
 
@@ -26621,7 +26646,7 @@ msgstr "جرّب تعديل البحث أو الفلتر."
 #: app/components/mailbox/calls-tab.tsx:289
 #: app/components/media-library/photo-studio-dialog.tsx:946
 #: app/components/my-schedule/my-schedule-page.tsx:197
-#: app/components/phone-agent/call-detail-sheet.tsx:374
+#: app/components/phone-agent/call-detail-sheet.tsx:375
 #: app/components/phone-agent/call-recording-player.tsx:154
 #: app/components/phone-agent/voice-picker.tsx:456
 #: app/components/staff/announcements/announcements-page.tsx:510
@@ -26638,7 +26663,7 @@ msgstr "جرّب تعديل البحث أو الفلتر."
 #: app/components/turnstile-widget.tsx:252
 #: app/components/website/domain/site-domains-card.tsx:214
 #: app/routes/_app+/$orgSlug_+/mailbox.tsx:408
-#: app/routes/_app+/$orgSlug_+/phone-agent+/calls.tsx:844
+#: app/routes/_app+/$orgSlug_+/phone-agent+/calls.tsx:852
 #: app/routes/_app+/$orgSlug_+/settings+/payouts.tsx:139
 #: app/routes/_app+/$orgSlug_+/staff+/positions.tsx:159
 #: app/routes/_app+/$orgSlug_+/staff+/team_.$staffId.tsx:227
@@ -26902,7 +26927,7 @@ msgstr "تعذّر تحميل الردود. حاول مرة أخرى."
 msgid "Unable to load the funnel. Try again."
 msgstr "تعذّر تحميل المسار. حاول مرة أخرى."
 
-#: app/components/phone-agent/call-detail-sheet.tsx:259
+#: app/components/phone-agent/call-detail-sheet.tsx:260
 msgid "Unable to load this call. Try again."
 msgstr "تعذّر تحميل هذه المكالمة. حاول مرة أخرى."
 
@@ -26956,7 +26981,7 @@ msgid "Unknown"
 msgstr "غير معروف"
 
 #: app/components/mailbox/calls-tab.tsx:229
-#: app/components/phone-agent/call-detail-sheet.tsx:336
+#: app/components/phone-agent/call-detail-sheet.tsx:337
 #: app/components/phone-agent/call-request-card.tsx:45
 #: app/routes/_app+/$orgSlug_+/phone-agent+/calls.tsx:336
 msgid "Unknown caller"
@@ -27202,7 +27227,7 @@ msgstr "تحديث طريقة الدفع"
 msgid "Update Profile Photo"
 msgstr "تحديث صورة الملف الشخصي"
 
-#: app/components/phone-agent/call-review-panel.tsx:256
+#: app/components/phone-agent/call-review-panel.tsx:293
 msgid "Update review"
 msgstr "تحديث المراجعة"
 
@@ -28763,7 +28788,7 @@ msgstr "ما الذي تريد طباعته"
 msgid "What tools can help?"
 msgstr "ما الأدوات التي يمكن أن تساعد؟"
 
-#: app/components/phone-agent/call-review-panel.tsx:191
+#: app/components/phone-agent/call-review-panel.tsx:233
 msgid "What went wrong?"
 msgstr "ما الذي حدث بشكل خاطئ؟"
 
@@ -29303,7 +29328,7 @@ msgstr "أنت تكتب نسخة {language}. أي حقل تتركه فارغًا
 msgid "Wrong key"
 msgstr "زر خاطئ"
 
-#: app/components/phone-agent/call-data.ts:169
+#: app/components/phone-agent/call-data.ts:176
 msgid "Wrong or missing answer"
 msgstr "إجابة خاطئة أو ناقصة"
 
@@ -29639,7 +29664,7 @@ msgstr "وصلت إلى الحد الساعي لصور الذكاء الاصطن
 msgid "You receive"
 msgstr "تستلم"
 
-#: app/components/phone-agent/call-review-panel.tsx:275
+#: app/components/phone-agent/call-review-panel.tsx:309
 msgid "You said: {myVerdict}"
 msgstr "تقييمك: {myVerdict}"
 
@@ -30015,7 +30040,7 @@ msgstr "مطعمك والمكان الذي كنت تعمل فيه"
 msgid "Your restaurant's name"
 msgstr "اسم مطعمك"
 
-#: app/components/phone-agent/call-review-panel.tsx:152
+#: app/components/phone-agent/call-review-panel.tsx:196
 msgid "Your review helps the team see which calls to learn from. Only your team sees it."
 msgstr "تساعد مراجعتك الفريق على معرفة المكالمات التي يمكن التعلّم منها. لا يراها إلا فريقك."
 
@@ -30107,7 +30132,7 @@ msgstr "قوالبك"
 msgid "Your title"
 msgstr "عنوانك"
 
-#: app/components/phone-agent/call-review-panel.tsx:162
+#: app/components/phone-agent/call-review-panel.tsx:206
 msgid "Your verdict"
 msgstr "تقييمك"
 

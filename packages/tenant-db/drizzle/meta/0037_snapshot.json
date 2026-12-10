@@ -1,7 +1,7 @@
 {
 	"version": "6",
 	"dialect": "sqlite",
-	"id": "58ed6265-2547-4102-acea-eaa5be0b35b5",
+	"id": "35fa66e6-f617-441e-a991-d64a14a61873",
 	"prevId": "8337df3f-99ae-40d1-8ee8-56c86d2c744d",
 	"tables": {
 		"customer_payment_methods": {
@@ -8457,11 +8457,6 @@
 					"name": "uniq_voice_call_reviews_call_reviewer",
 					"columns": ["call_id", "reviewer_id"],
 					"isUnique": true
-				},
-				"idx_voice_call_reviews_verdict": {
-					"name": "idx_voice_call_reviews_verdict",
-					"columns": ["verdict", "updated_at"],
-					"isUnique": false
 				}
 			},
 			"foreignKeys": {

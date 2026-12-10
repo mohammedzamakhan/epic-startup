@@ -1151,7 +1151,6 @@ export const voiceCallReviews = sqliteTable(
 			table.callId,
 			table.reviewerId,
 		),
-		index('idx_voice_call_reviews_verdict').on(table.verdict, table.updatedAt),
 	],
 )
 

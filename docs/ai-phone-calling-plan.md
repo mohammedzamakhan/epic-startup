@@ -410,12 +410,16 @@ well or needing work from the call sheet, with reasons for needing work
 one row per member per call in the regional `voice_call_reviews` table, keyed by
 the operator token's subject (an App user id). `PUT` and
 `DELETE /operator/calls/:callId/review` save or remove the caller's own review
-only. The call detail returns every review with a `mine` flag instead of
-reviewer ids. The call list carries `reviewVerdict` (needs work if anyone said
-so) and filters by `review=needs_improvement` or `review=unreviewed`. Notes may
-quote the caller, so they never leave the region; the retention purge clears
-notes and transcript offsets with the transcript, and reviews are deleted with
-the call.
+and answer with every current review and the call's rollup, so the sheet never
+rebuilds it from stale state. Members with delete permission can remove anyone's
+review with `DELETE /operator/calls/:callId/reviews/:reviewId` (a member who
+left cannot clear their own), and App logs `phone_agent_call_review_removed`.
+Responses never carry reviewer ids, only a `mine` flag, and tokens without
+update permission get other members' verdicts without reasons or notes. The call
+list carries `reviewVerdict` (needs work if anyone said so) and filters by
+`review=needs_improvement` or `review=unreviewed`. Notes may quote the caller,
+so they never leave the region; the retention purge clears notes and transcript
+offsets with the transcript, and reviews are deleted with the call.
 
 Phone call metrics (volume, outcomes, purposes, transfers, calls while open,
 links sent, repeat callers, follow-up status) are in **Reports** under the

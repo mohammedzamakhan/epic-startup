@@ -11,5 +11,4 @@ CREATE TABLE `voice_call_reviews` (
 	FOREIGN KEY (`call_id`) REFERENCES `voice_calls`(`id`) ON UPDATE no action ON DELETE cascade
 );
 --> statement-breakpoint
-CREATE UNIQUE INDEX `uniq_voice_call_reviews_call_reviewer` ON `voice_call_reviews` (`call_id`,`reviewer_id`);--> statement-breakpoint
-CREATE INDEX `idx_voice_call_reviews_verdict` ON `voice_call_reviews` (`verdict`,`updated_at`);
+CREATE UNIQUE INDEX `uniq_voice_call_reviews_call_reviewer` ON `voice_call_reviews` (`call_id`,`reviewer_id`);

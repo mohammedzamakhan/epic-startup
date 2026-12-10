@@ -1,4 +1,4 @@
-import { Trans, msg } from '@lingui/macro'
+import { Trans, msg, plural } from '@lingui/macro'
 import { useLingui } from '@lingui/react'
 import {
 	CALL_REVIEW_NOTE_MAX,
@@ -10,11 +10,12 @@ import { Button } from '@repo/ui/button'
 import { Icon } from '@repo/ui/icon'
 import { Textarea } from '@repo/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@repo/ui/toggle-group'
-import { useId, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { phoneCallsErrorMessage } from '#app/hooks/use-phone-calls.ts'
 import {
 	type CallReview,
-	callReviewSchema,
+	type CallReviewSet,
+	callReviewSetSchema,
 	REVIEW_REASON_LABELS,
 	REVIEW_VERDICT_LABELS,
 } from './call-data.ts'
@@ -35,40 +36,37 @@ function draftFrom(review: CallReview | undefined): Draft {
 	}
 }
 
-/** Worst verdict among the reviews, as the call list shows it. */
-export function reviewVerdictOf(reviews: CallReview[]) {
-	if (reviews.some((review) => review.verdict === 'needs_improvement')) {
-		return 'needs_improvement' as const
-	}
-	return reviews.length ? ('good' as const) : null
-}
-
 /**
  * The signed-in member's judgement of how the agent handled a call, plus what
  * the rest of the team said. Notes stay in the call's region; App never sees
- * them.
+ * them. Members who can delete calls may remove anyone's review (a member who
+ * left cannot clear their own).
  */
 export function CallReviewPanel({
 	callId,
 	reviews,
 	canUpdate,
+	canDelete = false,
 	request,
 	onChanged,
 }: {
 	callId: string
 	reviews: CallReview[]
 	canUpdate: boolean
+	canDelete?: boolean
 	request: CallsClient
-	onChanged: (reviews: CallReview[]) => void
+	/** The current reviews and rollup from tenant-api; `removedReviewId` when someone else's was removed. */
+	onChanged: (set: CallReviewSet, removedReviewId?: string) => void
 }) {
-	const { _ } = useLingui()
+	const { _, i18n } = useLingui()
 	const noteId = useId()
+	const headingRef = useRef<HTMLHeadingElement>(null)
 	const mine = reviews.find((review) => review.mine)
 	const others = reviews.filter((review) => !review.mine)
 	const [draft, setDraft] = useState<Draft>(() => draftFrom(mine))
 	const [pending, setPending] = useState(false)
 	const [error, setError] = useState<string | null>(null)
-	const [saved, setSaved] = useState(false)
+	const [status, setStatus] = useState<string | null>(null)
 
 	const stored = draftFrom(mine)
 	const dirty =
@@ -80,13 +78,34 @@ export function CallReviewPanel({
 		draft.verdict === 'needs_improvement' && draft.reasons.length === 0
 	const canSave = canUpdate && draft.verdict !== null && dirty && !needsReason
 
-	const save = async () => {
-		if (!draft.verdict) return
+	const edit = (change: (current: Draft) => Draft) => {
+		setStatus(null)
+		setDraft(change)
+	}
+
+	const send = async (
+		path: string,
+		init: RequestInit,
+		failure: string,
+	): Promise<CallReviewSet | null> => {
 		setPending(true)
 		setError(null)
-		setSaved(false)
+		setStatus(null)
 		try {
-			const payload = (await request(`/${encodeURIComponent(callId)}/review`, {
+			return callReviewSetSchema.parse(await request(path, init))
+		} catch (cause) {
+			setError(phoneCallsErrorMessage(cause, failure))
+			return null
+		} finally {
+			setPending(false)
+		}
+	}
+
+	const save = async () => {
+		if (!canSave || pending || !draft.verdict) return
+		const set = await send(
+			`/${encodeURIComponent(callId)}/review`,
+			{
 				method: 'PUT',
 				body: JSON.stringify({
 					verdict: draft.verdict,
@@ -94,49 +113,69 @@ export function CallReviewPanel({
 					note: draft.note.trim() || null,
 					transcriptOffset: mine?.transcriptOffset ?? null,
 				}),
-			})) as { review?: unknown }
-			const review = callReviewSchema.parse(payload.review)
-			setDraft(draftFrom(review))
-			setSaved(true)
-			onChanged([review, ...others])
-		} catch (cause) {
-			setError(
-				phoneCallsErrorMessage(
-					cause,
-					_(msg`Could not save your review. Try again.`),
-				),
-			)
-		} finally {
-			setPending(false)
-		}
+			},
+			_(msg`Could not save your review. Try again.`),
+		)
+		if (!set) return
+		setDraft(draftFrom(set.reviews.find((review) => review.mine)))
+		setStatus(_(msg`Review saved.`))
+		onChanged(set)
 	}
 
 	const remove = async () => {
-		setPending(true)
-		setError(null)
-		setSaved(false)
-		try {
-			await request(`/${encodeURIComponent(callId)}/review`, {
-				method: 'DELETE',
-			})
-			setDraft(draftFrom(undefined))
-			onChanged(others)
-		} catch (cause) {
-			setError(
-				phoneCallsErrorMessage(
-					cause,
-					_(msg`Could not remove your review. Try again.`),
-				),
-			)
-		} finally {
-			setPending(false)
-		}
+		if (pending) return
+		const set = await send(
+			`/${encodeURIComponent(callId)}/review`,
+			{ method: 'DELETE' },
+			_(msg`Could not remove your review. Try again.`),
+		)
+		if (!set) return
+		setDraft(draftFrom(undefined))
+		setStatus(_(msg`Review removed.`))
+		onChanged(set)
+		// The button that had focus is gone; keep keyboard users in the panel.
+		headingRef.current?.focus()
+	}
+
+	const removeOther = async (reviewId: string) => {
+		if (pending) return
+		const set = await send(
+			`/${encodeURIComponent(callId)}/reviews/${encodeURIComponent(reviewId)}`,
+			{ method: 'DELETE' },
+			_(msg`Could not remove that review. Try again.`),
+		)
+		if (!set) return
+		setStatus(_(msg`Review removed.`))
+		onChanged(set, reviewId)
+		headingRef.current?.focus()
 	}
 
 	const otherNeedsWork = others.filter(
 		(review) => review.verdict === 'needs_improvement',
 	).length
 	const otherGood = others.length - otherNeedsWork
+	const othersSummary = new Intl.ListFormat(i18n.locale, {
+		type: 'conjunction',
+	}).format(
+		[
+			otherGood
+				? _(
+						plural(otherGood, {
+							one: '# said it was handled well',
+							other: '# said it was handled well',
+						}),
+					)
+				: null,
+			otherNeedsWork
+				? _(
+						plural(otherNeedsWork, {
+							one: '# said it needs work',
+							other: '# said it needs work',
+						}),
+					)
+				: null,
+		].filter((part): part is string => part !== null),
+	)
 	const myVerdict = mine ? _(REVIEW_VERDICT_LABELS[mine.verdict]) : ''
 
 	return (
@@ -145,7 +184,12 @@ export function CallReviewPanel({
 			className="flex flex-col gap-3 rounded-lg border p-4"
 		>
 			<div className="flex flex-col gap-1">
-				<h3 id={`${noteId}-heading`} className="text-sm font-medium">
+				<h3
+					id={`${noteId}-heading`}
+					ref={headingRef}
+					tabIndex={-1}
+					className="text-sm font-medium outline-none"
+				>
 					<Trans>How did the agent do?</Trans>
 				</h3>
 				<p className="text-muted-foreground text-xs">
@@ -164,8 +208,7 @@ export function CallReviewPanel({
 						onValueChange={(next) => {
 							const picked = next[0]
 							if (picked === 'good' || picked === 'needs_improvement') {
-								setSaved(false)
-								setDraft((current) => ({
+								edit((current) => ({
 									...current,
 									verdict: picked,
 									reasons: picked === 'good' ? [] : current.reasons,
@@ -173,7 +216,6 @@ export function CallReviewPanel({
 							}
 						}}
 						variant="segmented"
-						disabled={pending}
 					>
 						<ToggleGroupItem value="good">
 							<Icon name="smile" />
@@ -200,16 +242,14 @@ export function CallReviewPanel({
 											size="sm"
 											variant={active ? 'secondary' : 'outline'}
 											aria-pressed={active}
-											disabled={pending}
-											onClick={() => {
-												setSaved(false)
-												setDraft((current) => ({
+											onClick={() =>
+												edit((current) => ({
 													...current,
 													reasons: active
 														? current.reasons.filter((r) => r !== reason)
 														: [...current.reasons, reason],
 												}))
-											}}
+											}
 										>
 											{active ? <Icon name="check" /> : null}
 											{_(REVIEW_REASON_LABELS[reason])}
@@ -235,22 +275,19 @@ export function CallReviewPanel({
 								value={draft.note}
 								maxLength={CALL_REVIEW_NOTE_MAX}
 								rows={3}
-								disabled={pending}
 								onChange={(event) => {
-									setSaved(false)
-									setDraft((current) => ({
-										...current,
-										note: event.target.value,
-									}))
+									const note = event.target.value
+									edit((current) => ({ ...current, note }))
 								}}
 							/>
 						</div>
 					) : null}
 
 					<div className="flex flex-wrap items-center gap-2">
+						{/* aria-disabled keeps focus on the button while a request runs. */}
 						<Button
 							size="sm"
-							disabled={!canSave || pending}
+							aria-disabled={!canSave || pending}
 							onClick={() => void save()}
 						>
 							{mine ? <Trans>Update review</Trans> : <Trans>Save review</Trans>}
@@ -259,15 +296,12 @@ export function CallReviewPanel({
 							<Button
 								size="sm"
 								variant="ghost"
-								disabled={pending}
+								aria-disabled={pending}
 								onClick={() => void remove()}
 							>
 								<Trans>Remove my review</Trans>
 							</Button>
 						) : null}
-						<span role="status" className="text-muted-foreground text-xs">
-							{saved ? <Trans>Review saved.</Trans> : null}
-						</span>
 					</div>
 				</>
 			) : mine ? (
@@ -276,38 +310,50 @@ export function CallReviewPanel({
 				</p>
 			) : null}
 
+			<p role="status" className="text-muted-foreground text-xs empty:hidden">
+				{status}
+			</p>
+
 			{others.length ? (
 				<div className="flex flex-col gap-2 border-t pt-3">
 					<p className="text-muted-foreground text-xs">
-						{otherNeedsWork && otherGood ? (
-							<Trans>
-								Others: {otherGood} handled well, {otherNeedsWork} needs work
-							</Trans>
-						) : otherNeedsWork ? (
-							<Trans>Others: {otherNeedsWork} needs work</Trans>
-						) : (
-							<Trans>Others: {otherGood} handled well</Trans>
-						)}
+						<Trans>Others: {othersSummary}</Trans>
 					</p>
 					<ul className="flex flex-col gap-2">
 						{others
-							.filter((review) => review.reasons.length > 0 || review.note)
+							.filter(
+								(review) =>
+									canDelete || review.reasons.length > 0 || review.note,
+							)
 							.map((review) => (
 								<li
 									key={review.id}
-									className="bg-muted flex flex-col gap-1 rounded-md px-3 py-2 text-sm"
+									className="bg-muted flex items-start justify-between gap-2 rounded-md px-3 py-2 text-sm"
 								>
-									{review.reasons.length ? (
+									<div className="flex min-w-0 flex-col gap-1">
 										<span className="text-xs font-medium">
-											{review.reasons
-												.map((reason) => _(REVIEW_REASON_LABELS[reason]))
-												.join(', ')}
+											{review.reasons.length
+												? review.reasons
+														.map((reason) => _(REVIEW_REASON_LABELS[reason]))
+														.join(', ')
+												: _(REVIEW_VERDICT_LABELS[review.verdict])}
 										</span>
-									) : null}
-									{review.note ? (
-										<span className="leading-relaxed whitespace-pre-wrap">
-											{review.note}
-										</span>
+										{review.note ? (
+											<span className="leading-relaxed whitespace-pre-wrap">
+												{review.note}
+											</span>
+										) : null}
+									</div>
+									{canDelete ? (
+										<Button
+											size="icon-sm"
+											variant="ghost"
+											aria-label={_(msg`Remove this review`)}
+											aria-disabled={pending}
+											onClick={() => void removeOther(review.id)}
+										>
+											<Icon name="trash-2" />
+										</Button>
 									) : null}
 								</li>
 							))}
