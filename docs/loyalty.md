@@ -513,9 +513,10 @@ the journey's `triggerConfig` and validated on save
 
 - `loyaltyAudience`: the broadcast standing rule below (tier, balance range,
   minimum lifetime earned), checked against the customer's standing when the
-  tick picks the event up, not when it happened. A miss is settled as handled,
-  so the customer does not enter late for that event after their standing
-  changes. A tier that was deleted matches nobody.
+  tick picks the event up, not when it happened: usually minutes later, but up
+  to the 7 day lookback for a backlog or a journey turned on after the event. A
+  miss is settled as handled, so the customer does not enter late for that event
+  after their standing changes. A tier that was deleted matches nobody.
 - `loyalty_points_expiring` only: `expiringNoticeDays` (`30` or `7`: start at
   that notice instead of the first one) and `minExpiringPoints` (the points in
   the lot about to lapse). A miss on these is not claimed, so the 7 day notice

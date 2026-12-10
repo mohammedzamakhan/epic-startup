@@ -14,6 +14,7 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from '@repo/ui/select'
+import { useState, type ReactNode } from 'react'
 
 const ANY = 'any'
 
@@ -31,12 +32,98 @@ interface LoyaltyTriggerSettingsProps {
 	tiers?: ReadonlyArray<LoyaltyTierOption>
 }
 
-/** A whole number of points from the field, or `undefined` when it is empty. */
-function readCount(value: string, min: number): number | undefined {
-	if (value.trim() === '') return undefined
-	const n = Math.floor(Number(value))
-	if (!Number.isFinite(n)) return undefined
-	return Math.min(Math.max(n, min), LOYALTY_MAX_BALANCE)
+/** A whole number of points from the text, `undefined` when empty, `null` when not one. */
+function parseCount(text: string): number | undefined | null {
+	const value = text.trim()
+	if (value === '') return undefined
+	return /^\d{1,9}$/.test(value) ? Number(value) : null
+}
+
+/**
+ * A points field that keeps what the person types: an out-of-range or
+ * unfinished value is marked invalid (and explained) instead of being
+ * rewritten under the cursor, and is brought into range on blur.
+ */
+function CountField({
+	id,
+	label,
+	value,
+	min,
+	onCommit,
+	describedBy,
+	invalid,
+}: {
+	id: string
+	label: ReactNode
+	value: number | undefined
+	min: number
+	onCommit: (value: number | undefined) => void
+	/** Another message about this field (e.g. a range conflict). */
+	describedBy?: string
+	invalid?: boolean
+}) {
+	const [text, setText] = useState(value === undefined ? '' : String(value))
+	const [committed, setCommitted] = useState(value)
+	if (committed !== value) {
+		// The value changed from outside (another field, undo): follow it.
+		setCommitted(value)
+		setText(value === undefined ? '' : String(value))
+	}
+	const parsed = parseCount(text)
+	const outOfRange =
+		parsed === null ||
+		(parsed !== undefined && (parsed < min || parsed > LOYALTY_MAX_BALANCE))
+	const errorId = `${id}-error`
+	const commit = (next: number | undefined) => {
+		setCommitted(next)
+		onCommit(next)
+	}
+	return (
+		<div className="space-y-1.5">
+			<Label htmlFor={id} className="text-xs font-medium">
+				{label}
+			</Label>
+			<Input
+				id={id}
+				type="text"
+				inputMode="numeric"
+				value={text}
+				aria-invalid={outOfRange || invalid ? true : undefined}
+				aria-describedby={
+					[outOfRange ? errorId : null, invalid ? describedBy : null]
+						.filter(Boolean)
+						.join(' ') || undefined
+				}
+				onChange={(e) => {
+					setText(e.target.value)
+					const next = parseCount(e.target.value)
+					if (
+						next === undefined ||
+						(next !== null && next >= min && next <= LOYALTY_MAX_BALANCE)
+					) {
+						commit(next)
+					}
+				}}
+				onBlur={() => {
+					if (!outOfRange) return
+					const n = Math.floor(Number(text.replace(/[^\d]/g, '')))
+					const next = Number.isFinite(n)
+						? Math.min(Math.max(n, min), LOYALTY_MAX_BALANCE)
+						: undefined
+					setText(next === undefined ? '' : String(next))
+					commit(next)
+				}}
+				className="h-11"
+			/>
+			{outOfRange ? (
+				<p id={errorId} className="text-destructive text-xs">
+					<Trans>
+						Enter a whole number from {min} to {LOYALTY_MAX_BALANCE}.
+					</Trans>
+				</p>
+			) : null}
+		</div>
+	)
 }
 
 function standingOf(config: Record<string, unknown>): LoyaltyAudienceFilter {
@@ -67,7 +154,12 @@ export function LoyaltyTriggerSettings({
 		onChange('loyaltyAudience', next)
 	}
 	const tierId = standing.tierId ?? ANY
+	const rangeConflict =
+		standing.minBalance !== undefined &&
+		standing.maxBalance !== undefined &&
+		standing.minBalance > standing.maxBalance
 	const tierNames = new Map(tiers.map((tier) => [tier.id, tier.name]))
+	const tierRemoved = tiersKnown && tierId !== ANY && !tierNames.has(tierId)
 	const expiring = triggerType === 'loyalty_points_expiring'
 	const noticeDays =
 		typeof config.expiringNoticeDays === 'number'
@@ -85,7 +177,7 @@ export function LoyaltyTriggerSettings({
 			<legend className="text-xs font-medium">
 				<Trans>Loyalty audience</Trans>
 			</legend>
-			<p className="text-muted-foreground text-[11px]">
+			<p className="text-muted-foreground text-xs">
 				<Trans>
 					Customers are checked when the event is processed, usually within a
 					few minutes of it. Only those who match start this automation. Leave
@@ -106,7 +198,12 @@ export function LoyaltyTriggerSettings({
 							)
 						}
 					>
-						<SelectTrigger id="loyaltyTier" className="h-11">
+						<SelectTrigger
+							id="loyaltyTier"
+							className="h-11"
+							aria-invalid={tierRemoved ? true : undefined}
+							aria-describedby={tierRemoved ? 'loyaltyTierError' : undefined}
+						>
 							<SelectValue>
 								{tierId === ANY
 									? _(msg`Any tier`)
@@ -125,8 +222,12 @@ export function LoyaltyTriggerSettings({
 							))}
 						</SelectContent>
 					</Select>
-					{tiersKnown && tierId !== ANY && !tierNames.has(tierId) ? (
-						<p className="text-destructive text-[11px]" role="alert">
+					{tierRemoved ? (
+						<p
+							id="loyaltyTierError"
+							className="text-destructive text-xs"
+							role="alert"
+						>
 							<Trans>
 								This tier was removed, so the automation starts for nobody.
 								Choose another tier.
@@ -136,68 +237,41 @@ export function LoyaltyTriggerSettings({
 				</div>
 			) : null}
 			<div className="grid grid-cols-2 gap-3">
-				<div className="space-y-1.5">
-					<Label htmlFor="loyaltyMinBalance" className="text-xs font-medium">
-						<Trans>Lowest balance</Trans>
-					</Label>
-					<Input
-						id="loyaltyMinBalance"
-						type="number"
-						inputMode="numeric"
-						min={0}
-						max={LOYALTY_MAX_BALANCE}
-						step={1}
-						value={standing.minBalance ?? ''}
-						onChange={(e) =>
-							setStanding('minBalance', readCount(e.target.value, 0))
-						}
-						className="h-11"
-					/>
-				</div>
-				<div className="space-y-1.5">
-					<Label htmlFor="loyaltyMaxBalance" className="text-xs font-medium">
-						<Trans>Highest balance</Trans>
-					</Label>
-					<Input
-						id="loyaltyMaxBalance"
-						type="number"
-						inputMode="numeric"
-						min={0}
-						max={LOYALTY_MAX_BALANCE}
-						step={1}
-						value={standing.maxBalance ?? ''}
-						onChange={(e) =>
-							setStanding('maxBalance', readCount(e.target.value, 0))
-						}
-						className="h-11"
-					/>
-				</div>
+				<CountField
+					id="loyaltyMinBalance"
+					label={<Trans>Lowest balance</Trans>}
+					value={standing.minBalance}
+					min={0}
+					onCommit={(value) => setStanding('minBalance', value)}
+					describedBy="loyaltyBalanceRangeError"
+					invalid={rangeConflict}
+				/>
+				<CountField
+					id="loyaltyMaxBalance"
+					label={<Trans>Highest balance</Trans>}
+					value={standing.maxBalance}
+					min={0}
+					onCommit={(value) => setStanding('maxBalance', value)}
+					describedBy="loyaltyBalanceRangeError"
+					invalid={rangeConflict}
+				/>
 			</div>
-			{standing.minBalance !== undefined &&
-			standing.maxBalance !== undefined &&
-			standing.minBalance > standing.maxBalance ? (
-				<p className="text-destructive text-[11px]" role="alert">
+			{rangeConflict ? (
+				<p
+					id="loyaltyBalanceRangeError"
+					className="text-destructive text-xs"
+					role="alert"
+				>
 					<Trans>The lowest balance cannot be above the highest.</Trans>
 				</p>
 			) : null}
-			<div className="space-y-1.5">
-				<Label htmlFor="loyaltyMinLifetime" className="text-xs font-medium">
-					<Trans>At least this many points earned in total</Trans>
-				</Label>
-				<Input
-					id="loyaltyMinLifetime"
-					type="number"
-					inputMode="numeric"
-					min={0}
-					max={LOYALTY_MAX_BALANCE}
-					step={1}
-					value={standing.minLifetimeEarned ?? ''}
-					onChange={(e) =>
-						setStanding('minLifetimeEarned', readCount(e.target.value, 0))
-					}
-					className="h-11"
-				/>
-			</div>
+			<CountField
+				id="loyaltyMinLifetime"
+				label={<Trans>At least this many points earned in total</Trans>}
+				value={standing.minLifetimeEarned}
+				min={0}
+				onCommit={(value) => setStanding('minLifetimeEarned', value)}
+			/>
 			{expiring ? (
 				<>
 					<div className="space-y-1.5">
@@ -227,28 +301,17 @@ export function LoyaltyTriggerSettings({
 							</SelectContent>
 						</Select>
 					</div>
-					<div className="space-y-1.5">
-						<Label htmlFor="minExpiringPoints" className="text-xs font-medium">
-							<Trans>At least this many points about to expire</Trans>
-						</Label>
-						<Input
-							id="minExpiringPoints"
-							type="number"
-							inputMode="numeric"
-							min={1}
-							max={LOYALTY_MAX_BALANCE}
-							step={1}
-							value={
-								typeof config.minExpiringPoints === 'number'
-									? config.minExpiringPoints
-									: ''
-							}
-							onChange={(e) =>
-								onChange('minExpiringPoints', readCount(e.target.value, 1))
-							}
-							className="h-11"
-						/>
-					</div>
+					<CountField
+						id="minExpiringPoints"
+						label={<Trans>At least this many points about to expire</Trans>}
+						value={
+							typeof config.minExpiringPoints === 'number'
+								? config.minExpiringPoints
+								: undefined
+						}
+						min={1}
+						onCommit={(value) => onChange('minExpiringPoints', value)}
+					/>
 				</>
 			) : null}
 		</fieldset>

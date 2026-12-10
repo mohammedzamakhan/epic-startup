@@ -865,6 +865,19 @@ describe('Journey Service & Regional Message Dispatching', () => {
 				expect(bad.success).toBe(false)
 				expect(bad.statusCode).toBe(400)
 			}
+			// The message names the setting that is wrong.
+			const stage = await createJourney(orgId, {
+				...base,
+				triggerConfig: { expiringNoticeDays: 14 },
+			})
+			expect(stage.error).toBe(
+				'Start at must be 30 or 7 days before the points expire',
+			)
+			const range = await createJourney(orgId, {
+				...base,
+				triggerConfig: { loyaltyAudience: { minBalance: 10, maxBalance: 5 } },
+			})
+			expect(range.error).toMatch(/lowest cannot be above the highest/)
 			const created = await createJourney(orgId, {
 				...base,
 				triggerConfig: {

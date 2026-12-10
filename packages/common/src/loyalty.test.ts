@@ -584,8 +584,18 @@ describe('readLoyaltyJourneyAudience', () => {
 		]) {
 			expect(
 				readLoyaltyJourneyAudience('loyalty_points_expiring', config),
-			).toEqual({ status: 'invalid' })
+			).toMatchObject({ status: 'invalid' })
 		}
+		expect(
+			readLoyaltyJourneyAudience('loyalty_points_expiring', {
+				expiringNoticeDays: 14,
+			}),
+		).toEqual({ status: 'invalid', field: 'expiringNoticeDays' })
+		expect(
+			readLoyaltyJourneyAudience('loyalty_tier_reached', {
+				loyaltyAudience: { minBalance: 9, maxBalance: 1 },
+			}),
+		).toEqual({ status: 'invalid', field: 'loyaltyAudience.minBalance' })
 	})
 
 	it('ignores invalid expiring settings on other loyalty triggers', () => {

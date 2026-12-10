@@ -1461,7 +1461,7 @@ msgstr "2026-03-31 (year first)"
 msgid "3 to 6 photos from your media library."
 msgstr "3 to 6 photos from your media library."
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:78
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:170
 msgid "30 days before"
 msgstr "30 days before"
 
@@ -1489,7 +1489,7 @@ msgstr "6-digit code"
 msgid "6-digit verification code"
 msgstr "6-digit verification code"
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:80
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:172
 msgid "7 days before"
 msgstr "7 days before"
 
@@ -1805,7 +1805,7 @@ msgstr "A push notification cannot use merge tags such as {{name}}."
 msgid "A re-send is available 48 hours after the broadcast finished."
 msgstr "A re-send is available 48 hours after the broadcast finished."
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:114
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:211
 msgid "A removed tier"
 msgstr "A removed tier"
 
@@ -3341,8 +3341,8 @@ msgstr "Any review"
 msgid "Any status"
 msgstr "Any status"
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:112
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:119
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:209
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:216
 #: app/components/loyalty/loyalty-audience-field.tsx:79
 msgid "Any tier"
 msgstr "Any tier"
@@ -3745,11 +3745,11 @@ msgstr "Assistant instructions"
 msgid "at {time} ({zone})"
 msgstr "at {time} ({zone})"
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:232
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:306
 msgid "At least this many points about to expire"
 msgstr "At least this many points about to expire"
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:185
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:270
 msgid "At least this many points earned in total"
 msgstr "At least this many points earned in total"
 
@@ -7409,7 +7409,7 @@ msgstr ""
 msgid "Customers appear here after they sign up on your site."
 msgstr "Customers appear here after they sign up on your site."
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:89
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:181
 msgid "Customers are checked when the event is processed, usually within a few minutes of it. Only those who match start this automation. Leave empty to start it for everyone."
 msgstr "Customers are checked when the event is processed, usually within a few minutes of it. Only those who match start this automation. Leave empty to start it for everyone."
 
@@ -9349,6 +9349,10 @@ msgstr "Enter a valid end that is after the start."
 msgid "Enter a valid start date and time."
 msgstr "Enter a valid start date and time."
 
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:120
+msgid "Enter a whole number from {min} to {LOYALTY_MAX_BALANCE}."
+msgstr "Enter a whole number from {min} to {LOYALTY_MAX_BALANCE}."
+
 #: app/components/loyalty/loyalty-page.tsx:94
 msgid "Enter a whole number from 0 to 100000."
 msgstr "Enter a whole number from 0 to 100000."
@@ -11170,7 +11174,7 @@ msgstr "High"
 msgid "High impact"
 msgstr "High impact"
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:159
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:251
 msgid "Highest balance"
 msgstr "Highest balance"
 
@@ -13271,7 +13275,7 @@ msgstr "Low rating"
 msgid "Low ratings"
 msgstr "Low ratings"
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:141
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:242
 msgid "Lowest balance"
 msgstr "Lowest balance"
 
@@ -13280,7 +13284,7 @@ msgstr "Lowest balance"
 msgid "Loyalty"
 msgstr "Loyalty"
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:86
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:178
 #: app/components/loyalty/loyalty-audience-field.tsx:41
 msgid "Loyalty audience"
 msgstr "Loyalty audience"
@@ -20756,7 +20760,7 @@ msgstr "Saved on this tablet. It will be recorded when the connection is back."
 msgid "Saved reports"
 msgstr "Saved reports"
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:114
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:211
 #: app/components/loyalty/loyalty-audience-field.tsx:83
 msgid "Saved tier"
 msgstr "Saved tier"
@@ -22776,7 +22780,7 @@ msgstr "Start a call to see what you and your agent say in real time."
 msgid "Start a test call"
 msgstr "Start a test call"
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:205
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:279
 msgid "Start at"
 msgstr "Start at"
 
@@ -24519,7 +24523,7 @@ msgstr "The file is empty."
 msgid "The file is too large. Split it into smaller files."
 msgstr "The file is too large. Split it into smaller files."
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:81
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:173
 msgid "The first notice (30 or 7 days before)"
 msgstr "The first notice (30 or 7 days before)"
 
@@ -24640,7 +24644,7 @@ msgstr "The link opens your website. It's texted to the number they're calling f
 msgid "The link was turned off."
 msgstr "The link was turned off."
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:180
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:265
 msgid "The lowest balance cannot be above the highest."
 msgstr "The lowest balance cannot be above the highest."
 
@@ -26027,7 +26031,7 @@ msgstr "This takes someone over an hour limit. Say why you are going ahead to co
 msgid "This test has already ended."
 msgstr "This test has already ended."
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:130
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:231
 msgid "This tier was removed, so the automation starts for nobody. Choose another tier."
 msgstr "This tier was removed, so the automation starts for nobody. Choose another tier."
 
@@ -26116,7 +26120,7 @@ msgstr "Three letters, such as USD."
 msgid "Thursday"
 msgstr "Thursday"
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:98
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:190
 #: app/components/loyalty/loyalty-audience-field.tsx:75
 #: app/components/loyalty/loyalty-page.tsx:556
 msgid "Tier"

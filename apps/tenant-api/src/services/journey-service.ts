@@ -25,6 +25,7 @@ import { withUnsubscribeFooter } from '@repo/common/email-unsubscribe'
 import { validateBirthdayTriggerConfig } from '@repo/common/birthday'
 import {
 	isLoyaltyJourneyTrigger,
+	LOYALTY_MAX_BALANCE,
 	readLoyaltyJourneyAudience,
 } from '@repo/common/loyalty'
 import { sendSms } from '@repo/sms'
@@ -1543,15 +1544,32 @@ export async function listJourneys(orgId: string) {
  * Refuses an invalid `birthday_coming_up` trigger config (days outside 0-60,
  * unknown time zone). The message names the field, never the value.
  */
+/** A message naming the loyalty audience setting that is wrong. */
+function loyaltyAudienceError(field: string | undefined): string {
+	switch (field) {
+		case 'loyaltyAudience.minBalance':
+		case 'loyaltyAudience.maxBalance':
+			return `Loyalty audience balances must be whole numbers from 0 to ${LOYALTY_MAX_BALANCE}, and the lowest cannot be above the highest`
+		case 'loyaltyAudience.minLifetimeEarned':
+			return `Points earned in total must be a whole number from 0 to ${LOYALTY_MAX_BALANCE}`
+		case 'loyaltyAudience.tierId':
+			return 'Choose a loyalty tier from the list'
+		case 'expiringNoticeDays':
+			return 'Start at must be 30 or 7 days before the points expire'
+		case 'minExpiringPoints':
+			return `Points about to expire must be a whole number from 1 to ${LOYALTY_MAX_BALANCE}`
+		default:
+			return 'Check the loyalty audience settings'
+	}
+}
+
 function triggerConfigError(
 	triggerType: string | undefined,
 	triggerConfig: Record<string, unknown> | undefined,
 ): string | null {
 	if (isLoyaltyJourneyTrigger(triggerType) && triggerConfig) {
-		return readLoyaltyJourneyAudience(triggerType, triggerConfig).status ===
-			'ok'
-			? null
-			: 'Check the loyalty audience: points must be whole numbers and the lowest balance cannot be above the highest'
+		const read = readLoyaltyJourneyAudience(triggerType, triggerConfig)
+		return read.status === 'ok' ? null : loyaltyAudienceError(read.field)
 	}
 	if (triggerType !== 'birthday_coming_up' || !triggerConfig) return null
 	const result = validateBirthdayTriggerConfig(triggerConfig, isValidTimeZone)

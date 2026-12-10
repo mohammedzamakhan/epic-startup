@@ -1047,7 +1047,13 @@ export function isLoyaltyJourneyTrigger(
 export function readLoyaltyJourneyAudience(
 	trigger: LoyaltyJourneyTrigger,
 	config: unknown,
-): { status: 'ok'; audience: LoyaltyJourneyAudience } | { status: 'invalid' } {
+):
+	| { status: 'ok'; audience: LoyaltyJourneyAudience }
+	| {
+			status: 'invalid'
+			/** The first setting that failed, e.g. `loyaltyAudience.minBalance`. */
+			field?: string
+	  } {
 	let value = config
 	if (typeof value === 'string') {
 		try {
@@ -1069,7 +1075,10 @@ export function readLoyaltyJourneyAudience(
 		delete own.minExpiringPoints
 	}
 	const parsed = loyaltyJourneyTriggerConfigSchema.safeParse(own)
-	if (!parsed.success) return { status: 'invalid' }
+	if (!parsed.success) {
+		const path = parsed.error.issues[0]?.path ?? []
+		return { status: 'invalid', field: path.map(String).join('.') || undefined }
+	}
 	const standing = parsed.data.loyaltyAudience
 	return {
 		status: 'ok',

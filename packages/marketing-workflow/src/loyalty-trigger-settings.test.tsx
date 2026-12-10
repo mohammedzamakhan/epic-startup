@@ -64,5 +64,10 @@ describe('LoyaltyTriggerSettings', () => {
 		expect(html).toContain('7 days before')
 		expect(html).toContain('This tier was removed')
 		expect(html).toContain('cannot be above the highest')
+		// The messages are tied to their fields.
+		expect(html).toMatch(
+			/id="loyaltyMinBalance"[^>]*aria-invalid="true"[^>]*aria-describedby="loyaltyBalanceRangeError"|aria-invalid="true"[^>]*aria-describedby="loyaltyBalanceRangeError"[^>]*id="loyaltyMinBalance"/,
+		)
+		expect(html).toContain('aria-describedby="loyaltyTierError"')
 	})
 })
