@@ -355,6 +355,38 @@ describe('runReport', () => {
 		expect(page(4).total).toBe(5)
 	})
 
+	it('leaves rows after the cut instant out of an export page', () => {
+		const definition = createReportDefinition({
+			subject: 'customers',
+			timeframe: { field: 'createdAt', preset: 'all_time' },
+			groupBy: [],
+			columns: ['name'],
+			visualization: {
+				chartStyle: 'table',
+				measure: 'count',
+				sortBy: 'none',
+				hideCounts: false,
+			},
+			settings: { title: 'Customer list', notes: '', timezone: 'UTC' },
+		})
+		const records = [
+			{ createdAt: '2026-08-01T00:00:00.000Z', name: 'old', id: 'b' },
+			{ createdAt: '2026-08-01T00:00:00.000Z', name: 'twin', id: 'a' },
+			{
+				createdAt: new Date(now.getTime() + 60_000).toISOString(),
+				name: 'new',
+				id: 'c',
+			},
+		]
+		const result = runReport(organizationCatalog, definition, records, now, {
+			listPage: { offset: 0, limit: 10 },
+		})
+		if (isReportRunError(result)) throw new Error(result.message)
+		expect(result.total).toBe(2)
+		// Same instant: ordered by id, the same on every page.
+		expect(result.rows?.map((row) => row.name)).toEqual(['twin', 'old'])
+	})
+
 	it('returns list rows for a table without groupBy', () => {
 		const result = runReport(
 			organizationCatalog,

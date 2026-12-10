@@ -635,4 +635,45 @@ describe('listReportChunks', () => {
 			outcome.status === 'done' && (await outcome.blob.text()).trim(),
 		).toBe('Name,Email')
 	})
+
+	it('fails when the data changes between pages', async () => {
+		let calls = 0
+		const fetchChunk = listReportChunks(tableDefinition(), async (page) => {
+			calls += 1
+			return {
+				total: calls === 1 ? 4_000 : 3_999,
+				segments: [],
+				columns: [{ id: 'name', label: 'Name' }],
+				rows: Array.from({ length: page.limit }, () => ({ name: 'x' })),
+				truncated: true,
+				refreshedAt: '2026-12-10T00:00:00.000Z',
+			}
+		})
+		await expect(
+			runChunkedCsvExport({ fetchChunk, yieldTurn: async () => {} }),
+		).rejects.toThrow('The data changed while it was exporting')
+	})
+
+	it('fails on a page longer than it asked for', async () => {
+		const fetchChunk = listReportChunks(tableDefinition(), async () => ({
+			total: 5_000,
+			segments: [],
+			columns: [{ id: 'name', label: 'Name' }],
+			rows: Array.from({ length: 2_001 }, () => ({ name: 'x' })),
+			truncated: true,
+			refreshedAt: '2026-12-10T00:00:00.000Z',
+		}))
+		await expect(
+			fetchChunk(null, new AbortController().signal),
+		).rejects.toThrow('The data changed')
+	})
+
+	it('refuses a cursor that is not a row offset', async () => {
+		const fetchChunk = listReportChunks(tableDefinition(), async () => {
+			throw new Error('should not be called')
+		})
+		await expect(
+			fetchChunk('abc', new AbortController().signal),
+		).rejects.toThrow('lost its place')
+	})
 })

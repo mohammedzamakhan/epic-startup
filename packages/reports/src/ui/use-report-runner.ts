@@ -167,11 +167,38 @@ export function useReportRunner(options: {
 	return { result, error, loading, updatedAt }
 }
 
+/** Tries per page; a 429 or a 5xx is tried again after a pause. */
+const PAGE_ATTEMPTS = 3
+const RETRY_WAIT_MAX_MS = 10_000
+
+function waitFor(ms: number, signal: AbortSignal) {
+	return new Promise<void>((resolve, reject) => {
+		if (signal.aborted) return reject(signal.reason)
+		const timer = setTimeout(() => {
+			signal.removeEventListener('abort', onAbort)
+			resolve()
+		}, ms)
+		const onAbort = () => {
+			clearTimeout(timer)
+			reject(signal.reason)
+		}
+		signal.addEventListener('abort', onAbort, { once: true })
+	})
+}
+
+/** How long to wait before trying a refused page again. */
+function retryDelayMs(response: Response, attempt: number) {
+	const header = Number(response.headers.get('Retry-After'))
+	const seconds = Number.isFinite(header) && header > 0 ? header : attempt
+	return Math.min(seconds * 1000, RETRY_WAIT_MAX_MS)
+}
+
 /**
  * Reads a list report one page at a time, for an export larger than the list
- * view. The regional token is fetched once (again after a 401), and the
- * regional cut instant is fixed when the export starts so relative timeframes
- * do not move between pages.
+ * view. The regional token is fetched once (again after a 401). Every page is
+ * cut at the instant the export started (`asOf`), on both endpoints, so
+ * relative timeframes and rows added meanwhile do not move rows between pages.
+ * A 429 or a 5xx is tried again after a short pause.
  */
 export function createReportPageFetcher(options: {
 	catalog: ReportCatalog
@@ -211,6 +238,7 @@ export function createReportPageFetcher(options: {
 			definition: options.definition,
 			timeZone: viewerTimeZone(),
 			page,
+			asOf,
 		}
 		if (!regional) {
 			return fetch(options.controlPlaneRunUrl, {
@@ -229,7 +257,7 @@ export function createReportPageFetcher(options: {
 				Authorization: `Bearer ${await regionalToken(signal)}`,
 				'Content-Type': 'application/json',
 			},
-			body: JSON.stringify({ ...body, asOf }),
+			body: JSON.stringify(body),
 			signal,
 		})
 	}
@@ -241,6 +269,15 @@ export function createReportPageFetcher(options: {
 		let response = await request(page, signal)
 		if (regional && response.status === 401) {
 			token = null
+			response = await request(page, signal)
+		}
+		for (
+			let attempt = 1;
+			attempt < PAGE_ATTEMPTS &&
+			(response.status === 429 || response.status >= 500);
+			attempt += 1
+		) {
+			await waitFor(retryDelayMs(response, attempt), signal)
 			response = await request(page, signal)
 		}
 		const payload = await readJson(response)

@@ -685,11 +685,19 @@ function listResult(
 		.filter((field): field is ReportField => Boolean(field))
 		.map((field) => ({ id: field.id, label: field.label }))
 
-	const sorted = [...matched].sort((a, b) => {
-		const left = asDate(a[definition.timeframe.field])?.getTime() ?? 0
-		const right = asDate(b[definition.timeframe.field])?.getTime() ?? 0
-		return right - left
-	})
+	const at = (record: ReportRecord) =>
+		asDate(record[definition.timeframe.field])?.getTime() ?? 0
+	// An export reads a list page by page at one fixed instant (`now`): a row
+	// added after it would push every later row down a page, so it is left out.
+	const pool = page
+		? matched.filter((record) => at(record) <= now.getTime())
+		: matched
+	const sorted = [...pool].sort(
+		(a, b) =>
+			at(b) - at(a) ||
+			// Rows at the same instant keep one order on every page.
+			String(a.id ?? '').localeCompare(String(b.id ?? '')),
+	)
 	const offset = page?.offset ?? 0
 	const limit = page?.limit ?? MAX_LIST_ROWS
 	const truncated = sorted.length > offset + limit
@@ -707,7 +715,7 @@ function listResult(
 	})
 
 	return {
-		total: matched.length,
+		total: pool.length,
 		segments: [],
 		columns,
 		rows,

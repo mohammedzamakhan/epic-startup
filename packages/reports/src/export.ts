@@ -251,14 +251,25 @@ export function listReportChunks(
 		signal: AbortSignal,
 	) => Promise<ReportResult>,
 ) {
+	let firstTotal: number | null = null
 	return async function fetchChunk(
 		cursor: string | null,
 		signal: AbortSignal,
 	): Promise<ExportChunk> {
-		const offset = cursor === null ? 0 : Number(cursor)
+		const offset = cursor === null ? 0 : Number.parseInt(cursor, 10)
+		if (!Number.isInteger(offset) || offset < 0 || offset >= EXPORT_MAX_ROWS) {
+			throw new Error('The export lost its place. Try again.')
+		}
 		const limit = Math.min(EXPORT_CHUNK_ROWS, EXPORT_MAX_ROWS - offset)
 		const result = await fetchListPage({ offset, limit }, signal)
 		const [header, ...rows] = reportToRows(definition, result)
+		// The pages are cut at one instant, so the count only moves when rows
+		// were changed or removed meanwhile; offsets would then skip or repeat
+		// rows. A page longer than asked means the page was not honoured.
+		firstTotal ??= result.total
+		if (result.total !== firstTotal || rows.length > limit) {
+			throw new Error('The data changed while it was exporting. Try again.')
+		}
 		const matching = result.total
 		const total = Math.min(matching, EXPORT_MAX_ROWS)
 		const next = offset + rows.length

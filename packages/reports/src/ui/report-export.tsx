@@ -251,6 +251,10 @@ export function ReportExportMenu({
 	) => Promise<ReportResult>
 }) {
 	const [chunked, setChunked] = useState<ChunkedState | null>(null)
+	// What a screen reader hears: the start, each quarter, the end. The
+	// progress line itself changes on every page and is not announced.
+	const [announcement, setAnnouncement] = useState('')
+	const announcedStep = useRef(-1)
 	const chunkedRef = useRef<ChunkedState | null>(null)
 	chunkedRef.current = chunked
 	// Leaving the page stops an export in flight.
@@ -289,13 +293,25 @@ export function ReportExportMenu({
 					: current,
 			)
 		setChunked({ controller, progress: null, error: null })
+		announcedStep.current = 0
+		setAnnouncement('Export started.')
 		try {
 			const outcome = await runChunkedCsvExport({
 				fetchChunk: listReportChunks(definition, fetchListPage),
 				signal: controller.signal,
-				onProgress: (progress) => update({ progress }),
+				onProgress: (progress) => {
+					update({ progress })
+					const step = Math.floor(progress.percent / 25)
+					if (step > announcedStep.current && step < 4) {
+						announcedStep.current = step
+						setAnnouncement(`Export ${step * 25}% done.`)
+					}
+				},
 			})
-			if (outcome.status === 'cancelled') return
+			if (outcome.status === 'cancelled') {
+				setAnnouncement('Export cancelled.')
+				return
+			}
 			downloadBlob(
 				new Blob(['\uFEFF', outcome.blob], { type: 'text/csv;charset=utf-8' }),
 				slugFilename(title, 'csv'),
@@ -303,13 +319,16 @@ export function ReportExportMenu({
 			setChunked((current) =>
 				current?.controller === controller ? null : current,
 			)
+			setAnnouncement(
+				`Export downloaded: ${outcome.rowCount.toLocaleString()} rows.`,
+			)
 		} catch (caught) {
-			update({
-				error:
-					caught instanceof Error
-						? caught.message
-						: 'Could not export this report.',
-			})
+			const message =
+				caught instanceof Error
+					? caught.message
+					: 'Could not export this report.'
+			update({ error: message })
+			setAnnouncement(`Export failed. ${message}`)
 		}
 	}
 
@@ -319,7 +338,7 @@ export function ReportExportMenu({
 	}
 
 	function exportCsv() {
-		if (!result) return
+		if (!result || chunked) return
 		// The view holds only the first rows of a long list: read them all.
 		if (createListPageFetcher && isListReport(definition) && result.truncated) {
 			void exportAllRows()
@@ -333,6 +352,7 @@ export function ReportExportMenu({
 	}
 
 	function openDialog() {
+		if (chunked) return
 		if (kind === 'csv') {
 			exportCsv()
 			return
@@ -411,9 +431,11 @@ export function ReportExportMenu({
 
 	return (
 		<>
+			{/* Not `disabled` while exporting: the progress dialog returns focus here. */}
 			<Button
 				variant="outline"
-				disabled={!enabled || chunked !== null}
+				disabled={!enabled}
+				aria-disabled={chunked !== null || undefined}
 				onClick={openDialog}
 			>
 				<Icon name="download" data-icon="inline-start" />
@@ -498,8 +520,14 @@ export function ReportExportMenu({
 					</DialogFooter>
 				</DialogContent>
 			</Dialog>
+			<p role="status" className="sr-only">
+				{announcement}
+			</p>
 			<Dialog
 				open={chunked !== null}
+				// A stray click outside must not throw away a long export; Esc and
+				// Cancel still stop it.
+				disablePointerDismissal={!chunked?.error}
 				onOpenChange={(next) => {
 					if (!next) cancelChunked()
 				}}
@@ -517,10 +545,15 @@ export function ReportExportMenu({
 							{chunked.error}
 						</p>
 					) : (
-						<div className="space-y-2" aria-live="polite">
+						<div className="space-y-2">
 							<Progress
 								value={chunked?.progress?.percent ?? 0}
 								aria-label="Export progress"
+								getAriaValueText={() =>
+									chunked?.progress
+										? `${chunked.progress.rowsDone.toLocaleString()} of ${chunked.progress.rowsTotal.toLocaleString()} rows`
+										: 'Starting'
+								}
 							/>
 							<p className="text-muted-foreground text-sm tabular-nums">
 								{chunked?.progress
