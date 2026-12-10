@@ -23,6 +23,10 @@ import {
 } from '@repo/tenant-db'
 import { withUnsubscribeFooter } from '@repo/common/email-unsubscribe'
 import { validateBirthdayTriggerConfig } from '@repo/common/birthday'
+import {
+	isLoyaltyJourneyTrigger,
+	readLoyaltyJourneyAudience,
+} from '@repo/common/loyalty'
 import { sendSms } from '@repo/sms'
 import { isValidTimeZone } from '@repo/staffing'
 import {
@@ -1543,6 +1547,12 @@ function triggerConfigError(
 	triggerType: string | undefined,
 	triggerConfig: Record<string, unknown> | undefined,
 ): string | null {
+	if (isLoyaltyJourneyTrigger(triggerType) && triggerConfig) {
+		return readLoyaltyJourneyAudience(triggerType, triggerConfig).status ===
+			'ok'
+			? null
+			: 'Check the loyalty audience: points must be whole numbers and the lowest balance cannot be above the highest'
+	}
 	if (triggerType !== 'birthday_coming_up' || !triggerConfig) return null
 	const result = validateBirthdayTriggerConfig(triggerConfig, isValidTimeZone)
 	if (result.ok) return null

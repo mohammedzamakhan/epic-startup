@@ -325,6 +325,8 @@ export async function runLoyaltyExpiry(
 			customerId: string
 			expiresAt: number
 			stage: number
+			/** Points in the earliest lot, the ones lapsing on `expiresAt`. */
+			points: number
 		}) => Promise<unknown>
 	} = {},
 ): Promise<ExpiryRun & { next: string | null }> {
@@ -381,7 +383,12 @@ export async function runLoyaltyExpiry(
 				left.expiringWithin7d > 0 ? 7 : left.expiringWithin30d > 0 ? 30 : null
 			if (stage === null) continue
 			await options
-				.onExpiring?.({ customerId, expiresAt: left.nextExpiryAt, stage })
+				.onExpiring?.({
+					customerId,
+					expiresAt: left.nextExpiryAt,
+					stage,
+					points: left.nextExpiryPoints,
+				})
 				.catch((error) => {
 					console.error('Expiring journey hook failed', {
 						error: error instanceof Error ? error.name : 'unknown',

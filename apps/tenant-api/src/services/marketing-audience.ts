@@ -151,7 +151,7 @@ export async function loadBroadcastAudience(
  * A customer with no account counts as zero balance and zero lifetime. A tier
  * is the band from its threshold up to the next tier's threshold.
  */
-async function loyaltyStandingCondition(
+export async function loyaltyStandingCondition(
 	db: TenantDatabase,
 	rule: LoyaltyAudienceFilter,
 ) {

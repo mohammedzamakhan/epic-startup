@@ -49,12 +49,13 @@ describe('loyalty journey triggers', () => {
 	let db: TenantDatabase
 	let sam: string
 
-	async function journey(trigger: string) {
+	async function journey(trigger: string, triggerConfig: object = {}) {
 		const [row] = await db
 			.insert(marketingJourneys)
 			.values({
 				name: trigger,
 				triggerType: trigger as never,
+				triggerConfig: triggerConfig as never,
 				status: 'active',
 				publishedAt: new Date(NOW - 60_000),
 			})
@@ -288,6 +289,7 @@ describe('loyalty journey triggers', () => {
 			customerId: sam,
 			expiresAt: NOW + 86_400_000,
 			stage: 30,
+			points: 10,
 			now: NOW,
 		}
 		expect(await emitPointsExpiring(db, ORG, input)).toBe(1)
@@ -377,6 +379,7 @@ describe('loyalty journey triggers', () => {
 			customerId: sam,
 			expiresAt: NOW + 86_400_000,
 			stage: 30,
+			points: 10,
 			now: NOW,
 		}
 		vi.mocked(evaluateAndSpawnTriggers).mockImplementation((async (
@@ -437,6 +440,7 @@ describe('loyalty journey triggers', () => {
 			customerId: sam,
 			expiresAt: NOW + 86_400_000,
 			stage: 30,
+			points: 10,
 			now: NOW,
 		}
 		let status: 'failed' | 'running' = 'running'
@@ -474,6 +478,7 @@ describe('loyalty journey triggers', () => {
 			customerId: sam,
 			expiresAt: NOW + 86_400_000,
 			stage: 30,
+			points: 10,
 			now: NOW,
 		}
 		vi.mocked(evaluateAndSpawnTriggers).mockImplementation((async (
@@ -508,6 +513,7 @@ describe('loyalty journey triggers', () => {
 			customerId: sam,
 			expiresAt: NOW + 86_400_000,
 			stage: 30,
+			points: 10,
 			now: NOW,
 		}
 		vi.mocked(evaluateAndSpawnTriggers).mockImplementation((async (
@@ -536,5 +542,158 @@ describe('loyalty journey triggers', () => {
 		await db.update(marketingTriggerEmissions).set({ claimedAt: 0 })
 		await emitPointsExpiring(db, ORG, input)
 		expect(evaluateAndSpawnTriggers).toHaveBeenCalledTimes(2)
+	})
+	it('referee credited: the referred friend starts it, with or without a friend bonus', async () => {
+		await journey('loyalty_referee_credited')
+		const friends = []
+		for (const phone of ['+15550000002', '+15550000003']) {
+			const [row] = await db
+				.insert(customers)
+				.values({ name: 'Friend', phone })
+				.returning()
+			friends.push(row!.id)
+		}
+		const [paid] = await db
+			.insert(loyaltyReferrals)
+			.values({
+				referrerCustomerId: sam,
+				refereeCustomerId: friends[0]!,
+				status: 'credited',
+				referrerPoints: 5,
+				refereePoints: 5,
+				creditedAt: NOW - 1000,
+			})
+			.returning()
+		await db.insert(loyaltyReferrals).values({
+			referrerCustomerId: sam,
+			refereeCustomerId: friends[1]!,
+			status: 'credited',
+			referrerPoints: 5,
+			refereePoints: 0,
+			creditedAt: NOW - 1000,
+		})
+		// Still pending: not yet.
+		const [pendingFriend] = await db
+			.insert(customers)
+			.values({ name: 'Pending', phone: '+15550000004' })
+			.returning()
+		await db.insert(loyaltyReferrals).values({
+			referrerCustomerId: sam,
+			refereeCustomerId: pendingFriend!.id,
+		})
+		expect(await runLoyaltyJourneys(ORG, { now: NOW })).toEqual({ started: 2 })
+		expect(evaluateAndSpawnTriggers).toHaveBeenCalledWith(
+			ORG,
+			'loyalty_referee_credited',
+			friends[0],
+			undefined,
+			{ referralId: paid!.id, event: paid!.id },
+			expect.anything(),
+		)
+		const started = vi
+			.mocked(evaluateAndSpawnTriggers)
+			.mock.calls.map((call) => call[2])
+		expect(started.sort()).toEqual([...friends].sort())
+		// Once per referral.
+		expect(await runLoyaltyJourneys(ORG, { now: NOW })).toEqual({ started: 0 })
+	})
+
+	it('audience: an event outside the loyalty standing is handled without a run', async () => {
+		await journey('loyalty_referral_credited', {
+			loyaltyAudience: { minBalance: 50 },
+		})
+		const [friend] = await db
+			.insert(customers)
+			.values({ name: 'Friend', phone: '+15550000002' })
+			.returning()
+		await db.insert(loyaltyReferrals).values({
+			referrerCustomerId: sam,
+			refereeCustomerId: friend!.id,
+			status: 'credited',
+			referrerPoints: 5,
+			creditedAt: NOW - 1000,
+		})
+		await give(sam, 10, 'low')
+		expect(await runLoyaltyJourneys(ORG, { now: NOW })).toEqual({ started: 0 })
+		expect(evaluateAndSpawnTriggers).not.toHaveBeenCalled()
+		// Settled as handled: reaching the balance later does not start it late.
+		await give(sam, 100, 'high')
+		expect(await runLoyaltyJourneys(ORG, { now: NOW })).toEqual({ started: 0 })
+		const emissions = await db.select().from(marketingTriggerEmissions)
+		expect(emissions).toHaveLength(1)
+		expect(emissions[0]!.status).toBe('fired')
+	})
+
+	it('audience: only customers in the tier band start', async () => {
+		const [silver] = await db
+			.insert(loyaltyTiers)
+			.values({ name: 'Silver', threshold: 10 })
+			.returning()
+		await db.insert(loyaltyTiers).values({ name: 'Gold', threshold: 100 })
+		await journey('loyalty_referral_credited', {
+			loyaltyAudience: { tierId: silver!.id },
+		})
+		const people: string[] = []
+		for (let i = 2; i <= 6; i++) {
+			const [row] = await db
+				.insert(customers)
+				.values({ name: 'Other', phone: `+1555000000${i}` })
+				.returning()
+			people.push(row!.id)
+		}
+		const [gold, none, ...friends] = people
+		await give(sam, 20, 'sam')
+		await give(gold!, 150, 'gold')
+		for (const [i, referrer] of [sam, gold!, none!].entries()) {
+			await db.insert(loyaltyReferrals).values({
+				referrerCustomerId: referrer,
+				refereeCustomerId: friends[i]!,
+				status: 'credited',
+				referrerPoints: 5,
+				creditedAt: NOW - 1000,
+			})
+		}
+		expect(await runLoyaltyJourneys(ORG, { now: NOW })).toEqual({ started: 1 })
+		expect(evaluateAndSpawnTriggers).toHaveBeenCalledTimes(1)
+		expect(vi.mocked(evaluateAndSpawnTriggers).mock.calls[0]![2]).toBe(sam)
+	})
+
+	it('audience: a stored rule that cannot be read starts nobody', async () => {
+		await journey('loyalty_points_expiring', {
+			loyaltyAudience: { minBalance: -1 },
+		})
+		expect(
+			await emitPointsExpiring(db, ORG, {
+				customerId: sam,
+				expiresAt: NOW + 86_400_000,
+				stage: 30,
+				points: 10,
+				now: NOW,
+			}),
+		).toBe(0)
+		expect(evaluateAndSpawnTriggers).not.toHaveBeenCalled()
+	})
+
+	it('points expiring: the notice stage and points filters wait for a later stage', async () => {
+		await journey('loyalty_points_expiring', {
+			expiringNoticeDays: 7,
+			minExpiringPoints: 20,
+		})
+		const input = {
+			customerId: sam,
+			expiresAt: NOW + 86_400_000,
+			stage: 30,
+			points: 25,
+			now: NOW,
+		}
+		// The 30 day notice is not the chosen stage: nothing claimed.
+		expect(await emitPointsExpiring(db, ORG, input)).toBe(0)
+		expect(await db.select().from(marketingTriggerEmissions)).toHaveLength(0)
+		// Too few points lapsing.
+		expect(
+			await emitPointsExpiring(db, ORG, { ...input, stage: 7, points: 19 }),
+		).toBe(0)
+		expect(await emitPointsExpiring(db, ORG, { ...input, stage: 7 })).toBe(1)
+		expect(await emitPointsExpiring(db, ORG, { ...input, stage: 7 })).toBe(0)
 	})
 })

@@ -311,6 +311,7 @@ export const marketingJourneys = sqliteTable(
 				'loyalty_tier_reached',
 				'loyalty_reward_redeemed',
 				'loyalty_referral_credited',
+				'loyalty_referee_credited',
 				'loyalty_points_expiring',
 				'custom_event',
 				'manual',

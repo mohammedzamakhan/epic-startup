@@ -53,6 +53,10 @@ const TENANT_TRIGGER_LABELS: Record<string, { label: string; desc: string }> = {
 		label: 'Referral Credited',
 		desc: 'Runs when a customer is paid for a friend they referred',
 	},
+	loyalty_referee_credited: {
+		label: 'Referred Friend Credited',
+		desc: 'Runs for the referred friend when their referral is credited',
+	},
 	loyalty_points_expiring: {
 		label: 'Points Expiring Soon',
 		desc: 'Runs once when a customer has points about to expire',
@@ -75,6 +79,7 @@ const TENANT_TRIGGER_OPTIONS: TriggerOption[] = [
 	{ value: 'loyalty_tier_reached', label: 'Loyalty Tier Reached' },
 	{ value: 'loyalty_reward_redeemed', label: 'Reward Redeemed' },
 	{ value: 'loyalty_referral_credited', label: 'Referral Credited' },
+	{ value: 'loyalty_referee_credited', label: 'Referred Friend Credited' },
 	{ value: 'loyalty_points_expiring', label: 'Points Expiring Soon' },
 	{ value: 'custom_event', label: 'Custom Event' },
 	{ value: 'manual', label: 'Manual Trigger' },

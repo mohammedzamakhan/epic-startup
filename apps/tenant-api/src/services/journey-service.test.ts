@@ -846,6 +846,50 @@ describe('Journey Service & Regional Message Dispatching', () => {
 			expect(created.success).toBe(true)
 		})
 
+		it('validates loyalty trigger audiences', async () => {
+			const base = {
+				name: 'Expiring',
+				triggerType: 'loyalty_points_expiring' as const,
+				nodes: validGraph.nodes,
+				edges: validGraph.edges,
+			}
+			for (const triggerConfig of [
+				{ loyaltyAudience: { minBalance: -1 } },
+				{ loyaltyAudience: { minBalance: 10, maxBalance: 5 } },
+				{ loyaltyAudience: { unknown: 1 } },
+				{ expiringNoticeDays: 14 },
+				{ minExpiringPoints: 0 },
+				{ minExpiringPoints: 2.5 },
+			]) {
+				const bad = await createJourney(orgId, { ...base, triggerConfig })
+				expect(bad.success).toBe(false)
+				expect(bad.statusCode).toBe(400)
+			}
+			const created = await createJourney(orgId, {
+				...base,
+				triggerConfig: {
+					loyaltyAudience: { minBalance: 10, minLifetimeEarned: 50 },
+					expiringNoticeDays: 7,
+					minExpiringPoints: 20,
+					// left over from another trigger type: kept, not judged
+					daysBefore: 3,
+				},
+			})
+			expect(created.success).toBe(true)
+			// A type-only switch judges the stored config.
+			const other = await createJourney(orgId, {
+				...base,
+				triggerType: 'custom_event',
+				triggerConfig: { loyaltyAudience: { minBalance: 'ten' } },
+			})
+			expect(other.success).toBe(true)
+			const bad = await updateJourney(orgId, other.journeyId!, {
+				triggerType: 'loyalty_referee_credited',
+			})
+			expect(bad.success).toBe(false)
+			expect(bad.statusCode).toBe(400)
+		})
+
 		it('refuses switching to the birthday trigger over an invalid stored config', async () => {
 			const created = await createJourney(orgId, {
 				name: 'Custom',

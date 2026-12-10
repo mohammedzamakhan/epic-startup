@@ -948,6 +948,7 @@ export const LOYALTY_JOURNEY_TRIGGERS = [
 	'loyalty_tier_reached',
 	'loyalty_reward_redeemed',
 	'loyalty_referral_credited',
+	'loyalty_referee_credited',
 	'loyalty_points_expiring',
 ] as const
 export type LoyaltyJourneyTrigger = (typeof LOYALTY_JOURNEY_TRIGGERS)[number]
@@ -993,6 +994,88 @@ export function readLoyaltyAudience(
 	if (!parsed.success) return { status: 'invalid' }
 	if (Object.keys(parsed.data).length === 0) return { status: 'none' }
 	return { status: 'filter', filter: parsed.data }
+}
+
+/**
+ * The audience settings a loyalty journey trigger can carry in its
+ * `triggerConfig`, all optional:
+ *
+ * - `loyaltyAudience`: the same standing rule as a broadcast (tier, balance
+ *   range, minimum lifetime), checked when the event is picked up.
+ * - For `loyalty_points_expiring` only: `expiringNoticeDays` (start at the 30
+ *   or the 7 day notice instead of the first one that sees the lot) and
+ *   `minExpiringPoints` (only when at least this many points are about to
+ *   lapse).
+ *
+ * Other keys are left alone: a trigger node keeps the config of a trigger type
+ * it was switched away from.
+ */
+export const loyaltyJourneyTriggerConfigSchema = z.object({
+	loyaltyAudience: loyaltyAudienceSchema.optional(),
+	expiringNoticeDays: z
+		.union([
+			z.literal(LOYALTY_EXPIRY_NOTICE_DAYS[0]),
+			z.literal(LOYALTY_EXPIRY_NOTICE_DAYS[1]),
+		])
+		.optional(),
+	minExpiringPoints: z
+		.number()
+		.int()
+		.min(1)
+		.max(LOYALTY_MAX_BALANCE)
+		.optional(),
+})
+
+export type LoyaltyJourneyAudience = {
+	standing: LoyaltyAudienceFilter | null
+	expiringNoticeDays: (typeof LOYALTY_EXPIRY_NOTICE_DAYS)[number] | null
+	minExpiringPoints: number | null
+}
+
+export function isLoyaltyJourneyTrigger(
+	value: unknown,
+): value is LoyaltyJourneyTrigger {
+	return (LOYALTY_JOURNEY_TRIGGERS as readonly unknown[]).includes(value)
+}
+
+/**
+ * Reads a loyalty journey's audience from its stored trigger config. `invalid`
+ * when the stored settings cannot be read: a sender must then start nobody
+ * (never widen the audience because a rule is damaged). The expiring settings
+ * only count for `loyalty_points_expiring`.
+ */
+export function readLoyaltyJourneyAudience(
+	trigger: LoyaltyJourneyTrigger,
+	config: unknown,
+): { status: 'ok'; audience: LoyaltyJourneyAudience } | { status: 'invalid' } {
+	let value = config
+	if (typeof value === 'string') {
+		try {
+			value = JSON.parse(value)
+		} catch {
+			return { status: 'invalid' }
+		}
+	}
+	if (value === null || value === undefined) value = {}
+	if (typeof value !== 'object' || Array.isArray(value)) {
+		return { status: 'invalid' }
+	}
+	const parsed = loyaltyJourneyTriggerConfigSchema.safeParse(value)
+	if (!parsed.success) return { status: 'invalid' }
+	const standing = parsed.data.loyaltyAudience
+	const expiring = trigger === 'loyalty_points_expiring'
+	return {
+		status: 'ok',
+		audience: {
+			standing: standing && Object.keys(standing).length > 0 ? standing : null,
+			expiringNoticeDays: expiring
+				? (parsed.data.expiringNoticeDays ?? null)
+				: null,
+			minExpiringPoints: expiring
+				? (parsed.data.minExpiringPoints ?? null)
+				: null,
+		},
+	}
 }
 
 /**

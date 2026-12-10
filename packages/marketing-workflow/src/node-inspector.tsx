@@ -1,6 +1,7 @@
 import { msg, Trans } from '@lingui/macro'
 import { useLingui } from '@lingui/react'
 import { type EmailBlock } from '@repo/common/email-blocks'
+import { isLoyaltyJourneyTrigger } from '@repo/common/loyalty'
 import { EmailDesignOverlay, MergeTagField } from '@repo/marketing'
 import { cn } from '@repo/ui'
 import { Button } from '@repo/ui/button'
@@ -19,6 +20,10 @@ import { Textarea } from '@repo/ui/textarea'
 import { type Node } from '@xyflow/react'
 import { useState, type ReactNode } from 'react'
 import { BirthdayTriggerSettings } from './birthday-trigger-settings.tsx'
+import {
+	LoyaltyTriggerSettings,
+	type LoyaltyTierOption,
+} from './loyalty-trigger-settings.tsx'
 import { type DelayUnit } from './types.ts'
 import { useWorkflowConfig } from './workflow-config.tsx'
 import { useWorkflowUiLabels } from './workflow-labels.ts'
@@ -37,6 +42,8 @@ interface NodeInspectorProps {
 	emailDesignerContentClassName?: string
 	/** Where saved email templates live; turns on the designer's Templates dialog. */
 	emailTemplatesEndpoint?: string
+	/** The loyalty program's tiers, for the loyalty trigger audience. */
+	loyaltyTiers?: ReadonlyArray<LoyaltyTierOption>
 	className?: string
 }
 
@@ -61,6 +68,7 @@ export function NodeInspector({
 	emailDesignerHeaderExtras,
 	emailDesignerContentClassName,
 	emailTemplatesEndpoint,
+	loyaltyTiers,
 	className,
 }: NodeInspectorProps) {
 	const { _ } = useLingui()
@@ -187,6 +195,15 @@ export function NodeInspector({
 								<BirthdayTriggerSettings
 									config={(data.config || {}) as Record<string, unknown>}
 									onChange={handleConfigChange}
+								/>
+							)}
+
+							{isLoyaltyJourneyTrigger(data.triggerType) && (
+								<LoyaltyTriggerSettings
+									triggerType={data.triggerType}
+									config={(data.config || {}) as Record<string, unknown>}
+									onChange={handleConfigChange}
+									tiers={loyaltyTiers}
 								/>
 							)}
 

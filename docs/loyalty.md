@@ -480,6 +480,7 @@ tier label). See [platform-marketing-email.md](./platform-marketing-email.md).
 | `loyalty_tier_reached`      | A customer whose lifetime earned crossed into a higher tier        | `tierId`                         |
 | `loyalty_reward_redeemed`   | A redemption that was confirmed                                    | `redemptionId`, `rewardId`       |
 | `loyalty_referral_credited` | A credited referral that paid the referrer; the referrer starts it | `referralId`                     |
+| `loyalty_referee_credited`  | The same credited referral; the referred friend starts it          | `referralId`                     |
 | `loyalty_points_expiring`   | A customer's next lot nearing its date (30 or 7 days)              | `expiresAt` (ms), `stage` (30/7) |
 
 - **Once**: each event starts a journey at most once, through the same claim
@@ -502,7 +503,25 @@ tier label). See [platform-marketing-email.md](./platform-marketing-email.md).
 - **Expiring** is raised by the expiry pass itself (`onExpiring`), so it covers
   customers without a push device, once per customer and expiry date; it fires
   at the first of the 30 and 7 day stages that sees the lot.
+- **Referred friend** starts on every credited referral, whether or not the
+  friend side paid points (the referrer trigger needs referrer points).
 - Messages still check marketing consent per send, like any journey step.
+
+**Journey audience** (any loyalty trigger): the trigger node's config, saved as
+the journey's `triggerConfig` and validated on save
+(`loyaltyJourneyTriggerConfigSchema`, read with `readLoyaltyJourneyAudience`):
+
+- `loyaltyAudience`: the broadcast standing rule below (tier, balance range,
+  minimum lifetime earned), checked against the customer's standing when the
+  tick picks the event up, not when it happened. A miss is settled as handled,
+  so the customer does not enter late for that event after their standing
+  changes. A tier that was deleted matches nobody.
+- `loyalty_points_expiring` only: `expiringNoticeDays` (`30` or `7`: start at
+  that notice instead of the first one) and `minExpiringPoints` (the points in
+  the lot about to lapse). A miss here is not claimed, so the 7 day notice can
+  still start a journey that the 30 day notice did not.
+- A stored audience that cannot be read starts nobody (never everyone). Other
+  config keys, left over from a trigger type the node had before, are ignored.
 
 **Audience filter** (broadcasts): `segmentationRules.loyalty`, saved with
 `POST/PATCH /operator/marketing/campaigns` as `loyalty` (`null` removes it), a
