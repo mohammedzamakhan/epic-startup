@@ -212,13 +212,27 @@ export async function runDueReportSchedules(
 			(): RunOutcome => ({ kind: 'failed', reason: 'send_failed' }),
 		)
 		if (outcome.kind === 'deferred') {
-			// The region cannot take the request yet (not upgraded). Leave the day
-			// open, so the next hourly tick tries again within the catch-up window,
-			// show why, and do not count a failed day.
+			// The region cannot take the request yet (not upgraded). It is not a
+			// failure and not a send: show why, and settle the retry state so a
+			// stale day is never posted outside its morning window.
+			// - a new run stays open (no `lastRunKey`), so the next tick starts it
+			//   again while the catch-up window lasts, and a retry still pending
+			//   from an earlier day is given up and counted, once, here;
+			// - a retry of the day in `lastRunKey` is tried hourly only while that
+			//   day's window is open, then dropped.
+			const isRetry = runKey === schedule.lastRunKey
 			summary.skipped += 1
 			await db
 				.update(ReportSchedule)
-				.set({ lastError: outcome.reason })
+				.set({
+					lastError: outcome.reason,
+					failureDays,
+					retryCount: isRetry ? retryCount : 0,
+					nextAttemptAt:
+						isRetry && key === runKey
+							? new Date(failedAt().getTime() + 60 * 60 * 1000)
+							: null,
+				})
 				.where(eq(ReportSchedule.id, schedule.id))
 			return
 		}

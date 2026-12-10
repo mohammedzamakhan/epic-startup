@@ -332,6 +332,52 @@ describe('runDueReportSchedules', () => {
 		expect(row.lastRunKey).toBe('2026-03-10')
 		expect(row.lastSentAt).not.toBeNull()
 	})
+	it('a deferred retry outside its catch-up window is dropped, not posted on every tick', async () => {
+		const { schedule } = await seed()
+		await db
+			.update(ReportSchedule)
+			.set({
+				savedReportId: null,
+				builtIn: 'daily_summary',
+				// An earlier attempt failed and scheduled a retry for the same day.
+				lastRunKey: '2026-03-10',
+				retryCount: 1,
+				nextAttemptAt: new Date('2026-03-10T14:00:00Z'),
+				lastError: 'region_500',
+			})
+			.where(eq(ReportSchedule.id, schedule.id))
+		post.mockResolvedValue(new Response('{}', { status: 400 }))
+		// 15:05 is past the 6-hour catch-up window for an 08:00 schedule.
+		const late = new Date('2026-03-10T15:05:00Z')
+		await runDueReportSchedules(deps(late))
+		const row = await reload(schedule.id)
+		expect(row.lastError).toBe('region_400')
+		expect(row.nextAttemptAt).toBeNull()
+		expect(row.failureDays).toBe(0)
+		const calls = post.mock.calls.length
+		await runDueReportSchedules(deps(new Date('2026-03-10T16:05:00Z')))
+		expect(post.mock.calls).toHaveLength(calls)
+	})
+
+	it('a deferred retry inside its window is tried again the next hour', async () => {
+		const { schedule } = await seed()
+		await db
+			.update(ReportSchedule)
+			.set({
+				savedReportId: null,
+				builtIn: 'daily_summary',
+				lastRunKey: '2026-03-10',
+				retryCount: 1,
+				nextAttemptAt: new Date('2026-03-10T08:30:00Z'),
+			})
+			.where(eq(ReportSchedule.id, schedule.id))
+		post.mockResolvedValue(new Response('{}', { status: 400 }))
+		await runDueReportSchedules(deps(new Date('2026-03-10T09:05:00Z')))
+		const row = await reload(schedule.id)
+		expect(row.nextAttemptAt!.toISOString()).toBe('2026-03-10T10:05:00.000Z')
+		expect(row.retryCount).toBe(1)
+	})
+
 	it('defers the summary when the region answers 400 (not upgraded yet): no failed day, tried again', async () => {
 		const { user, schedule } = await seed()
 		await db
