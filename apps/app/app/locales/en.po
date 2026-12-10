@@ -176,7 +176,7 @@ msgid "{0, plural, one {# day has no sales yet and is left out of the share.} ot
 msgstr "{0, plural, one {# day has no sales yet and is left out of the share.} other {# days have no sales yet and are left out of the share.}}"
 
 #. placeholder {0}: parsed.rows.length
-#: app/components/staff/labor/sales-import-dialog.tsx:178
+#: app/components/staff/labor/sales-import-dialog.tsx:194
 msgid "{0, plural, one {# day is ready to import.} other {# days are ready to import.}}"
 msgstr "{0, plural, one {# day is ready to import.} other {# days are ready to import.}}"
 
@@ -201,7 +201,7 @@ msgid "{0, plural, one {# is already on the schedule and is skipped.} other {# a
 msgstr "{0, plural, one {# is already on the schedule and is skipped.} other {# are already on the schedule and are skipped.}}"
 
 #. placeholder {0}: parsed.errors.length
-#: app/components/staff/labor/sales-import-dialog.tsx:184
+#: app/components/staff/labor/sales-import-dialog.tsx:200
 msgid "{0, plural, one {# line was skipped.} other {# lines were skipped.}}"
 msgstr "{0, plural, one {# line was skipped.} other {# lines were skipped.}}"
 
@@ -349,7 +349,7 @@ msgid "{0, plural, one {# would be an open shift, because its person cannot work
 msgstr "{0, plural, one {# would be an open shift, because its person cannot work it:} other {# would be open shifts, because their people cannot work them:}}"
 
 #. placeholder {0}: parsed.errors.length - SHOWN_ERRORS
-#: app/components/staff/labor/sales-import-dialog.tsx:223
+#: app/components/staff/labor/sales-import-dialog.tsx:239
 msgid "{0, plural, one {and # more line} other {and # more lines}}"
 msgstr "{0, plural, one {and # more line} other {and # more lines}}"
 
@@ -1357,7 +1357,7 @@ msgstr ""
 msgid "0 turns it off."
 msgstr "0 turns it off."
 
-#: app/components/staff/labor/sales-import-dialog.tsx:113
+#: app/components/staff/labor/sales-import-dialog.tsx:129
 msgid "03/31/2026 (month first)"
 msgstr "03/31/2026 (month first)"
 
@@ -1425,7 +1425,7 @@ msgstr "2 means double: the customer gets the extra on top of the earn."
 msgid "201-500 people"
 msgstr ""
 
-#: app/components/staff/labor/sales-import-dialog.tsx:112
+#: app/components/staff/labor/sales-import-dialog.tsx:128
 msgid "2026-03-31 (year first)"
 msgstr "2026-03-31 (year first)"
 
@@ -1433,7 +1433,7 @@ msgstr "2026-03-31 (year first)"
 msgid "3 to 6 photos from your media library."
 msgstr "3 to 6 photos from your media library."
 
-#: app/components/staff/labor/sales-import-dialog.tsx:114
+#: app/components/staff/labor/sales-import-dialog.tsx:130
 msgid "31/03/2026 (day first)"
 msgstr "31/03/2026 (day first)"
 
@@ -2099,7 +2099,7 @@ msgstr "Add a checklist…"
 msgid "Add a CNAME record for your domain (or subdomain) pointing to:"
 msgstr ""
 
-#: app/components/note/comment-input.tsx:78
+#: app/components/note/comment-input.tsx:79
 #: app/components/note/comments-section.tsx:193
 msgid "Add a comment..."
 msgstr ""
@@ -4103,7 +4103,7 @@ msgstr ""
 msgid "Body text"
 msgstr "Body text"
 
-#: app/components/hiring/description-editor.tsx:102
+#: app/components/hiring/description-editor.tsx:104
 #: app/components/print/print-labels.ts:41
 msgid "Bold"
 msgstr "Bold"
@@ -4332,11 +4332,11 @@ msgstr "Bulk add"
 msgid "Bulk add finished"
 msgstr "Bulk add finished"
 
-#: app/components/hiring/description-editor.tsx:123
+#: app/components/hiring/description-editor.tsx:125
 msgid "Bulleted list"
 msgstr "Bulleted list"
 
-#: app/components/hiring/description-editor.tsx:122
+#: app/components/hiring/description-editor.tsx:124
 msgid "Bullets"
 msgstr "Bullets"
 
@@ -4630,7 +4630,7 @@ msgstr "Can't text that number"
 #: ../../packages/marketing/src/components/email/add-email-block-dialog.tsx:132
 #: ../../packages/marketing/src/components/email/email-design-overlay.tsx:171
 #: app/components/chat/chat-compose-dialog.tsx:411
-#: app/components/chat/chat-composer.tsx:350
+#: app/components/chat/chat-composer.tsx:352
 #: app/components/chat/chat-view.tsx:1021
 #: app/components/core/feedback-modal.tsx:109
 #: app/components/dashboard/dashboard-edit-toolbar.tsx:41
@@ -4652,7 +4652,7 @@ msgstr "Can't text that number"
 #: app/components/my-schedule/requests-view.tsx:261
 #: app/components/my-schedule/shift-change-sheet.tsx:257
 #: app/components/my-schedule/time-off-sheet.tsx:227
-#: app/components/note/comment-input.tsx:261
+#: app/components/note/comment-input.tsx:263
 #: app/components/note/comment-item.tsx:299
 #: app/components/note/share-note-button.tsx:357
 #: app/components/phone-agent/call-detail-sheet.tsx:588
@@ -4682,7 +4682,7 @@ msgstr "Can't text that number"
 #: app/components/staff/kiosk-manager.tsx:371
 #: app/components/staff/kiosk-manager.tsx:610
 #: app/components/staff/kiosk-manager.tsx:907
-#: app/components/staff/labor/sales-import-dialog.tsx:243
+#: app/components/staff/labor/sales-import-dialog.tsx:259
 #: app/components/staff/labor/tip-settings-dialog.tsx:288
 #: app/components/staff/notes-tab.tsx:196
 #: app/components/staff/onboarding/certificate-form.tsx:159
@@ -4779,7 +4779,7 @@ msgstr "Cancel or downgrade request"
 msgid "Cancel order"
 msgstr "Cancel order"
 
-#: app/components/note/comment-input.tsx:292
+#: app/components/note/comment-input.tsx:294
 msgid "Cancel reply"
 msgstr "Cancel reply"
 
@@ -5326,10 +5326,13 @@ msgstr "Choose a channel, group, or direct message from the list."
 msgid "Choose a contact."
 msgstr "Choose a contact."
 
-#: app/components/staff/labor/sales-import-dialog.tsx:139
 #: app/routes/_app+/$orgSlug_+/staff+/team.bulk.tsx:288
 msgid "Choose a CSV file"
 msgstr "Choose a CSV file"
+
+#: app/components/staff/labor/sales-import-dialog.tsx:155
+msgid "Choose a CSV or Excel file"
+msgstr "Choose a CSV or Excel file"
 
 #: app/components/staff/schedule/date-range-field.tsx:79
 msgid "Choose a date"
@@ -5365,7 +5368,7 @@ msgstr "Choose a design, what it prints as and a name."
 msgid "Choose a different week to copy from."
 msgstr "Choose a different week to copy from."
 
-#: app/components/staff/labor/sales-import-dialog.tsx:147
+#: app/components/staff/labor/sales-import-dialog.tsx:163
 msgid "Choose a file"
 msgstr "Choose a file"
 
@@ -6016,7 +6019,7 @@ msgstr "Coming soon"
 msgid "Comma separated"
 msgstr "Comma separated"
 
-#: app/components/note/comment-input.tsx:196
+#: app/components/note/comment-input.tsx:198
 #: app/routes/_app+/$orgSlug_+/media.tsx:2031
 msgid "Comment"
 msgstr ""
@@ -6745,7 +6748,7 @@ msgstr "Could not save the schedule. Try again."
 msgid "Could not save your choice. Try again."
 msgstr "Could not save your choice. Try again."
 
-#: app/components/chat/chat-composer.tsx:237
+#: app/components/chat/chat-composer.tsx:239
 msgid "Could not send message."
 msgstr "Could not send message."
 
@@ -6766,11 +6769,11 @@ msgstr "Could not update this call. Try again."
 msgid "Could not update this request. Try again."
 msgstr "Could not update this request. Try again."
 
-#: app/components/chat/chat-composer.tsx:119
+#: app/components/chat/chat-composer.tsx:120
 msgid "Could not upload image."
 msgstr "Could not upload image."
 
-#: app/components/chat/chat-composer.tsx:110
+#: app/components/chat/chat-composer.tsx:111
 msgid "Could not upload image. Try again."
 msgstr "Could not upload image. Try again."
 
@@ -7173,7 +7176,7 @@ msgstr ""
 msgid "Crop focus saved"
 msgstr "Crop focus saved"
 
-#: app/components/staff/labor/sales-import-dialog.tsx:160
+#: app/components/staff/labor/sales-import-dialog.tsx:176
 msgid "CSV text"
 msgstr "CSV text"
 
@@ -8722,7 +8725,7 @@ msgstr "Edit channel"
 msgid "Edit column"
 msgstr ""
 
-#: app/components/note/comment-input.tsx:77
+#: app/components/note/comment-input.tsx:78
 #: app/components/note/comment-item.tsx:256
 msgid "Edit comment..."
 msgstr "Edit comment..."
@@ -9434,7 +9437,7 @@ msgstr "Enter the yearly salary."
 msgid "Enter their first day."
 msgstr "Enter their first day."
 
-#: app/components/chat/chat-composer.tsx:384
+#: app/components/chat/chat-composer.tsx:386
 msgid "Enter to send. Shift+Enter for a new line."
 msgstr "Enter to send. Shift+Enter for a new line."
 
@@ -10364,7 +10367,7 @@ msgstr "Form submissions are redacted on a best-effort basis: only ones that con
 msgid "Format:"
 msgstr "Format:"
 
-#: app/components/hiring/description-editor.tsx:83
+#: app/components/hiring/description-editor.tsx:85
 msgid "Formatting"
 msgstr "Formatting"
 
@@ -10892,8 +10895,8 @@ msgstr "Have it printed"
 #~ msgstr "Header and footer"
 
 #: ../../packages/marketing/src/components/email/block-meta.ts:18
-#: app/components/hiring/description-editor.tsx:115
-#: app/components/hiring/description-editor.tsx:116
+#: app/components/hiring/description-editor.tsx:117
+#: app/components/hiring/description-editor.tsx:118
 #: app/utils/website/field-types.ts:61
 #: app/utils/website/field-types.ts:64
 msgid "Heading"
@@ -11302,7 +11305,7 @@ msgstr ""
 msgid "How can we help?"
 msgstr "How can we help?"
 
-#: app/components/staff/labor/sales-import-dialog.tsx:165
+#: app/components/staff/labor/sales-import-dialog.tsx:181
 msgid "How dates are written in the file"
 msgstr "How dates are written in the file"
 
@@ -11514,7 +11517,7 @@ msgstr ""
 msgid "Impersonating <0>{targetName}</0>"
 msgstr "Impersonating <0>{targetName}</0>"
 
-#: app/components/staff/labor/sales-import-dialog.tsx:250
+#: app/components/staff/labor/sales-import-dialog.tsx:266
 #: app/components/workspace-breadcrumb.tsx:27
 msgid "Import"
 msgstr "Import"
@@ -11529,7 +11532,7 @@ msgstr "Import a file"
 msgid "Import current members"
 msgstr "Import current members"
 
-#: app/components/staff/labor/sales-import-dialog.tsx:122
+#: app/components/staff/labor/sales-import-dialog.tsx:138
 msgid "Import daily sales"
 msgstr "Import daily sales"
 
@@ -11578,7 +11581,7 @@ msgstr ""
 #~ msgid "Imported {imported} pages as drafts. {skipped} sections were skipped."
 #~ msgstr "Imported {imported} pages as drafts. {skipped} sections were skipped."
 
-#: app/components/staff/labor/sales-import-dialog.tsx:103
+#: app/components/staff/labor/sales-import-dialog.tsx:119
 msgid "Imported: {created} added, {updated} changed, {unchanged} already the same."
 msgstr "Imported: {created} added, {updated} changed, {unchanged} already the same."
 
@@ -11590,7 +11593,7 @@ msgstr "Importing from Canva…"
 msgid "Importing..."
 msgstr "Importing..."
 
-#: app/components/staff/labor/sales-import-dialog.tsx:250
+#: app/components/staff/labor/sales-import-dialog.tsx:266
 #: app/routes/_app+/$orgSlug_+/staff+/team.import.tsx:222
 msgid "Importing…"
 msgstr "Importing…"
@@ -12036,7 +12039,7 @@ msgstr "It will not be sent. You can still duplicate it later."
 msgid "It works once and stops working in 10 minutes."
 msgstr "It works once and stops working in 10 minutes."
 
-#: app/components/hiring/description-editor.tsx:109
+#: app/components/hiring/description-editor.tsx:111
 msgid "Italic"
 msgstr "Italic"
 
@@ -12541,7 +12544,7 @@ msgstr "Leave a field empty to use the suggested words. Add a second language fo
 msgid "Leave a line empty to use the default. {BUSINESS_TOKEN} is replaced with {businessName}."
 msgstr "Leave a line empty to use the default. {BUSINESS_TOKEN} is replaced with {businessName}."
 
-#: app/components/note/comment-input.tsx:75
+#: app/components/note/comment-input.tsx:76
 #: app/components/note/comment-item.tsx:337
 msgid "Leave a reply..."
 msgstr "Leave a reply..."
@@ -12731,7 +12734,7 @@ msgstr "Light pastel tones, lots of space"
 msgid "Limited access for temporary collaborators"
 msgstr "Limited access for temporary collaborators"
 
-#: app/components/staff/labor/sales-import-dialog.tsx:259
+#: app/components/staff/labor/sales-import-dialog.tsx:275
 msgid "Line {line}: "
 msgstr "Line {line}: "
 
@@ -13683,7 +13686,7 @@ msgstr "Message #{activeName}"
 msgid "Message actions"
 msgstr "Message actions"
 
-#: app/components/chat/chat-composer.tsx:273
+#: app/components/chat/chat-composer.tsx:275
 msgid "Message composer"
 msgstr "Message composer"
 
@@ -13692,7 +13695,7 @@ msgstr "Message composer"
 msgid "Message content is required"
 msgstr "Message content is required"
 
-#: app/components/chat/chat-composer.tsx:219
+#: app/components/chat/chat-composer.tsx:221
 msgid "Message is too long."
 msgstr "Message is too long."
 
@@ -15742,7 +15745,7 @@ msgstr "Nothing has changed. It takes effect on {date}, the end of your billing 
 msgid "Nothing here yet!"
 msgstr ""
 
-#: app/components/staff/labor/sales-import-dialog.tsx:182
+#: app/components/staff/labor/sales-import-dialog.tsx:198
 msgid "Nothing in this file can be imported yet."
 msgstr "Nothing in this file can be imported yet."
 
@@ -15870,11 +15873,11 @@ msgstr "NS records at the root cannot be changed."
 msgid "Number pad"
 msgstr "Number pad"
 
-#: app/components/hiring/description-editor.tsx:130
+#: app/components/hiring/description-editor.tsx:132
 msgid "Numbered list"
 msgstr "Numbered list"
 
-#: app/components/hiring/description-editor.tsx:129
+#: app/components/hiring/description-editor.tsx:131
 msgid "Numbers"
 msgstr "Numbers"
 
@@ -16588,7 +16591,7 @@ msgstr ""
 msgid "Or match your own style"
 msgstr "Or match your own style"
 
-#: app/components/staff/labor/sales-import-dialog.tsx:150
+#: app/components/staff/labor/sales-import-dialog.tsx:166
 msgid "or paste it below"
 msgstr "or paste it below"
 
@@ -18166,7 +18169,7 @@ msgstr "Pressing 0 won't reach anyone until you set a staff phone number above."
 msgid "Preview"
 msgstr ""
 
-#: app/components/staff/labor/sales-import-dialog.tsx:193
+#: app/components/staff/labor/sales-import-dialog.tsx:209
 msgid "Preview of the first days"
 msgstr "Preview of the first days"
 
@@ -19328,8 +19331,8 @@ msgid "Remove from workplace"
 msgstr "Remove from workplace"
 
 #: app/components/note/comment-image-preview.tsx:81
-#: app/components/note/comment-input.tsx:340
-#: app/components/note/comment-input.tsx:456
+#: app/components/note/comment-input.tsx:342
+#: app/components/note/comment-input.tsx:458
 #: app/components/social/post-composer.tsx:318
 #: app/components/ui/multi-image-upload.tsx:281
 msgid "Remove image"
@@ -19577,8 +19580,8 @@ msgstr "Replay {n} times"
 msgid "Replay once"
 msgstr "Replay once"
 
-#: app/components/note/comment-input.tsx:194
-#: app/components/note/comment-input.tsx:398
+#: app/components/note/comment-input.tsx:196
+#: app/components/note/comment-input.tsx:400
 #: app/components/note/comment-item.tsx:301
 msgid "Reply"
 msgstr ""
@@ -20299,7 +20302,7 @@ msgstr ""
 #: app/components/chat/chat-message.tsx:222
 #: app/components/dashboard/dashboard-options-menu.tsx:153
 #: app/components/loyalty/loyalty-page.tsx:456
-#: app/components/note/comment-input.tsx:192
+#: app/components/note/comment-input.tsx:194
 #: app/components/organization-members.tsx:134
 #: app/components/save-bar.tsx:346
 #: app/components/settings/cards/organization/email-sending-card.tsx:121
@@ -21348,7 +21351,7 @@ msgid "Send mail for addresses like info@{fqdn} to your own inbox. Forwarding on
 msgstr "Send mail for addresses like info@{fqdn} to your own inbox. Forwarding only: there is no mailbox and you cannot send from these addresses. We never store or read the messages."
 
 #: ../../packages/ai/src/components/ai-elements/prompt-input.tsx:161
-#: app/components/chat/chat-composer.tsx:357
+#: app/components/chat/chat-composer.tsx:359
 msgid "Send message"
 msgstr ""
 
@@ -23682,6 +23685,10 @@ msgstr "That event could not be found."
 msgid "That event is not finished yet."
 msgstr "That event is not finished yet."
 
+#: app/components/staff/labor/sales-import-dialog.tsx:97
+msgid "That Excel file could not be read. Save it as CSV and try again."
+msgstr "That Excel file could not be read. Save it as CSV and try again."
+
 #: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:978
 msgid "That file has more pages than can be imported at once."
 msgstr "That file has more pages than can be imported at once."
@@ -23690,7 +23697,7 @@ msgstr "That file has more pages than can be imported at once."
 msgid "That file is too large."
 msgstr "That file is too large."
 
-#: app/components/staff/labor/sales-import-dialog.tsx:79
+#: app/components/staff/labor/sales-import-dialog.tsx:83
 msgid "That file is too large. Split it into smaller files."
 msgstr "That file is too large. Split it into smaller files."
 
@@ -27179,7 +27186,7 @@ msgstr ""
 msgid "Upload a style reference"
 msgstr "Upload a style reference"
 
-#: app/components/chat/chat-composer.tsx:127
+#: app/components/chat/chat-composer.tsx:128
 msgid "Upload already in progress."
 msgstr "Upload already in progress."
 
@@ -27231,7 +27238,7 @@ msgstr "Uploaded by {uploader} on {date}"
 msgid "Uploaded:"
 msgstr "Uploaded:"
 
-#: app/components/chat/chat-composer.tsx:336
+#: app/components/chat/chat-composer.tsx:338
 #: app/components/website/link-inspector.tsx:542
 #: app/routes/_app+/$orgSlug_+/media.tsx:1371
 msgid "Uploading…"
@@ -27319,8 +27326,12 @@ msgid "Use a backup code instead"
 msgstr ""
 
 #: app/components/staff/labor/sales-import-dialog.tsx:125
-msgid "Use a CSV file with a Date column and a Net sales column. Days you have already entered are replaced."
-msgstr "Use a CSV file with a Date column and a Net sales column. Days you have already entered are replaced."
+#~ msgid "Use a CSV file with a Date column and a Net sales column. Days you have already entered are replaced."
+#~ msgstr "Use a CSV file with a Date column and a Net sales column. Days you have already entered are replaced."
+
+#: app/components/staff/labor/sales-import-dialog.tsx:141
+msgid "Use a CSV or Excel file with a Date column and a Net sales column. Days you have already entered are replaced."
+msgstr "Use a CSV or Excel file with a Date column and a Net sales column. Days you have already entered are replaced."
 
 #: app/utils/staffing/onboarding-view.ts:242
 #: app/utils/staffing/onboarding-view.ts:353
@@ -29105,7 +29116,7 @@ msgstr "Write a draft"
 msgid "Write a message before sending."
 msgstr "Write a message before sending."
 
-#: app/components/chat/chat-composer.tsx:84
+#: app/components/chat/chat-composer.tsx:85
 msgid "Write a message…"
 msgstr "Write a message…"
 

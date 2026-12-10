@@ -174,7 +174,7 @@ msgid "{0, plural, one {# day has no sales yet and is left out of the share.} ot
 msgstr "{0, plural, one {يوم واحد بلا مبيعات بعد، ويُستبعد من النسبة.} two {يومان بلا مبيعات بعد، ويُستبعدان من النسبة.} few {# أيام بلا مبيعات بعد، وتُستبعد من النسبة.} many {# يومًا بلا مبيعات بعد، وتُستبعد من النسبة.} other {# يوم بلا مبيعات بعد، وتُستبعد من النسبة.}}"
 
 #. placeholder {0}: parsed.rows.length
-#: app/components/staff/labor/sales-import-dialog.tsx:178
+#: app/components/staff/labor/sales-import-dialog.tsx:194
 msgid "{0, plural, one {# day is ready to import.} other {# days are ready to import.}}"
 msgstr "{0, plural, one {يوم واحد جاهز للاستيراد.} two {يومان جاهزان للاستيراد.} few {# أيام جاهزة للاستيراد.} many {# يومًا جاهزًا للاستيراد.} other {# يوم جاهز للاستيراد.}}"
 
@@ -199,7 +199,7 @@ msgid "{0, plural, one {# is already on the schedule and is skipped.} other {# a
 msgstr "{0, plural, one {وردية واحدة موجودة في الجدول وتم تخطيها.} two {ورديتان موجودتان في الجدول وتم تخطيهما.} few {# ورديات موجودة في الجدول وتم تخطيها.} many {# وردية موجودة في الجدول وتم تخطيها.} other {# وردية موجودة في الجدول وتم تخطيها.}}"
 
 #. placeholder {0}: parsed.errors.length
-#: app/components/staff/labor/sales-import-dialog.tsx:184
+#: app/components/staff/labor/sales-import-dialog.tsx:200
 msgid "{0, plural, one {# line was skipped.} other {# lines were skipped.}}"
 msgstr "{0, plural, one {تم تخطي سطر واحد.} two {تم تخطي سطرين.} few {تم تخطي # أسطر.} many {تم تخطي # سطرًا.} other {تم تخطي # سطر.}}"
 
@@ -347,7 +347,7 @@ msgid "{0, plural, one {# would be an open shift, because its person cannot work
 msgstr "{0, plural, one {ستصبح وردية واحدة شاغرة لأن صاحبها لا يستطيع العمل فيها:} two {ستصبح ورديتان شاغرتين لأن صاحبيهما لا يستطيعان العمل فيهما:} few {ستصبح # ورديات شاغرة لأن أصحابها لا يستطيعون العمل فيها:} many {ستصبح # وردية شاغرة لأن أصحابها لا يستطيعون العمل فيها:} other {ستصبح # وردية شاغرة لأن أصحابها لا يستطيعون العمل فيها:}}"
 
 #. placeholder {0}: parsed.errors.length - SHOWN_ERRORS
-#: app/components/staff/labor/sales-import-dialog.tsx:223
+#: app/components/staff/labor/sales-import-dialog.tsx:239
 msgid "{0, plural, one {and # more line} other {and # more lines}}"
 msgstr "{0, plural, one {وسطر واحد آخر} two {وسطران آخران} few {و# أسطر أخرى} many {و# سطرًا آخر} other {و# سطر آخر}}"
 
@@ -1355,7 +1355,7 @@ msgstr "${basePriceValue} يُفوتر سنوياً"
 msgid "0 turns it off."
 msgstr "القيمة 0 توقف الميزة."
 
-#: app/components/staff/labor/sales-import-dialog.tsx:113
+#: app/components/staff/labor/sales-import-dialog.tsx:129
 msgid "03/31/2026 (month first)"
 msgstr "03/31/2026 (الشهر أولًا)"
 
@@ -1423,7 +1423,7 @@ msgstr "2 تعني الضعف: يحصل العميل على الزيادة فو�
 msgid "201-500 people"
 msgstr "201-500 شخص"
 
-#: app/components/staff/labor/sales-import-dialog.tsx:112
+#: app/components/staff/labor/sales-import-dialog.tsx:128
 msgid "2026-03-31 (year first)"
 msgstr "2026-03-31 (السنة أولًا)"
 
@@ -1431,7 +1431,7 @@ msgstr "2026-03-31 (السنة أولًا)"
 msgid "3 to 6 photos from your media library."
 msgstr "من 3 إلى 6 صور من مكتبة الوسائط."
 
-#: app/components/staff/labor/sales-import-dialog.tsx:114
+#: app/components/staff/labor/sales-import-dialog.tsx:130
 msgid "31/03/2026 (day first)"
 msgstr "31/03/2026 (اليوم أولًا)"
 
@@ -2097,7 +2097,7 @@ msgstr "إضافة قائمة مهام…"
 msgid "Add a CNAME record for your domain (or subdomain) pointing to:"
 msgstr "أضف سجل CNAME لنطاقك (أو نطاقك الفرعي) يشير إلى:"
 
-#: app/components/note/comment-input.tsx:78
+#: app/components/note/comment-input.tsx:79
 #: app/components/note/comments-section.tsx:193
 msgid "Add a comment..."
 msgstr "أضف تعليقاً..."
@@ -4101,7 +4101,7 @@ msgstr "النص الأساسي"
 msgid "Body text"
 msgstr "نص المحتوى"
 
-#: app/components/hiring/description-editor.tsx:102
+#: app/components/hiring/description-editor.tsx:104
 #: app/components/print/print-labels.ts:41
 msgid "Bold"
 msgstr "غامق"
@@ -4330,11 +4330,11 @@ msgstr "إضافة جماعية"
 msgid "Bulk add finished"
 msgstr "اكتملت الإضافة الجماعية"
 
-#: app/components/hiring/description-editor.tsx:123
+#: app/components/hiring/description-editor.tsx:125
 msgid "Bulleted list"
 msgstr "قائمة نقطية"
 
-#: app/components/hiring/description-editor.tsx:122
+#: app/components/hiring/description-editor.tsx:124
 msgid "Bullets"
 msgstr "نقاط"
 
@@ -4628,7 +4628,7 @@ msgstr "تعذّر إرسال رسالة نصية إلى هذا الرقم"
 #: ../../packages/marketing/src/components/email/add-email-block-dialog.tsx:132
 #: ../../packages/marketing/src/components/email/email-design-overlay.tsx:171
 #: app/components/chat/chat-compose-dialog.tsx:411
-#: app/components/chat/chat-composer.tsx:350
+#: app/components/chat/chat-composer.tsx:352
 #: app/components/chat/chat-view.tsx:1021
 #: app/components/core/feedback-modal.tsx:109
 #: app/components/dashboard/dashboard-edit-toolbar.tsx:41
@@ -4650,7 +4650,7 @@ msgstr "تعذّر إرسال رسالة نصية إلى هذا الرقم"
 #: app/components/my-schedule/requests-view.tsx:261
 #: app/components/my-schedule/shift-change-sheet.tsx:257
 #: app/components/my-schedule/time-off-sheet.tsx:227
-#: app/components/note/comment-input.tsx:261
+#: app/components/note/comment-input.tsx:263
 #: app/components/note/comment-item.tsx:299
 #: app/components/note/share-note-button.tsx:357
 #: app/components/phone-agent/call-detail-sheet.tsx:588
@@ -4680,7 +4680,7 @@ msgstr "تعذّر إرسال رسالة نصية إلى هذا الرقم"
 #: app/components/staff/kiosk-manager.tsx:371
 #: app/components/staff/kiosk-manager.tsx:610
 #: app/components/staff/kiosk-manager.tsx:907
-#: app/components/staff/labor/sales-import-dialog.tsx:243
+#: app/components/staff/labor/sales-import-dialog.tsx:259
 #: app/components/staff/labor/tip-settings-dialog.tsx:288
 #: app/components/staff/notes-tab.tsx:196
 #: app/components/staff/onboarding/certificate-form.tsx:159
@@ -4777,7 +4777,7 @@ msgstr "طلب الإلغاء أو التخفيض"
 msgid "Cancel order"
 msgstr "إلغاء الطلب"
 
-#: app/components/note/comment-input.tsx:292
+#: app/components/note/comment-input.tsx:294
 msgid "Cancel reply"
 msgstr "إلغاء الرد"
 
@@ -5324,10 +5324,13 @@ msgstr "اختر قناة أو مجموعة أو رسالة مباشرة من ا
 msgid "Choose a contact."
 msgstr "اختر جهة اتصال."
 
-#: app/components/staff/labor/sales-import-dialog.tsx:139
 #: app/routes/_app+/$orgSlug_+/staff+/team.bulk.tsx:288
 msgid "Choose a CSV file"
 msgstr "اختيار ملف CSV"
+
+#: app/components/staff/labor/sales-import-dialog.tsx:155
+msgid "Choose a CSV or Excel file"
+msgstr "اختر ملف CSV أو Excel"
 
 #: app/components/staff/schedule/date-range-field.tsx:79
 msgid "Choose a date"
@@ -5363,7 +5366,7 @@ msgstr "اختر تصميمًا ونوع المطبوعة واسمًا."
 msgid "Choose a different week to copy from."
 msgstr "اختر أسبوعًا مختلفًا للنسخ منه."
 
-#: app/components/staff/labor/sales-import-dialog.tsx:147
+#: app/components/staff/labor/sales-import-dialog.tsx:163
 msgid "Choose a file"
 msgstr "اختيار ملف"
 
@@ -6014,7 +6017,7 @@ msgstr "قريبًا"
 msgid "Comma separated"
 msgstr "مفصولة بفواصل"
 
-#: app/components/note/comment-input.tsx:196
+#: app/components/note/comment-input.tsx:198
 #: app/routes/_app+/$orgSlug_+/media.tsx:2031
 msgid "Comment"
 msgstr "تعليق"
@@ -6743,7 +6746,7 @@ msgstr "تعذّر حفظ الجدول. حاول مرة أخرى."
 msgid "Could not save your choice. Try again."
 msgstr "تعذّر حفظ اختيارك. حاول مرة أخرى."
 
-#: app/components/chat/chat-composer.tsx:237
+#: app/components/chat/chat-composer.tsx:239
 msgid "Could not send message."
 msgstr "تعذّر إرسال الرسالة."
 
@@ -6764,11 +6767,11 @@ msgstr "تعذّر تحديث هذه المكالمة. حاول مرة أخرى.
 msgid "Could not update this request. Try again."
 msgstr "تعذّر تحديث هذا الطلب. حاول مرة أخرى."
 
-#: app/components/chat/chat-composer.tsx:119
+#: app/components/chat/chat-composer.tsx:120
 msgid "Could not upload image."
 msgstr "تعذر رفع الصورة."
 
-#: app/components/chat/chat-composer.tsx:110
+#: app/components/chat/chat-composer.tsx:111
 msgid "Could not upload image. Try again."
 msgstr "تعذّر رفع الصورة. حاول مرة أخرى."
 
@@ -7171,7 +7174,7 @@ msgstr "حرجة"
 msgid "Crop focus saved"
 msgstr "تم حفظ بؤرة القص"
 
-#: app/components/staff/labor/sales-import-dialog.tsx:160
+#: app/components/staff/labor/sales-import-dialog.tsx:176
 msgid "CSV text"
 msgstr "نص CSV"
 
@@ -8720,7 +8723,7 @@ msgstr "تعديل القناة"
 msgid "Edit column"
 msgstr "تعديل العمود"
 
-#: app/components/note/comment-input.tsx:77
+#: app/components/note/comment-input.tsx:78
 #: app/components/note/comment-item.tsx:256
 msgid "Edit comment..."
 msgstr "تعديل التعليق..."
@@ -9432,7 +9435,7 @@ msgstr "أدخل الراتب السنوي."
 msgid "Enter their first day."
 msgstr "أدخل أول يوم عمل لهم."
 
-#: app/components/chat/chat-composer.tsx:384
+#: app/components/chat/chat-composer.tsx:386
 msgid "Enter to send. Shift+Enter for a new line."
 msgstr "Enter للإرسال. Shift+Enter لسطر جديد."
 
@@ -10362,7 +10365,7 @@ msgstr "يتم حجب بيانات نماذج الإرسال بأفضل جهد �
 msgid "Format:"
 msgstr "التنسيق:"
 
-#: app/components/hiring/description-editor.tsx:83
+#: app/components/hiring/description-editor.tsx:85
 msgid "Formatting"
 msgstr "التنسيق"
 
@@ -10890,8 +10893,8 @@ msgstr "اطلب طباعتها"
 #~ msgstr "الترويسة والتذييل"
 
 #: ../../packages/marketing/src/components/email/block-meta.ts:18
-#: app/components/hiring/description-editor.tsx:115
-#: app/components/hiring/description-editor.tsx:116
+#: app/components/hiring/description-editor.tsx:117
+#: app/components/hiring/description-editor.tsx:118
 #: app/utils/website/field-types.ts:61
 #: app/utils/website/field-types.ts:64
 msgid "Heading"
@@ -11300,7 +11303,7 @@ msgstr "كيف يمكنني تنفيذ هذا؟"
 msgid "How can we help?"
 msgstr "كيف يمكننا مساعدتك؟"
 
-#: app/components/staff/labor/sales-import-dialog.tsx:165
+#: app/components/staff/labor/sales-import-dialog.tsx:181
 msgid "How dates are written in the file"
 msgstr "كيف تُكتب التواريخ في الملف"
 
@@ -11512,7 +11515,7 @@ msgstr "إبطال جميع الرموز المميزة لهذا العميل ف
 msgid "Impersonating <0>{targetName}</0>"
 msgstr "انتحال شخصية <0>{targetName}</0>"
 
-#: app/components/staff/labor/sales-import-dialog.tsx:250
+#: app/components/staff/labor/sales-import-dialog.tsx:266
 #: app/components/workspace-breadcrumb.tsx:27
 msgid "Import"
 msgstr "استيراد"
@@ -11527,7 +11530,7 @@ msgstr "استيراد ملف"
 msgid "Import current members"
 msgstr "استيراد الأعضاء الحاليين"
 
-#: app/components/staff/labor/sales-import-dialog.tsx:122
+#: app/components/staff/labor/sales-import-dialog.tsx:138
 msgid "Import daily sales"
 msgstr "استيراد المبيعات اليومية"
 
@@ -11576,7 +11579,7 @@ msgstr "مهم:"
 #~ msgid "Imported {imported} pages as drafts. {skipped} sections were skipped."
 #~ msgstr "تم استيراد {imported} صفحات كمسودات. تم تخطي {skipped} أقسام."
 
-#: app/components/staff/labor/sales-import-dialog.tsx:103
+#: app/components/staff/labor/sales-import-dialog.tsx:119
 msgid "Imported: {created} added, {updated} changed, {unchanged} already the same."
 msgstr "تم الاستيراد: أُضيف {created}، وتغيّر {updated}، وبقي {unchanged} كما هو."
 
@@ -11588,7 +11591,7 @@ msgstr "جارٍ الاستيراد من Canva…"
 msgid "Importing..."
 msgstr "جارٍ الاستيراد..."
 
-#: app/components/staff/labor/sales-import-dialog.tsx:250
+#: app/components/staff/labor/sales-import-dialog.tsx:266
 #: app/routes/_app+/$orgSlug_+/staff+/team.import.tsx:222
 msgid "Importing…"
 msgstr "جارٍ الاستيراد…"
@@ -12034,7 +12037,7 @@ msgstr "لن يتم إرسالها. ما زال بإمكانك تكرارها ل
 msgid "It works once and stops working in 10 minutes."
 msgstr "يعمل مرة واحدة فقط ويتوقف بعد 10 دقائق."
 
-#: app/components/hiring/description-editor.tsx:109
+#: app/components/hiring/description-editor.tsx:111
 msgid "Italic"
 msgstr "مائل"
 
@@ -12539,7 +12542,7 @@ msgstr "اترك الحقل فارغًا لاستخدام النص المقتر�
 msgid "Leave a line empty to use the default. {BUSINESS_TOKEN} is replaced with {businessName}."
 msgstr "اترك السطر فارغًا لاستخدام النص الافتراضي. يُستبدل {BUSINESS_TOKEN} بـ {businessName}."
 
-#: app/components/note/comment-input.tsx:75
+#: app/components/note/comment-input.tsx:76
 #: app/components/note/comment-item.tsx:337
 msgid "Leave a reply..."
 msgstr "أضف رداً..."
@@ -12729,7 +12732,7 @@ msgstr "ألوان باستيل فاتحة ومساحة واسعة"
 msgid "Limited access for temporary collaborators"
 msgstr "وصول محدود للمتعاونين المؤقتين"
 
-#: app/components/staff/labor/sales-import-dialog.tsx:259
+#: app/components/staff/labor/sales-import-dialog.tsx:275
 msgid "Line {line}: "
 msgstr "السطر {line}: "
 
@@ -13681,7 +13684,7 @@ msgstr "رسالة في #{activeName}"
 msgid "Message actions"
 msgstr "إجراءات الرسالة"
 
-#: app/components/chat/chat-composer.tsx:273
+#: app/components/chat/chat-composer.tsx:275
 msgid "Message composer"
 msgstr "محرر الرسائل"
 
@@ -13690,7 +13693,7 @@ msgstr "محرر الرسائل"
 msgid "Message content is required"
 msgstr "محتوى الرسالة مطلوب"
 
-#: app/components/chat/chat-composer.tsx:219
+#: app/components/chat/chat-composer.tsx:221
 msgid "Message is too long."
 msgstr "الرسالة طويلة جداً."
 
@@ -15740,7 +15743,7 @@ msgstr "لم يتغير شيء. يسري الطلب في {date}، نهاية ف�
 msgid "Nothing here yet!"
 msgstr "لا شيء هنا بعد!"
 
-#: app/components/staff/labor/sales-import-dialog.tsx:182
+#: app/components/staff/labor/sales-import-dialog.tsx:198
 msgid "Nothing in this file can be imported yet."
 msgstr "لا يوجد في هذا الملف ما يمكن استيراده بعد."
 
@@ -15868,11 +15871,11 @@ msgstr "لا يمكن تغيير سجلات NS في الجذر."
 msgid "Number pad"
 msgstr "لوحة الأرقام"
 
-#: app/components/hiring/description-editor.tsx:130
+#: app/components/hiring/description-editor.tsx:132
 msgid "Numbered list"
 msgstr "قائمة مرقّمة"
 
-#: app/components/hiring/description-editor.tsx:129
+#: app/components/hiring/description-editor.tsx:131
 msgid "Numbers"
 msgstr "أرقام"
 
@@ -16586,7 +16589,7 @@ msgstr "أو تابع باستخدام البريد الإلكتروني أو ا
 msgid "Or match your own style"
 msgstr "أو طابق نمطك الخاص"
 
-#: app/components/staff/labor/sales-import-dialog.tsx:150
+#: app/components/staff/labor/sales-import-dialog.tsx:166
 msgid "or paste it below"
 msgstr "أو الصقه أدناه"
 
@@ -18164,7 +18167,7 @@ msgstr "الضغط على 0 لن يصل إلى أي أحد حتى تضبط رق�
 msgid "Preview"
 msgstr "معاينة"
 
-#: app/components/staff/labor/sales-import-dialog.tsx:193
+#: app/components/staff/labor/sales-import-dialog.tsx:209
 msgid "Preview of the first days"
 msgstr "معاينة الأيام الأولى"
 
@@ -19326,8 +19329,8 @@ msgid "Remove from workplace"
 msgstr "إزالة من مكان العمل"
 
 #: app/components/note/comment-image-preview.tsx:81
-#: app/components/note/comment-input.tsx:340
-#: app/components/note/comment-input.tsx:456
+#: app/components/note/comment-input.tsx:342
+#: app/components/note/comment-input.tsx:458
 #: app/components/social/post-composer.tsx:318
 #: app/components/ui/multi-image-upload.tsx:281
 msgid "Remove image"
@@ -19575,8 +19578,8 @@ msgstr "إعادة التشغيل {n} مرات"
 msgid "Replay once"
 msgstr "إعادة التشغيل مرة واحدة"
 
-#: app/components/note/comment-input.tsx:194
-#: app/components/note/comment-input.tsx:398
+#: app/components/note/comment-input.tsx:196
+#: app/components/note/comment-input.tsx:400
 #: app/components/note/comment-item.tsx:301
 msgid "Reply"
 msgstr "رد"
@@ -20297,7 +20300,7 @@ msgstr "المملكة العربية السعودية (KSA)"
 #: app/components/chat/chat-message.tsx:222
 #: app/components/dashboard/dashboard-options-menu.tsx:153
 #: app/components/loyalty/loyalty-page.tsx:456
-#: app/components/note/comment-input.tsx:192
+#: app/components/note/comment-input.tsx:194
 #: app/components/organization-members.tsx:134
 #: app/components/save-bar.tsx:346
 #: app/components/settings/cards/organization/email-sending-card.tsx:121
@@ -21346,7 +21349,7 @@ msgid "Send mail for addresses like info@{fqdn} to your own inbox. Forwarding on
 msgstr "حوّل البريد المرسل إلى عناوين مثل info@{fqdn} إلى بريدك الخاص. تحويل فقط: لا يوجد صندوق بريد ولا يمكنك الإرسال من هذه العناوين. لا نخزّن الرسائل ولا نقرؤها أبدًا."
 
 #: ../../packages/ai/src/components/ai-elements/prompt-input.tsx:161
-#: app/components/chat/chat-composer.tsx:357
+#: app/components/chat/chat-composer.tsx:359
 msgid "Send message"
 msgstr "إرسال رسالة"
 
@@ -23680,6 +23683,10 @@ msgstr "تعذر العثور على هذا الحدث."
 msgid "That event is not finished yet."
 msgstr "هذا الحدث لم ينتهِ بعد."
 
+#: app/components/staff/labor/sales-import-dialog.tsx:97
+msgid "That Excel file could not be read. Save it as CSV and try again."
+msgstr "تعذّرت قراءة ملف Excel هذا. احفظه بصيغة CSV وحاول مرة أخرى."
+
 #: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:978
 msgid "That file has more pages than can be imported at once."
 msgstr "يحتوي هذا الملف على صفحات أكثر مما يمكن استيراده دفعة واحدة."
@@ -23688,7 +23695,7 @@ msgstr "يحتوي هذا الملف على صفحات أكثر مما يمكن 
 msgid "That file is too large."
 msgstr "هذا الملف كبير جدًا."
 
-#: app/components/staff/labor/sales-import-dialog.tsx:79
+#: app/components/staff/labor/sales-import-dialog.tsx:83
 msgid "That file is too large. Split it into smaller files."
 msgstr "هذا الملف كبير جدًا. قسّمه إلى ملفات أصغر."
 
@@ -27177,7 +27184,7 @@ msgstr "رفع أيقونة الموقع"
 msgid "Upload a style reference"
 msgstr "رفع مرجع للنمط"
 
-#: app/components/chat/chat-composer.tsx:127
+#: app/components/chat/chat-composer.tsx:128
 msgid "Upload already in progress."
 msgstr "الرفع قيد التنفيذ بالفعل."
 
@@ -27229,7 +27236,7 @@ msgstr "رفعه {uploader} في {date}"
 msgid "Uploaded:"
 msgstr "تاريخ الرفع:"
 
-#: app/components/chat/chat-composer.tsx:336
+#: app/components/chat/chat-composer.tsx:338
 #: app/components/website/link-inspector.tsx:542
 #: app/routes/_app+/$orgSlug_+/media.tsx:1371
 msgid "Uploading…"
@@ -27317,8 +27324,12 @@ msgid "Use a backup code instead"
 msgstr "استخدم رمز احتياطي بدلاً من ذلك"
 
 #: app/components/staff/labor/sales-import-dialog.tsx:125
-msgid "Use a CSV file with a Date column and a Net sales column. Days you have already entered are replaced."
-msgstr "استخدم ملف CSV فيه عمود للتاريخ وعمود لصافي المبيعات. تُستبدل الأيام التي أدخلتها سابقًا."
+#~ msgid "Use a CSV file with a Date column and a Net sales column. Days you have already entered are replaced."
+#~ msgstr "استخدم ملف CSV فيه عمود للتاريخ وعمود لصافي المبيعات. تُستبدل الأيام التي أدخلتها سابقًا."
+
+#: app/components/staff/labor/sales-import-dialog.tsx:141
+msgid "Use a CSV or Excel file with a Date column and a Net sales column. Days you have already entered are replaced."
+msgstr "استخدم ملف CSV أو Excel يحتوي على عمود التاريخ وعمود صافي المبيعات. تُستبدل الأيام التي أدخلتها من قبل."
 
 #: app/utils/staffing/onboarding-view.ts:242
 #: app/utils/staffing/onboarding-view.ts:353
@@ -29103,7 +29114,7 @@ msgstr "كتابة مسودة"
 msgid "Write a message before sending."
 msgstr "اكتب رسالة قبل الإرسال."
 
-#: app/components/chat/chat-composer.tsx:84
+#: app/components/chat/chat-composer.tsx:85
 msgid "Write a message…"
 msgstr "اكتب رسالة…"
 

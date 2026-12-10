@@ -1,5 +1,6 @@
 import { Plural, Trans, msg } from '@lingui/macro'
 import { useLingui } from '@lingui/react'
+import { formatMinor } from '@repo/common/money-format'
 import { Alert, AlertDescription, AlertTitle } from '@repo/ui/alert'
 import { Badge } from '@repo/ui/badge'
 import { Button } from '@repo/ui/button'
@@ -84,10 +85,7 @@ export function PastDueCard({
 			month: 'short',
 		}).format(new Date(unixSeconds * 1000))
 	const money = (amount: number, currency: string) =>
-		new Intl.NumberFormat(i18n.locale, {
-			style: 'currency',
-			currency: currency.toUpperCase(),
-		}).format(amount / 100)
+		formatMinor(amount, currency, i18n.locale)
 	const invoice = view.issue?.invoice ?? null
 	const attempts = view.issue?.attempts ?? []
 	const days = view.daysOverdue

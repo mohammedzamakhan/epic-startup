@@ -36,7 +36,13 @@ import {
 import { type StaffClient } from '#app/utils/staffing/staff-client.ts'
 import { formatMoneyMinor } from '#app/utils/staffing/staff-format.ts'
 import { formatDateLabel } from '#app/utils/staffing/timesheet-view.ts'
+import {
+	isXlsxFile,
+	readSalesWorkbook,
+} from '#app/utils/staffing/xlsx-sales.ts'
 
+/** A workbook is zipped XML, so it is larger than the CSV it turns into. */
+const XLSX_MAX_BYTES = 2_000_000
 const PREVIEW_ROWS = 5
 const SHOWN_ERRORS = 8
 
@@ -75,12 +81,25 @@ export function SalesImportDialog({
 
 	async function readFile(file: File | undefined) {
 		if (!file) return
-		if (file.size > SALES_CSV_MAX_BYTES) {
+		const xlsx = isXlsxFile(file)
+		if (file.size > (xlsx ? XLSX_MAX_BYTES : SALES_CSV_MAX_BYTES)) {
 			setFileProblem(_(t`That file is too large. Split it into smaller files.`))
 			return
 		}
 		setFileProblem(null)
-		setText(await file.text())
+		if (!xlsx) {
+			setText(await file.text())
+			return
+		}
+		try {
+			const workbook = await readSalesWorkbook(file)
+			setText(workbook.text)
+			if (workbook.datesConverted) setDateOrder('iso')
+		} catch {
+			setFileProblem(
+				_(t`That Excel file could not be read. Save it as CSV and try again.`),
+			)
+		}
 	}
 
 	async function submit() {
@@ -123,8 +142,8 @@ export function SalesImportDialog({
 					</DialogTitle>
 					<DialogDescription>
 						<Trans>
-							Use a CSV file with a Date column and a Net sales column. Days you
-							have already entered are replaced.
+							Use a CSV or Excel file with a Date column and a Net sales column.
+							Days you have already entered are replaced.
 						</Trans>
 					</DialogDescription>
 				</DialogHeader>
@@ -134,9 +153,9 @@ export function SalesImportDialog({
 						<input
 							ref={fileRef}
 							type="file"
-							accept=".csv,.txt,text/csv,text/plain"
+							accept=".csv,.txt,.xlsx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 							className="sr-only"
-							aria-label={_(t`Choose a CSV file`)}
+							aria-label={_(t`Choose a CSV or Excel file`)}
 							onChange={(event) => void readFile(event.target.files?.[0])}
 						/>
 						<Button
