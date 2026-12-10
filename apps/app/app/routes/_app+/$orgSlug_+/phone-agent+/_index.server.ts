@@ -30,6 +30,7 @@ import {
 	settingsVersions,
 	toFieldErrors,
 } from '#app/utils/phone-agent/settings-patch.server.ts'
+import { loadPhoneUsage } from '#app/utils/phone-agent/usage.server.ts'
 import { phoneAgentServerVertical } from '#app/utils/phone-agent/vertical.server.ts'
 import { cartesiaConfigured } from '#app/utils/phone-agent/voices.server.ts'
 import {
@@ -86,6 +87,11 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 			listTrainingRules(orgId),
 			canUpdatePhoneAgent(request, orgId),
 		])
+	// Shown once the agent has a number or has answered calls this month.
+	const usage = await loadPhoneUsage({
+		organizationId: orgId,
+		scopeIds: scopes.map((scope) => scope.id),
+	})
 	return data(
 		{
 			settings: agent.settings,
@@ -102,6 +108,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 			faqAnswerCount: agent.settings.faq.length,
 			canUpdate,
 			voiceLibraryAvailable: cartesiaConfigured(),
+			usage,
 		},
 		{ headers: { 'Cache-Control': 'private, no-store' } },
 	)

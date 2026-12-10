@@ -41,6 +41,7 @@ import {
 	MAX_CALL_TAGS,
 	SitePathSchema,
 } from '@repo/phone-agent'
+import { type PhoneUsageReport } from '@repo/common/phone-usage'
 import { sendSms } from '@repo/sms'
 import {
 	customers,
@@ -1515,6 +1516,57 @@ function eraseResponse(c: Context, result: EraseResult) {
 	}
 	return c.json({ success: true, ...result })
 }
+
+const usageQuerySchema = z.object({
+	orgId: orgIdSchema,
+	/** First UTC day to count, `YYYY-MM-DD`; at most 62 days back. */
+	from: z.iso.date(),
+})
+const USAGE_MAX_DAYS = 62
+
+/**
+ * App server → tenant-api (INTERNAL_COMMAND_TOKEN): answered phone minutes per
+ * UTC day and scope, for the usage card. Counts and seconds only, so it may
+ * cross to the US App; no caller number or transcript leaves the region. Test
+ * calls from the browser are not billed and are left out.
+ */
+voiceSystemRoutes.get('/usage', requireInternal, async (c) => {
+	const parsed = usageQuerySchema.safeParse(c.req.query())
+	if (!parsed.success) return c.json({ error: 'Invalid usage request' }, 400)
+	const from = new Date(`${parsed.data.from}T00:00:00Z`)
+	if (Date.now() - from.getTime() > USAGE_MAX_DAYS * 86_400_000) {
+		return c.json({ error: 'Invalid usage request' }, 400)
+	}
+	const organization = await regionalOrganization(parsed.data.orgId)
+	if (!organization) return regionUnavailable(c)
+	if (!organization.hasProvisionedDb) {
+		return c.json({ days: [] } satisfies PhoneUsageReport)
+	}
+	const db = await getTenantDb(organization.id)
+	const day = sql<string>`strftime('%Y-%m-%d', ${voiceCalls.startedAt}, 'unixepoch')`
+	const rows = await db
+		.select({
+			day,
+			scopeId: voiceCalls.scopeId,
+			calls: count(),
+			seconds: sql<number>`coalesce(sum(${voiceCalls.durationSeconds}), 0)`,
+		})
+		.from(voiceCalls)
+		.where(
+			and(eq(voiceCalls.channel, 'phone'), gte(voiceCalls.startedAt, from)),
+		)
+		.groupBy(day, voiceCalls.scopeId)
+		.orderBy(day)
+	const report: PhoneUsageReport = {
+		days: rows.map((row) => ({
+			day: row.day,
+			scopeId: row.scopeId,
+			calls: row.calls,
+			seconds: Math.max(0, Math.round(Number(row.seconds))),
+		})),
+	}
+	return c.json(report)
+})
 
 /** App server → tenant-api (INTERNAL_COMMAND_TOKEN): erases a caller. */
 voiceSystemRoutes.post('/erase', requireInternal, async (c) => {

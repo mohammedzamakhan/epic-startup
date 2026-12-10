@@ -1333,6 +1333,75 @@ describe('voice routes', () => {
 		})
 	})
 
+	describe('phone usage', () => {
+		const usage = (query: string, token = internalToken) =>
+			app.request(`/api/voice/usage?${query}`, {
+				headers: { Authorization: `Bearer ${token}` },
+			})
+
+		it('counts answered phone seconds per day and scope, without test calls', async () => {
+			const db = await getTenantDb(orgId)
+			const today = new Date()
+			const day = today.toISOString().slice(0, 10)
+			const yesterday = new Date(today.getTime() - 86_400_000)
+			const rows = [
+				{ room: 'u1', scopeId: 'a', started: today, seconds: 61 },
+				{ room: 'u2', scopeId: 'a', started: today, seconds: 30 },
+				{ room: 'u3', scopeId: null, started: yesterday, seconds: 10 },
+				{ room: 'u4', scopeId: 'a', started: today, seconds: null },
+			]
+			for (const row of rows) {
+				const callId = await startCall(row.room, { scopeId: row.scopeId })
+				await db
+					.update(voiceCalls)
+					.set({ startedAt: row.started, durationSeconds: row.seconds })
+					.where(eq(voiceCalls.id, callId))
+			}
+			const testId = await startCall('u5', { channel: 'web_test' })
+			await db
+				.update(voiceCalls)
+				.set({ durationSeconds: 500 })
+				.where(eq(voiceCalls.id, testId))
+
+			const res = await usage(
+				`orgId=${orgId}&from=${yesterday.toISOString().slice(0, 10)}`,
+			)
+			expect(res.status).toBe(200)
+			const body = (await res.json()) as {
+				days: Array<Record<string, unknown>>
+			}
+			expect(body.days).toEqual(
+				expect.arrayContaining([
+					{
+						day: yesterday.toISOString().slice(0, 10),
+						scopeId: null,
+						calls: 1,
+						seconds: 10,
+					},
+					{ day, scopeId: 'a', calls: 3, seconds: 91 },
+				]),
+			)
+			expect(body.days).toHaveLength(2)
+			expect(JSON.stringify(body)).not.toContain('+1')
+
+			const fromToday = (await (
+				await usage(`orgId=${orgId}&from=${day}`)
+			).json()) as { days: unknown[] }
+			expect(fromToday.days).toHaveLength(1)
+		})
+
+		it('needs the internal token and a recent, valid start day', async () => {
+			const day = new Date().toISOString().slice(0, 10)
+			expect(
+				(await usage(`orgId=${orgId}&from=${day}`, voiceToken)).status,
+			).toBe(401)
+			expect((await usage(`orgId=${orgId}&from=2020-01-01`)).status).toBe(400)
+			expect((await usage(`orgId=${orgId}&from=today`)).status).toBe(400)
+			vi.mocked(findActiveOrganizationById).mockResolvedValueOnce(null)
+			expect((await usage(`orgId=${orgId}&from=${day}`)).status).toBe(404)
+		})
+	})
+
 	describe('recording playback', () => {
 		const recordingEnv = {
 			RECORDING_S3_BUCKET: 'recordings',

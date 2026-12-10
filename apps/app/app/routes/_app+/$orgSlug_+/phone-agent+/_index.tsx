@@ -41,6 +41,7 @@ import { Link, useFetcher, useLoaderData, useParams } from 'react-router'
 import { GeneralErrorBoundary } from '#app/components/error-boundary.tsx'
 import { AgentDetails } from '#app/components/phone-agent/agent-details.tsx'
 import { PhoneNumbersSection } from '#app/components/phone-agent/phone-number-dialogs.tsx'
+import { PhoneUsageCard } from '#app/components/phone-agent/phone-usage-card.tsx'
 import {
 	LANGUAGE_LABELS,
 	PhraseOverridesSection,
@@ -146,6 +147,7 @@ export default function PhoneAgentSetup() {
 		faqAnswerCount,
 		canUpdate,
 		voiceLibraryAvailable,
+		usage,
 	} = useLoaderData<LoaderData>()
 	const layout = usePhoneAgentLayoutData()
 	const base = `/${orgSlug}/phone-agent`
@@ -163,6 +165,11 @@ export default function PhoneAgentSetup() {
 				canUpdate={canUpdate}
 				agentFormDirty={agentFormDirty}
 			/>
+
+			{usage &&
+			(usage.calls > 0 || numbers.some((number) => number.isActive)) ? (
+				<PhoneUsageCard usage={usage} scopes={scopes} />
+			) : null}
 
 			<AnnotatedLayout>
 				<div id="phone-numbers" className="scroll-mt-6">

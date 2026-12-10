@@ -430,6 +430,18 @@ calls and requests; the token carries `canUpdate`. Delete lets someone delete a
 call or erase every record of one caller; the token carries `canDelete`. Users
 with only call access land on the Calls page instead of settings.
 
+**Usage and cost.** The phone agent overview shows a "Usage this month" card:
+answered phone minutes against what the plan includes, the estimated cost of
+extra minutes, and where the month ends at the current pace. App asks the org's
+region for `GET /api/voice/usage?orgId=&from=` (`INTERNAL_COMMAND_TOKEN`), which
+returns seconds and call counts per UTC day and scope only, never a caller
+number or transcript; browser test calls are left out. The rules live in
+`@repo/common/phone-usage`: the month is the UTC calendar month, minutes round
+up per scope, the plan's minutes per scope come from `PHONE_MINUTES_BY_PLAN` by
+plan name (Admin can override with the `phone_agent.included_minutes` flag), and
+extra minutes cost `phone_agent.extra_minute_minor` US cents (default 15). The
+card is an estimate until the month closes; nothing is billed from it.
+
 ## Data model sketch
 
 Control plane (`packages/database`, no PII):
