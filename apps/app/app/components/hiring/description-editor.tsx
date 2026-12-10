@@ -5,6 +5,7 @@ import { Button } from '@repo/ui/button'
 import { EditorContent, useEditor, type Editor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import { useEffect, useRef, type ReactNode } from 'react'
+import { SafeTextInput } from '#app/components/note/safe-text-input.ts'
 
 /**
  * The job description: a small rich-text field limited to what a posting
@@ -44,6 +45,7 @@ export function DescriptionEditor({
 					protocols: ['http', 'https', 'mailto', 'tel'],
 				},
 			}),
+			SafeTextInput,
 		],
 		content: value,
 		editorProps: {
