@@ -7,11 +7,15 @@ import { ENV } from 'varlock/env'
 export type SiteCachePurgeTarget = { organizationId: string }
 
 /**
- * Asks App to purge public site KV cache. Fire-and-forget: callers must not
- * fail their own work when App is down or misconfigured.
+ * Asks App to purge public site KV cache. Never rejects: callers must not fail
+ * their own work when App is down or misconfigured. Await it: on Workers a
+ * fetch left running after the response is sent can be cancelled. The call
+ * gives up after 15 seconds.
  */
-export function requestSiteCachePurge(target: SiteCachePurgeTarget) {
-	void purgeViaApp(target).catch((error) => {
+export async function requestSiteCachePurge(
+	target: SiteCachePurgeTarget,
+): Promise<void> {
+	await purgeViaApp(target).catch((error) => {
 		console.error(
 			'Failed to request site cache purge for',
 			describe(target),

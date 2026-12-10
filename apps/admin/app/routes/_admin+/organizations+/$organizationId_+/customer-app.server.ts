@@ -108,7 +108,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
 	}
 	// The site reads the binding from App's cached public payload: drop it so
 	// the next association request is built from the new values.
-	requestSiteCachePurge({ organizationId: updated.id })
+	await requestSiteCachePurge({ organizationId: updated.id })
 
 	await auditService.log({
 		action: AuditAction.ADMIN_CONFIG_CHANGED,
