@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { sendOciEmail } from '@repo/email'
 import { MockPushProvider } from '@repo/common/expo-push'
 import { sendSms } from '@repo/sms'
@@ -16,6 +16,7 @@ import {
 	journeyStepExecutions,
 	marketingMessages,
 } from '@repo/tenant-db'
+import { z } from 'zod'
 import { verifyConsentToken } from '../lib/email-consent.ts'
 import { syncEnvFromProcess } from '../lib/secrets.ts'
 import {
@@ -1965,6 +1966,89 @@ describe('Journey Service & Regional Message Dispatching', () => {
 				status: 'failed',
 				statusCode: 502,
 			})
+		})
+
+		it('fails a payload the push sender refuses without a retryable error', async () => {
+			const { step } = await setup()
+			setCustomerPushProvider({
+				name: 'strict',
+				send: async () => {
+					z.string().parse(1)
+					return []
+				},
+				receipts: async () => [],
+			})
+			expect(await step(config)).toMatchObject({
+				success: false,
+				status: 'failed',
+				statusCode: 422,
+			})
+		})
+
+		it('says so when the push service returns no result', async () => {
+			const { step } = await setup()
+			setCustomerPushProvider({
+				name: 'empty',
+				send: async () => [],
+				receipts: async () => [],
+			})
+			expect(await step(config)).toMatchObject({
+				status: 'failed',
+				statusCode: 502,
+				error: 'The push service returned no result',
+			})
+		})
+
+		it('marks a delivery that missed some phones as partial', async () => {
+			const { db, customer, step } = await setup()
+			await registerDevice(db, customer.id, {
+				token: 'ExponentPushToken[journeypush0002]',
+				platform: 'android',
+				locale: 'en',
+			})
+			provider.invalidTokens.add('ExponentPushToken[journeypush0002]')
+			const result = await step(config)
+			expect(result).toMatchObject({ status: 'delivered' })
+			const execution = await db
+				.select()
+				.from(journeyStepExecutions)
+				.where(eq(journeyStepExecutions.id, result.executionId!))
+				.get()
+			expect(JSON.parse(execution!.executionDetails as string)).toMatchObject({
+				accepted: 1,
+				failed: 1,
+				partial: true,
+			})
+		})
+
+		it('never resends when recording a sent push fails', async () => {
+			const { db, step } = await setup()
+			const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+			const send = provider.send.bind(provider)
+			setCustomerPushProvider({
+				name: 'then-broken-db',
+				send: async (messages) => {
+					const tickets = await send(messages)
+					// The outbox table disappears after the push went out.
+					await db.run(
+						sql`ALTER TABLE marketing_messages RENAME TO marketing_messages_gone`,
+					)
+					return tickets
+				},
+				receipts: async () => [],
+			})
+
+			const result = await step(config)
+			expect(result).toMatchObject({ success: true, status: 'unknown' })
+			expect(provider.sent).toHaveLength(1)
+			expect(error).toHaveBeenCalledWith(
+				'Journey push sent but not recorded',
+				expect.objectContaining({ stepExecutionId: result.executionId }),
+			)
+
+			setCustomerPushProvider(provider)
+			await step(config)
+			expect(provider.sent).toHaveLength(1)
 		})
 
 		it('records an unknown outcome instead of resending after a dropped connection', async () => {

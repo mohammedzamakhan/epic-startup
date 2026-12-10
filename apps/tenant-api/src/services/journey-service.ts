@@ -1074,6 +1074,13 @@ async function executePushStep(
 			messageId: stepExecutionId,
 		})
 	} catch (error) {
+		// A payload the push sender refuses fails the same way on every retry.
+		if (error instanceof z.ZodError) {
+			return fail(
+				`Invalid push step: ${error.issues.map((i) => i.message).join(', ')}`,
+				422,
+			)
+		}
 		const errorMessage =
 			error instanceof Error ? error.message : 'Push dispatch failed'
 		// The push service may have taken the message: never send it twice.
@@ -1110,42 +1117,80 @@ async function executePushStep(
 	}
 
 	if (result.accepted === 0) {
+		// Nothing reached a phone, so a retry cannot send twice.
 		return fail(
-			`The push service accepted none of ${result.failed} notification(s)`,
+			result.failed === 0
+				? 'The push service returned no result'
+				: `The push service accepted none of ${result.failed} notification(s)`,
 			502,
 		)
 	}
 
-	await db.insert(marketingMessages).values({
-		id: randomUUID(),
-		journeyStepExecutionId: stepExecutionId,
-		customerId: input.customerId,
-		channel: 'push',
-		status: 'Sent',
-		sentAt: new Date(),
-	})
-	await db
-		.update(journeyStepExecutions)
-		.set({
-			status: 'delivered',
-			executionDetails: JSON.stringify({
-				messageId: stepExecutionId,
-				channel: 'push',
-				accepted: result.accepted,
-				failed: result.failed,
-				deliveredAt: new Date().toISOString(),
+	// The push is out: from here nothing may make the workflow retry the step,
+	// or the customer gets it twice. The records are written together, retried
+	// while the database is busy, and a write that still fails leaves the step
+	// as an unknown outcome (never resent) instead of throwing.
+	try {
+		await retryOnSqliteBusy(() =>
+			runTenantTransaction(db, async (tx) => {
+				await tx.insert(marketingMessages).values({
+					id: randomUUID(),
+					journeyStepExecutionId: stepExecutionId,
+					customerId: input.customerId,
+					channel: 'push',
+					status: 'Sent',
+					sentAt: new Date(),
+				})
+				await tx
+					.update(journeyStepExecutions)
+					.set({
+						status: 'delivered',
+						executionDetails: JSON.stringify({
+							messageId: stepExecutionId,
+							channel: 'push',
+							accepted: result.accepted,
+							failed: result.failed,
+							// Some phones did not get it (a stale token, a retryable error).
+							partial: result.failed > 0,
+							deliveredAt: new Date().toISOString(),
+						}),
+						completedAt: new Date(),
+					})
+					.where(eq(journeyStepExecutions.id, stepExecutionId))
+				await tx
+					.update(journeyRuns)
+					.set({
+						currentNodeId: payload.nodeId,
+						currentStepNodeId: payload.nodeId,
+						updatedAt: new Date(),
+					})
+					.where(eq(journeyRuns.id, payload.runId))
 			}),
-			completedAt: new Date(),
+		)
+	} catch (error) {
+		console.error('Journey push sent but not recorded', {
+			journeyId: payload.journeyId,
+			runId: payload.runId,
+			stepExecutionId,
+			error: error instanceof Error ? error.name : 'unknown',
 		})
-		.where(eq(journeyStepExecutions.id, stepExecutionId))
-	await db
-		.update(journeyRuns)
-		.set({
-			currentNodeId: payload.nodeId,
-			currentStepNodeId: payload.nodeId,
-			updatedAt: new Date(),
-		})
-		.where(eq(journeyRuns.id, payload.runId))
+		const errorMessage = 'Push sent, but recording the delivery failed'
+		try {
+			return await recordOutcomeUnknown(db, {
+				stepExecutionId,
+				channel: 'push',
+				messageId: stepExecutionId,
+				errorMessage,
+			})
+		} catch {
+			return {
+				success: true,
+				executionId: stepExecutionId,
+				status: 'unknown',
+				messageId: stepExecutionId,
+			}
+		}
+	}
 
 	return {
 		success: true,
