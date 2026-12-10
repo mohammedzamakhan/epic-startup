@@ -8,11 +8,14 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
 	applyTenantMigrations,
 	schema,
+	customerPushDevices,
+	customers,
 	staffMembers,
 	timeBreaks,
 	voiceRecordingDeletions,
 	type TenantDatabase,
 } from '@repo/tenant-db'
+import { pruneSignedOutDevices } from '../services/customer-push.ts'
 import { loadBreaks } from '../services/time-entry-calc.ts'
 import {
 	insertRowsInChunks,
@@ -141,6 +144,26 @@ describe('the Durable Object bound-parameter limit', () => {
 		)
 		const stored = await db.select().from(voiceRecordingDeletions)
 		expect(stored).toHaveLength(250)
+	})
+
+	it('prunes a backlog of 600 signed-out devices', async () => {
+		const [customer] = await db
+			.insert(customers)
+			.values({ name: 'Gone', phone: '+15555550199' })
+			.returning()
+		const old = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000)
+		await insertRowsInChunks(
+			customerPushDevices,
+			Array.from({ length: 600 }, (_, i) => ({
+				customerId: customer!.id,
+				pushToken: `ExponentPushToken[bound${String(i).padStart(6, '0')}]`,
+				platform: 'ios' as const,
+				locale: 'en',
+				lastSeenAt: old,
+			})),
+			(chunk) => db.insert(customerPushDevices).values(chunk),
+		)
+		expect(await pruneSignedOutDevices(db)).toBe(600)
 	})
 
 	it('never splits below the chunk size constant', () => {

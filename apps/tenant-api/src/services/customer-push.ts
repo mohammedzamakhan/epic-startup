@@ -294,30 +294,26 @@ export async function pruneSignedOutDevices(
 	)
 	let removed = 0
 	for (let batch = 0; batch < PRUNE_MAX_BATCHES; batch++) {
-		const ids = await db
-			.select({ id: customerPushDevices.id })
-			.from(customerPushDevices)
-			.where(signedOut)
-			.limit(PRUNE_BATCH)
-			.all()
-		if (ids.length === 0) break
+		// One statement per batch: the ids come from a subquery evaluated with
+		// the delete, so no id list is bound (Durable Object SQLite allows 100
+		// bound parameters) and a phone that registers in between is not hit.
 		const deleted = await db
 			.delete(customerPushDevices)
 			.where(
-				and(
-					// bounded: at most PRUNE_BATCH ids
-					inArray(
-						customerPushDevices.id,
-						ids.map((row) => row.id),
-					),
-					// re-checked: a phone that registered in between stays
-					signedOut,
+				// bounded: a subquery, not a bound list of ids
+				inArray(
+					customerPushDevices.id,
+					db
+						.select({ id: customerPushDevices.id })
+						.from(customerPushDevices)
+						.where(signedOut)
+						.limit(PRUNE_BATCH),
 				),
 			)
 			.returning({ id: customerPushDevices.id })
 			.all()
 		removed += deleted.length
-		if (ids.length < PRUNE_BATCH) break
+		if (deleted.length < PRUNE_BATCH) break
 	}
 	return removed
 }
