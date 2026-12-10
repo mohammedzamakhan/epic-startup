@@ -284,8 +284,17 @@ describe('regions and consent defaults', () => {
 			'uk',
 		)
 		expect(legalRegionFor({ address: 'Torstr. 1, Berlin, DE 10119' })).toBe(
-			'us',
+			'eu',
 		)
+	})
+
+	it('reads The United Kingdom and The Netherlands', () => {
+		expect(
+			legalRegionFor({ address: '1 High St, London, The United Kingdom' }),
+		).toBe('uk')
+		expect(
+			legalRegionFor({ address: '1 Dam, Amsterdam, the Netherlands' }),
+		).toBe('eu')
 	})
 
 	it('a Saudi word in the street or name does not beat a UK or US address', () => {
@@ -335,6 +344,9 @@ describe('regions and consent defaults', () => {
 			'3 Rue Cler, 75007 Paris France',
 			'3 Rue Cler 75007 Paris France',
 			'Strada 1, Valletta, Malta, MT 1234',
+			'Torstr. 1, Berlin, DE 10119',
+			'Calle Mayor 1, Madrid, ES-28013',
+			'Damrak 1, Amsterdam, The Netherlands',
 		]) {
 			expect(legalRegionFor({ address }), address).toBe('eu')
 		}
@@ -345,6 +357,7 @@ describe('regions and consent defaults', () => {
 			'5 Main St, New England',
 			'1 George St, Sydney New South Wales',
 			'1 Main St, Poland, OH 44514',
+			'1 Market St, Wilmington, DE 19801',
 		]) {
 			expect(legalRegionFor({ address }), address).toBe('us')
 		}

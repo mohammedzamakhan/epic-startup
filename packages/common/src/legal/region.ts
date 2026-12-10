@@ -230,8 +230,19 @@ const US_STATE_ZIP = new RegExp(
 	'u',
 )
 
-/** US state codes that are also a country's ISO code (Germany, Malta). */
-const SHARED_STATE_CODES = new Set(['de', 'mt'])
+/** A country's ISO code in front of its postcode, e.g. "DE 10119", "ES-28001". */
+const ISO_POSTCODE = /^([a-z]{2})[-\s]\d{4,5}$/u
+
+/**
+ * A US state and ZIP at the end. DE is Delaware and Germany's ISO code, but
+ * Delaware's ZIPs all start 197-199, so "DE 10119" is a German postcode.
+ */
+function isUsStateZip(part: string): boolean {
+	const match = US_STATE_ZIP.exec(part)
+	if (!match) return false
+	const zip = /\d{5}/u.exec(part)?.[0] ?? ''
+	return match[1] !== 'de' || /^19[789]/u.test(zip)
+}
 /** A letter prefix and digits only, e.g. "d-10119" or "l-1009". */
 const POSTAL_FRAGMENT = /^[a-z]{1,2}-?\s?\d{3,}$/u
 /** Words that make a trailing country name part of a place name. */
@@ -256,11 +267,13 @@ const PLACE_NAME_PREFIXES = new Set([
  */
 function regionOfCountryPart(part: string): LegalRegion | null {
 	// Tokens with digits (postcodes) and dots ("U.S.A.") are not the name.
-	const words = part
+	const raw = part
 		.split(/\s+/u)
 		.filter((token) => !/\d/u.test(token))
 		.map((token) => token.replace(/\./gu, ''))
 		.filter(Boolean)
+	// "The Netherlands", "The United Kingdom".
+	const words = raw[0] === 'the' ? raw.slice(1) : raw
 	const whole = COUNTRY_NAMES.get(words.join(' '))
 	if (whole) return whole
 	// Longest country name first, up to four words ("united states of america").
@@ -301,12 +314,12 @@ function regionOfAddress(
 	const last = parts.at(-1)
 	const before = parts.at(-2)
 	if (last) {
-		const zip = US_STATE_ZIP.exec(last)
-		if (zip) {
-			// DE (Delaware) and MT (Montana) are also the codes of Germany and
-			// Malta: "Berlin, Germany, DE 10119" has its country just before.
-			const named = before ? regionOfCountryPart(before) : null
-			return SHARED_STATE_CODES.has(zip[1]!) && named ? named : 'us'
+		if (isUsStateZip(last)) return 'us'
+		// An ISO code and postcode: "Berlin, DE 10119", "Madrid, ES-28001".
+		const prefixed = ISO_POSTCODE.exec(last)
+		if (prefixed) {
+			const region = regionOfCountry(prefixed[1])
+			if (region && region !== 'other' && region !== 'us') return region
 		}
 		if (UK_POSTCODE.test(last)) return 'uk'
 		const byName = regionOfCountryPart(last)
