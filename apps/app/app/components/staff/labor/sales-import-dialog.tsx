@@ -47,8 +47,7 @@ const PREVIEW_ROWS = 5
 const SHOWN_ERRORS = 8
 
 /**
- * Daily sales from a spreadsheet saved as CSV (a register export, for
- * example). The file is read here in the browser with the same parser the
+ * Daily sales from a CSV or Excel file (a register export, for example). The file is read here in the browser with the same parser the
  * tests cover, shown back as a preview with every line it could not read, and
  * only the readable days are sent. Days already entered are replaced; nothing
  * is guessed: an unreadable line is named and left out.
@@ -72,6 +71,7 @@ export function SalesImportDialog({
 	const [dateOrder, setDateOrder] = useState<SalesCsvDateOrder>('iso')
 	const [fileProblem, setFileProblem] = useState<string | null>(null)
 	const fileRef = useRef<HTMLInputElement>(null)
+	const readRequest = useRef(0)
 	const action = useStaffAction(describeLaborError)
 
 	const parsed = useMemo(
@@ -81,24 +81,39 @@ export function SalesImportDialog({
 
 	async function readFile(file: File | undefined) {
 		if (!file) return
+		const request = ++readRequest.current
 		const xlsx = isXlsxFile(file)
 		if (file.size > (xlsx ? XLSX_MAX_BYTES : SALES_CSV_MAX_BYTES)) {
-			setFileProblem(_(t`That file is too large. Split it into smaller files.`))
+			setFileProblem(
+				xlsx
+					? _(t`That Excel file is too large. The limit is 2 MB.`)
+					: _(t`That file is too large. Split it into smaller files.`),
+			)
 			return
 		}
 		setFileProblem(null)
-		if (!xlsx) {
-			setText(await file.text())
-			return
-		}
 		try {
+			if (!xlsx) {
+				const content = await file.text()
+				if (request === readRequest.current) setText(content)
+				return
+			}
 			const workbook = await readSalesWorkbook(file)
+			if (request !== readRequest.current) return
 			setText(workbook.text)
-			if (workbook.datesConverted) setDateOrder('iso')
+			if (workbook.datesConverted) {
+				setDateOrder('iso')
+				toast.info(_(t`Excel dates were converted to year-first dates.`))
+			}
 		} catch {
+			if (request !== readRequest.current) return
 			setText('')
 			setFileProblem(
-				_(t`That Excel file could not be read. Save it as CSV and try again.`),
+				xlsx
+					? _(
+							t`That Excel file could not be read. Save it as CSV and try again.`,
+						)
+					: _(t`That file could not be read. Try another file.`),
 			)
 		}
 	}
@@ -157,7 +172,11 @@ export function SalesImportDialog({
 							accept=".csv,.txt,.xlsx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 							className="sr-only"
 							aria-label={_(t`Choose a CSV or Excel file`)}
-							onChange={(event) => void readFile(event.target.files?.[0])}
+							onChange={(event) => {
+								void readFile(event.target.files?.[0])
+								// Allow choosing the same file again after fixing it.
+								event.target.value = ''
+							}}
 						/>
 						<Button
 							type="button"
@@ -173,7 +192,11 @@ export function SalesImportDialog({
 					{fileProblem ? <FieldError>{fileProblem}</FieldError> : null}
 					<Textarea
 						value={text}
-						onChange={(event) => setText(event.target.value)}
+						onChange={(event) => {
+							readRequest.current += 1
+							setFileProblem(null)
+							setText(event.target.value)
+						}}
 						rows={5}
 						dir="ltr"
 						spellCheck={false}

@@ -18,38 +18,55 @@ function csvCell(value: string): string {
 	return /[",\r\n]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value
 }
 
+const HEADER_SEARCH_ROWS = 10
+
 /**
  * Turns the first sheet of a workbook into comma separated text for the sales
- * parser. Excel keeps dates as serial numbers, so a Date column is rewritten to
- * year-first dates; the caller then reads the text as `iso`.
+ * parser. The header row is the first of the top ten rows with a date column,
+ * so a title above it is dropped. Excel keeps dates as serial numbers, so a
+ * Date column is rewritten to year-first dates, but only when every filled date
+ * cell is a serial; a mixed column is left as written and `datesConverted`
+ * stays false. The caller then reads converted text as `iso`.
  */
-export function xlsxRowsToSalesCsv(rows: string[][]): {
+export function xlsxRowsToSalesCsv(allRows: string[][]): {
 	text: string
 	datesConverted: boolean
 } {
+	const headerIndex = Math.max(
+		0,
+		allRows
+			.slice(0, HEADER_SEARCH_ROWS)
+			.findIndex((row) => row.some((name) => isSalesDateHeader(name))),
+	)
+	const rows = allRows.slice(headerIndex)
 	const header = rows[0] ?? []
 	const dateColumn = header.findIndex((name) => isSalesDateHeader(name))
 	// A sheet leaves out empty trailing cells, so a row can be shorter than the
 	// header; pad it or the parser rejects the row for its column count.
 	const width = Math.max(header.length, ...rows.map((row) => row.length))
-	let datesConverted = false
-	const lines = rows.map((row, index) => {
-		const padded = Array.from(
-			{ length: width },
-			(_, column) => row[column] ?? '',
-		)
-		const cells = padded.map((cell, column) => {
-			if (index > 0 && column === dateColumn) {
-				const iso = excelSerialToIsoDate(cell)
-				if (iso) {
-					datesConverted = true
-					return iso
-				}
-			}
-			return cell
-		})
-		return cells.map(csvCell).join(',')
-	})
+	const padded = rows.map((row) =>
+		Array.from({ length: width }, (_, column) => row[column] ?? ''),
+	)
+	const dateCells =
+		dateColumn < 0
+			? []
+			: padded
+					.slice(1)
+					.map((row) => row[dateColumn]!)
+					.filter((cell) => cell.trim() !== '')
+	const datesConverted =
+		dateCells.length > 0 &&
+		dateCells.every((cell) => excelSerialToIsoDate(cell) !== null)
+	const lines = padded.map((cells, index) =>
+		cells
+			.map((cell, column) =>
+				datesConverted && index > 0 && column === dateColumn
+					? (excelSerialToIsoDate(cell) ?? cell)
+					: cell,
+			)
+			.map(csvCell)
+			.join(','),
+	)
 	return { text: lines.join('\n'), datesConverted }
 }
 
