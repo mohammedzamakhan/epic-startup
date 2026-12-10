@@ -348,6 +348,10 @@ What this means when you design a journey:
   `operator` or `import` source.
 - Messages a customer must get whatever their marketing choice (receipts,
   sign-in codes) are not journeys; send them from the code path that needs them.
+- A **Send Push** step does not use these subscriptions: it needs the customer's
+  marketing notifications switch in the customer app, and is skipped as
+  `no_consent`, `no_device` or `push_disabled` otherwise. See
+  `docs/customer-push.md#sending`.
 
 ## Loyalty triggers and audience
 

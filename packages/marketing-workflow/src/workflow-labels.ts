@@ -115,6 +115,10 @@ const PALETTE_MSGS = {
 		label: msg`Send SMS`,
 		description: msg`Dispatch text message with merge tags`,
 	},
+	action_push: {
+		label: msg`Send Push`,
+		description: msg`Notify the customer's phone through your app`,
+	},
 	condition: {
 		label: msg`Condition Branch`,
 		description: msg`Split path based on rules (True / False)`,
@@ -129,6 +133,11 @@ const TENANT_EMAIL_DEFAULTS = {
 }
 
 const TENANT_SMS_DEFAULT = msg`Hi {{name}}, your account update is ready!`
+
+const TENANT_PUSH_DEFAULTS = {
+	title: msg`Something new for you`,
+	body: msg`Open the app to see what's new.`,
+}
 
 const PLATFORM_EMAIL_DEFAULTS = {
 	subject: msg`Welcome to Epic Startup, {{organizationName}}`,
@@ -208,6 +217,17 @@ function buildPaletteItems(
 				...baseItems[3]!,
 				defaultData: {
 					messageText: _(TENANT_SMS_DEFAULT),
+				},
+			},
+			{
+				type: 'action_push',
+				label: _(PALETTE_MSGS.action_push.label),
+				description: _(PALETTE_MSGS.action_push.description),
+				icon: 'bell',
+				color: 'text-muted-foreground ',
+				defaultData: {
+					title: _(TENANT_PUSH_DEFAULTS.title),
+					body: _(TENANT_PUSH_DEFAULTS.body),
 				},
 			},
 			{

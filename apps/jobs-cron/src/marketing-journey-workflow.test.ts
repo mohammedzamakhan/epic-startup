@@ -184,6 +184,53 @@ describe('MarketingJourneyWorkflow', () => {
 		)
 	})
 
+	it('forwards a push step to tenant-api as action_push', async () => {
+		const fetchMock = vi
+			.fn()
+			.mockImplementation(async (url: string) =>
+				url.toString().includes('/api/journeys/execute-step')
+					? Response.json({ success: true, status: 'delivered' })
+					: Response.json({ success: true }),
+			)
+		globalThis.fetch = fetchMock
+
+		const workflow = createWorkflowInstance(env)
+		const result = await workflow.run(
+			{
+				payload: {
+					orgId: 'org_1',
+					journeyId: 'jny_1',
+					runId: 'run_1',
+					customerId: 'cust_1',
+					tenantApiUrl: 'http://localhost:3007',
+					triggerEvent: 'manual',
+					graph: {
+						nodes: [
+							{ id: 't', type: 'trigger', data: { triggerType: 'manual' } },
+							{
+								id: 'p',
+								type: 'action_push',
+								data: { title: 'Hi', body: 'New menu', path: '/menu' },
+							},
+						],
+						edges: [{ id: 'e', source: 't', target: 'p' }],
+					},
+				} satisfies MarketingJourneyWorkflowParams,
+			} as any,
+			mockStep as any,
+		)
+
+		expect(result).toEqual({ status: 'completed', executedSteps: 2 })
+		const call = fetchMock.mock.calls.find((c) =>
+			c[0].toString().includes('/api/journeys/execute-step'),
+		)
+		expect(JSON.parse(call![1].body as string)).toMatchObject({
+			nodeId: 'p',
+			nodeType: 'action_push',
+			config: { title: 'Hi', body: 'New menu', path: '/menu' },
+		})
+	})
+
 	it('executes durable delays via step.sleep() with formatted duration strings', async () => {
 		const fetchMock = vi
 			.fn()

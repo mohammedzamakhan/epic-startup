@@ -2,6 +2,7 @@ import { msg, Trans } from '@lingui/macro'
 import { useLingui } from '@lingui/react'
 import { type EmailBlock } from '@repo/common/email-blocks'
 import { isLoyaltyJourneyTrigger } from '@repo/common/loyalty'
+import { customerPushPathSchema } from '@repo/common/push'
 import { EmailDesignOverlay, MergeTagField } from '@repo/marketing'
 import { cn } from '@repo/ui'
 import { Button } from '@repo/ui/button'
@@ -25,6 +26,7 @@ import {
 	type LoyaltyTierOption,
 } from './loyalty-trigger-settings.tsx'
 import { type DelayUnit } from './types.ts'
+import { VALIDATION_MSGS } from './validation.ts'
 import { useWorkflowConfig } from './workflow-config.tsx'
 import { useWorkflowUiLabels } from './workflow-labels.ts'
 
@@ -461,6 +463,66 @@ export function NodeInspector({
 						</div>
 					)}
 
+					{node.type === 'action_push' && (
+						<div className="space-y-4">
+							<p className="text-muted-foreground text-xs">
+								<Trans>
+									Sent to the customer's phones through your app, only if they
+									turned on marketing notifications. The text is sent exactly as
+									written: notifications pass through Apple and Google, so merge
+									tags such as names are not allowed.
+								</Trans>
+							</p>
+							<PushTextField
+								id="pushTitle"
+								label={<Trans>Title</Trans>}
+								value={data.title || ''}
+								max={80}
+								onChange={(value) => handleChange('title', value)}
+							/>
+							<PushTextField
+								id="pushBody"
+								label={<Trans>Message</Trans>}
+								value={data.body || ''}
+								max={240}
+								multiline
+								onChange={(value) => handleChange('body', value)}
+							/>
+							<div className="space-y-1.5">
+								<Label htmlFor="pushPath" className="text-xs font-medium">
+									<Trans>Opens page (optional)</Trans>
+								</Label>
+								<Input
+									id="pushPath"
+									placeholder="/menu"
+									dir="ltr"
+									autoComplete="off"
+									spellCheck={false}
+									value={data.path || ''}
+									aria-invalid={pushPathInvalid(data.path) || undefined}
+									aria-describedby={
+										pushPathInvalid(data.path)
+											? 'pushPath-error pushPath-help'
+											: 'pushPath-help'
+									}
+									onChange={(event) => handleChange('path', event.target.value)}
+									className="font-mono text-xs"
+								/>
+								{pushPathInvalid(data.path) ? (
+									<p id="pushPath-error" className="text-destructive text-xs">
+										{_(VALIDATION_MSGS.pushPathInvalid)}
+									</p>
+								) : null}
+								<p id="pushPath-help" className="text-muted-foreground text-xs">
+									<Trans>
+										A page of your site, such as /menu. Leave it empty to open
+										the app.
+									</Trans>
+								</p>
+							</div>
+						</div>
+					)}
+
 					{node.type === 'condition' && (
 						<div className="space-y-4">
 							<div className="space-y-1.5">
@@ -609,6 +671,85 @@ export function NodeInspector({
 					)}
 				</div>
 			</ScrollArea>
+		</div>
+	)
+}
+
+function pushPathInvalid(path: unknown): boolean {
+	return (
+		typeof path === 'string' &&
+		path !== '' &&
+		!customerPushPathSchema.safeParse(path).success
+	)
+}
+
+/**
+ * A push title or message: the counter and any error are tied to the field,
+ * and the counter is announced only near the limit, not on every keystroke.
+ */
+function PushTextField({
+	id,
+	label,
+	value,
+	max,
+	multiline = false,
+	onChange,
+}: {
+	id: string
+	label: ReactNode
+	value: string
+	max: number
+	multiline?: boolean
+	onChange: (value: string) => void
+}) {
+	const { _ } = useLingui()
+	const length = value.length
+	const remaining = max - length
+	const hasMergeTag = value.includes('{{')
+	const describedBy = hasMergeTag ? `${id}-count ${id}-error` : `${id}-count`
+	const field = {
+		id,
+		value,
+		maxLength: max,
+		'aria-invalid': hasMergeTag || undefined,
+		'aria-describedby': describedBy,
+		className: 'text-xs',
+	}
+	return (
+		<div className="space-y-1.5">
+			<div className="flex items-center justify-between">
+				<Label htmlFor={id} className="text-xs font-medium">
+					{label}
+				</Label>
+				<span
+					id={`${id}-count`}
+					className={cn(
+						'font-mono text-xs',
+						remaining <= 10 ? 'text-destructive' : 'text-muted-foreground',
+					)}
+				>
+					<Trans>
+						{length} / {max} chars
+					</Trans>
+				</span>
+			</div>
+			{multiline ? (
+				<Textarea
+					{...field}
+					rows={4}
+					onChange={(event) => onChange(event.target.value)}
+				/>
+			) : (
+				<Input {...field} onChange={(event) => onChange(event.target.value)} />
+			)}
+			{hasMergeTag ? (
+				<p id={`${id}-error`} className="text-destructive text-xs">
+					{_(VALIDATION_MSGS.pushNoMergeTags)}
+				</p>
+			) : null}
+			<p className="sr-only" aria-live="polite">
+				{remaining <= 10 ? <Trans>{remaining} characters left</Trans> : null}
+			</p>
 		</div>
 	)
 }

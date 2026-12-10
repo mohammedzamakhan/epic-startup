@@ -81,6 +81,16 @@ export function reactFlowToWorkflowGraph(
 						messageText: String(node.data?.messageText || ''),
 					},
 				}
+			case 'action_push':
+				return {
+					...baseNode,
+					type: 'action_push' as const,
+					data: {
+						title: String(node.data?.title || ''),
+						body: String(node.data?.body || ''),
+						...(node.data?.path ? { path: String(node.data.path) } : {}),
+					},
+				}
 			case 'condition':
 				return {
 					...baseNode,

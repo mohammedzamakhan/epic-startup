@@ -185,6 +185,17 @@ function createTenantPaletteItems(): PaletteItem[] {
 			},
 		},
 		{
+			type: 'action_push',
+			label: 'Send Push',
+			description: "Notify the customer's phone through your app",
+			icon: 'bell',
+			color: 'text-muted-foreground ',
+			defaultData: {
+				title: 'Something new for you',
+				body: "Open the app to see what's new.",
+			},
+		},
+		{
 			...BASE_PALETTE_ITEMS[4]!,
 			defaultData: {
 				field: 'tags',
