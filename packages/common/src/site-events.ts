@@ -456,10 +456,13 @@ export function slugifyTitle(value: string, fallback = 'event'): string {
 		.replace(/[̀-ͯ]/g, '')
 		.toLowerCase()
 		.replace(/[^a-z0-9]+/g, '-')
-		.replace(/^-+|-+$/g, '')
-		.slice(0, 60)
-		.replace(/-+$/g, '')
-	return slug || fallback
+	// Runs of `-` are collapsed above, so at most one sits at each end: trim it
+	// without a backtracking pattern, cut to 60, and drop a hyphen the cut left.
+	let trimmed = slug.startsWith('-') ? slug.slice(1) : slug
+	if (trimmed.endsWith('-')) trimmed = trimmed.slice(0, -1)
+	trimmed = trimmed.slice(0, 60)
+	if (trimmed.endsWith('-')) trimmed = trimmed.slice(0, -1)
+	return trimmed || fallback
 }
 
 function icsEscape(value: string): string {

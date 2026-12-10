@@ -190,7 +190,7 @@ describe('stable ids', () => {
 						'UID:rep@x',
 						'SUMMARY:R',
 						`DTSTART:20260303T${time}00Z`,
-						`DTEND:20260303T${time}00Z`.replace('T', 'T'),
+						`DTEND:20260303T${time}00Z`,
 						'RRULE:FREQ=WEEKLY;COUNT=3',
 					]),
 				),

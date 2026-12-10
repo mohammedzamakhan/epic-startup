@@ -256,6 +256,10 @@ describe('buildEventIcs', () => {
 
 	it('slugifies titles', () => {
 		expect(slugifyTitle('Trivia Tuesday!')).toBe('trivia-tuesday')
+		expect(slugifyTitle('--  Live -- music!! --')).toBe('live-music')
+		expect(slugifyTitle('!!!')).toBe('event')
+		expect(slugifyTitle(`${'a'.repeat(59)} b`)).toBe('a'.repeat(59))
+		expect(slugifyTitle('-'.repeat(50_000))).toBe('event')
 		expect(slugifyTitle('إفطار رمضان')).toBe('event')
 	})
 })
