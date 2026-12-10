@@ -269,14 +269,13 @@ export default ({ config }: ConfigContext): ExpoConfig => {
 							{
 								action: 'VIEW',
 								autoVerify: true,
-								data: appLinkPaths().flatMap((path) => [
-									{ scheme: 'https', host: linkHost, path },
-									{
-										scheme: 'https',
-										host: linkHost,
-										pathPrefix: `${path}/`,
-									},
-								]),
+								// Exact paths, like the iOS association: a nested or
+								// trailing-slash URL keeps opening the website.
+								data: appLinkPaths().map((path) => ({
+									scheme: 'https',
+									host: linkHost,
+									path,
+								})),
 								category: ['BROWSABLE', 'DEFAULT'],
 							},
 						],
