@@ -118,11 +118,38 @@ another host (`lib/push/tap.ts`):
 `PushLifecycle` (mounted in the signed-in tabs) handles a tap from a cold start
 and while the app runs, once per message id.
 
-The app's URL scheme (`tenant-<slug>://profile`) already opens screens through
-expo-router. **Universal links and app links** (an `https://` site link opening
-the app) are not part of this release: they need the site to serve
-`apple-app-site-association` and `assetlinks.json` for each white-label build,
-which is a Sites and build-pipeline change.
+The app's URL scheme (`tenant-<slug>://profile`) opens screens through
+expo-router.
+
+### Universal links and app links
+
+An `https://` link to a screen the app has (today `/profile`, with or without a
+site language prefix such as `/ar/profile`) opens the app when it is installed;
+every other link keeps opening the website. Three parts:
+
+1. **Admin, organization, Customer app**: a platform admin enters the build's
+   public identity (Apple team ID, iOS bundle ID, Android package, Android
+   SHA-256 signing fingerprints, including the Play app signing key). It is
+   stored as `Organization.customerApp` (`customerAppBindingSchema` in
+   `@repo/common/customer-app`), audited, and sent to Sites with the site.
+2. **Sites** serves `/.well-known/apple-app-site-association` and
+   `/.well-known/assetlinks.json` from it (`src/lib/app-association.ts`). They
+   claim only `customerAppLinkPaths()`. A host with no site, no identity, or no
+   identity for that platform answers 404; a failed site lookup answers 503 so
+   phones do not cache a miss. The files are cached for an hour.
+3. **The build**: `"appLinks": true` in `tenants/<slug>.json` adds
+   `applinks:<site host>` (iOS Associated Domains) and verified Android intent
+   filters for the same paths. Turn it on only once the App ID has the
+   Associated Domains capability and step 1 is done. `app/+native-intent.tsx`
+   drops the language prefix so `/ar/profile` opens the profile screen.
+
+The site host is the one in `site.origin`. A custom domain added later needs a
+new build that claims it.
+
+The claimed paths live in three places that must agree:
+`CUSTOMER_APP_SCREEN_PATHS` (`@repo/common/customer-app`), `APP_SCREENS`
+(`lib/push/tap.ts`) and `APP_LINK_SCREENS` (`app.config.ts`). The app imports no
+workspace package.
 
 ## Not included
 

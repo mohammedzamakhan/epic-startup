@@ -1459,7 +1459,7 @@ msgstr "2026-03-31 (السنة أولًا)"
 msgid "3 to 6 photos from your media library."
 msgstr "من 3 إلى 6 صور من مكتبة الوسائط."
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:170
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:184
 msgid "30 days before"
 msgstr "قبل 30 يومًا"
 
@@ -1487,7 +1487,7 @@ msgstr "رمز من 6 أرقام"
 msgid "6-digit verification code"
 msgstr "رمز التحقق المكوّن من 6 أرقام"
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:172
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:186
 msgid "7 days before"
 msgstr "قبل 7 أيام"
 
@@ -1803,7 +1803,7 @@ msgstr "لا يمكن لإشعار الدفع استخدام وسوم الدمج
 msgid "A re-send is available 48 hours after the broadcast finished."
 msgstr "يتوفر إعادة الإرسال بعد 48 ساعة من انتهاء البث."
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:211
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:225
 msgid "A removed tier"
 msgstr "مستوى محذوف"
 
@@ -3339,8 +3339,8 @@ msgstr "أي مراجعة"
 msgid "Any status"
 msgstr "أي حالة"
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:209
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:216
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:223
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:230
 #: app/components/loyalty/loyalty-audience-field.tsx:79
 msgid "Any tier"
 msgstr "أي مستوى"
@@ -3743,11 +3743,11 @@ msgstr "تعليمات المساعد"
 msgid "at {time} ({zone})"
 msgstr "الساعة {time} ({zone})"
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:306
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:320
 msgid "At least this many points about to expire"
 msgstr "النقاط التي ستنتهي صلاحيتها قريبًا لا تقل عن"
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:270
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:284
 msgid "At least this many points earned in total"
 msgstr "إجمالي النقاط المكتسبة لا يقل عن"
 
@@ -7407,7 +7407,7 @@ msgstr "العملاء"
 msgid "Customers appear here after they sign up on your site."
 msgstr "يظهر العملاء هنا بعد تسجيلهم في موقعك."
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:181
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:195
 msgid "Customers are checked when the event is processed, usually within a few minutes of it. Only those who match start this automation. Leave empty to start it for everyone."
 msgstr "يُفحص العملاء عند معالجة الحدث، عادةً خلال دقائق من وقوعه. لا تبدأ هذه الأتمتة إلا لمن يطابق الشروط. اتركها فارغة لبدئها للجميع."
 
@@ -9347,7 +9347,7 @@ msgstr "أدخل نهاية صحيحة بعد البداية."
 msgid "Enter a valid start date and time."
 msgstr "أدخل تاريخ ووقت بداية صحيحين."
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:120
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:134
 msgid "Enter a whole number from {min} to {LOYALTY_MAX_BALANCE}."
 msgstr "أدخل عددًا صحيحًا من {min} إلى {LOYALTY_MAX_BALANCE}."
 
@@ -11172,7 +11172,7 @@ msgstr "عالية"
 msgid "High impact"
 msgstr "تأثير كبير"
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:251
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:265
 msgid "Highest balance"
 msgstr "أعلى رصيد"
 
@@ -13273,7 +13273,7 @@ msgstr "تقييم منخفض"
 msgid "Low ratings"
 msgstr "التقييمات المنخفضة"
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:242
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:256
 msgid "Lowest balance"
 msgstr "أقل رصيد"
 
@@ -13282,7 +13282,7 @@ msgstr "أقل رصيد"
 msgid "Loyalty"
 msgstr "الولاء"
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:178
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:192
 #: app/components/loyalty/loyalty-audience-field.tsx:41
 msgid "Loyalty audience"
 msgstr "جمهور الولاء"
@@ -20758,7 +20758,7 @@ msgstr "تم الحفظ على هذا الجهاز. سيُسجَّل عند عو
 msgid "Saved reports"
 msgstr "التقارير المحفوظة"
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:211
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:225
 #: app/components/loyalty/loyalty-audience-field.tsx:83
 msgid "Saved tier"
 msgstr "المستوى المحفوظ"
@@ -22778,7 +22778,7 @@ msgstr "ابدأ مكالمة لترى ما تقوله أنت والوكيل ف�
 msgid "Start a test call"
 msgstr "بدء مكالمة تجريبية"
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:279
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:293
 msgid "Start at"
 msgstr "البدء عند"
 
@@ -24521,7 +24521,7 @@ msgstr "الملف فارغ."
 msgid "The file is too large. Split it into smaller files."
 msgstr "الملف كبير جدًا. قسّمه إلى ملفات أصغر."
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:173
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:187
 msgid "The first notice (30 or 7 days before)"
 msgstr "أول تنبيه (قبل 30 أو 7 أيام)"
 
@@ -24642,7 +24642,7 @@ msgstr "يفتح الرابط موقعك الإلكتروني. ويُرسل بر
 msgid "The link was turned off."
 msgstr "تم إيقاف الرابط."
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:265
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:279
 msgid "The lowest balance cannot be above the highest."
 msgstr "لا يمكن أن يكون أقل رصيد أعلى من أعلى رصيد."
 
@@ -26029,7 +26029,7 @@ msgstr "هذا يجعل شخصًا يتجاوز حد الساعات. اذكر س
 msgid "This test has already ended."
 msgstr "انتهت هذه التجربة بالفعل."
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:231
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:245
 msgid "This tier was removed, so the automation starts for nobody. Choose another tier."
 msgstr "حُذف هذا المستوى، لذلك لن تبدأ الأتمتة لأحد. اختر مستوى آخر."
 
@@ -26118,7 +26118,7 @@ msgstr "ثلاثة أحرف، مثل USD."
 msgid "Thursday"
 msgstr "الخميس"
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:190
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:204
 #: app/components/loyalty/loyalty-audience-field.tsx:75
 #: app/components/loyalty/loyalty-page.tsx:556
 msgid "Tier"

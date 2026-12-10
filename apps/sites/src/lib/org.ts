@@ -1,3 +1,4 @@
+import { type CustomerAppBinding } from '@repo/common/customer-app'
 import {
 	type PublicJobPosting,
 	type PublicJobPostingListItem,
@@ -78,6 +79,8 @@ export type PublicOrganization = {
 	siteVerification?: { google: string[]; bing: string | null }
 	/** IndexNow key served at `/<key>.txt`. */
 	indexNowKey?: string | null
+	/** The white-label app's public identity, for the app association files. */
+	customerApp?: CustomerAppBinding | null
 }
 
 function getAppUrl(): string {

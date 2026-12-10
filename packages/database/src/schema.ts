@@ -3402,6 +3402,10 @@ export const Organization = sqliteTable(
 		 * settings.
 		 */
 		staffingTimeZone: text().default('UTC').notNull(),
+		// The white-label customer app's public identity (team id, bundle id,
+		// package, signing fingerprints) as `customerAppBindingSchema` JSON, for
+		// the site's universal-link files. Set by platform admins; never secret.
+		customerApp: text(),
 		/** Search engine site verification codes, rendered escaped. */
 		googleSiteVerification: text(),
 		bingSiteVerification: text(),

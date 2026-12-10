@@ -1,4 +1,8 @@
 import {
+	readCustomerAppBinding,
+	type CustomerAppBinding,
+} from '@repo/common/customer-app'
+import {
 	customFontsOf,
 	removeCustomFontFromThemeJson,
 } from '@repo/common/font-licence'
@@ -85,6 +89,8 @@ export type PublicSiteOrganization = {
 	googleSiteVerification?: string | null
 	bingSiteVerification?: string | null
 	indexNowKey?: string | null
+	/** `customerAppBindingSchema` JSON, for the universal-link files. */
+	customerApp?: string | null
 	/** The Search Console verification token, when connected. */
 	searchConsoleVerification?: string | null
 	/** Published generated legal pages: kind and address. */
@@ -147,6 +153,11 @@ export type PublicSitePayload = {
 	siteVerification: { google: string[]; bing: string | null }
 	/** IndexNow key, served at `/<key>.txt`. */
 	indexNowKey: string | null
+	/**
+	 * The white-label app's public identity, for `apple-app-site-association`
+	 * and `assetlinks.json`. Null when none is set (or it cannot be read).
+	 */
+	customerApp: CustomerAppBinding | null
 }
 
 const ANNOUNCEMENT_TYPES = ['info', 'warning', 'error', 'success'] as const
@@ -277,6 +288,7 @@ export function toPublicSitePayload(
 		indexNowKey: isIndexNowKey(organization.indexNowKey)
 			? organization.indexNowKey
 			: null,
+		customerApp: readCustomerAppBinding(organization.customerApp),
 	}
 }
 

@@ -793,15 +793,22 @@ export function associationPaths(): string[] {
 	return [...paths].sort()
 }
 
-/** `apple-app-site-association` for one site's app. Null without a team id. */
-export function buildAppleAppSiteAssociation(binding: AppBinding) {
+/**
+ * `apple-app-site-association` for one site's app. Null without a team id.
+ * `paths` defaults to every link type with an app route; an app that has
+ * fewer screens passes the paths it can open.
+ */
+export function buildAppleAppSiteAssociation(
+	binding: AppBinding,
+	paths: readonly string[] = associationPaths(),
+) {
 	if (!binding.appleTeamId) return null
 	return {
 		applinks: {
 			details: [
 				{
 					appIDs: [`${binding.appleTeamId}.${binding.iosBundleId}`],
-					components: associationPaths().map((path) => ({ '/': path })),
+					components: paths.map((path) => ({ '/': path })),
 				},
 			],
 		},
