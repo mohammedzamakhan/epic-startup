@@ -32,4 +32,19 @@ describe('xlsxRowsToSalesCsv', () => {
 		expect(datesConverted).toBe(false)
 		expect(text).toBe('Date,Net sales\n2026-03-31,46112')
 	})
+	it('pads a short row to the header width', () => {
+		const { text } = xlsxRowsToSalesCsv([
+			['Date', 'Net sales', 'Note'],
+			['2026-03-31', '100'],
+		])
+		expect(text).toBe('Date,Net sales,Note\n2026-03-31,100,')
+	})
+	it('finds the date column by any name the parser accepts', () => {
+		const { text, datesConverted } = xlsxRowsToSalesCsv([
+			['Trading Day', 'Net_Sales'],
+			['46112', '10'],
+		])
+		expect(datesConverted).toBe(true)
+		expect(text).toBe('Trading Day,Net_Sales\n2026-03-31,10')
+	})
 })

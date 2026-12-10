@@ -1,4 +1,3 @@
-import { formatMinor } from '@repo/common/money-format'
 import { type StaffMemberRow } from './staff-types.ts'
 
 type NameParts = Pick<
@@ -27,8 +26,9 @@ export function staffInitials(name: string): string {
 }
 
 /**
- * Minor units to a currency string, through the shared money formatter so a
- * currency with another number of decimals reads right. Tabular numerals are
+ * Minor units to a currency string. Staff money is stored in hundredths for
+ * every currency, as `parseMoneyToMinor` and `minorToInput` read it, so
+ * `minor / 100` is the one reading that round-trips. Tabular numerals are
  * applied by the caller's class.
  */
 export function formatMoneyMinor(
@@ -36,7 +36,14 @@ export function formatMoneyMinor(
 	currency: string,
 	locale = 'en',
 ): string {
-	return formatMinor(minor, currency, locale)
+	try {
+		return new Intl.NumberFormat(locale, {
+			style: 'currency',
+			currency,
+		}).format(minor / 100)
+	} catch {
+		return `${(minor / 100).toFixed(2)} ${currency}`
+	}
 }
 
 /** Whole-unit input such as `15.50` to minor units, or null when invalid. */

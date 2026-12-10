@@ -90,6 +90,11 @@ function normalizeHeader(value: string): string {
 		.replace(/[_\s]+/g, ' ')
 }
 
+/** Whether a header cell names the date column, as the parser reads it. */
+export function isSalesDateHeader(value: string): boolean {
+	return DATE_HEADERS.has(normalizeHeader(value))
+}
+
 /** The delimiter the header line uses: comma, semicolon or tab. */
 function detectDelimiter(headerLine: string): string {
 	const counts = [',', ';', '\t'].map((d) => ({

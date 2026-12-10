@@ -1,6 +1,5 @@
 import { isZipMagicBytes, parseXlsxToRows } from '@repo/common/xlsx'
-
-const DATE_HEADERS = new Set(['date', 'day', 'business date', 'business day'])
+import { isSalesDateHeader } from '@repo/staffing'
 
 /** Excel day zero. Day 1 is 1900-01-01, but Excel counts a 1900-02-29 that never existed. */
 const EXCEL_EPOCH_MS = Date.UTC(1899, 11, 30)
@@ -28,11 +27,18 @@ export function xlsxRowsToSalesCsv(rows: string[][]): {
 	text: string
 	datesConverted: boolean
 } {
-	const header = rows[0]?.map((cell) => cell.trim().toLowerCase()) ?? []
-	const dateColumn = header.findIndex((name) => DATE_HEADERS.has(name))
+	const header = rows[0] ?? []
+	const dateColumn = header.findIndex((name) => isSalesDateHeader(name))
+	// A sheet leaves out empty trailing cells, so a row can be shorter than the
+	// header; pad it or the parser rejects the row for its column count.
+	const width = Math.max(header.length, ...rows.map((row) => row.length))
 	let datesConverted = false
 	const lines = rows.map((row, index) => {
-		const cells = row.map((cell, column) => {
+		const padded = Array.from(
+			{ length: width },
+			(_, column) => row[column] ?? '',
+		)
+		const cells = padded.map((cell, column) => {
 			if (index > 0 && column === dateColumn) {
 				const iso = excelSerialToIsoDate(cell)
 				if (iso) {

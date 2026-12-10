@@ -96,6 +96,7 @@ export function SalesImportDialog({
 			setText(workbook.text)
 			if (workbook.datesConverted) setDateOrder('iso')
 		} catch {
+			setText('')
 			setFileProblem(
 				_(t`That Excel file could not be read. Save it as CSV and try again.`),
 			)
