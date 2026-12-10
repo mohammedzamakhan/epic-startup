@@ -1,9 +1,11 @@
 import { ENV } from 'varlock/env'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { bindAppService } from './app-service.server.ts'
 import { requestSiteCachePurge } from './sites-cache-purge.server.ts'
 
 afterEach(() => {
+	bindAppService(undefined)
 	vi.unstubAllGlobals()
 	vi.restoreAllMocks()
 })
@@ -35,6 +37,20 @@ describe('requestSiteCachePurge', () => {
 		expect(JSON.parse(init.body as string)).toEqual({
 			organizationId: 'org_1',
 		})
+	})
+
+	it('uses the APP service binding when the Worker has one', async () => {
+		const publicFetch = vi.fn()
+		vi.stubGlobal('fetch', publicFetch)
+		const service = {
+			fetch: vi.fn(async () => Response.json({ purged: true })),
+		}
+		bindAppService(service)
+
+		await requestSiteCachePurge({ organizationId: 'org_1' })
+
+		expect(service.fetch).toHaveBeenCalledTimes(1)
+		expect(publicFetch).not.toHaveBeenCalled()
 	})
 
 	it('never rejects when App is down or refuses', async () => {
