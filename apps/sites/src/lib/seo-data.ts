@@ -3,6 +3,7 @@ import { createSiteI18n } from '~/lib/i18n'
 import {
 	type PublicOrganization,
 	fetchPublishedCareers,
+	fetchPublishedEvents,
 	fetchPublishedShopProduct,
 	fetchPublishedSitePages,
 } from '~/lib/org'
@@ -34,10 +35,11 @@ export async function loadSiteSeoData(
 		defaultLocale: organization.defaultLocale ?? 'en',
 	}
 
-	const [pageList, careers, shop] = await Promise.all([
+	const [pageList, careers, shop, events] = await Promise.all([
 		fetchPublishedSitePages(where),
 		fetchPublishedCareers({ ...where, locale: locales.defaultLocale }),
 		fetchPublishedShopProduct(where),
+		fetchPublishedEvents({ ...where, lng: locales.defaultLocale }),
 	])
 
 	if (!pageList) return null
@@ -74,6 +76,24 @@ export async function loadSiteSeoData(
 		links.push({ title: careersTitle, path: '/careers' })
 		for (const posting of postings) {
 			sitemap.push({ path: `/careers/${encodeURIComponent(posting.slug)}` })
+		}
+	}
+
+	// Events: only upcoming ones; a finished event leaves the sitemap.
+	const upcoming = (events?.events ?? []).filter(
+		(event) => event.phase === 'upcoming' && event.occurrences.length,
+	)
+	if (upcoming.length) {
+		if (!sitemap.some((entry) => entry.path === '/events')) {
+			sitemap.push({ path: '/events' })
+			const eventsTitle = createSiteI18n(locales.defaultLocale)._(msg`Events`)
+			links.push({ title: eventsTitle, path: '/events' })
+		}
+		for (const event of upcoming) {
+			sitemap.push({
+				path: `/events/${encodeURIComponent(event.slug)}`,
+				lastModified: event.updatedAt,
+			})
 		}
 	}
 

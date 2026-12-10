@@ -5308,6 +5308,121 @@ export const OrganizationEmailSender = sqliteTable(
 )
 
 /**
+ * Website events: announced, not booked. Wall-clock start and end of the first
+ * occurrence in `timezone`, a repeat rule and exceptions (JSON,
+ * `@repo/common/site-events`). Public marketing content only.
+ */
+export const SiteEvent = sqliteTable(
+	'SiteEvent',
+	{
+		id: text()
+			.primaryKey()
+			.$defaultFn(() => createId())
+			.notNull(),
+		organizationId: text()
+			.notNull()
+			.references(() => Organization.id, {
+				onDelete: 'cascade',
+				onUpdate: 'cascade',
+			}),
+		slug: text().notNull(),
+		/** `draft` or `published`. */
+		status: text().default('draft').notNull(),
+		/** Localized JSON text. */
+		title: text().notNull(),
+		description: text(),
+		imageUrl: text(),
+		linkUrl: text(),
+		linkLabel: text(),
+		startLocal: text().notNull(),
+		endLocal: text().notNull(),
+		timezone: text().notNull(),
+		recurrence: text().default('{"frequency":"none"}').notNull(),
+		exceptions: text().default('{"skipped":[],"moved":[]}').notNull(),
+		/**
+		 * The calendar this event was imported from; null for an event made in the
+		 * App. Disconnecting the calendar deletes its imported events.
+		 */
+		sourceId: text().references((): any => SiteEventCalendarSource.id, {
+			onDelete: 'cascade',
+			onUpdate: 'cascade',
+		}),
+		/** The calendar's own id for this occurrence (`UID` plus instance). */
+		sourceKey: text(),
+		createdAt: integer({ mode: 'timestamp_ms' })
+			.$defaultFn(() => new Date())
+			.notNull(),
+		updatedAt: integer({ mode: 'timestamp_ms' })
+			.$defaultFn(() => new Date())
+			.$onUpdate(() => new Date())
+			.notNull(),
+	},
+	(table) => [
+		uniqueIndex('SiteEvent_sourceId_sourceKey_key')
+			.on(table.sourceId, table.sourceKey)
+			.where(sql`${table.sourceId} IS NOT NULL`),
+		uniqueIndex('SiteEvent_organizationId_slug_key').on(
+			table.organizationId,
+			table.slug,
+		),
+		index('SiteEvent_organizationId_status_idx').on(
+			table.organizationId,
+			table.status,
+		),
+	],
+)
+
+/**
+ * A Google Calendar (or any public iCalendar feed) connected to the website's
+ * events. Read-only: the App never writes to the calendar. A secret address is
+ * stored encrypted (`urlEncrypted`, `INTEGRATION_ENCRYPTION_KEY`) and never
+ * logged; `urlHint` is the host only, safe to show.
+ */
+export const SiteEventCalendarSource = sqliteTable(
+	'SiteEventCalendarSource',
+	{
+		id: text()
+			.primaryKey()
+			.$defaultFn(() => createId())
+			.notNull(),
+		organizationId: text()
+			.notNull()
+			.references(() => Organization.id, {
+				onDelete: 'cascade',
+				onUpdate: 'cascade',
+			}),
+		label: text().notNull(),
+		urlEncrypted: text().notNull(),
+		urlHint: text().notNull(),
+		/** IANA zone for floating times in the feed. */
+		timezone: text().notNull(),
+		/** `active`, `error` or `paused`. */
+		status: text().default('active').notNull(),
+		/** A short machine reason (`fetch_failed`, `invalid_calendar`), never the address. */
+		lastError: text(),
+		lastSyncedAt: integer({ mode: 'timestamp_ms' }),
+		nextSyncAt: integer({ mode: 'timestamp_ms' }),
+		createdById: text().references(() => User.id, {
+			onDelete: 'set null',
+			onUpdate: 'cascade',
+		}),
+		createdAt: integer({ mode: 'timestamp_ms' })
+			.$defaultFn(() => new Date())
+			.notNull(),
+		updatedAt: integer({ mode: 'timestamp_ms' })
+			.$defaultFn(() => new Date())
+			.$onUpdate(() => new Date())
+			.notNull(),
+	},
+	(table) => [
+		index('SiteEventCalendarSource_organizationId_idx').on(
+			table.organizationId,
+		),
+		index('SiteEventCalendarSource_nextSyncAt_idx').on(table.nextSyncAt),
+	],
+)
+
+/**
  * One request to turn 3 to 6 of the organization's own photos into a looping
  * hero clip. The live hero never changes until `accepted`: the clip is
  * a media asset (`status` of the asset is `draft` until accepted) previewed in

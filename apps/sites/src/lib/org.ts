@@ -556,3 +556,60 @@ export async function fetchPublishedJobPosting(options: {
 		false,
 	)
 }
+
+/** A published website event with its next occurrences. Public text only. */
+export type PublicSiteEvent = {
+	slug: string
+	title: string
+	description: string
+	imageUrl: string | null
+	link: { url: string; label: string | null } | null
+	timezone: string
+	phase: 'upcoming' | 'ended' | 'gone'
+	lastEndsAt: string | null
+	occurrences: Array<{
+		date: string
+		start: string
+		end: string
+		startMs: number
+		endMs: number
+	}>
+	updatedAt: string
+}
+
+/**
+ * Published website events, or `null` when the site has none (events off or
+ * not published). `event` asks for one, ended ones included.
+ */
+export async function fetchPublishedEvents(options: {
+	slug?: string | null
+	host?: string | null
+	lng?: string | null
+	event?: string | null
+}): Promise<{ events: PublicSiteEvent[] } | null> {
+	const params = new URLSearchParams()
+	if (options.slug) params.set('slug', options.slug)
+	if (options.host) params.set('host', options.host)
+	if (!params.size) return null
+	if (options.lng) params.set('lng', options.lng)
+	if (options.event) params.set('event', options.event)
+	// Occurrences move with the clock: never from the long-lived cache.
+	return fetchAppJson<{ events: PublicSiteEvent[] }>(
+		`${getAppUrl()}/resources/sites/events?${params.toString()}`,
+		false,
+	)
+}
+
+/** `/events/<slug>`: a page, a 404, or 410 thirty days after the last date. */
+export function resolveEventPage(
+	payload: { events: PublicSiteEvent[] } | null,
+	slug: string,
+):
+	| { kind: 'page'; value: PublicSiteEvent }
+	| { kind: 'gone' }
+	| { kind: 'not_found' } {
+	const event = payload?.events.find((entry) => entry.slug === slug)
+	if (!event) return { kind: 'not_found' }
+	if (event.phase === 'gone') return { kind: 'gone' }
+	return { kind: 'page', value: event }
+}

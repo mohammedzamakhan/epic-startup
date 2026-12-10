@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
 	ADDABLE_BLOCK_TYPES,
+	addableBlockTypes,
 	composePageSectionsWithChrome,
 	extraLockedChromeIds,
+	getDefaultConfig,
 	isLockedBlockType,
+	LOCALIZED_FIELDS,
 	isSiteChromeId,
 	PAGE_TEMPLATES,
 	pinLockedChromeOrder,
@@ -117,5 +120,23 @@ describe('website block types', () => {
 				position: 2,
 			},
 		])
+	})
+
+	it('offers the Upcoming events section only while website events are on', () => {
+		const has = (eventsEnabled: boolean) =>
+			addableBlockTypes({ eventsEnabled }).some(
+				(block) => block.type === 'events',
+			)
+		expect(has(false)).toBe(false)
+		expect(has(true)).toBe(true)
+		expect(ADDABLE_BLOCK_TYPES.some((block) => block.type === 'events')).toBe(
+			false,
+		)
+		expect(getDefaultConfig('events')).toEqual({
+			heading: 'Upcoming events',
+			count: 3,
+			background: 'none',
+		})
+		expect(LOCALIZED_FIELDS.events).toEqual(['heading'])
 	})
 })

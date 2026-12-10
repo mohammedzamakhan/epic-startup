@@ -36,6 +36,11 @@
 			"binding": "HERO_VIDEO_WORKFLOW",
 			"class_name": "HeroVideoWorkflow",
 		},
+		{
+			"name": "calendar-sync",
+			"binding": "CALENDAR_SYNC_WORKFLOW",
+			"class_name": "CalendarSyncWorkflow",
+		},
 	],
 	// APP_BASE_URL / TENANT_API_URL* patched at deploy — set INTERNAL_COMMAND_TOKEN via wrangler secret put.
 	"vars": {},

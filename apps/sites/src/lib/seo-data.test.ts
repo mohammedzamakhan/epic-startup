@@ -4,6 +4,7 @@ const org = vi.hoisted(() => ({
 	fetchPublishedSitePages: vi.fn(),
 	fetchPublishedCareers: vi.fn(),
 	fetchPublishedShopProduct: vi.fn(),
+	fetchPublishedEvents: vi.fn(),
 }))
 
 vi.mock('~/lib/org', () => org)
@@ -38,6 +39,7 @@ const home = {
 function noOptionalModules() {
 	org.fetchPublishedCareers.mockResolvedValue(null)
 	org.fetchPublishedShopProduct.mockResolvedValue(null)
+	org.fetchPublishedEvents.mockResolvedValue(null)
 }
 
 describe('loadSiteSeoData', () => {
@@ -85,6 +87,7 @@ describe('loadSiteSeoData', () => {
 	})
 
 	it('adds careers in the default language, and the shop', async () => {
+		org.fetchPublishedEvents.mockResolvedValue(null)
 		org.fetchPublishedSitePages.mockResolvedValue({
 			pages: [home],
 			homePage: 'indexable',
@@ -107,5 +110,39 @@ describe('loadSiteSeoData', () => {
 		// The label comes from the site's default language, not hard-coded English.
 		const careers = data?.llms.links.find((link) => link.path === '/careers')
 		expect(careers?.title).toBe('ar:Careers')
+	})
+
+	it('lists upcoming events only, never finished ones', async () => {
+		noOptionalModules()
+		org.fetchPublishedSitePages.mockResolvedValue({
+			pages: [home],
+			homePage: 'indexable',
+		})
+		const occurrence = {
+			date: '2026-12-20',
+			start: '2026-12-20T19:00:00-05:00',
+			end: '2026-12-20T22:00:00-05:00',
+			startMs: 0,
+			endMs: 0,
+		}
+		org.fetchPublishedEvents.mockResolvedValue({
+			events: [
+				{
+					slug: 'open-night',
+					phase: 'upcoming',
+					occurrences: [occurrence],
+					updatedAt: '2026-11-02T00:00:00.000Z',
+				},
+				{ slug: 'past-talk', phase: 'ended', occurrences: [] },
+			],
+		})
+		const data = await loadSiteSeoData(organization as never, where)
+		expect(data?.sitemap.map((entry) => entry.path)).toEqual([
+			'/',
+			'/events',
+			'/events/open-night',
+		])
+		const events = data?.llms.links.find((link) => link.path === '/events')
+		expect(events?.title).toBe('ar:Events')
 	})
 })

@@ -20,6 +20,7 @@ describe('Jobs-Cron Worker Endpoints', () => {
 	let mockJourneyWorkflowCreate: any
 	let mockJourneyWorkflowGet: any
 	let mockSocialWorkflowCreate: any
+	let mockCalendarSyncWorkflowCreate: any
 	let env: Env
 
 	beforeEach(() => {
@@ -40,6 +41,9 @@ describe('Jobs-Cron Worker Endpoints', () => {
 		mockSocialWorkflowCreate = vi
 			.fn()
 			.mockImplementation(({ id }) => Promise.resolve({ id }))
+		mockCalendarSyncWorkflowCreate = vi
+			.fn()
+			.mockImplementation(({ id }) => Promise.resolve({ id }))
 
 		env = {
 			APP_BASE_URL: 'https://app.example.com',
@@ -56,6 +60,10 @@ describe('Jobs-Cron Worker Endpoints', () => {
 			} as any,
 			SOCIAL_POST_WORKFLOW: {
 				create: mockSocialWorkflowCreate,
+				get: vi.fn(),
+			} as any,
+			CALENDAR_SYNC_WORKFLOW: {
+				create: mockCalendarSyncWorkflowCreate,
 				get: vi.fn(),
 			} as any,
 		}
@@ -122,6 +130,73 @@ describe('Jobs-Cron Worker Endpoints', () => {
 		it('refuses a malformed post id or time', async () => {
 			expect((await start({ postId: '../x', runAt: 'soon' })).status).toBe(400)
 			expect(mockSocialWorkflowCreate).not.toHaveBeenCalled()
+		})
+	})
+
+	describe('POST /workflows/calendar-sync/start', () => {
+		const start = (body: unknown, token = mockInternalToken) =>
+			worker.fetch(
+				new Request('http://localhost/workflows/calendar-sync/start', {
+					method: 'POST',
+					headers: {
+						'Content-Type': 'application/json',
+						Authorization: `Bearer ${token}`,
+					},
+					body: JSON.stringify(body),
+				}),
+				env,
+			)
+		const runAt = new Date(Date.now() + 6 * 3_600_000).toISOString()
+
+		it('rejects a caller without the internal token', async () => {
+			expect(
+				(await start({ sourceId: 'abcdefgh1234', runAt }, 'wrong')).status,
+			).toBe(401)
+			expect(mockCalendarSyncWorkflowCreate).not.toHaveBeenCalled()
+		})
+
+		it('starts one instance per source and time, carrying an id and a time only', async () => {
+			const res = await start({ sourceId: 'abcdefgh1234', runAt })
+			expect(res.status).toBe(200)
+			expect(mockCalendarSyncWorkflowCreate).toHaveBeenCalledWith({
+				id: `calendar-abcdefgh1234-${Date.parse(runAt)}`,
+				params: { sourceId: 'abcdefgh1234', runAt },
+			})
+		})
+
+		it('treats an instance that already exists as started', async () => {
+			mockCalendarSyncWorkflowCreate.mockRejectedValueOnce(
+				new Error('instance.already_exists'),
+			)
+			expect((await start({ sourceId: 'abcdefgh1234', runAt })).status).toBe(
+				200,
+			)
+		})
+
+		it('refuses a malformed id or time, or one more than a month ahead', async () => {
+			expect((await start({ sourceId: '../x', runAt: 'soon' })).status).toBe(
+				400,
+			)
+			const far = new Date(Date.now() + 31 * 24 * 60 * 60_000).toISOString()
+			expect(
+				(await start({ sourceId: 'abcdefgh1234', runAt: far })).status,
+			).toBe(400)
+			expect(mockCalendarSyncWorkflowCreate).not.toHaveBeenCalled()
+		})
+
+		it('answers 503 while the workflow is not bound', async () => {
+			const res = await worker.fetch(
+				new Request('http://localhost/workflows/calendar-sync/start', {
+					method: 'POST',
+					headers: {
+						'Content-Type': 'application/json',
+						Authorization: `Bearer ${mockInternalToken}`,
+					},
+					body: JSON.stringify({ sourceId: 'abcdefgh1234', runAt }),
+				}),
+				{ ...env, CALENDAR_SYNC_WORKFLOW: undefined },
+			)
+			expect(res.status).toBe(503)
 		})
 	})
 
@@ -694,6 +769,7 @@ describe('Jobs-Cron Worker Endpoints', () => {
 					'fulfilled',
 					'fulfilled',
 					'fulfilled',
+					'fulfilled',
 				])
 				const calls = fetchMock.mock.calls.map(([url, init]: any) => [
 					url,
@@ -745,9 +821,14 @@ describe('Jobs-Cron Worker Endpoints', () => {
 							'POST',
 							token,
 						],
+						[
+							'https://app.example.com/resources/jobs/calendar-sync',
+							'POST',
+							token,
+						],
 					]),
 				)
-				expect(calls).toHaveLength(10)
+				expect(calls).toHaveLength(11)
 			})
 
 			it('sends the staff tick an empty body so each node runs every organization', async () => {
@@ -788,6 +869,7 @@ describe('Jobs-Cron Worker Endpoints', () => {
 					'fulfilled',
 					'fulfilled',
 					'fulfilled',
+					'fulfilled',
 				])
 				// The healthy node still ran its tick.
 				expect(fetchMock.mock.calls.map(([url]) => url)).toContain(
@@ -816,6 +898,7 @@ describe('Jobs-Cron Worker Endpoints', () => {
 					'https://app.example.com/resources/jobs/report-schedules',
 					'https://app.example.com/resources/jobs/website-publish',
 					'https://app.example.com/resources/jobs/hero-video',
+					'https://app.example.com/resources/jobs/calendar-sync',
 				])
 			})
 		})

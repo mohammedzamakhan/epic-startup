@@ -344,6 +344,13 @@
 			"when": 1796936522345,
 			"tag": "0048_customer_app_binding",
 			"breakpoints": true
+		},
+		{
+			"idx": 49,
+			"version": "6",
+			"when": 1796945070082,
+			"tag": "0049_site_events",
+			"breakpoints": true
 		}
 	]
 }

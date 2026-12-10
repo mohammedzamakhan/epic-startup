@@ -49,6 +49,10 @@ msgstr "الحساب"
 msgid "Account settings"
 msgstr "إعدادات الحساب"
 
+#: src/pages/events/[slug].astro.ts:3
+msgid "Add to calendar"
+msgstr "أضف إلى التقويم"
+
 #: src/pages/careers/[slug].astro.ts:3
 msgid "All jobs"
 msgstr "كل الوظائف"
@@ -102,7 +106,7 @@ msgstr "رقم البطاقة"
 msgid "Cards used on past shop purchases on this account."
 msgstr "البطاقات المستخدمة في مشتريات المتجر السابقة على هذا الحساب."
 
-#: src/lib/seo-data.ts:73
+#: src/lib/seo-data.ts:75
 #: src/pages/careers/[slug].astro.ts:3
 #: src/pages/careers/index.astro.ts:3
 msgid "Careers"
@@ -203,6 +207,10 @@ msgstr "تعذّر تحميل مكافآتك. حاول مرة أخرى."
 msgid "CVC"
 msgstr "CVC"
 
+#: src/pages/events/[slug].astro.ts:3
+msgid "Dates"
+msgstr "المواعيد"
+
 #: src/components/BirthdayField.astro.ts:3
 msgid "Day"
 msgstr "اليوم"
@@ -232,6 +240,11 @@ msgstr "أدخل رقم هاتفك. سنرسل رمز تحقق."
 msgid "Essential storage (cart, sign-in, language) is always on."
 msgstr "التخزين الأساسي (السلة وتسجيل الدخول واللغة) يعمل دائمًا."
 
+#: src/lib/seo-data.ts:89
+#: src/pages/events/index.astro.ts:3
+msgid "Events"
+msgstr "الفعاليات"
+
 #: src/pages/profile.astro.ts:3
 msgid "Expires"
 msgstr "تنتهي"
@@ -239,6 +252,10 @@ msgstr "تنتهي"
 #: src/pages/shop.astro.ts:3
 msgid "Expiry"
 msgstr "تاريخ الانتهاء"
+
+#: src/pages/events/[slug].astro.ts:3
+msgid "Find out more"
+msgstr "اعرف المزيد"
 
 #: src/components/careers/ApplyPanel.astro.ts:3
 msgid "First name"
@@ -301,6 +318,7 @@ msgid "Last name"
 msgstr "اسم العائلة"
 
 #: src/components/careers/ShareJob.astro.ts:3
+#: src/pages/events/[slug].astro.ts:3
 msgid "Link copied"
 msgstr "تم نسخ الرابط"
 
@@ -380,6 +398,10 @@ msgstr "لا توجد مكافآت متاحة بعد."
 #: src/pages/profile.astro.ts:3
 msgid "No saved payment methods yet."
 msgstr "لا توجد بطاقات محفوظة بعد."
+
+#: src/pages/events/index.astro.ts:3
+msgid "No upcoming events right now. Check back soon."
+msgstr "لا توجد فعاليات قادمة حاليًا. عُد قريبًا."
 
 #: src/pages/profile/rewards.astro.ts:3
 msgid "Not enough points"
@@ -598,6 +620,10 @@ msgstr "امسح الرمز لفتح هذه الوظيفة على هاتفك."
 msgid "Seasonal"
 msgstr "موسمي"
 
+#: src/components/blocks/EventsBlock.astro.ts:3
+msgid "See all events"
+msgstr "عرض كل الفعاليات"
+
 #: src/pages/careers/[slug].astro.ts:3
 msgid "See all open jobs"
 msgstr "عرض كل الوظائف الشاغرة"
@@ -618,6 +644,10 @@ msgstr "إرسال الرمز"
 #: src/pages/login.astro.ts:3
 msgid "Sending..."
 msgstr "جارٍ الإرسال..."
+
+#: src/pages/events/[slug].astro.ts:3
+msgid "Share"
+msgstr "مشاركة"
 
 #: src/components/careers/ShareJob.astro.ts:3
 msgid "Share this job"
@@ -735,6 +765,10 @@ msgstr "لا يقدّم هذا النشاط مكافآت حاليًا."
 msgid "This content is provided by another service and may set cookies."
 msgstr "يقدّم هذا المحتوى خدمة أخرى وقد يضع ملفات تعريف ارتباط."
 
+#: src/pages/events/[slug].astro.ts:3
+msgid "This event has ended."
+msgstr "انتهت هذه الفعالية."
+
 #: src/components/blocks/FormBlock.astro.ts:3
 msgid "This form is currently unavailable."
 msgstr "هذا النموذج غير متاح حاليًا."
@@ -750,6 +784,10 @@ msgstr "هذه الوظيفة لم تعد متاحة."
 #: src/components/careers/ApplyPanel.astro.ts:3
 msgid "This job is no longer taking applications."
 msgstr "لم تعد هذه الوظيفة تستقبل طلبات."
+
+#: src/components/GonePage.astro.ts:3
+msgid "This page is no longer available."
+msgstr "هذه الصفحة لم تعد متاحة."
 
 #: src/pages/profile/rewards.astro.ts:3
 msgid "This reward is no longer available."
@@ -774,6 +812,11 @@ msgstr "تعذّر بدء الدفع. يرجى المحاولة مرة أخرى.
 #: src/components/blocks/FormBlock.astro.ts:3
 msgid "Unable to submit the form. Please try again."
 msgstr "تعذّر إرسال النموذج. يُرجى المحاولة مرة أخرى."
+
+#: src/components/blocks/EventsBlock.astro.ts:3
+#: src/pages/events/[slug].astro.ts:3
+msgid "Upcoming events"
+msgstr "الفعاليات القادمة"
 
 #: src/pages/profile.astro.ts:3
 msgid "Update your basic details below."
@@ -835,6 +878,10 @@ msgstr "أسبوع"
 #: src/pages/profile/rewards.astro.ts:3
 msgid "Welcome bonus"
 msgstr "مكافأة الترحيب"
+
+#: src/pages/events/index.astro.ts:3
+msgid "What's coming up at {name}"
+msgstr "ما الجديد في {name}"
 
 #: src/pages/complete-name.astro.ts:3
 msgid "What's your name?"

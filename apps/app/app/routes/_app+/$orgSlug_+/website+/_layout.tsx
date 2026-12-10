@@ -10,6 +10,7 @@ import {
 	useParams,
 } from 'react-router'
 import { useHasPermission } from '#app/hooks/use-organization-permissions.ts'
+import { eventsEnabled } from '#app/utils/events/site-events.server.ts'
 import { requireUserOrganization } from '#app/utils/organization/loader.server.ts'
 import { popupsEnabled } from '#app/utils/popups/popups.server.ts'
 import { funnelEnabled } from '#app/utils/site-events/site-events.server.ts'
@@ -21,6 +22,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 	return {
 		popups: await popupsEnabled(organization.id),
 		experiments: await funnelEnabled(organization.id),
+		events: await eventsEnabled(organization.id),
 	}
 }
 
@@ -89,6 +91,17 @@ export default function WebsiteLayout() {
 									href: `/${orgSlug}/website/popups`,
 									isActive: location.pathname.includes(
 										`/${orgSlug}/website/popups`,
+									),
+								},
+							]
+						: []),
+					...(features?.events
+						? [
+								{
+									label: _(t`Events`),
+									href: `/${orgSlug}/website/events`,
+									isActive: location.pathname.includes(
+										`/${orgSlug}/website/events`,
 									),
 								},
 							]
