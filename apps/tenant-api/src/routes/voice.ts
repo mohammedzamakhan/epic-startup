@@ -41,17 +41,21 @@ import {
 	MAX_CALL_TAGS,
 	SitePathSchema,
 } from '@repo/phone-agent'
+import { type PhoneUsageReport } from '@repo/common/phone-usage'
 import { sendSms } from '@repo/sms'
 import {
 	customers,
 	getTenantDb,
+	runTenantTransaction,
 	type TenantDatabase,
+	type TenantTransaction,
 	voiceCallRequests,
 	voiceCalls,
 	voiceLineVerifications,
 	voiceLinkHandoffs,
 	voiceRecordingDeletions,
 	voiceSmsSends,
+	voiceUsageDays,
 } from '@repo/tenant-db'
 import { ENV } from 'varlock/env'
 import { z } from 'zod'
@@ -400,38 +404,51 @@ voiceSystemRoutes.post(
 		const expiresAt = new Date(now.getTime() + retentionMs)
 		const facts = await callFacts(db, callId, parsed.data.outcome, extras)
 		const needsFollowUp = callNeedsFollowUp(facts, extras.followUp)
-		const updated = await db
-			.update(voiceCalls)
-			.set({
-				purpose: parsed.data.purpose ?? null,
-				outcome: parsed.data.outcome,
-				summary: parsed.data.summary ?? null,
-				transcript: parsed.data.transcript,
-				durationSeconds: parsed.data.durationSeconds,
-				recordingKey: parsed.data.recordingKey ?? null,
-				recordingExpiresAt: parsed.data.recordingKey ? expiresAt : null,
-				transcriptExpiresAt: expiresAt,
-				endedAt: now,
-				tags: [...facts.tags],
-				rating: facts.rating,
-				sentiment: facts.sentiment,
-				transferResult: facts.transferResult,
-				transferContactId: extras.transferContactId,
-				voicemail: facts.voicemail,
-				calledWhileOpen: extras.calledWhileOpen,
-				linkSent: facts.linkSent,
-				followUpStatus: needsFollowUp ? 'open' : 'resolved',
-				followUpResolvedAt: needsFollowUp ? null : now,
-				autoResolveAt: needsFollowUp
-					? autoResolveAt(facts, extras.followUp, now)
-					: null,
-			})
-			.where(and(eq(voiceCalls.id, callId), isNull(voiceCalls.endedAt)))
-			.returning({
-				id: voiceCalls.id,
-				channel: voiceCalls.channel,
-				callerPhone: voiceCalls.callerPhone,
-			})
+		// Finishing and counting the minutes commit together: a failed usage
+		// write rolls the finish back, so the worker's retry counts the call.
+		const updated = await runTenantTransaction(db, async (tx) => {
+			const rows = await tx
+				.update(voiceCalls)
+				.set({
+					purpose: parsed.data.purpose ?? null,
+					outcome: parsed.data.outcome,
+					summary: parsed.data.summary ?? null,
+					transcript: parsed.data.transcript,
+					durationSeconds: parsed.data.durationSeconds,
+					recordingKey: parsed.data.recordingKey ?? null,
+					recordingExpiresAt: parsed.data.recordingKey ? expiresAt : null,
+					transcriptExpiresAt: expiresAt,
+					endedAt: now,
+					tags: [...facts.tags],
+					rating: facts.rating,
+					sentiment: facts.sentiment,
+					transferResult: facts.transferResult,
+					transferContactId: extras.transferContactId,
+					voicemail: facts.voicemail,
+					calledWhileOpen: extras.calledWhileOpen,
+					linkSent: facts.linkSent,
+					followUpStatus: needsFollowUp ? 'open' : 'resolved',
+					followUpResolvedAt: needsFollowUp ? null : now,
+					autoResolveAt: needsFollowUp
+						? autoResolveAt(facts, extras.followUp, now)
+						: null,
+				})
+				.where(and(eq(voiceCalls.id, callId), isNull(voiceCalls.endedAt)))
+				.returning({
+					id: voiceCalls.id,
+					channel: voiceCalls.channel,
+					callerPhone: voiceCalls.callerPhone,
+					scopeId: voiceCalls.scopeId,
+					startedAt: voiceCalls.startedAt,
+				})
+			const row = rows[0]
+			// Only the first finish gets here (the update needs endedAt unset),
+			// so a retried finish never counts twice.
+			if (row?.channel === 'phone') {
+				await recordUsage(tx, row, parsed.data.durationSeconds)
+			}
+			return rows
+		})
 		const finished = updated[0]
 		if (finished) {
 			if (finished.channel === 'phone') {
@@ -1383,6 +1400,16 @@ voiceSystemRoutes.post('/retention/purge', requireInternal, async (c) => {
 		// bounded: expired calls come from a subquery, never bound values
 		.where(inArray(voiceSmsSends.callId, expiredCalls))
 	await db
+		.delete(voiceUsageDays)
+		.where(
+			lt(
+				voiceUsageDays.day,
+				new Date(now.getTime() - USAGE_RETENTION_DAYS * 86_400_000)
+					.toISOString()
+					.slice(0, 10),
+			),
+		)
+	await db
 		.delete(voiceLineVerifications)
 		.where(
 			lt(
@@ -1515,6 +1542,85 @@ function eraseResponse(c: Context, result: EraseResult) {
 	}
 	return c.json({ success: true, ...result })
 }
+
+/**
+ * Adds a finished phone call to the day of its start (UTC) and its scope.
+ * Billing follows the start, so a call across midnight counts on the day it
+ * began, including across a month boundary.
+ */
+async function recordUsage(
+	db: TenantDatabase | TenantTransaction,
+	call: { scopeId: string | null; startedAt: Date },
+	durationSeconds: number,
+) {
+	const seconds = Math.max(0, Math.round(durationSeconds))
+	await db
+		.insert(voiceUsageDays)
+		.values({
+			day: call.startedAt.toISOString().slice(0, 10),
+			scopeKey: call.scopeId ?? '',
+			calls: 1,
+			seconds,
+		})
+		.onConflictDoUpdate({
+			target: [voiceUsageDays.day, voiceUsageDays.scopeKey],
+			set: {
+				calls: sql`${voiceUsageDays.calls} + 1`,
+				seconds: sql`${voiceUsageDays.seconds} + ${seconds}`,
+			},
+		})
+}
+
+/** Days of usage the purge keeps: a full year plus a closing month. */
+const USAGE_RETENTION_DAYS = 400
+
+const usageQuerySchema = z.object({
+	orgId: orgIdSchema,
+	/** First UTC day to count, `YYYY-MM-DD`; at most 62 days back. */
+	from: z.iso.date(),
+})
+const USAGE_MAX_DAYS = 62
+
+/**
+ * App server → tenant-api (INTERNAL_COMMAND_TOKEN): finished phone call minutes per
+ * UTC day and scope, for the usage card. Counts and seconds only, so it may
+ * cross to the US App; no caller number or transcript leaves the region. Test
+ * calls from the browser are not billed and are left out.
+ */
+voiceSystemRoutes.get('/usage', requireInternal, async (c) => {
+	const parsed = usageQuerySchema.safeParse(c.req.query())
+	if (!parsed.success) return c.json({ error: 'Invalid usage request' }, 400)
+	const today = new Date().toISOString().slice(0, 10)
+	const earliest = new Date(
+		Date.parse(`${today}T00:00:00Z`) - USAGE_MAX_DAYS * 86_400_000,
+	)
+		.toISOString()
+		.slice(0, 10)
+	// ISO days compare as strings: no later than today, no earlier than the window.
+	if (parsed.data.from > today || parsed.data.from < earliest) {
+		return c.json({ error: 'Invalid usage request' }, 400)
+	}
+	const organization = await regionalOrganization(parsed.data.orgId)
+	if (!organization) return regionUnavailable(c)
+	if (!organization.hasProvisionedDb) {
+		return c.json({ days: [] } satisfies PhoneUsageReport)
+	}
+	const db = await getTenantDb(organization.id)
+	const rows = await db
+		.select()
+		.from(voiceUsageDays)
+		.where(gte(voiceUsageDays.day, parsed.data.from))
+		.orderBy(voiceUsageDays.day, voiceUsageDays.scopeKey)
+	const report: PhoneUsageReport = {
+		days: rows.map((row) => ({
+			day: row.day,
+			scopeId: row.scopeKey || null,
+			calls: row.calls,
+			seconds: row.seconds,
+		})),
+	}
+	return c.json(report)
+})
 
 /** App server → tenant-api (INTERNAL_COMMAND_TOKEN): erases a caller. */
 voiceSystemRoutes.post('/erase', requireInternal, async (c) => {

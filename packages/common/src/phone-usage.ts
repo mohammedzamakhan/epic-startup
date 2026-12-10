@@ -3,7 +3,7 @@ import { billingPeriod, type BillingPeriod } from './marketing-allowance.ts'
 
 /**
  * Phone agent usage and what it will cost this month (#308). Pure rules shared
- * by the App (the Usage page, the spending alert, the cap) and the region's
+ * by the App (the usage card on the phone agent page) and the region's
  * report. A figure is counts and durations only: no caller number, no
  * transcript.
  *
@@ -41,13 +41,6 @@ export const PHONE_USAGE_CURRENCY = 'USD'
 /** The flags that tune the numbers above for an organization (or everyone). */
 export const PHONE_INCLUDED_MINUTES_FLAG = 'phone_agent.included_minutes'
 export const PHONE_EXTRA_MINUTE_FLAG = 'phone_agent.extra_minute_minor'
-
-/** `Notification.type` of the monthly spending alert and of the cap notice. */
-export const PHONE_USAGE_ALERT_TYPE = 'phone-usage-alert'
-export const PHONE_USAGE_CAP_TYPE = 'phone-usage-cap'
-
-/** The alert choices: tell me at this share of the included minutes. */
-export const PHONE_ALERT_PERCENTS = [50, 80, 90, 100] as const
 
 export function phoneMinutesForPlan(planName: string | null | undefined) {
 	const key = planName?.trim().toLowerCase()
@@ -237,56 +230,3 @@ export function summarizeUsage(input: {
 		resetsAt: period.resetsAt,
 	}
 }
-
-// ---------------------------------------------------------------------------
-// The spending alert and the cap
-// ---------------------------------------------------------------------------
-
-export type UsageGuards = {
-	alertPercent: number | null
-	capEnabled: boolean
-	/** The most minutes of AI answering per month; null: what the plan includes. */
-	capMinutes: number | null
-}
-
-export type UsageThresholds = {
-	/** The owner asked to be told at a share of the included minutes and it was reached. */
-	alertReached: boolean
-	/** The cap is on and the limit is reached: calls go to staff. */
-	capReached: boolean
-	/** The limit the cap works from, in minutes. */
-	capLimitMinutes: number
-}
-
-export function usageThresholds(input: {
-	minutesUsed: number
-	minutesIncluded: number
-	guards: UsageGuards
-}): UsageThresholds {
-	const { guards } = input
-	const alertAt =
-		guards.alertPercent == null
-			? null
-			: Math.ceil((input.minutesIncluded * guards.alertPercent) / 100)
-	const capLimitMinutes = guards.capMinutes ?? input.minutesIncluded
-	return {
-		// With nothing included, any use at all is past the line.
-		alertReached: alertAt !== null && input.minutesUsed >= Math.max(alertAt, 1),
-		capReached:
-			guards.capEnabled && input.minutesUsed >= Math.max(capLimitMinutes, 1),
-		capLimitMinutes,
-	}
-}
-
-export const usageSettingsInputSchema = z.object({
-	alertPercent: z
-		.number()
-		.int()
-		.refine((value) =>
-			(PHONE_ALERT_PERCENTS as readonly number[]).includes(value),
-		)
-		.nullable(),
-	capEnabled: z.boolean(),
-	capMinutes: z.number().int().min(1).max(100_000).nullable(),
-})
-export type UsageSettingsInput = z.infer<typeof usageSettingsInputSchema>
