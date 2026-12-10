@@ -404,6 +404,23 @@ need follow-up and uses the same `/operator/calls/*` endpoints and call token as
 **Phone agent → Calls**, so completing a call in either place updates both. Its
 badge counts open follow-ups for the whole team, not per person.
 
+**Call reviews.** Each member with update permission can mark a call as handled
+well or needing work from the call sheet, with reasons for needing work
+(`CALL_REVIEW_REASONS` in `@repo/phone-agent`) and an optional note. A review is
+one row per member per call in the regional `voice_call_reviews` table, keyed by
+the operator token's subject (an App user id). `PUT` and
+`DELETE /operator/calls/:callId/review` save or remove the caller's own review
+and answer with every current review and the call's rollup, so the sheet never
+rebuilds it from stale state. Members with delete permission can remove anyone's
+review with `DELETE /operator/calls/:callId/reviews/:reviewId` (a member who
+left cannot clear their own), and App logs `phone_agent_call_review_removed`.
+Responses never carry reviewer ids, only a `mine` flag, and tokens without
+update permission get other members' verdicts without reasons or notes. The call
+list carries `reviewVerdict` (needs work if anyone said so) and filters by
+`review=needs_improvement` or `review=unreviewed`. Notes may quote the caller,
+so they never leave the region; the retention purge clears notes and transcript
+offsets with the transcript, and reviews are deleted with the call.
+
 Phone call metrics (volume, outcomes, purposes, transfers, calls while open,
 links sent, repeat callers, follow-up status) are in **Reports** under the
 "Phone calls" subject.
@@ -425,10 +442,11 @@ file until it expires. App's CSP allows the bucket as a `media-src` from
 
 Call data has its own permissions: read, update, and delete phone calls. Read
 opens the Calls page and the "Phone calls" report subject (tenant-api rejects a
-`phone_calls` report without it). Update lets someone complete, reopen, and tag
-calls and requests; the token carries `canUpdate`. Delete lets someone delete a
-call or erase every record of one caller; the token carries `canDelete`. Users
-with only call access land on the Calls page instead of settings.
+`phone_calls` report without it). Update lets someone complete, reopen, tag, and
+review calls and complete requests; the token carries `canUpdate`. Delete lets
+someone delete a call or erase every record of one caller; the token carries
+`canDelete`. Users with only call access land on the Calls page instead of
+settings.
 
 **Usage and cost.** The phone agent overview shows a "Usage this month" card:
 phone minutes against what the plan includes, the estimated cost of extra

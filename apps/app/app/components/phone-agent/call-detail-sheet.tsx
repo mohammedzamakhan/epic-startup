@@ -40,6 +40,7 @@ import {
 import { CallFollowUpPanel, type CallTagOption } from './call-follow-up.tsx'
 import { CallRecordingPlayer } from './call-recording-player.tsx'
 import { CallRequestCard } from './call-request-card.tsx'
+import { CallReviewPanel } from './call-review-panel.tsx'
 import { useVerticalLabels } from './vertical-labels.ts'
 import { phoneAgentVerticalUi } from './vertical-ui.tsx'
 
@@ -54,6 +55,7 @@ const eraseResultSchema = z.object({
 
 type CallAuditEvent =
 	| { event: 'call_deleted'; callId: string }
+	| { event: 'call_review_removed'; callId: string; reviewId: string }
 	| ({ event: 'caller_erased'; phoneLast4: string } & z.infer<
 			typeof eraseResultSchema
 	  >)
@@ -113,6 +115,11 @@ type CallDetailProps = {
 	onCallChanged?: (
 		callId: string,
 		patch: Pick<CallDetail['call'], 'followUpStatus' | 'tags'>,
+	) => void
+	/** The call's review state for the list after the member saved or removed theirs. */
+	onReviewChanged?: (
+		callId: string,
+		reviewVerdict: CallDetail['call']['reviewVerdict'],
 	) => void
 }
 
@@ -214,6 +221,7 @@ function CallDetailView({
 	requestRevision,
 	tags = [],
 	onCallChanged,
+	onReviewChanged,
 	frame,
 }: CallDetailProps & { frame: CallDetailFrame }) {
 	const { _, i18n } = useLingui()
@@ -409,6 +417,28 @@ function CallDetailView({
 							}}
 						/>
 					) : null}
+
+					<CallReviewPanel
+						key={call.id}
+						callId={call.id}
+						reviews={detail.reviews}
+						canUpdate={canUpdate}
+						canDelete={canDelete}
+						request={request}
+						onChanged={({ reviews, reviewVerdict }, removedReviewId) => {
+							setDetail((current) =>
+								current ? { ...current, reviews } : current,
+							)
+							onReviewChanged?.(call.id, reviewVerdict)
+							if (removedReviewId) {
+								reportCallAudit(orgSlug, {
+									event: 'call_review_removed',
+									callId: call.id,
+									reviewId: removedReviewId,
+								})
+							}
+						}}
+					/>
 
 					<section className="flex flex-col gap-2">
 						<h3 className="text-sm font-medium">

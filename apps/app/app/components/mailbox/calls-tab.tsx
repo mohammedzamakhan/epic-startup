@@ -426,6 +426,14 @@ export function CallsTab({
 								)
 							}
 						}}
+						onReviewChanged={(callId, reviewVerdict) => {
+							localEditsRef.current += 1
+							setCalls((current) =>
+								current.map((call) =>
+									call.id === callId ? { ...call, reviewVerdict } : call,
+								),
+							)
+						}}
 						onDeleted={(callId) => removeCalls((call) => call.id !== callId)}
 						onCallerErased={(phone) =>
 							removeCalls((call) => call.callerPhone !== phone)

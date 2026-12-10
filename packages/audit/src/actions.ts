@@ -53,6 +53,7 @@ export enum AuditAction {
 	PHONE_AGENT_LINE_VERIFICATION_SENT = 'phone_agent_line_verification_sent',
 	PHONE_AGENT_LINE_VERIFIED = 'phone_agent_line_verified',
 	PHONE_AGENT_CALL_DELETED = 'phone_agent_call_deleted',
+	PHONE_AGENT_CALL_REVIEW_REMOVED = 'phone_agent_call_review_removed',
 	PHONE_AGENT_CALLER_ERASED = 'phone_agent_caller_erased',
 	ORG_MEMBER_ADDED = 'org_member_added',
 	ORG_MEMBER_REMOVED = 'org_member_removed',

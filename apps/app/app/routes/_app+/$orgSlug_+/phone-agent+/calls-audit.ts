@@ -16,6 +16,11 @@ export const CallAuditSchema = z.discriminatedUnion('event', [
 		callId: z.string().trim().min(1).max(64),
 	}),
 	z.object({
+		event: z.literal('call_review_removed'),
+		callId: z.string().trim().min(1).max(64),
+		reviewId: z.string().trim().min(1).max(64),
+	}),
+	z.object({
 		event: z.literal('caller_erased'),
 		phoneLast4: z.string().regex(/^\d{4}$/u),
 		callsDeleted: Count,
@@ -54,6 +59,17 @@ export async function action({ request, params }: Route.ActionArgs) {
 			organizationId: orgId,
 			details: 'AI phone call permanently deleted',
 			metadata: { callId: event.callId },
+			request,
+			resourceType: 'phone_call',
+			resourceId: event.callId,
+		})
+	} else if (event.event === 'call_review_removed') {
+		await auditService.log({
+			action: AuditAction.PHONE_AGENT_CALL_REVIEW_REMOVED,
+			userId,
+			organizationId: orgId,
+			details: "A member's review of an AI phone call was removed",
+			metadata: { callId: event.callId, reviewId: event.reviewId },
 			request,
 			resourceType: 'phone_call',
 			resourceId: event.callId,

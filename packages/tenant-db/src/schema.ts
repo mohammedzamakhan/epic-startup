@@ -1116,6 +1116,44 @@ export const voiceCallRequests = sqliteTable(
 	],
 )
 
+// An operator's judgement of how the agent handled a call: one per member
+// per call, editable. The note may hold guest details, so it stays in this
+// region and is cleared with the transcript when the call's retention ends.
+export const voiceCallReviews = sqliteTable(
+	'voice_call_reviews',
+	{
+		id: text('id')
+			.primaryKey()
+			.$defaultFn(() => randomUUID()),
+		callId: text('call_id')
+			.notNull()
+			.references(() => voiceCalls.id, { onDelete: 'cascade' }),
+		// App user id from the operator token's subject; never a name.
+		reviewerId: text('reviewer_id').notNull(),
+		verdict: text('verdict', {
+			enum: ['good', 'needs_improvement'],
+		}).notNull(),
+		reasons: text('reasons', { mode: 'json' })
+			.$type<string[]>()
+			.notNull()
+			.default(sql`'[]'`),
+		note: text('note'),
+		transcriptOffset: integer('transcript_offset'),
+		createdAt: integer('created_at', { mode: 'timestamp' })
+			.notNull()
+			.default(sql`(strftime('%s', 'now'))`),
+		updatedAt: integer('updated_at', { mode: 'timestamp' })
+			.notNull()
+			.default(sql`(strftime('%s', 'now'))`),
+	},
+	(table) => [
+		uniqueIndex('uniq_voice_call_reviews_call_reviewer').on(
+			table.callId,
+			table.reviewerId,
+		),
+	],
+)
+
 // Answered phone minutes per UTC day and scope, for the usage card. Counts
 // only, written once when a phone call finishes, so deleting a call or erasing
 // a caller does not take back minutes already used. Kept 400 days.

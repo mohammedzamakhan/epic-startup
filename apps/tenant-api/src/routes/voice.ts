@@ -25,7 +25,9 @@ import {
 	CALL_FOLLOW_UP_STATUSES,
 	CALL_OUTCOMES,
 	CALL_REQUEST_STATUSES,
+	CALL_REVIEW_FILTERS,
 	type CallFacts,
+	callReviewInputSchema,
 	type CallFinishExtras,
 	CallFinishExtrasSchema,
 	callLink,
@@ -50,6 +52,7 @@ import {
 	type TenantDatabase,
 	type TenantTransaction,
 	voiceCallRequests,
+	voiceCallReviews,
 	voiceCalls,
 	voiceLineVerifications,
 	voiceLinkHandoffs,
@@ -1382,6 +1385,21 @@ voiceSystemRoutes.post('/retention/purge', requireInternal, async (c) => {
 			),
 		)
 		.returning({ id: voiceCallRequests.id })
+	// Review notes may quote the caller, so they go with the transcript; the
+	// verdict and reasons stay for the counts.
+	await db
+		.update(voiceCallReviews)
+		.set({ note: null, transcriptOffset: null })
+		.where(
+			and(
+				// bounded: expired calls come from a subquery, never bound values
+				inArray(voiceCallReviews.callId, expiredCalls),
+				or(
+					isNotNull(voiceCallReviews.note),
+					isNotNull(voiceCallReviews.transcriptOffset),
+				),
+			),
+		)
 	const handoffsDeleted = await db
 		.delete(voiceLinkHandoffs)
 		.where(
@@ -1506,6 +1524,11 @@ export async function eraseCallerVoiceData(
 
 	const callIds = calls.map((call) => call.id)
 	if (callIds.length) {
+		// Review notes may quote the caller. They cascade with the call, but are
+		// deleted here too so erasure never depends on foreign keys being on.
+		await db
+			.delete(voiceCallReviews)
+			.where(inJsonList(voiceCallReviews.callId, callIds))
 		await db.delete(voiceCalls).where(inJsonList(voiceCalls.id, callIds))
 	}
 	let requestsDeleted = 0
@@ -1646,6 +1669,13 @@ async function operatorOrgId(
 	c: Context,
 	permission: 'read' | 'update' | 'delete' = 'read',
 ) {
+	return (await phoneOperator(c, permission)).orgId
+}
+
+async function phoneOperator(
+	c: Context,
+	permission: 'read' | 'update' | 'delete',
+) {
 	const operator = await authenticateOperator(c, PHONE_CALLS_SCOPE)
 	if (
 		(permission === 'update' && operator.canUpdate !== true) ||
@@ -1673,7 +1703,62 @@ async function operatorOrgId(
 			409,
 		)
 	}
-	return organization.id
+	return {
+		orgId: organization.id,
+		memberId: operator.sub,
+		canUpdate: operator.canUpdate === true,
+	}
+}
+
+/** The member a review belongs to: the operator token's subject. */
+async function operatorReviewer(c: Context) {
+	const { orgId, memberId } = await phoneOperator(c, 'update')
+	if (!memberId) throw c.json({ error: 'Unauthorized' }, 401)
+	return { orgId, reviewerId: memberId }
+}
+
+/**
+ * A call's reviews as one viewer may see them, with the list's rollup.
+ * Reviewer ids (App user ids) never leave: the viewer only learns which review
+ * is its own. Reasons, notes and offsets of other members' reviews go only to
+ * members who can review themselves; read-only members see verdicts.
+ */
+async function callReviewsFor(
+	db: TenantDatabase,
+	callId: string,
+	viewer: { memberId: string | undefined; canSeeNotes: boolean },
+) {
+	const rows = await db
+		.select({
+			id: voiceCallReviews.id,
+			reviewerId: voiceCallReviews.reviewerId,
+			verdict: voiceCallReviews.verdict,
+			reasons: voiceCallReviews.reasons,
+			note: voiceCallReviews.note,
+			transcriptOffset: voiceCallReviews.transcriptOffset,
+			updatedAt: voiceCallReviews.updatedAt,
+		})
+		.from(voiceCallReviews)
+		.where(eq(voiceCallReviews.callId, callId))
+		.orderBy(desc(voiceCallReviews.updatedAt), desc(voiceCallReviews.id))
+	const reviews = rows.map(({ reviewerId, ...review }) => {
+		const mine = viewer.memberId !== undefined && reviewerId === viewer.memberId
+		return mine || viewer.canSeeNotes
+			? { ...review, mine }
+			: {
+					...review,
+					reasons: [],
+					note: null,
+					transcriptOffset: null,
+					mine,
+				}
+	})
+	const reviewVerdict = rows.some((row) => row.verdict === 'needs_improvement')
+		? ('needs_improvement' as const)
+		: rows.length
+			? ('good' as const)
+			: null
+	return { reviews, reviewVerdict }
 }
 
 /** Follow-up and review fields shared by the call list and detail. */
@@ -1688,6 +1773,19 @@ const callReviewColumns = {
 	calledWhileOpen: voiceCalls.calledWhileOpen,
 	linkSent: voiceCalls.linkSent,
 }
+
+/**
+ * The call's review state for the list: `needs_improvement` when any member
+ * said so, else `good` when someone reviewed it, else null.
+ */
+const callReviewVerdict = sql<'good' | 'needs_improvement' | null>`(
+	select case
+		when max(${voiceCallReviews.verdict} = 'needs_improvement') = 1 then 'needs_improvement'
+		when count(*) > 0 then 'good'
+	end
+	from ${voiceCallReviews}
+	where ${voiceCallReviews.callId} = ${voiceCalls.id}
+)`
 
 const updateCallSchema = z
 	.object({
@@ -1718,6 +1816,8 @@ const listQuerySchema = z.object({
 		.string()
 		.regex(/^[a-z0-9_]{1,60}$/u)
 		.optional(),
+	/** `needs_improvement`: any member said so; `unreviewed`: nobody reviewed. */
+	review: z.enum(CALL_REVIEW_FILTERS).optional(),
 	/** Opaque keyset cursor `<startedAt seconds>.<call id>` from `nextCursor`. */
 	cursor: z.string().regex(CURSOR_PATTERN).optional(),
 	limit: z.coerce.number().int().min(1).max(100).default(50),
@@ -1752,6 +1852,12 @@ voiceOperatorRoutes.get('/', async (c) => {
 		query.data.tag
 			? sql`exists (select 1 from json_each(${voiceCalls.tags}) where json_each.value = ${query.data.tag})`
 			: undefined,
+		query.data.review === 'needs_improvement'
+			? sql`exists (select 1 from ${voiceCallReviews} where ${voiceCallReviews.callId} = ${voiceCalls.id} and ${voiceCallReviews.verdict} = 'needs_improvement')`
+			: undefined,
+		query.data.review === 'unreviewed'
+			? sql`not exists (select 1 from ${voiceCallReviews} where ${voiceCallReviews.callId} = ${voiceCalls.id})`
+			: undefined,
 		cursorCondition(query.data.cursor),
 	].filter((value) => value !== undefined)
 
@@ -1769,6 +1875,7 @@ voiceOperatorRoutes.get('/', async (c) => {
 			durationSeconds: voiceCalls.durationSeconds,
 			hasRecording: sql<number>`${voiceCalls.recordingKey} is not null`,
 			...callReviewColumns,
+			reviewVerdict: callReviewVerdict,
 		})
 		.from(voiceCalls)
 		.leftJoin(customers, eq(customers.id, voiceCalls.customerId))
@@ -1909,8 +2016,11 @@ voiceOperatorRoutes.get('/:callId/recording', async (c) => {
 
 voiceOperatorRoutes.get('/:callId', async (c) => {
 	let orgId: string
+	let viewer: { memberId: string | undefined; canSeeNotes: boolean }
 	try {
-		orgId = await operatorOrgId(c)
+		const operator = await phoneOperator(c, 'read')
+		orgId = operator.orgId
+		viewer = { memberId: operator.memberId, canSeeNotes: operator.canUpdate }
 	} catch (response) {
 		return response as Response
 	}
@@ -1941,7 +2051,7 @@ voiceOperatorRoutes.get('/:callId', async (c) => {
 		.limit(1)
 	if (!row) return c.json({ error: 'Call not found' }, 404)
 	const call = { ...row, hasRecording: Boolean(row.hasRecording) }
-	const [handoffs, requests] = await Promise.all([
+	const [handoffs, requests, { reviews }] = await Promise.all([
 		db
 			.select({
 				id: voiceLinkHandoffs.id,
@@ -1961,8 +2071,120 @@ voiceOperatorRoutes.get('/:callId', async (c) => {
 			.select()
 			.from(voiceCallRequests)
 			.where(eq(voiceCallRequests.callId, call.id)),
+		callReviewsFor(db, call.id, viewer),
 	])
-	return c.json({ call, handoffs, requests })
+	return c.json({ call, handoffs, requests, reviews })
+})
+
+/** Saves the signed-in member's review of a call (one per member per call). */
+voiceOperatorRoutes.put('/:callId/review', async (c) => {
+	let auth: { orgId: string; reviewerId: string }
+	try {
+		auth = await operatorReviewer(c)
+	} catch (response) {
+		return response as Response
+	}
+	const parsed = callReviewInputSchema.safeParse(
+		await c.req.json().catch(() => null),
+	)
+	if (!parsed.success) return c.json({ error: 'Invalid review' }, 400)
+	const db = await getTenantDb(auth.orgId)
+	const callId = c.req.param('callId')
+	const [call] = await db
+		.select({ transcript: voiceCalls.transcript })
+		.from(voiceCalls)
+		.where(eq(voiceCalls.id, callId))
+		.limit(1)
+	if (!call) return c.json({ error: 'Call not found' }, 404)
+	const { verdict, reasons, note, transcriptOffset } = parsed.data
+	if (transcriptOffset !== null && transcriptOffset >= call.transcript.length) {
+		return c.json({ error: 'Invalid review' }, 400)
+	}
+	const values = {
+		verdict,
+		reasons,
+		note,
+		transcriptOffset,
+		updatedAt: new Date(),
+	}
+	await db
+		.insert(voiceCallReviews)
+		.values({ callId, reviewerId: auth.reviewerId, ...values })
+		.onConflictDoUpdate({
+			target: [voiceCallReviews.callId, voiceCallReviews.reviewerId],
+			set: values,
+		})
+	// The whole current set, so the sheet and the list row never rebuild it
+	// from what they had before (another member may have reviewed meanwhile).
+	return c.json({
+		success: true,
+		...(await callReviewsFor(db, callId, {
+			memberId: auth.reviewerId,
+			canSeeNotes: true,
+		})),
+	})
+})
+
+/** Removes the signed-in member's own review of a call. */
+voiceOperatorRoutes.delete('/:callId/review', async (c) => {
+	let auth: { orgId: string; reviewerId: string }
+	try {
+		auth = await operatorReviewer(c)
+	} catch (response) {
+		return response as Response
+	}
+	const db = await getTenantDb(auth.orgId)
+	const callId = c.req.param('callId')
+	const deleted = await db
+		.delete(voiceCallReviews)
+		.where(
+			and(
+				eq(voiceCallReviews.callId, callId),
+				eq(voiceCallReviews.reviewerId, auth.reviewerId),
+			),
+		)
+		.returning({ id: voiceCallReviews.id })
+	if (!deleted.length) return c.json({ error: 'Review not found' }, 404)
+	return c.json({
+		success: true,
+		...(await callReviewsFor(db, callId, {
+			memberId: auth.reviewerId,
+			canSeeNotes: true,
+		})),
+	})
+})
+
+/**
+ * Removes any member's review, for people who can delete calls: a member who
+ * left the team cannot clear their own "needs work" verdict. App records the
+ * removal in its audit log.
+ */
+voiceOperatorRoutes.delete('/:callId/reviews/:reviewId', async (c) => {
+	let operator: Awaited<ReturnType<typeof phoneOperator>>
+	try {
+		operator = await phoneOperator(c, 'delete')
+	} catch (response) {
+		return response as Response
+	}
+	const db = await getTenantDb(operator.orgId)
+	const callId = c.req.param('callId')
+	const deleted = await db
+		.delete(voiceCallReviews)
+		.where(
+			and(
+				eq(voiceCallReviews.callId, callId),
+				eq(voiceCallReviews.id, c.req.param('reviewId')),
+			),
+		)
+		.returning({ id: voiceCallReviews.id })
+	if (!deleted.length) return c.json({ error: 'Review not found' }, 404)
+	return c.json({
+		success: true,
+		...(await callReviewsFor(db, callId, {
+			memberId: operator.memberId,
+			canSeeNotes: operator.canUpdate,
+		})),
+	})
 })
 
 voiceOperatorRoutes.patch('/:callId', async (c) => {

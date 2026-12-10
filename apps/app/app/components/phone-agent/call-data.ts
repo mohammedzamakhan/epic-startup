@@ -5,10 +5,14 @@ import {
 	CALL_FOLLOW_UP_STATUSES,
 	CALL_OUTCOMES,
 	CALL_REQUEST_STATUSES,
+	CALL_REVIEW_REASONS,
+	CALL_REVIEW_VERDICTS,
 	CALL_SENTIMENTS,
 	CALL_TRANSFER_RESULTS,
 	type CallFollowUpStatus,
 	type CallOutcome,
+	type CallReviewReason,
+	type CallReviewVerdict,
 	type CallSentiment,
 	DefinitionIdSchema,
 	type CallTransferResult,
@@ -58,6 +62,8 @@ export const callSummarySchema = z.object({
 	voicemail: z.boolean().catch(false),
 	calledWhileOpen: z.boolean().nullable().catch(null),
 	linkSent: z.boolean().catch(false),
+	/** Worst verdict any member gave; null while nobody reviewed the call. */
+	reviewVerdict: z.enum(CALL_REVIEW_VERDICTS).nullable().catch(null),
 })
 export type CallSummary = z.infer<typeof callSummarySchema>
 
@@ -114,6 +120,33 @@ export const callHandoffSchema = z.object({
 })
 export type CallHandoff = z.infer<typeof callHandoffSchema>
 
+/** One member's review of a call; `mine` marks the signed-in member's. */
+export const callReviewSchema = z.object({
+	id: z.string(),
+	verdict: z.enum(CALL_REVIEW_VERDICTS),
+	// Reasons a newer tenant-api adds are dropped rather than failing the call.
+	reasons: z
+		.array(z.unknown())
+		.catch([])
+		.transform((values) =>
+			values.filter((value): value is CallReviewReason =>
+				(CALL_REVIEW_REASONS as readonly unknown[]).includes(value),
+			),
+		),
+	note: z.string().nullable().catch(null),
+	transcriptOffset: z.number().int().nullable().catch(null),
+	updatedAt: z.string().nullable().catch(null),
+	mine: z.boolean().catch(false),
+})
+export type CallReview = z.infer<typeof callReviewSchema>
+
+/** What saving or removing a review answers: every current review and the rollup. */
+export const callReviewSetSchema = z.object({
+	reviews: tolerantArray(callReviewSchema),
+	reviewVerdict: z.enum(CALL_REVIEW_VERDICTS).nullable().catch(null),
+})
+export type CallReviewSet = z.infer<typeof callReviewSetSchema>
+
 export const callDetailSchema = z.object({
 	call: callSummarySchema.extend({
 		flowVersionId: z.string().nullable(),
@@ -124,8 +157,29 @@ export const callDetailSchema = z.object({
 	}),
 	handoffs: tolerantArray(callHandoffSchema).catch([]),
 	requests: tolerantArray(callRequestSchema),
+	// Older tenant-api nodes do not send reviews yet.
+	reviews: tolerantArray(callReviewSchema).catch([]),
 })
 export type CallDetail = z.infer<typeof callDetailSchema>
+
+export const REVIEW_VERDICT_LABELS: Record<
+	CallReviewVerdict,
+	MessageDescriptor
+> = {
+	good: msg`Handled well`,
+	needs_improvement: msg`Needs work`,
+}
+
+export const REVIEW_REASON_LABELS: Record<CallReviewReason, MessageDescriptor> =
+	{
+		didnt_understand: msg`Didn't understand the caller`,
+		wrong_or_missing_answer: msg`Wrong or missing answer`,
+		should_have_transferred: msg`Should have transferred`,
+		transferred_unnecessarily: msg`Transferred when it didn't need to`,
+		order_mistake: msg`Took the request down wrong`,
+		too_slow_or_wordy: msg`Too slow or wordy`,
+		other: msg`Something else`,
+	}
 
 export const OUTCOME_LABELS: Record<CallOutcome, MessageDescriptor> = {
 	resolved: msg`Resolved`,
