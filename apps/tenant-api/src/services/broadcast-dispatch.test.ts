@@ -785,6 +785,28 @@ describe('push broadcast', () => {
 		expect(await messagesOf(db, id)).toEqual([])
 	})
 
+	it('fails a stored push with no title or a merge tag before sending', async () => {
+		const db = await getTenantDb(orgId)
+		await pushCustomers(db)
+		vi.spyOn(console, 'error').mockImplementation(() => {})
+		for (const message of [
+			{ subject: '  ', content: 'News' },
+			{ subject: 'Hi {{name}}', content: 'News' },
+			{ subject: 'Hi', content: 'News for {{name}}' },
+		]) {
+			const lease = broadcastLease(Date.now())
+			const id = await campaign(db, {
+				channel: 'push',
+				...message,
+				updatedAt: lease,
+			})
+			expect(await dispatchBroadcast(orgId, id, lease)).toBe('failed')
+			expect((await getCampaign(db, id))?.status).toBe('Failed')
+			expect(await messagesOf(db, id)).toEqual([])
+		}
+		expect(provider.sent).toEqual([])
+	})
+
 	it('the operator route checks a push before saving it', async () => {
 		process.env.JWT_SECRET = operatorSecret
 		const db = await getTenantDb(orgId)
@@ -852,5 +874,32 @@ describe('push broadcast', () => {
 			pushPath: '/menu',
 			status: 'Scheduled',
 		})
+
+		// Saving a scheduled push (no Send now) is checked too.
+		const patch = (body: Record<string, unknown>) =>
+			app.request(`/operator/marketing/campaigns/${campaignId}`, {
+				method: 'PATCH',
+				headers: {
+					Authorization: `Bearer ${token}`,
+					'Content-Type': 'application/json',
+				},
+				body: JSON.stringify(body),
+			})
+		const blankTitle = await patch({ subject: '   ' })
+		expect(blankTitle.status).toBe(400)
+		expect(await blankTitle.json()).toMatchObject({
+			error: 'broadcast_blocked',
+			problems: expect.arrayContaining(['empty_message']),
+		})
+		const taggedEdit = await patch({ content: 'Hi {{name}}' })
+		expect(taggedEdit.status).toBe(400)
+		expect(await taggedEdit.json()).toMatchObject({
+			problems: expect.arrayContaining(['push_merge_tags']),
+		})
+		expect(await getCampaign(db, campaignId)).toMatchObject({
+			subject: 'Hi',
+			content: 'News',
+		})
+		expect((await patch({ subject: 'Hello' })).status).toBe(200)
 	})
 })

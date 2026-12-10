@@ -318,6 +318,7 @@ describe('broadcast actions: edit, cancel, delete, duplicate', () => {
 			'id',
 			'loyalty',
 			'name',
+			'pushPath',
 			'scheduledAt',
 			'status',
 			'subject',

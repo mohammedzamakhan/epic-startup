@@ -982,7 +982,10 @@ operatorRoutes.patch('/marketing/campaigns/:campaignId', async (c) => {
 			)
 		}
 
-		if (body.sendNow) {
+		// A push is checked on every save, not only on Send now: a scheduled
+		// push goes out as stored, so an empty title or a merge tag saved here
+		// would reach the push services when the tick sends it.
+		if (body.sendNow || current.channel === 'push') {
 			// Judge the message as it will go out: the edit over what is stored.
 			const blocked = blockingBroadcastProblems({
 				channel: current.channel,

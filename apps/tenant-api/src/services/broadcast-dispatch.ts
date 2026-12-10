@@ -12,6 +12,10 @@ import {
 	sql,
 } from 'drizzle-orm'
 import { isOciEngagementLoggingConfigured } from '@repo/email'
+import {
+	checkBroadcast,
+	hasBlockingProblems,
+} from '@repo/common/broadcast-checks'
 import { withUnsubscribeFooter } from '@repo/common/email-unsubscribe'
 import { classifyStoredRules, readLoyaltyAudience } from '@repo/common/loyalty'
 import { sendSms } from '@repo/sms'
@@ -241,6 +245,30 @@ export async function dispatchBroadcast(
 		// completing it with nobody reached.
 		if (channel === 'push' && !isPushEnabled()) {
 			console.error('Broadcast failed: push is switched off on this node', {
+				orgId,
+				campaignId,
+			})
+			await finish(db, campaignId, currentLease, 'Failed')
+			return 'failed'
+		}
+
+		// A push goes out exactly as stored. One the operator routes would refuse
+		// (no title or message, or a merge tag) would fail for every recipient
+		// or carry a raw tag: fail the campaign before anyone is reached.
+		if (
+			channel === 'push' &&
+			hasBlockingProblems(
+				checkBroadcast({
+					channel,
+					subject: campaign.subject,
+					content: campaign.content,
+					hasOffer: false,
+					usesCouponTag: false,
+					audienceCount: null,
+				}),
+			)
+		) {
+			console.error('Broadcast failed: the push message is not sendable', {
 				orgId,
 				campaignId,
 			})
