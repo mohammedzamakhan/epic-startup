@@ -139,3 +139,58 @@ describe('CampaignForm pre-send check', () => {
 		expect(first.disabled).toBe(true)
 	})
 })
+
+describe('CampaignForm push channel', () => {
+	it('is offered only when the caller lists it', () => {
+		setup()
+		expect(screen.queryByRole('button', { name: /Push/ })).toBeNull()
+	})
+
+	it('posts a title, a message and a page, and holds merge tags', async () => {
+		const { onSubmit } = setup({ channels: ['email', 'sms', 'push'] })
+		fireEvent.click(screen.getByRole('button', { name: /Push/ }))
+		fill('Campaign name', 'Weekend')
+		fill('Title', 'Hi {{name}}')
+		fill('Message', 'Two for one')
+		fill('Opens page (optional)', '/menu')
+		expect(screen.queryByRole('button', { name: 'Send a test' })).toBeNull()
+		fireEvent.click(screen.getByRole('button', { name: 'Send now' }))
+		expect(onSubmit).not.toHaveBeenCalled()
+		const dialog = await screen.findByRole('dialog')
+		expect(dialog.textContent).toMatch(/merge tag/i)
+		expect(screen.queryByRole('button', { name: 'Send anyway' })).toBeNull()
+		fireEvent.keyDown(dialog, { key: 'Escape' })
+
+		fill('Title', 'Weekend special')
+		fireEvent.click(screen.getByRole('button', { name: 'Send now' }))
+		expect(onSubmit).toHaveBeenCalledTimes(1)
+		const form = screen.getByLabelText('Title').closest('form')!
+		const data = new FormData(form)
+		expect(data.get('channel')).toBe('push')
+		expect(data.get('subject')).toBe('Weekend special')
+		expect(data.get('pushPath')).toBe('/menu')
+	})
+
+	it('keeps the page when the channel changes and back', () => {
+		setup({ channels: ['email', 'sms', 'push'], defaults: { channel: 'push' } })
+		fill('Opens page (optional)', '/menu')
+		fireEvent.click(screen.getByRole('button', { name: /Email/ }))
+		fireEvent.click(screen.getByRole('button', { name: /Push/ }))
+		expect(
+			(screen.getByLabelText('Opens page (optional)') as HTMLInputElement)
+				.value,
+		).toBe('/menu')
+	})
+
+	it('caps the title and the message', () => {
+		setup({ channels: ['email', 'sms', 'push'], defaults: { channel: 'push' } })
+		fill('Title', 'a'.repeat(100))
+		fill('Message', 'b'.repeat(300))
+		expect(
+			(screen.getByLabelText('Title') as HTMLInputElement).value,
+		).toHaveLength(80)
+		expect(
+			(screen.getByLabelText('Message') as HTMLTextAreaElement).value,
+		).toHaveLength(240)
+	})
+})

@@ -12,6 +12,10 @@ import {
 	sql,
 } from 'drizzle-orm'
 import { isOciEngagementLoggingConfigured } from '@repo/email'
+import {
+	checkBroadcast,
+	hasBlockingProblems,
+} from '@repo/common/broadcast-checks'
 import { withUnsubscribeFooter } from '@repo/common/email-unsubscribe'
 import { classifyStoredRules, readLoyaltyAudience } from '@repo/common/loyalty'
 import { sendSms } from '@repo/sms'
@@ -31,12 +35,15 @@ import {
 	unsubscribeUrl,
 } from '../lib/email-consent.ts'
 import { getBroadcastHourlyCap } from '../lib/rate-limit.ts'
+import { isPushEnabled } from '../lib/push-switch.ts'
 import { sendTenantEmail } from '../lib/tenant-email.ts'
+import { sendCustomerPush } from './customer-push.ts'
 import { syncEmailEngagementForOrg } from './email-engagement-sync.ts'
 import {
 	BROADCAST_TOPIC,
 	hasMarketingConsent,
 	loadBroadcastAudience,
+	loadPushAudience,
 } from './marketing-audience.ts'
 
 /**
@@ -123,7 +130,7 @@ function audienceRule(segmentationRules: unknown): string | undefined {
 /** Messages of this channel the organization sent (or attempted) in the last hour. */
 export async function broadcastSendsInWindow(
 	db: Db,
-	channel: 'email' | 'sms',
+	channel: 'email' | 'sms' | 'push',
 	now: number,
 ) {
 	const [row] = await db
@@ -213,8 +220,10 @@ export async function dispatchBroadcast(
 			.where(eq(marketingCampaigns.id, campaignId))
 			.get()
 		if (!campaign) return 'missing'
-		const channel: 'email' | 'sms' =
-			campaign.channel === 'sms' ? 'sms' : 'email'
+		const channel: 'email' | 'sms' | 'push' =
+			campaign.channel === 'sms' || campaign.channel === 'push'
+				? campaign.channel
+				: 'email'
 		const audience = audienceRule(campaign.segmentationRules)
 		const loyalty = loyaltyRule(campaign.segmentationRules)
 
@@ -224,6 +233,42 @@ export async function dispatchBroadcast(
 		const consentOrigin = channel === 'email' ? consentBaseUrl() : null
 		if (channel === 'email' && !consentOrigin) {
 			console.error('Broadcast failed: TENANT_API_URL is not set', {
+				orgId,
+				campaignId,
+			})
+			await finish(db, campaignId, currentLease, 'Failed')
+			return 'failed'
+		}
+
+		// Push switched off on this node (or KSA without approval): every
+		// recipient would be skipped, so fail the campaign instead of
+		// completing it with nobody reached.
+		if (channel === 'push' && !isPushEnabled()) {
+			console.error('Broadcast failed: push is switched off on this node', {
+				orgId,
+				campaignId,
+			})
+			await finish(db, campaignId, currentLease, 'Failed')
+			return 'failed'
+		}
+
+		// A push goes out exactly as stored. One the operator routes would refuse
+		// (no title or message, or a merge tag) would fail for every recipient
+		// or carry a raw tag: fail the campaign before anyone is reached.
+		if (
+			channel === 'push' &&
+			hasBlockingProblems(
+				checkBroadcast({
+					channel,
+					subject: campaign.subject,
+					content: campaign.content,
+					hasOffer: false,
+					usesCouponTag: false,
+					audienceCount: null,
+				}),
+			)
+		) {
+			console.error('Broadcast failed: the push message is not sendable', {
 				orgId,
 				campaignId,
 			})
@@ -261,12 +306,16 @@ export async function dispatchBroadcast(
 				),
 			})
 		}
-		const targets = await loadBroadcastAudience(db, {
-			channel,
-			audience,
-			loyalty,
-			retargetOf,
-		})
+		// A re-send to non-openers is email only (`retarget_not_supported`).
+		const targets =
+			channel === 'push'
+				? await loadPushAudience(db, { audience, loyalty })
+				: await loadBroadcastAudience(db, {
+						channel,
+						audience,
+						loyalty,
+						retargetOf,
+					})
 		const alreadyMessaged = new Set(
 			(
 				await db
@@ -308,13 +357,20 @@ export async function dispatchBroadcast(
 				.slice(i, i + BROADCAST_BATCH_SIZE)
 				.map((c) => c.id)
 			// Consent and contact details as they are now, not at the start.
-			const fresh = await loadBroadcastAudience(db, {
-				channel,
-				audience,
-				loyalty,
-				customerIds: batchIds,
-				retargetOf,
-			})
+			const fresh =
+				channel === 'push'
+					? await loadPushAudience(db, {
+							audience,
+							loyalty,
+							customerIds: batchIds,
+						})
+					: await loadBroadcastAudience(db, {
+							channel,
+							audience,
+							loyalty,
+							customerIds: batchIds,
+							retargetOf,
+						})
 			const chunk = fresh.slice(0, room)
 			const capReached = fresh.length > room
 			if (chunk.length === 0) continue
@@ -365,12 +421,15 @@ export async function dispatchBroadcast(
 			const sentIds: string[] = []
 			const failedIds: string[] = []
 			const skippedIds: string[] = []
+			const unknownIds: string[] = []
 			results.forEach((res, idx) => {
 				const id = items[idx]!.messageId
 				if (res.status === 'fulfilled') {
 					sentIds.push(id)
 				} else if (res.reason instanceof ConsentWithdrawnError) {
 					skippedIds.push(id)
+				} else if (res.reason instanceof OutcomeUnknownError) {
+					unknownIds.push(id)
 				} else {
 					console.error('Broadcast send failed', {
 						orgId,
@@ -405,6 +464,17 @@ export async function dispatchBroadcast(
 					.where(
 						and(
 							inJsonList(marketingMessages.id, skippedIds),
+							eq(marketingMessages.status, 'Processing'),
+						),
+					)
+			}
+			if (unknownIds.length > 0) {
+				await db
+					.update(marketingMessages)
+					.set({ status: 'Unknown' })
+					.where(
+						and(
+							inJsonList(marketingMessages.id, unknownIds),
 							eq(marketingMessages.status, 'Processing'),
 						),
 					)
@@ -481,18 +551,43 @@ export async function dispatchBroadcast(
 
 /** A customer withdrew consent between claiming the batch and the send. */
 class ConsentWithdrawnError extends Error {}
+/** The provider may have taken the message: recorded as `Unknown`, not `Failed`. */
+class OutcomeUnknownError extends Error {}
 
 async function sendOne(params: {
 	db: Db
 	orgId: string
 	campaignId: string
 	campaign: typeof marketingCampaigns.$inferSelect
-	channel: 'email' | 'sms'
+	channel: 'email' | 'sms' | 'push'
 	consentOrigin: string | null
 	messageId: string
 	customer: Customer
 }) {
 	const { orgId, campaignId, campaign, customer, messageId } = params
+	if (params.channel === 'push') {
+		// Sent exactly as written: no merge tags, so no name or other personal
+		// data reaches Apple, Google or Expo. `sendCustomerPush` re-checks the
+		// opt-in right before the send, like the text re-check below.
+		const result = await sendCustomerPush(params.db, customer.id, {
+			kind: 'marketing',
+			title: campaign.subject ?? '',
+			body: campaign.content,
+			path: campaign.pushPath || null,
+			messageId,
+		})
+		if (result.status === 'skipped') {
+			throw new ConsentWithdrawnError(result.reason)
+		}
+		if (result.accepted === 0 && result.uncertain > 0) {
+			// Timed out or unreadable answer: the push may have gone out.
+			throw new OutcomeUnknownError('The push service did not answer clearly')
+		}
+		if (result.accepted === 0) {
+			throw new Error('The push service accepted none of the notifications')
+		}
+		return
+	}
 	const parsedContent = interpolateMergeTags(campaign.content, customer, {})
 	const parsedSubject = campaign.subject
 		? interpolateMergeTags(campaign.subject, customer, {})

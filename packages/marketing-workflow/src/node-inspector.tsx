@@ -713,6 +713,7 @@ function PushTextField({
 		maxLength: max,
 		'aria-invalid': hasMergeTag || undefined,
 		'aria-describedby': describedBy,
+		'aria-required': true,
 		className: 'text-xs',
 	}
 	return (

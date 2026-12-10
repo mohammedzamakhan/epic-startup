@@ -1,8 +1,10 @@
 import { emailBlockSchema } from '@repo/common/email-blocks'
 import {
+	type RelaxedWorkflowGraph,
 	type WorkflowGraph,
 	type WorkflowNode,
 	type WorkflowEdge,
+	relaxedWorkflowGraphSchema,
 	workflowGraphSchema,
 } from '@repo/tenant-db/types/journey'
 import { type Node, type Edge, type Viewport } from '@xyflow/react'
@@ -137,22 +139,29 @@ export function workflowGraphToReactFlow(rawGraph: unknown): {
 	edges: Edge[]
 	viewport?: Viewport
 } {
-	let graph: WorkflowGraph
+	let graph: WorkflowGraph | RelaxedWorkflowGraph
 
+	let input: unknown = rawGraph
 	if (typeof rawGraph === 'string') {
 		try {
-			const parsed = JSON.parse(rawGraph)
-			graph = workflowGraphSchema.parse(parsed)
+			input = JSON.parse(rawGraph)
 		} catch {
-			graph = createDefaultTenantJourneyGraph()
+			input = null
 		}
-	} else if (rawGraph && typeof rawGraph === 'object') {
-		const parsed = workflowGraphSchema.safeParse(rawGraph)
-		if (parsed.success) {
-			graph = parsed.data
-		} else {
-			graph = createDefaultTenantJourneyGraph()
-		}
+	}
+	if (input && typeof input === 'object') {
+		// A draft may hold a step that is not finished yet (an empty or tagged
+		// push title, say). It loads as saved so the operator can fix it;
+		// publishing and running still check every step in full.
+		const strict = workflowGraphSchema.safeParse(input)
+		const relaxed = strict.success
+			? null
+			: relaxedWorkflowGraphSchema.safeParse(input)
+		graph = strict.success
+			? strict.data
+			: relaxed?.success
+				? relaxed.data
+				: createDefaultTenantJourneyGraph()
 	} else {
 		graph = createDefaultJourneyGraph()
 	}

@@ -33,7 +33,11 @@ export interface CampaignFormProps {
 		channel?: CampaignChannel
 		subject?: string | null
 		content?: string
+		/** A push only: the site page it opens. */
+		pushPath?: string | null
 	}
+	/** The channels offered (default email and SMS; organizations add push). */
+	channels?: readonly CampaignChannel[]
 	/** The channel cannot change (editing a saved broadcast). */
 	lockChannel?: boolean
 	/** Rendered before the main submit button, e.g. a second submit. */
@@ -60,6 +64,7 @@ export function CampaignForm({
 	submitLabel,
 	submittingLabel,
 	defaults,
+	channels: offeredChannels = ['email', 'sms'],
 	lockChannel = false,
 	secondaryAction,
 	checkBeforeSend = true,
@@ -77,6 +82,14 @@ export function CampaignForm({
 	const [emailContent, setEmailContent] = useState(
 		defaults?.channel === 'email' ? (defaults.content ?? '') : '',
 	)
+	const [pushTitle, setPushTitle] = useState(
+		defaults?.channel === 'push' ? (defaults.subject ?? '') : '',
+	)
+	const [pushContent, setPushContent] = useState(
+		defaults?.channel === 'push' ? (defaults.content ?? '') : '',
+	)
+	// Kept here, not in the field: switching channel unmounts the push fields.
+	const [pushPath, setPushPath] = useState(defaults?.pushPath ?? '')
 
 	const rootRef = useRef<HTMLDivElement>(null)
 	const bypassRef = useRef(false)
@@ -100,7 +113,9 @@ export function CampaignForm({
 				const value = data.get(name)
 				return typeof value === 'string' ? value : ''
 			}
-			const formChannel = field('channel') === 'sms' ? 'sms' : 'email'
+			const rawChannel = field('channel')
+			const formChannel =
+				rawChannel === 'sms' || rawChannel === 'push' ? rawChannel : 'email'
 			let blocks: EmailBlock[] = []
 			const raw = field('blocks')
 			if (formChannel === 'email' && raw) {
@@ -125,13 +140,15 @@ export function CampaignForm({
 		return () => form.removeEventListener('submit', onSubmit)
 	}, [checkBeforeSend])
 
-	const channels: Array<{
-		value: CampaignChannel
-		icon: 'mail' | 'smartphone'
-	}> = [
-		{ value: 'email', icon: 'mail' },
-		{ value: 'sms', icon: 'smartphone' },
-	]
+	const channelIcons = {
+		email: 'mail',
+		sms: 'smartphone',
+		push: 'bell',
+	} as const
+	const channels = offeredChannels.map((value) => ({
+		value,
+		icon: channelIcons[value],
+	}))
 
 	const resolvedSubmitLabel = submitLabel ?? _(msg`Send now`)
 	const resolvedSubmittingLabel = submittingLabel ?? _(msg`Sending...`)
@@ -230,7 +247,16 @@ export function CampaignForm({
 					</div>
 				) : null}
 
-				{channel === 'email' && emailDesigner ? (
+				{channel === 'push' ? (
+					<PushFields
+						title={pushTitle}
+						onTitleChange={setPushTitle}
+						content={pushContent}
+						onContentChange={setPushContent}
+						path={pushPath}
+						onPathChange={setPushPath}
+					/>
+				) : channel === 'email' && emailDesigner ? (
 					<div className="space-y-2">
 						<Label>{_(msg`Email design`)}</Label>
 						{emailDesigner}
@@ -324,5 +350,94 @@ export function CampaignForm({
 				</div>
 			</div>
 		</div>
+	)
+}
+
+/**
+ * A push: the title travels as `subject`, the message as `content`. Both are
+ * sent exactly as written, so the form says merge tags are not allowed (the
+ * pre-send check refuses them).
+ */
+function PushFields({
+	title,
+	onTitleChange,
+	content,
+	onContentChange,
+	path,
+	onPathChange,
+}: {
+	title: string
+	onTitleChange: (value: string) => void
+	content: string
+	onContentChange: (value: string) => void
+	path: string
+	onPathChange: (value: string) => void
+}) {
+	const { _ } = useLingui()
+	return (
+		<>
+			<p className="text-muted-foreground text-sm">
+				{_(
+					msg`Goes to the phones of customers who turned on marketing notifications in your app. The text is sent exactly as written: notifications pass through Apple and Google, so merge tags such as names are not allowed.`,
+				)}
+			</p>
+			<div className="space-y-2">
+				<div className="flex items-center justify-between gap-4">
+					<Label htmlFor="subject">{_(msg`Title`)}</Label>
+					<span id="subject-count" className="text-muted-foreground text-xs">
+						{title.length} / 80
+					</span>
+				</div>
+				<Input
+					id="subject"
+					name="subject"
+					value={title}
+					onChange={(e) => onTitleChange(e.target.value.slice(0, 80))}
+					maxLength={80}
+					aria-describedby="subject-count"
+					placeholder={_(msg`Something new for you`)}
+					required
+				/>
+			</div>
+			<div className="space-y-2">
+				<div className="flex items-center justify-between gap-4">
+					<Label htmlFor="content">{_(msg`Message`)}</Label>
+					<span id="content-count" className="text-muted-foreground text-xs">
+						{content.length} / 240
+					</span>
+				</div>
+				<Textarea
+					id="content"
+					name="content"
+					value={content}
+					onChange={(e) => onContentChange(e.target.value.slice(0, 240))}
+					maxLength={240}
+					aria-describedby="content-count"
+					placeholder={_(msg`Open the app to see what's new.`)}
+					className="min-h-24 resize-y"
+					required
+				/>
+			</div>
+			<div className="space-y-2">
+				<Label htmlFor="pushPath">{_(msg`Opens page (optional)`)}</Label>
+				<Input
+					id="pushPath"
+					name="pushPath"
+					value={path}
+					onChange={(e) => onPathChange(e.target.value)}
+					placeholder="/menu"
+					dir="ltr"
+					autoComplete="off"
+					spellCheck={false}
+					aria-describedby="pushPath-help"
+					className="font-mono"
+				/>
+				<p id="pushPath-help" className="text-muted-foreground text-xs">
+					{_(
+						msg`A page of your site, such as /menu. Leave it empty to open the app.`,
+					)}
+				</p>
+			</div>
+		</>
 	)
 }

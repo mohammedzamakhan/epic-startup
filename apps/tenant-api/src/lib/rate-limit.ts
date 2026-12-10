@@ -155,9 +155,10 @@ let globalSendTimestamps: number[] = []
  * Hourly ceiling on broadcast recipients per organization and channel. Every
  * recipient counts, against the organization's own `marketing_messages` rows
  * (durable across isolates and restarts; see broadcast-dispatch.ts). Texts
- * share the SMS cap; email has its own, higher one.
+ * share the SMS cap; email has its own, higher one, which push shares the
+ * size of (counted separately, per channel).
  */
-export function getBroadcastHourlyCap(channel: 'email' | 'sms') {
+export function getBroadcastHourlyCap(channel: 'email' | 'sms' | 'push') {
 	if (channel === 'sms') return getGlobalSendMax()
 	const raw =
 		process.env.BROADCAST_EMAIL_HOURLY_CAP ??

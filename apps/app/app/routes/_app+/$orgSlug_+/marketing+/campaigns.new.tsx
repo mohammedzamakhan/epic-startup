@@ -1,4 +1,4 @@
-import { i18n } from '@lingui/core'
+import { i18n, type MessageDescriptor } from '@lingui/core'
 import { msg, t } from '@lingui/macro'
 import { useLingui } from '@lingui/react'
 import { requireUserId } from '@repo/auth'
@@ -7,7 +7,11 @@ import {
 	buildEmailTemplateBlocks,
 	type EmailBlock,
 } from '@repo/common/email-blocks'
-import { CampaignForm, EmailBlockEditor } from '@repo/marketing'
+import {
+	CampaignForm,
+	EmailBlockEditor,
+	TENANT_CAMPAIGN_CHANNELS,
+} from '@repo/marketing'
 import {
 	normalizeEmailBlocks,
 	renderMarketingEmail,
@@ -189,6 +193,12 @@ export async function action({ request, params }: ActionFunctionArgs) {
 	}
 
 	if (intent === 'test_send') {
+		// A push has no test send: it would go out as an email or a text.
+		if (channel === 'push') {
+			return {
+				error: i18n._(msg`A push notification cannot be sent as a test.`),
+			}
+		}
 		const testResult = await sendTestBroadcast({
 			makeFetchTenant: testSendClientFor(request, orgSlug),
 			userId: await requireUserId(request),
@@ -219,6 +229,9 @@ export async function action({ request, params }: ActionFunctionArgs) {
 			content: resolvedContent,
 			contentHtml,
 			contentBlocks,
+			...(channel === 'push'
+				? { pushPath: String(formData.get('pushPath') ?? '').trim() }
+				: {}),
 			...(loyalty.status === 'set' && loyalty.filter
 				? { loyalty: loyalty.filter }
 				: {}),
@@ -227,7 +240,11 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
 	if (!createRes.ok) {
 		const err = await createRes.json().catch(() => ({}))
-		if ((err as { error?: string }).error === 'broadcast_blocked') {
+		const code = (err as { error?: string }).error
+		if (code && code in CREATE_ERRORS) {
+			return { error: i18n._(CREATE_ERRORS[code]!) }
+		}
+		if (code === 'broadcast_blocked') {
 			return {
 				error: i18n._(
 					t`This broadcast has a problem that stops it from going out. Check the message and try again.`,
@@ -244,6 +261,13 @@ export async function action({ request, params }: ActionFunctionArgs) {
 	return redirect(`/${orgSlug}/marketing/campaigns`)
 }
 
+const CREATE_ERRORS: Record<string, MessageDescriptor> = {
+	push_title_too_long: msg`The notification title can have at most 80 characters.`,
+	push_message_too_long: msg`The notification message can have at most 240 characters.`,
+	push_path_not_allowed: msg`Only a push can open a page of your site.`,
+	invalid_push_path: msg`Enter a page of your site, such as /menu, or leave it empty.`,
+}
+
 export default function NewCampaignRoute() {
 	const { _ } = useLingui()
 	const { orgSlug, loyalty } = useLoaderData<typeof loader>()
@@ -255,11 +279,14 @@ export default function NewCampaignRoute() {
 		<div className="flex flex-col gap-6">
 			<PageHeader
 				title={_(msg`New broadcast`)}
-				description={_(msg`Send a one-time email or SMS to your audience.`)}
+				description={_(
+					msg`Send a one-time email, text or push notification to your audience.`,
+				)}
 			/>
 
 			<Form method="post">
 				<CampaignForm
+					channels={TENANT_CAMPAIGN_CHANNELS}
 					error={actionData && 'error' in actionData ? actionData.error : null}
 					isSubmitting={isSubmitting}
 					cancelTo=".."

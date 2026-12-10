@@ -143,8 +143,9 @@ const noMergeTags = (value: string) => !value.includes('{{')
 
 /**
  * A push to the customer's phones (`sendCustomerPush`, kind `marketing`). The
- * text is sent as written: no merge tags, so no name or other personal data
- * reaches the push services. `path` is a page of the customer's own site.
+ * text is sent as written: merge tags are refused, so no placeholder is ever
+ * filled with customer data, and operators must not type personal data into it.
+ * `path` is a page of the customer's own site.
  */
 export const actionPushNodeDataSchema = z.object({
 	title: z
@@ -159,7 +160,10 @@ export const actionPushNodeDataSchema = z.object({
 		.min(1, 'Push message is required')
 		.max(240, 'Push message cannot exceed 240 characters')
 		.refine(noMergeTags, 'Push text cannot use merge tags'),
-	/** Empty means the push opens the app's home screen. */
+	/**
+	 * Empty: a tap opens the app without asking it to go anywhere (it stays on
+	 * the screen it was on, or its start screen if it was closed).
+	 */
 	path: z.union([customerPushPathSchema, z.literal('')]).optional(),
 })
 export type ActionPushNodeData = z.input<typeof actionPushNodeDataSchema>

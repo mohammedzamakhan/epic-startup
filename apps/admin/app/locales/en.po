@@ -260,6 +260,7 @@ msgid "A new code was sent."
 msgstr "A new code was sent."
 
 #: ../../packages/marketing-workflow/src/node-inspector.tsx:517
+#: ../../packages/marketing/src/components/campaign-form.tsx:431
 msgid "A page of your site, such as /menu. Leave it empty to open the app."
 msgstr "A page of your site, such as /menu. Leave it empty to open the app."
 
@@ -1027,12 +1028,12 @@ msgstr "Called the owner, will fix bank details Monday"
 msgid "Caller (current admin)"
 msgstr "Caller (current admin)"
 
-#: ../../packages/marketing/src/components/campaign-form.tsx:210
+#: ../../packages/marketing/src/components/campaign-form.tsx:225
 msgid "Campaign name"
 msgstr ""
 
 #: ../../packages/marketing-workflow/src/workflow-toolbar.tsx:410
-#: ../../packages/marketing/src/components/campaign-form.tsx:288
+#: ../../packages/marketing/src/components/campaign-form.tsx:311
 #: ../../packages/marketing/src/components/email/add-email-block-dialog.tsx:132
 #: ../../packages/marketing/src/components/email/email-design-overlay.tsx:171
 #: app/components/admin-ban-user-dialog.tsx:166
@@ -1080,7 +1081,7 @@ msgstr "Center"
 msgid "Change email"
 msgstr "Change email"
 
-#: ../../packages/marketing/src/components/campaign-form.tsx:178
+#: ../../packages/marketing/src/components/campaign-form.tsx:193
 #: app/routes/_admin+/sign-in-help.tsx:292
 msgid "Channel"
 msgstr ""
@@ -1093,7 +1094,7 @@ msgstr "Check before it goes out"
 msgid "Check code"
 msgstr "Check code"
 
-#: ../../packages/marketing/src/components/campaign-form.tsx:227
+#: ../../packages/marketing/src/components/campaign-form.tsx:242
 msgid "Check out our new summer menu"
 msgstr ""
 
@@ -1790,7 +1791,7 @@ msgstr ""
 
 #: ../../packages/marketing-workflow/src/node-inspector.tsx:323
 #: ../../packages/marketing-workflow/src/node-inspector.tsx:407
-#: ../../packages/marketing/src/components/campaign-form.tsx:235
+#: ../../packages/marketing/src/components/campaign-form.tsx:258
 #: ../../packages/marketing/src/components/email/email-design-overlay.tsx:120
 #: ../../packages/marketing/src/components/email/email-design-overlay.tsx:144
 msgid "Email design"
@@ -2265,6 +2266,10 @@ msgstr ""
 #: app/components/data-table/table-pagination.tsx:95
 msgid "Go to previous page"
 msgstr ""
+
+#: ../../packages/marketing/src/components/campaign-form.tsx:376
+msgid "Goes to the phones of customers who turned on marketing notifications in your app. The text is sent exactly as written: notifications pass through Apple and Google, so merge tags such as names are not allowed."
+msgstr "Goes to the phones of customers who turned on marketing notifications in your app. The text is sent exactly as written: notifications pass through Apple and Google, so merge tags such as names are not allowed."
 
 #: app/routes/_admin+/waitlist.tsx:525
 msgid "Grant Access"
@@ -2861,7 +2866,8 @@ msgstr "Menuza contacts"
 
 #: ../../packages/marketing-workflow/src/node-inspector.tsx:485
 #: ../../packages/marketing/src/components/campaign-detail.tsx:103
-#: ../../packages/marketing/src/components/campaign-form.tsx:241
+#: ../../packages/marketing/src/components/campaign-form.tsx:264
+#: ../../packages/marketing/src/components/campaign-form.tsx:399
 #: app/routes/_admin+/app-versions.tsx:85
 #: app/routes/_admin+/request-lookup.tsx:137
 msgid "Message"
@@ -3395,6 +3401,7 @@ msgid "Open rate"
 msgstr ""
 
 #: ../../packages/marketing-workflow/src/workflow-labels.ts:139
+#: ../../packages/marketing/src/components/campaign-form.tsx:411
 msgid "Open the app to see what's new."
 msgstr "Open the app to see what's new."
 
@@ -3412,6 +3419,7 @@ msgid "openid email profile"
 msgstr ""
 
 #: ../../packages/marketing-workflow/src/node-inspector.tsx:493
+#: ../../packages/marketing/src/components/campaign-form.tsx:417
 msgid "Opens page (optional)"
 msgstr "Opens page (optional)"
 
@@ -3816,7 +3824,7 @@ msgid "Printing"
 msgstr "Printing"
 
 #: ../../packages/marketing-workflow/src/node-palette.tsx:41
-#: ../../packages/marketing/src/components/campaign-form.tsx:198
+#: ../../packages/marketing/src/components/campaign-form.tsx:213
 msgid "Pro"
 msgstr ""
 
@@ -3888,6 +3896,7 @@ msgid "Publishing..."
 msgstr ""
 
 #: ../../packages/marketing-workflow/src/nodes/action-push-node.tsx:19
+#: ../../packages/marketing/src/i18n/campaign-labels.ts:17
 msgid "Push"
 msgstr "Push"
 
@@ -3988,7 +3997,7 @@ msgstr ""
 msgid "Recently released"
 msgstr "Recently released"
 
-#: ../../packages/marketing/src/components/campaign-list.tsx:81
+#: ../../packages/marketing/src/components/campaign-list.tsx:87
 #: app/routes/_admin+/marketing+/_index.tsx:217
 msgid "recipients"
 msgstr ""
@@ -4681,7 +4690,7 @@ msgstr ""
 msgid "Send a one-time message to tenant operators."
 msgstr ""
 
-#: ../../packages/marketing/src/components/campaign-form.tsx:303
+#: ../../packages/marketing/src/components/campaign-form.tsx:326
 msgid "Send a test"
 msgstr "Send a test"
 
@@ -4693,7 +4702,7 @@ msgstr "Send anyway"
 msgid "Send Email"
 msgstr ""
 
-#: ../../packages/marketing/src/components/campaign-form.tsx:136
+#: ../../packages/marketing/src/components/campaign-form.tsx:151
 msgid "Send now"
 msgstr ""
 
@@ -4721,7 +4730,7 @@ msgstr "Sending to the printer"
 msgid "Sending to the vendor failed unexpectedly"
 msgstr "Sending to the vendor failed unexpectedly"
 
-#: ../../packages/marketing/src/components/campaign-form.tsx:137
+#: ../../packages/marketing/src/components/campaign-form.tsx:152
 msgid "Sending..."
 msgstr ""
 
@@ -4911,6 +4920,7 @@ msgid "Some vendor orders were cancelled and others are printing: refund what wa
 msgstr "Some vendor orders were cancelled and others are printing: refund what was cancelled"
 
 #: ../../packages/marketing-workflow/src/workflow-labels.ts:138
+#: ../../packages/marketing/src/components/campaign-form.tsx:393
 msgid "Something new for you"
 msgstr "Something new for you"
 
@@ -5086,7 +5096,7 @@ msgstr ""
 msgid "Style"
 msgstr "Style"
 
-#: ../../packages/marketing/src/components/campaign-form.tsx:222
+#: ../../packages/marketing/src/components/campaign-form.tsx:237
 msgid "Subject"
 msgstr ""
 
@@ -5113,7 +5123,7 @@ msgstr ""
 msgid "Subscription Status"
 msgstr ""
 
-#: ../../packages/marketing/src/components/campaign-form.tsx:215
+#: ../../packages/marketing/src/components/campaign-form.tsx:230
 msgid "Summer promo"
 msgstr ""
 
@@ -5125,7 +5135,7 @@ msgstr "Support request"
 msgid "Support requests with this reference"
 msgstr "Support requests with this reference"
 
-#: ../../packages/marketing/src/components/campaign-form.tsx:248
+#: ../../packages/marketing/src/components/campaign-form.tsx:271
 msgid "supported"
 msgstr ""
 
@@ -5609,6 +5619,7 @@ msgid "Tips on online orders that count toward sales, by business day. How a poo
 msgstr "Tips on online orders that count toward sales, by business day. How a pool is split between people is set on the Labor page."
 
 #: ../../packages/marketing-workflow/src/node-inspector.tsx:478
+#: ../../packages/marketing/src/components/campaign-form.tsx:381
 #: app/components/admin/feature-definitions.tsx:81
 msgid "Title"
 msgstr "Title"
@@ -6170,7 +6181,7 @@ msgstr ""
 msgid "Write a reply"
 msgstr "Write a reply"
 
-#: ../../packages/marketing/src/components/campaign-form.tsx:270
+#: ../../packages/marketing/src/components/campaign-form.tsx:293
 msgid "Write your email. Use {{name}} to personalize."
 msgstr ""
 
@@ -6178,7 +6189,7 @@ msgstr ""
 msgid "Write your message"
 msgstr "Write your message"
 
-#: ../../packages/marketing/src/components/campaign-form.tsx:259
+#: ../../packages/marketing/src/components/campaign-form.tsx:282
 msgid "Write your text message"
 msgstr "Write your text message"
 

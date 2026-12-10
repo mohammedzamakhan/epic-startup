@@ -55,15 +55,39 @@ reminder, a campaign step, an operator action) calls it from inside tenant-api.
 The first caller is the journey **Send Push** step (`action_push`, App >
 Marketing > Automations). It sends as `marketing` with the step execution id as
 the message id. The title (80 characters at most), message (240) and optional
-site path are sent exactly as written: the editor, the journey schema
+site path are sent exactly as written. The editor, the journey schema
 (`actionPushNodeDataSchema` in `packages/tenant-db/src/types/journey.ts`) and
-tenant-api all refuse merge tags, so no name or other personal data reaches
-Apple, Google or Expo. Push uses its own opt-in, not the email or text
-subscription. A step that sends nothing is recorded as `skipped` with
+tenant-api all refuse merge tags, so no placeholder is ever filled with customer
+data. They cannot tell what an operator types, though: the title, message and
+path pass through Apple, Google and Expo, so operators must not enter personal
+data in any of them. An empty path opens the app without asking it to go
+anywhere. Push uses its own opt-in, not the email or text subscription.
+
+A step that sends nothing because of one of these is recorded as `skipped` with
 `skipReason` `no_consent` (marketing notifications off), `no_device` or
-`push_disabled` (the switches below), and the journey goes on. A delivered step
-writes a `marketing_messages` row with channel `push`. A connection that drops
-mid-send is recorded as an unknown outcome and never sent again.
+`push_disabled` (the switches below), and the journey goes on. When the push
+service refuses every device, the step is `failed` (502) and the workflow may
+retry it, since nothing was sent. A delivered step writes a `marketing_messages`
+row with channel `push`. A connection that drops mid-send, or an answer that
+times out or cannot be read, is recorded as an unknown outcome and never sent
+again.
+
+Broadcasts (App > Marketing > Broadcasts) have a **Push** channel too. The
+campaign's subject is the title (80 characters at most), its content the message
+(240), and `push_path` an optional site page (tenant migration 0040). The
+audience is customers with marketing notifications on and at least one
+registered phone (`loadPushAudience`); the verified/unverified and loyalty rules
+narrow it as for any broadcast. Each recipient goes through `sendCustomerPush`
+as `marketing`, which re-checks the opt-in, and a skip cancels that recipient's
+row. When push is switched off on the node before the dispatch starts, the
+campaign fails before anyone is reached. When it is switched off during a
+dispatch, the customers already reached keep their notification, the rest are
+`Cancelled`, and the campaign finishes `Completed`. A stored push that is not
+sendable (no title or message, or a merge tag) also fails the campaign before
+anyone is reached. The operator routes refuse merge tags, longer text and a path
+that is not a page of the site (`invalid_push_path`) on every save; there is no
+test send and no re-send to non-openers for push. Platform (Admin) broadcasts
+stay email and SMS.
 
 ## Switches (tenant-api environment)
 
@@ -103,10 +127,11 @@ the app hides its notification settings.
 ## Accepted risks and follow-ups
 
 - **Token takeover.** A token is not secret, and registering it moves the row to
-  the caller (needed for a phone that changes hands). Tokens are high entropy
-  and payloads carry no personal data, but someone who learns a token could
-  redirect that phone's service messages. A signed registration nonce, or
-  notifying the previous owner on takeover, is a follow-up.
+  the caller (needed for a phone that changes hands). Tokens are high entropy,
+  and payloads have no field for personal data and refuse merge tags (though
+  operator-written text is sent as typed; see above). Still, someone who learns
+  a token could redirect that phone's service messages. A signed registration
+  nonce, or notifying the previous owner on takeover, is a follow-up.
 - **Failed removal on sign-out** leaves the device registered until the customer
   is signed out everywhere (the hourly prune), Expo refuses the token, or the
   next customer on that phone registers it. A "pending removal" retry, and
@@ -167,7 +192,6 @@ workspace package.
 
 ## Not included
 
-Order, booking and loyalty pushes, a push channel for broadcasts (campaigns),
-and per-category preferences beyond service/marketing belong to the features
-that own those events. Platform (Admin) automations have no push step: operators
-have no customer app.
+Order, booking and loyalty pushes and per-category preferences beyond
+service/marketing belong to the features that own those events. Platform (Admin)
+automations have no push step: operators have no customer app.

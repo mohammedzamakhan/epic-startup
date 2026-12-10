@@ -8,7 +8,11 @@ import {
 	loyaltyAudienceSchema,
 	type LoyaltyAudienceFilter,
 } from '@repo/common/loyalty'
-import { CampaignForm, EmailBlockEditor } from '@repo/marketing'
+import {
+	CampaignForm,
+	EmailBlockEditor,
+	TENANT_CAMPAIGN_CHANNELS,
+} from '@repo/marketing'
 import {
 	normalizeEmailBlocks,
 	renderMarketingEmail,
@@ -55,10 +59,11 @@ type StoredMessage = {
 	id: string
 	name: string
 	status: string
-	channel: 'email' | 'sms'
+	channel: 'email' | 'sms' | 'push'
 	subject: string | null
 	content: string
 	contentBlocks: string | null
+	pushPath?: string | null
 	/** The stored narrowing: a filter, null, or 'invalid' when unreadable. */
 	loyalty?: unknown
 }
@@ -115,6 +120,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 			channel: campaign.channel,
 			subject: campaign.subject,
 			content: campaign.content,
+			pushPath: campaign.pushPath ?? null,
 		},
 		loyalty: await loadLoyaltyAudienceOptions(request, orgSlug, orgId),
 		// Only a readable filter prefills; a damaged stored rule is left alone
@@ -131,6 +137,9 @@ const ERRORS: Record<string, MessageDescriptor> = {
 	campaign_not_editable: msg`This broadcast can no longer be edited.`,
 	not_found: msg`That broadcast no longer exists.`,
 	broadcast_blocked: msg`This broadcast has a problem that stops it from going out. Check the message and try again.`,
+	push_title_too_long: msg`The notification title can have at most 80 characters.`,
+	push_message_too_long: msg`The notification message can have at most 240 characters.`,
+	invalid_push_path: msg`Enter a page of your site, such as /menu, or leave it empty.`,
 }
 
 export async function action({ request, params }: ActionFunctionArgs) {
@@ -215,6 +224,12 @@ export async function action({ request, params }: ActionFunctionArgs) {
 	if (!content) return { error: i18n._(t`Message content is required`) }
 
 	if (intent === 'test_send') {
+		// A push has no test send: it would go out as an email or a text.
+		if (stored.channel === 'push') {
+			return {
+				error: i18n._(msg`A push notification cannot be sent as a test.`),
+			}
+		}
 		const testResult = await sendTestBroadcast({
 			makeFetchTenant: testSendClientFor(request, orgSlug),
 			userId: await requireUserId(request),
@@ -238,7 +253,11 @@ export async function action({ request, params }: ActionFunctionArgs) {
 			headers: { 'Content-Type': 'application/json' },
 			body: JSON.stringify({
 				name,
-				subject: stored.channel === 'email' ? subject : undefined,
+				subject: stored.channel === 'sms' ? undefined : subject,
+				pushPath:
+					stored.channel === 'push'
+						? String(formData.get('pushPath') ?? '').trim()
+						: undefined,
 				content,
 				contentHtml: clearDesign ? null : contentHtml,
 				contentBlocks: clearDesign ? null : contentBlocks,
@@ -289,6 +308,7 @@ export default function EditCampaignRoute() {
 			/>
 			<Form method="post">
 				<CampaignForm
+					channels={TENANT_CAMPAIGN_CHANNELS}
 					lockChannel
 					audienceField={
 						loyalty.enabled ? (
@@ -312,6 +332,7 @@ export default function EditCampaignRoute() {
 						channel: campaign.channel,
 						subject: campaign.subject,
 						content: campaign.content,
+						pushPath: campaign.pushPath,
 					}}
 					error={actionData && 'error' in actionData ? actionData.error : null}
 					isSubmitting={isSubmitting}

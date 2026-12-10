@@ -185,13 +185,18 @@ describe('MarketingJourneyWorkflow', () => {
 	})
 
 	it('forwards a push step to tenant-api as action_push', async () => {
-		const fetchMock = vi
-			.fn()
-			.mockImplementation(async (url: string) =>
-				url.toString().includes('/api/journeys/execute-step')
-					? Response.json({ success: true, status: 'delivered' })
-					: Response.json({ success: true }),
-			)
+		// Only the two endpoints this run should call answer; anything else is
+		// a 404, so a renamed endpoint fails the run instead of passing.
+		const fetchMock = vi.fn().mockImplementation(async (url: string) => {
+			const path = new URL(url.toString()).pathname
+			if (path === '/api/journeys/execute-step') {
+				return Response.json({ success: true, status: 'delivered' })
+			}
+			if (path === '/api/journeys/complete-run') {
+				return Response.json({ success: true })
+			}
+			return new Response('not found', { status: 404 })
+		})
 		globalThis.fetch = fetchMock
 
 		const workflow = createWorkflowInstance(env)
@@ -229,6 +234,9 @@ describe('MarketingJourneyWorkflow', () => {
 			nodeType: 'action_push',
 			config: { title: 'Hi', body: 'New menu', path: '/menu' },
 		})
+		expect(
+			fetchMock.mock.calls.map((c) => new URL(c[0].toString()).pathname),
+		).toEqual(['/api/journeys/execute-step', '/api/journeys/complete-run'])
 	})
 
 	it('executes durable delays via step.sleep() with formatted duration strings', async () => {

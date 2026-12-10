@@ -151,6 +151,40 @@ describe('workflow serialization', () => {
 		expect(deserialized.nodes[0]!.position).toEqual({ x: 200, y: 50 })
 	})
 
+	it('loads a draft with an unfinished push step as saved', () => {
+		const draft = {
+			nodes: [
+				{
+					id: 'trigger',
+					type: 'trigger',
+					position: { x: 0, y: 0 },
+					data: { triggerType: 'phone_verified', config: {} },
+				},
+				{
+					id: 'push',
+					type: 'action_push',
+					position: { x: 0, y: 200 },
+					data: { title: 'Hi {{name}}', body: '' },
+				},
+			],
+			edges: [
+				{
+					id: 'e1',
+					source: 'trigger',
+					target: 'push',
+					sourceHandle: 'output',
+					targetHandle: 'input',
+				},
+			],
+		}
+		for (const raw of [draft, JSON.stringify(draft)]) {
+			const { nodes, edges } = workflowGraphToReactFlow(raw)
+			expect(nodes.map((node) => node.id)).toEqual(['trigger', 'push'])
+			expect(nodes[1]!.data).toEqual({ title: 'Hi {{name}}', body: '' })
+			expect(edges).toHaveLength(1)
+		}
+	})
+
 	it('falls back to the default journey for invalid input', () => {
 		const fallbackFromNull = workflowGraphToReactFlow(null)
 		expect(fallbackFromNull.nodes.length).toBeGreaterThan(0)

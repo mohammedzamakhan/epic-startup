@@ -127,6 +127,7 @@ export async function duplicateCampaign(
 		content: source.content,
 		contentBlocks: source.contentBlocks,
 		contentHtml: source.contentHtml,
+		pushPath: source.pushPath,
 		segmentationRules: source.segmentationRules,
 		scheduledAt: null,
 	})
@@ -225,6 +226,8 @@ export type CampaignPatch = {
 	content?: string
 	contentBlocks?: string | null
 	contentHtml?: string | null
+	/** A push only: the site page it opens; null opens the app. */
+	pushPath?: string | null
 	/** A future time schedules; null makes it a Draft again. */
 	scheduledAt?: Date | null
 	/** Start now: Draft or Scheduled becomes `Processing` under a new lease. */
@@ -294,6 +297,7 @@ export async function updateCampaign(
 	if (patch.content !== undefined) set.content = patch.content
 	if (patch.contentBlocks !== undefined) set.contentBlocks = patch.contentBlocks
 	if (patch.contentHtml !== undefined) set.contentHtml = patch.contentHtml
+	if (patch.pushPath !== undefined) set.pushPath = patch.pushPath || null
 	if (patch.audience !== undefined || patch.loyalty !== undefined) {
 		// A JSON column: write the object, not a string of it. Keep any other
 		// keys already stored (the create path stores a string of JSON).
