@@ -115,6 +115,30 @@ describe('CallReviewPanel', () => {
 		).toHaveFocus()
 	})
 
+	it('sends one request at a time and freezes the review while it saves', async () => {
+		const user = userEvent.setup()
+		let answer: (value: unknown) => void = () => {}
+		const request = vi.fn(() => new Promise((resolve) => (answer = resolve)))
+		renderPanel({ request })
+		await user.click(screen.getByRole('button', { name: /Handled well/ }))
+		const save = screen.getByRole('button', { name: 'Save review' })
+		await user.dblClick(save)
+		expect(request).toHaveBeenCalledTimes(1)
+		expect(screen.getByLabelText('Note (optional)')).toHaveAttribute('readonly')
+		expect(screen.getByRole('button', { name: /Needs work/ })).toBeDisabled()
+		expect(save).toHaveFocus()
+		answer({
+			success: true,
+			reviews: [review({ id: 'mine', mine: true })],
+			reviewVerdict: 'good',
+		})
+		await waitFor(() =>
+			expect(screen.getByLabelText('Note (optional)')).not.toHaveAttribute(
+				'readonly',
+			),
+		)
+	})
+
 	it('lets people who can delete calls remove another member’s review', async () => {
 		const user = userEvent.setup()
 		const request = vi

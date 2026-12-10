@@ -65,6 +65,8 @@ export function CallReviewPanel({
 	const others = reviews.filter((review) => !review.mine)
 	const [draft, setDraft] = useState<Draft>(() => draftFrom(mine))
 	const [pending, setPending] = useState(false)
+	// Blocks a second request before React re-renders with `pending`.
+	const inFlight = useRef(false)
 	const [error, setError] = useState<string | null>(null)
 	const [status, setStatus] = useState<string | null>(null)
 
@@ -88,6 +90,8 @@ export function CallReviewPanel({
 		init: RequestInit,
 		failure: string,
 	): Promise<CallReviewSet | null> => {
+		if (inFlight.current) return null
+		inFlight.current = true
 		setPending(true)
 		setError(null)
 		setStatus(null)
@@ -97,6 +101,7 @@ export function CallReviewPanel({
 			setError(phoneCallsErrorMessage(cause, failure))
 			return null
 		} finally {
+			inFlight.current = false
 			setPending(false)
 		}
 	}
@@ -188,7 +193,7 @@ export function CallReviewPanel({
 					id={`${noteId}-heading`}
 					ref={headingRef}
 					tabIndex={-1}
-					className="text-sm font-medium outline-none"
+					className="focus-visible:ring-ring rounded-sm text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
 				>
 					<Trans>How did the agent do?</Trans>
 				</h3>
@@ -216,6 +221,7 @@ export function CallReviewPanel({
 							}
 						}}
 						variant="segmented"
+						disabled={pending}
 					>
 						<ToggleGroupItem value="good">
 							<Icon name="smile" />
@@ -242,6 +248,7 @@ export function CallReviewPanel({
 											size="sm"
 											variant={active ? 'secondary' : 'outline'}
 											aria-pressed={active}
+											disabled={pending}
 											onClick={() =>
 												edit((current) => ({
 													...current,
@@ -275,6 +282,9 @@ export function CallReviewPanel({
 								value={draft.note}
 								maxLength={CALL_REVIEW_NOTE_MAX}
 								rows={3}
+								// Read-only, not disabled, so a focused note keeps focus
+								// while the review saves; edits wait for the answer.
+								readOnly={pending}
 								onChange={(event) => {
 									const note = event.target.value
 									edit((current) => ({ ...current, note }))
