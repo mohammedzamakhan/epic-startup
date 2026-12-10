@@ -419,6 +419,46 @@ describe('customer push routes and sender', () => {
 			expect(await tokens()).toHaveLength(1)
 		})
 
+		it('gets the device back when the customer signs in again after a prune', async () => {
+			expect((await register('1')).status).toBe(201)
+			await session(customerId, { expiresAt: new Date(Date.now() - DAY) })
+			await ageDevices()
+			expect(await pruneSignedOutDevices(await getTenantDb(orgId))).toBe(1)
+			expect(await tokens()).toHaveLength(0)
+			// Signing in again: a new session, and the app registers on open.
+			await session(customerId, { expiresAt: new Date(Date.now() + DAY) })
+			expect((await register('1')).status).toBe(201)
+			expect(await pruneSignedOutDevices(await getTenantDb(orgId))).toBe(0)
+			const result = await sendCustomerPush(
+				await getTenantDb(orgId),
+				customerId,
+				{
+					title: 'Hi',
+					body: 'Back',
+					kind: 'service',
+				},
+			)
+			expect(result).toMatchObject({ status: 'sent', accepted: 1 })
+		})
+
+		it('removes a large backlog in batches', async () => {
+			const db = await getTenantDb(orgId)
+			const old = new Date(Date.now() - 2 * DAY)
+			for (let start = 0; start < 1_200; start += 400) {
+				await db.insert(customerPushDevices).values(
+					Array.from({ length: 400 }, (_, i) => ({
+						customerId,
+						pushToken: expoToken(`bulk-${start + i}`),
+						platform: 'ios' as const,
+						createdAt: old,
+						lastSeenAt: old,
+					})),
+				)
+			}
+			expect(await pruneSignedOutDevices(db)).toBe(1_200)
+			expect(await tokens()).toHaveLength(0)
+		})
+
 		it('keeps every device while one session is live', async () => {
 			expect((await register('1')).status).toBe(201)
 			expect((await register('3')).status).toBe(201)

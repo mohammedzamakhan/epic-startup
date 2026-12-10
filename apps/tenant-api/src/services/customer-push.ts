@@ -1,5 +1,15 @@
 import { randomUUID } from 'node:crypto'
-import { and, asc, eq, inArray, lt, sql } from 'drizzle-orm'
+import {
+	and,
+	asc,
+	eq,
+	gt,
+	inArray,
+	isNull,
+	lt,
+	notExists,
+	sql,
+} from 'drizzle-orm'
 import { ExpoPushProvider, type PushProvider } from '@repo/common/expo-push'
 import {
 	customerPushPayloadSchema,
@@ -240,39 +250,85 @@ export async function sendCustomerPush(
  */
 export const SIGNED_OUT_DEVICE_GRACE_MS = 60 * 60 * 1000
 
+/** Devices deleted per statement, so a backlog never holds the write lock long. */
+const PRUNE_BATCH = 500
+/** Batches per pass; anything left waits for the next hourly pass. */
+const PRUNE_MAX_BATCHES = 20
+
 /**
  * Forgets the devices of customers who are signed out everywhere: no refresh
  * token that is unrevoked, unrotated and unexpired. Signing out in the app
  * removes its device at once; this covers a session that simply expired (or
  * was revoked), which otherwise kept its device until the next send reached a
  * dead token. A customer signed in on another phone keeps every device: the
- * registry is per customer, not per session. Returns the number removed.
+ * registry is per customer, not per session. The app registers again when its
+ * signed-in shell opens and whenever it comes back to the foreground, so a
+ * customer who signs in again after a prune gets the row back at once.
+ * Returns the number removed.
  */
 export async function pruneSignedOutDevices(
 	db: TenantDatabase,
 	now: Date = new Date(),
 ): Promise<number> {
-	const nowSeconds = Math.floor(now.getTime() / 1000)
-	const removed = await db
-		.delete(customerPushDevices)
-		.where(
-			and(
-				lt(
-					customerPushDevices.lastSeenAt,
-					new Date(now.getTime() - SIGNED_OUT_DEVICE_GRACE_MS),
+	const signedOut = and(
+		lt(
+			customerPushDevices.lastSeenAt,
+			new Date(now.getTime() - SIGNED_OUT_DEVICE_GRACE_MS),
+		),
+		notExists(
+			db
+				.select({ one: sql`1` })
+				.from(customerRefreshTokens)
+				.where(
+					and(
+						eq(
+							customerRefreshTokens.customerId,
+							customerPushDevices.customerId,
+						),
+						isNull(customerRefreshTokens.revokedAt),
+						isNull(customerRefreshTokens.rotatedAt),
+						gt(customerRefreshTokens.expiresAt, now),
+					),
 				),
-				sql`NOT EXISTS (SELECT 1 FROM ${customerRefreshTokens} t WHERE t.customer_id = ${customerPushDevices.customerId} AND t.revoked_at IS NULL AND t.rotated_at IS NULL AND t.expires_at > ${nowSeconds})`,
-			),
-		)
-		.returning({ id: customerPushDevices.id })
-		.all()
-	return removed.length
+		),
+	)
+	let removed = 0
+	for (let batch = 0; batch < PRUNE_MAX_BATCHES; batch++) {
+		const ids = await db
+			.select({ id: customerPushDevices.id })
+			.from(customerPushDevices)
+			.where(signedOut)
+			.limit(PRUNE_BATCH)
+			.all()
+		if (ids.length === 0) break
+		const deleted = await db
+			.delete(customerPushDevices)
+			.where(
+				and(
+					// bounded: at most PRUNE_BATCH ids
+					inArray(
+						customerPushDevices.id,
+						ids.map((row) => row.id),
+					),
+					// re-checked: a phone that registered in between stays
+					signedOut,
+				),
+			)
+			.returning({ id: customerPushDevices.id })
+			.all()
+		removed += deleted.length
+		if (ids.length < PRUNE_BATCH) break
+	}
+	return removed
 }
 
-/** `pruneSignedOutDevices` for the hourly tick: never throws, ids only in logs. */
+/** `pruneSignedOutDevices` for the hourly tick: never throws, ids and counts only in logs. */
 export async function pruneSignedOutDevicesForOrg(orgId: string) {
 	try {
-		await pruneSignedOutDevices(await getTenantDb(orgId))
+		const removed = await pruneSignedOutDevices(await getTenantDb(orgId))
+		if (removed > 0) {
+			console.info('Signed-out push devices pruned', { orgId, removed })
+		}
 	} catch (error) {
 		console.error('Signed-out push device prune failed', {
 			orgId,
