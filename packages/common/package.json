@@ -322,6 +322,11 @@
       "import": "./src/action-targets.ts",
       "default": "./src/action-targets.ts"
     },
+    "./customer-app": {
+      "types": "./src/customer-app.ts",
+      "import": "./src/customer-app.ts",
+      "default": "./src/customer-app.ts"
+    },
     "./links": {
       "types": "./src/links.ts",
       "import": "./src/links.ts",

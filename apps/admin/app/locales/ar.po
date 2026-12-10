@@ -227,11 +227,15 @@ msgstr "مستخدم واحد"
 msgid "1-10 (higher = more permissions)"
 msgstr "1-10 (أعلى = صلاحيات أكثر)"
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:170
+#: app/routes/_admin+/organizations+/$organizationId_+/customer-app.tsx:118
+msgid "10 letters and digits. Empty: no iOS file is served."
+msgstr "10 أحرف وأرقام. فارغ: لا يُقدَّم ملف iOS."
+
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:184
 msgid "30 days before"
 msgstr "قبل 30 يومًا"
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:172
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:186
 msgid "7 days before"
 msgstr "قبل 7 أيام"
 
@@ -259,7 +263,7 @@ msgstr "لا يمكن لإشعار الدفع استخدام وسوم الدمج
 msgid "A reference is 16 letters and digits, for example a1b2c3d4e5f6a7b8."
 msgstr "المرجع مكوّن من 16 حرفًا ورقمًا، مثل a1b2c3d4e5f6a7b8."
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:211
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:225
 msgid "A removed tier"
 msgstr "مستوى محذوف"
 
@@ -601,6 +605,14 @@ msgstr "تم عرض عرض تفضيلي."
 msgid "Android"
 msgstr "أندرويد"
 
+#: app/routes/_admin+/organizations+/$organizationId_+/customer-app.tsx:147
+msgid "Android package"
+msgstr "حزمة Android"
+
+#: app/routes/_admin+/organizations+/$organizationId_+/customer-app.tsx:170
+msgid "Android signing certificate fingerprints"
+msgstr "بصمات شهادة توقيع Android"
+
 #: app/components/admin-support-card.tsx:87
 msgid "Another account already uses that address."
 msgstr "حساب آخر يستخدم هذا العنوان بالفعل."
@@ -621,15 +633,23 @@ msgstr "أي - أي موارد"
 msgid "Any member (just them)"
 msgstr "أي عضو (لنفسه فقط)"
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:209
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:216
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:223
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:230
 msgid "Any tier"
 msgstr "أي مستوى"
+
+#: app/routes/_admin+/organizations+/$organizationId_+/customer-app.tsx:81
+msgid "App link files"
+msgstr "ملفات روابط التطبيق"
 
 #: app/components/admin-sidebar.tsx:171
 #: app/routes/_admin+/app-versions.tsx:143
 msgid "App versions"
 msgstr "إصدارات التطبيق"
+
+#: app/routes/_admin+/organizations+/$organizationId_+/customer-app.tsx:104
+msgid "Apple team ID"
+msgstr "معرّف فريق Apple"
 
 #: ../../packages/reports/src/ui/report-labels.ts:72
 msgid "Applicant funnel"
@@ -704,11 +724,11 @@ msgstr "معيَّن، غير متصل"
 msgid "Assignments"
 msgstr "التعيينات"
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:306
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:320
 msgid "At least this many points about to expire"
 msgstr "النقاط التي ستنتهي صلاحيتها قريبًا لا تقل عن"
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:270
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:284
 msgid "At least this many points earned in total"
 msgstr "إجمالي النقاط المكتسبة لا يقل عن"
 
@@ -818,6 +838,7 @@ msgid "Back to nodes"
 msgstr "العودة إلى العُقد"
 
 #: app/routes/_admin+/organizations+/$organizationId_+/chat-retention.tsx:46
+#: app/routes/_admin+/organizations+/$organizationId_+/customer-app.tsx:63
 msgid "Back to organization"
 msgstr "العودة إلى المؤسسة"
 
@@ -1407,9 +1428,15 @@ msgstr "عميل"
 msgid "Customer <0>Phone</0> is {0}<1>Verified</1>"
 msgstr "هاتف <0>العميل</0> {0}<1>موثّق</1>"
 
+#: app/components/admin-organization-detail.tsx:358
 #: app/routes/_admin+/app-versions.tsx:27
+#: app/routes/_admin+/organizations+/$organizationId_+/customer-app.tsx:69
 msgid "Customer app"
 msgstr "تطبيق العميل"
+
+#: app/routes/_admin+/organizations+/$organizationId_+/customer-app.server.ts:123
+msgid "Customer app saved"
+msgstr "حُفظ تطبيق العملاء"
 
 #: ../../packages/marketing-workflow/src/node-inspector.tsx:468
 msgid "Customer Attribute"
@@ -1427,7 +1454,7 @@ msgstr "معرّف العميل"
 #~ msgid "Customer Signup (Registration)"
 #~ msgstr "تسجيل العميل (التسجيل)"
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:181
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:195
 msgid "Customers are checked when the event is processed, usually within a few minutes of it. Only those who match start this automation. Leave empty to start it for everyone."
 msgstr "يُفحص العملاء عند معالجة الحدث، عادةً خلال دقائق من وقوعه. لا تبدأ هذه الأتمتة إلا لمن يطابق الشروط. اتركها فارغة لبدئها للجميع."
 
@@ -1797,6 +1824,10 @@ msgstr "رسالة فارغة"
 msgid "Empty subject"
 msgstr "موضوع فارغ"
 
+#: app/routes/_admin+/organizations+/$organizationId_+/customer-app.tsx:161
+msgid "Empty: the same as the iOS bundle ID."
+msgstr "فارغ: مثل معرّف حزمة iOS."
+
 #: app/components/sso-configuration-overview.tsx:132
 #: app/routes/_admin+/print-shop.tsx:477
 msgid "Enable"
@@ -1833,7 +1864,15 @@ msgstr "تاريخ النهاية"
 #~ msgid "End Date"
 #~ msgstr "تاريخ الانتهاء"
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:120
+#: app/routes/_admin+/organizations+/$organizationId_+/customer-app.tsx:142
+msgid "Enter a bundle ID such as com.example.app."
+msgstr "أدخل معرّف حزمة مثل com.example.app."
+
+#: app/routes/_admin+/organizations+/$organizationId_+/customer-app.tsx:165
+msgid "Enter a package name such as com.example.app."
+msgstr "أدخل اسم حزمة مثل com.example.app."
+
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:134
 msgid "Enter a whole number from {min} to {LOYALTY_MAX_BALANCE}."
 msgstr "أدخل عددًا صحيحًا من {min} إلى {LOYALTY_MAX_BALANCE}."
 
@@ -1848,6 +1887,10 @@ msgstr "أدخل مبلغًا أكبر من صفر ولا يتجاوز المت�
 #: app/routes/_admin+/sign-in-help.tsx:157
 msgid "Enter an email address or a phone number."
 msgstr "أدخل عنوان بريد إلكتروني أو رقم هاتف."
+
+#: app/routes/_admin+/organizations+/$organizationId_+/customer-app.tsx:193
+msgid "Enter each fingerprint as 32 pairs of hex digits separated by colons."
+msgstr "أدخل كل بصمة على شكل 32 زوجًا من الأرقام السداسية العشرية تفصل بينها نقطتان."
 
 #: app/routes/_admin+/roles+/$roleId.tsx:839
 msgid "Enter feature description"
@@ -1880,6 +1923,10 @@ msgstr "أدخل اسم الصلاحية"
 #: app/routes/_admin+/ip-addresses+/index.tsx:386
 msgid "Enter reason for blacklisting this IP address..."
 msgstr "أدخل سبب إدراج عنوان IP هذا في القائمة السوداء..."
+
+#: app/routes/_admin+/organizations+/$organizationId_+/customer-app.tsx:124
+msgid "Enter the 10-character Apple team ID."
+msgstr "أدخل معرّف فريق Apple المكوّن من 10 أحرف."
 
 #: app/routes/_admin+/print-shop.tsx:639
 msgid "Enter the order id the vendor shows for each reference. Nothing is sent again; tracking, cancelling and refunds then follow the vendor's order."
@@ -2264,7 +2311,7 @@ msgstr "مرحباً {{name}}، منظمتك {{organizationName}} جاهزة."
 msgid "Higher level roles can manage lower level roles"
 msgstr "الأدوار ذات المستوى الأعلى يمكنها إدارة الأدوار ذات المستوى الأقل"
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:251
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:265
 msgid "Highest balance"
 msgstr "أعلى رصيد"
 
@@ -2421,6 +2468,10 @@ msgstr "تنسيق الرسم البياني غير صالح"
 #: app/routes/_admin+/app-versions.tsx:28
 msgid "iOS"
 msgstr "iOS"
+
+#: app/routes/_admin+/organizations+/$organizationId_+/customer-app.tsx:129
+msgid "iOS bundle ID"
+msgstr "معرّف حزمة iOS"
 
 #: app/routes/_admin+/ip-addresses+/$ip.tsx:90
 #: app/routes/_admin+/ip-addresses+/index.tsx:211
@@ -2641,6 +2692,10 @@ msgstr "رابط (اختياري)"
 msgid "Link to the full text"
 msgstr "رابط النص الكامل"
 
+#: app/routes/_admin+/organizations+/$organizationId_+/customer-app.tsx:72
+msgid "Links to the {organizationName} site open its app when it is installed."
+msgstr "تفتح روابط موقع {organizationName} تطبيقه عند تثبيته."
+
 #: app/components/admin-contacts-card.tsx:133
 #: app/routes/_admin+/feedback_.$requestId.tsx:171
 #: app/routes/_admin+/ip-addresses+/$ip.tsx:97
@@ -2654,11 +2709,11 @@ msgstr "الموقع"
 msgid "Look up"
 msgstr "بحث"
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:242
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:256
 msgid "Lowest balance"
 msgstr "أقل رصيد"
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:178
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:192
 msgid "Loyalty audience"
 msgstr "جمهور الولاء"
 
@@ -4373,6 +4428,10 @@ msgstr "حفظ التغييرات"
 msgid "Save Configuration"
 msgstr "حفظ الإعداد"
 
+#: app/routes/_admin+/organizations+/$organizationId_+/customer-app.tsx:204
+msgid "Save customer app"
+msgstr "حفظ تطبيق العملاء"
+
 #: ../../packages/marketing-workflow/src/workflow-toolbar.tsx:193
 msgid "Save draft"
 msgstr "حفظ المسودة"
@@ -4401,7 +4460,7 @@ msgstr "حفظ هذا التصميم كقالب"
 msgid "Saved"
 msgstr "تم الحفظ"
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:211
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:225
 msgid "Saved tier"
 msgstr "المستوى المحفوظ"
 
@@ -4673,6 +4732,10 @@ msgstr "عيّن القيم الافتراضية للنظام وتجاوزها �
 msgid "Severity"
 msgstr "مستوى الخطورة"
 
+#: app/routes/_admin+/organizations+/$organizationId_+/customer-app.tsx:185
+msgid "SHA-256, one per line, up to {MAX_ANDROID_FINGERPRINTS}. Include the Play app signing key. Empty: no Android file is served."
+msgstr "SHA-256، واحدة في كل سطر، حتى {MAX_ANDROID_FINGERPRINTS}. أدرج مفتاح توقيع التطبيق في Play. فارغ: لا يُقدَّم ملف Android."
+
 #: app/routes/_admin+/print-shop.tsx:72
 msgid "Shipped"
 msgstr "تم الشحن"
@@ -4862,7 +4925,7 @@ msgstr "مستخدمو SSO"
 msgid "SSO Users ({userCount})"
 msgstr "مستخدمو SSO ({userCount})"
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:279
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:293
 msgid "Start at"
 msgstr "البدء عند"
 
@@ -5226,7 +5289,7 @@ msgstr "خصم القسيمة متوقف أو مؤرشف أو محذوف. است
 msgid "The execution engine will durably sleep for {0} {1} before continuing to the next node."
 msgstr "سينتظر محرك التنفيذ لمدة {0} {1} قبل الانتقال إلى العقدة التالية."
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:173
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:187
 msgid "The first notice (30 or 7 days before)"
 msgstr "أول تنبيه (قبل 30 أو 7 أيام)"
 
@@ -5246,7 +5309,7 @@ msgstr "لم يستجب مزوّد السجلات. حاول مرة أخرى بع
 msgid "The log provider is not set up here. Add the Better Stack Telemetry token and source id, then look up again."
 msgstr "مزوّد السجلات غير مُعدّ هنا. أضف رمز Better Stack Telemetry ومعرّف المصدر ثم ابحث مرة أخرى."
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:265
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:279
 msgid "The lowest balance cannot be above the highest."
 msgstr "لا يمكن أن يكون أقل رصيد أعلى من أعلى رصيد."
 
@@ -5305,6 +5368,18 @@ msgstr "لم يكتمل الطلب"
 #: app/routes/_admin+/legal-agreements.tsx:126
 msgid "The required-by date has passed: these owners are blocked until they accept."
 msgstr "انقضى تاريخ \"مطلوبة قبل\": هؤلاء المالكون محجوبون إلى أن يقبلوا."
+
+#: app/routes/_admin+/organizations+/$organizationId_+/customer-app.tsx:95
+msgid "The saved values cannot be read, so the site serves no app link files. Save new values or clear them."
+msgstr "تتعذر قراءة القيم المحفوظة، لذلك لا يقدّم الموقع ملفات روابط التطبيق. احفظ قيمًا جديدة أو امسحها."
+
+#: app/routes/_admin+/organizations+/$organizationId_+/customer-app.tsx:84
+msgid "The site serves apple-app-site-association and assetlinks.json from these values. Use the identity of the white-label build the platform publishes for this organization. Leave every field empty to stop serving the files."
+msgstr "يقدّم الموقع ملفي apple-app-site-association وassetlinks.json من هذه القيم. استخدم هوية نسخة العلامة البيضاء التي تنشرها المنصة لهذه المؤسسة. اترك كل الحقول فارغة لإيقاف تقديم الملفات."
+
+#: app/routes/_admin+/organizations+/$organizationId_+/customer-app.server.ts:125
+msgid "The site serves the new app link files within an hour."
+msgstr "يقدّم الموقع ملفات روابط التطبيق الجديدة خلال ساعة."
 
 #: app/routes/_admin+/print-shop.tsx:98
 msgid "The vendor cancelled or failed the order after it shipped: check before refunding"
@@ -5426,11 +5501,11 @@ msgstr "سيؤدي هذا إلى استبدال الكتل الحالية بنس
 msgid "This request has ended. Ask for a new code."
 msgstr "انتهى هذا الطلب. اطلب رمزًا جديدًا."
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:231
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:245
 msgid "This tier was removed, so the automation starts for nobody. Choose another tier."
 msgstr "حُذف هذا المستوى، لذلك لن تبدأ الأتمتة لأحد. اختر مستوى آخر."
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:190
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:204
 msgid "Tier"
 msgstr "المستوى"
 

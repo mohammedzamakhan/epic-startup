@@ -195,7 +195,7 @@ export async function removeFontAsAdmin(input: {
 		acceptance.objectKey,
 		'draftSiteTheme',
 	)
-	requestSiteCachePurge({ organizationId: acceptance.organizationId })
+	await requestSiteCachePurge({ organizationId: acceptance.organizationId })
 	if (liveResult === 'busy' || draftResult === 'busy') {
 		return { ok: false as const, error: 'theme_busy' as const }
 	}

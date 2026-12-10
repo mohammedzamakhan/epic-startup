@@ -35,6 +35,28 @@ describe('secondaryHostRedirect', () => {
 		).toBe('https://www.example.com/reservations')
 	})
 
+	it('serves the app link files on every host, without a redirect', () => {
+		for (const path of [
+			'/.well-known/apple-app-site-association',
+			'/.well-known/assetlinks.json',
+		]) {
+			expect(
+				secondaryHostRedirect({
+					...base,
+					customHost: 'example.com',
+					url: new URL(`https://example.com${path}`),
+				}),
+			).toBeNull()
+		}
+		expect(
+			secondaryHostRedirect({
+				...base,
+				customHost: 'example.com',
+				url: new URL('https://example.com/.well-known/security.txt'),
+			}),
+		).toBe('https://www.example.com/.well-known/security.txt')
+	})
+
 	it('serves the primary itself', () => {
 		expect(
 			secondaryHostRedirect({

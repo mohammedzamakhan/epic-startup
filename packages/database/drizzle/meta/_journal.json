@@ -337,6 +337,13 @@
 			"when": 1796696644936,
 			"tag": "0047_plans_and_modules",
 			"breakpoints": true
+		},
+		{
+			"idx": 48,
+			"version": "6",
+			"when": 1796936522345,
+			"tag": "0048_customer_app_binding",
+			"breakpoints": true
 		}
 	]
 }
