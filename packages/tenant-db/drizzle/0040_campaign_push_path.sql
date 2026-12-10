@@ -1,0 +1,1 @@
+ALTER TABLE `marketing_campaigns` ADD `push_path` text;

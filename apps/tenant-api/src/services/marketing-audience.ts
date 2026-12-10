@@ -1,4 +1,6 @@
 import {
+	customerPushDevices,
+	customerPushPreferences,
 	customers,
 	customerSubscriptions,
 	loyaltyTiers,
@@ -12,7 +14,7 @@ import {
 } from '@repo/tenant-db'
 import { type LoyaltyAudienceFilter } from '@repo/common/loyalty'
 import { hmacHash } from '../lib/secrets.ts'
-import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
+import { and, asc, eq, exists, inArray, isNull, sql } from 'drizzle-orm'
 
 export type BroadcastChannel = CustomerSubscriptionChannel
 export type BroadcastAudience = 'all' | 'verified' | 'unverified'
@@ -138,6 +140,61 @@ export async function loadBroadcastAudience(
 			)
 		})
 	}
+	if (params.audience === 'verified') {
+		audience = audience.filter((c) => Boolean(c.phoneVerified))
+	} else if (params.audience === 'unverified') {
+		audience = audience.filter((c) => !c.phoneVerified)
+	}
+	return audience
+}
+
+/**
+ * Who a push broadcast may reach: customers who turned on marketing
+ * notifications in the customer app (`customer_push_preferences.marketing`)
+ * and have at least one registered phone. Email and text subscriptions do not
+ * count for push. The `audience` rule (verified phone or not) and a loyalty
+ * rule narrow it like any broadcast.
+ */
+export async function loadPushAudience(
+	db: TenantDatabase,
+	params: {
+		audience?: BroadcastAudience | string | null
+		customerIds?: readonly string[]
+		loyalty?: LoyaltyAudienceFilter | 'invalid' | null
+	},
+): Promise<Customer[]> {
+	if (params.customerIds && params.customerIds.length === 0) return []
+	if (params.loyalty === 'invalid') return []
+	const standing = params.loyalty
+		? await loyaltyStandingCondition(db, params.loyalty)
+		: undefined
+	if (standing === 'nobody') return []
+	let audience = await db
+		.select({ customer: customers })
+		.from(customers)
+		.innerJoin(
+			customerPushPreferences,
+			eq(customerPushPreferences.customerId, customers.id),
+		)
+		.where(
+			and(
+				eq(customerPushPreferences.marketing, true),
+				exists(
+					db
+						.select({ one: sql`1` })
+						.from(customerPushDevices)
+						.where(eq(customerPushDevices.customerId, customers.id)),
+				),
+				standing,
+				params.customerIds
+					? // bounded: callers pass one broadcast batch (BROADCAST_BATCH_SIZE)
+						inArray(customers.id, [...params.customerIds])
+					: undefined,
+			),
+		)
+		.orderBy(asc(customers.id))
+		.all()
+		.then((rows) => rows.map((row) => row.customer))
 	if (params.audience === 'verified') {
 		audience = audience.filter((c) => Boolean(c.phoneVerified))
 	} else if (params.audience === 'unverified') {

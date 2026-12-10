@@ -8,6 +8,7 @@ import {
 	hasBlockingProblems,
 } from '@repo/common/broadcast-checks'
 import { emailBlocksSchema, parseEmailBlocks } from '@repo/common/email-blocks'
+import { customerPushPathSchema } from '@repo/common/push'
 import {
 	classifyStoredRules,
 	loyaltyAudienceSchema,
@@ -581,6 +582,7 @@ operatorRoutes.get('/marketing/campaigns/:campaignId', async (c) => {
 				content: campaign.content,
 				contentBlocks: campaign.contentBlocks,
 				contentHtml: campaign.contentHtml,
+				pushPath: campaign.pushPath,
 				targetAudienceCount: campaign.targetAudienceCount,
 				audience: segmentationRules?.audience ?? 'all',
 				loyalty: segmentationRules?.loyalty ?? null,
@@ -634,9 +636,29 @@ async function loyaltyAudienceProblem(
 	return null
 }
 
+/** A push only: a page of the organization's site, or empty to open the app. */
+const pushPathSchema = z
+	.union([customerPushPathSchema, z.literal('')])
+	.nullable()
+	.optional()
+
+/**
+ * A push carries a title (the subject, up to 80 characters) and a message (up
+ * to 240), as `sendCustomerPush` accepts them. Merge tags are refused by the
+ * pre-send check. Null when the message fits.
+ */
+function pushShapeProblem(message: {
+	subject?: string | null
+	content: string
+}): string | null {
+	if ((message.subject ?? '').trim().length > 80) return 'push_title_too_long'
+	if (message.content.trim().length > 240) return 'push_message_too_long'
+	return null
+}
+
 const createCampaignSchema = z.object({
 	name: z.string().trim().min(1, 'Name is required').max(200),
-	channel: z.enum(['email', 'sms']),
+	channel: z.enum(['email', 'sms', 'push']),
 	audience: z.enum(['all', 'verified', 'unverified']).default('all'),
 	/** Narrow by loyalty standing (needs `loyalty.enabled`). */
 	loyalty: loyaltyAudienceSchema.nullable().optional(),
@@ -660,6 +682,7 @@ const createCampaignSchema = z.object({
 		.nullable(),
 	/** Design-time rendered HTML for email broadcasts. */
 	contentHtml: z.string().max(500_000).optional().nullable(),
+	pushPath: pushPathSchema,
 	scheduledAt: z.string().datetime().optional().nullable(),
 })
 
@@ -669,7 +692,7 @@ const createCampaignSchema = z.object({
  * Warnings are the operator's call and are not checked. Returns the codes.
  */
 function blockingBroadcastProblems(message: {
-	channel: 'email' | 'sms'
+	channel: 'email' | 'sms' | 'push'
 	subject?: string | null
 	content: string
 	contentHtml?: string | null
@@ -727,6 +750,13 @@ operatorRoutes.post('/marketing/campaigns', async (c) => {
 	const loyaltyProblem = await loyaltyAudienceProblem(c, orgId, body.loyalty)
 	if (loyaltyProblem) return loyaltyProblem
 
+	if (channel === 'push') {
+		const shape = pushShapeProblem({ subject, content })
+		if (shape) return c.json({ error: shape }, 400)
+	} else if (body.pushPath) {
+		return c.json({ error: 'push_path_not_allowed' }, 400)
+	}
+
 	const blocked = blockingBroadcastProblems({
 		channel,
 		subject,
@@ -756,6 +786,7 @@ operatorRoutes.post('/marketing/campaigns', async (c) => {
 				? JSON.stringify(body.contentBlocks)
 				: null,
 			contentHtml: body.contentHtml || null,
+			pushPath: channel === 'push' ? body.pushPath || null : null,
 			status,
 			segmentationRules: JSON.stringify({
 				audience,
@@ -849,6 +880,7 @@ const updateCampaignSchema = z
 		content: z.string().min(1).max(20_000).optional(),
 		contentBlocks: createCampaignSchema.shape.contentBlocks,
 		contentHtml: z.string().max(500_000).nullable().optional(),
+		pushPath: pushPathSchema,
 		/** A future time schedules it; null makes it a Draft again. */
 		scheduledAt: z.string().datetime().nullable().optional(),
 		/** Start the send now (Draft or Scheduled becomes Processing). */
@@ -902,6 +934,16 @@ operatorRoutes.patch('/marketing/campaigns/:campaignId', async (c) => {
 			.get()
 		if (!current) return c.json({ error: 'not_found' }, 404)
 
+		if (current.channel === 'push') {
+			const shape = pushShapeProblem({
+				subject: body.subject === undefined ? current.subject : body.subject,
+				content: body.content ?? current.content,
+			})
+			if (shape) return c.json({ error: shape }, 400)
+		} else if (body.pushPath) {
+			return c.json({ error: 'push_path_not_allowed' }, 400)
+		}
+
 		// An email's text, HTML and blocks are one message: changing one without
 		// the others would send mismatched parts. Send all three (or null the
 		// design to make it plain text), or none.
@@ -939,10 +981,7 @@ operatorRoutes.patch('/marketing/campaigns/:campaignId', async (c) => {
 			)
 		}
 
-		if (
-			body.sendNow &&
-			(current.channel === 'email' || current.channel === 'sms')
-		) {
+		if (body.sendNow) {
 			// Judge the message as it will go out: the edit over what is stored.
 			const blocked = blockingBroadcastProblems({
 				channel: current.channel,
@@ -975,6 +1014,7 @@ operatorRoutes.patch('/marketing/campaigns/:campaignId', async (c) => {
 						? JSON.stringify(body.contentBlocks)
 						: null,
 			contentHtml: body.contentHtml,
+			pushPath: current.channel === 'push' ? body.pushPath : undefined,
 			scheduledAt:
 				body.scheduledAt === undefined
 					? undefined

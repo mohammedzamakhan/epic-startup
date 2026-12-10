@@ -521,11 +521,14 @@ export const marketingCampaigns = sqliteTable(
 		})
 			.notNull()
 			.default('Draft'),
-		channel: text('channel', { enum: ['email', 'sms'] })
+		channel: text('channel', { enum: ['email', 'sms', 'push'] })
 			.notNull()
 			.default('email'),
+		/** The email subject, or the push title. */
 		subject: text('subject'),
 		content: text('content').notNull().default(''),
+		/** A push only: the site page it opens (`/menu`); null opens the app. */
+		pushPath: text('push_path'),
 		/** JSON array of email blocks (source of truth for the email designer). */
 		contentBlocks: text('content_blocks'),
 		/** Design-time rendered HTML for email broadcasts. */

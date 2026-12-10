@@ -6,6 +6,7 @@ import { eq } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { SignJWT } from 'jose'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { MockPushProvider } from '@repo/common/expo-push'
 import { brand } from '@repo/config/brand'
 import {
 	fetchOciEngagementEvents,
@@ -23,6 +24,7 @@ import {
 	type TenantDatabase,
 } from '@repo/tenant-db'
 import { getBroadcastHourlyCap } from '../lib/rate-limit.ts'
+import { syncEnvFromProcess } from '../lib/secrets.ts'
 import { sendTenantEmail } from '../lib/tenant-email.ts'
 import { operatorRoutes } from '../routes/operator.ts'
 import {
@@ -34,6 +36,11 @@ import {
 	runBroadcastTick,
 	startBroadcastTickForOrg,
 } from './broadcast-dispatch.ts'
+import {
+	registerDevice,
+	setCustomerPushProvider,
+	setMarketingPreference,
+} from './customer-push.ts'
 import {
 	emailConsentHash,
 	loadBroadcastAudience,
@@ -656,5 +663,194 @@ describe('broadcast dispatch', () => {
 
 		const [message] = await messagesOf(db, id)
 		expect(message?.status).toBe('Opened')
+	})
+})
+
+describe('push broadcast', () => {
+	let tempDir: string
+	let provider: MockPushProvider
+
+	beforeEach(async () => {
+		tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tenant-api-bpush-'))
+		process.env.TENANT_DB_DIR = tempDir
+		process.env.DATA_REGION = 'us'
+		process.env.AUTH_HMAC_SECRET = 'test-hmac-secret-123456789'
+		process.env.TENANT_OPERATOR_TOKEN = operatorSecret
+		delete process.env.PUSH_ENABLED
+		delete process.env.PUSH_KSA_APPROVED
+		syncEnvFromProcess()
+		provider = new MockPushProvider()
+		setCustomerPushProvider(provider)
+		await provisionTenantDb(orgId)
+		vi.mocked(sendTenantEmail).mockClear()
+		vi.mocked(sendSms).mockClear()
+	})
+
+	afterEach(async () => {
+		setCustomerPushProvider(null)
+		vi.unstubAllEnvs()
+		process.env.DATA_REGION = 'us'
+		syncEnvFromProcess()
+		await destroyTenantDb(orgId).catch(() => {})
+		fs.rmSync(tempDir, { recursive: true, force: true })
+	})
+
+	/** Customers: opted in with a phone, opted in without one, opted out with one. */
+	async function pushCustomers(db: TenantDatabase) {
+		const [optedIn, noDevice, optedOut, emailOnly] = await db
+			.insert(customers)
+			.values([
+				{ name: 'In', phone: '+15550001001', phoneVerified: true },
+				{ name: 'NoPhone' },
+				{ name: 'Out' },
+				{ name: 'Mail', email: 'mail@example.com' },
+			])
+			.returning()
+		await registerDevice(db, optedIn!.id, {
+			token: 'ExponentPushToken[bcastoptedin01]',
+			platform: 'ios',
+			locale: 'en',
+		})
+		await registerDevice(db, optedOut!.id, {
+			token: 'ExponentPushToken[bcastoptedout1]',
+			platform: 'android',
+			locale: 'ar',
+		})
+		await setMarketingPreference(db, optedIn!.id, true)
+		await setMarketingPreference(db, noDevice!.id, true)
+		await setMarketingPreference(db, optedOut!.id, false)
+		// An email subscription is not a push opt-in.
+		await db.insert(customerSubscriptions).values({
+			customerId: emailOnly!.id,
+			topic: 'marketing',
+			channel: 'email',
+			source: 'signup',
+			subscribedAt: new Date(),
+			confirmedEmailHash: emailConsentHash(emailOnly!.email!),
+		})
+		return { optedIn: optedIn!, noDevice: noDevice!, optedOut: optedOut! }
+	}
+
+	it('reaches only opted-in customers with a phone, as written', async () => {
+		const db = await getTenantDb(orgId)
+		const { optedIn } = await pushCustomers(db)
+		const lease = broadcastLease(Date.now())
+		const id = await campaign(db, {
+			channel: 'push',
+			subject: 'Weekend special',
+			content: 'Two for one on Saturday',
+			pushPath: '/menu',
+			updatedAt: lease,
+		})
+
+		expect(await dispatchBroadcast(orgId, id, lease)).toBe('completed')
+
+		expect(provider.sent).toHaveLength(1)
+		const [message] = await messagesOf(db, id)
+		expect(provider.sent[0]).toMatchObject({
+			token: 'ExponentPushToken[bcastoptedin01]',
+			title: 'Weekend special',
+			body: 'Two for one on Saturday',
+			data: { kind: 'marketing', url: '/menu', messageId: message!.id },
+		})
+		expect(JSON.stringify(provider.sent)).not.toContain('+1555')
+		expect(await messagesOf(db, id)).toEqual([
+			expect.objectContaining({
+				customerId: optedIn.id,
+				channel: 'push',
+				status: 'Sent',
+			}),
+		])
+		expect(vi.mocked(sendTenantEmail)).not.toHaveBeenCalled()
+		expect((await getCampaign(db, id))?.targetAudienceCount).toBe(1)
+	})
+
+	it('fails the campaign when push is switched off on the node', async () => {
+		vi.stubEnv('DATA_REGION', 'ksa')
+		syncEnvFromProcess()
+		const db = await getTenantDb(orgId)
+		await pushCustomers(db)
+		const lease = broadcastLease(Date.now())
+		const id = await campaign(db, {
+			channel: 'push',
+			subject: 'Hi',
+			content: 'News',
+			updatedAt: lease,
+		})
+		vi.spyOn(console, 'error').mockImplementation(() => {})
+
+		expect(await dispatchBroadcast(orgId, id, lease)).toBe('failed')
+		expect((await getCampaign(db, id))?.status).toBe('Failed')
+		expect(provider.sent).toEqual([])
+		expect(await messagesOf(db, id)).toEqual([])
+	})
+
+	it('the operator route checks a push before saving it', async () => {
+		process.env.JWT_SECRET = operatorSecret
+		const db = await getTenantDb(orgId)
+		await pushCustomers(db)
+		const token = await new SignJWT({
+			orgId,
+			role: 'operator',
+			canUpdate: true,
+		})
+			.setProtectedHeader({ alg: 'HS256' })
+			.setAudience('tenant-api-operator')
+			.setIssuer(brand.shortName)
+			.setExpirationTime('1h')
+			.sign(new TextEncoder().encode(operatorSecret))
+		const app = new Hono()
+		app.route('/operator', operatorRoutes)
+		const post = (body: Record<string, unknown>) =>
+			app.request('/operator/marketing/campaigns', {
+				method: 'POST',
+				headers: {
+					Authorization: `Bearer ${token}`,
+					'Content-Type': 'application/json',
+				},
+				body: JSON.stringify({
+					name: 'Push',
+					channel: 'push',
+					audience: 'all',
+					scheduledAt: new Date(Date.now() + 3_600_000).toISOString(),
+					...body,
+				}),
+			})
+
+		const tagged = await post({ subject: 'Hi {{name}}', content: 'x' })
+		expect(tagged.status).toBe(400)
+		expect(await tagged.json()).toMatchObject({
+			error: 'broadcast_blocked',
+			problems: expect.arrayContaining(['push_merge_tags']),
+		})
+		expect((await post({ subject: 'a'.repeat(81), content: 'x' })).status).toBe(
+			400,
+		)
+		expect(
+			(await post({ subject: 'Hi', content: 'a'.repeat(241) })).status,
+		).toBe(400)
+		expect(
+			(await post({ subject: 'Hi', content: 'x', pushPath: '//evil.test' }))
+				.status,
+		).toBe(400)
+		const emailWithPath = await post({
+			channel: 'email',
+			subject: 'Hi',
+			content: 'x',
+			pushPath: '/menu',
+		})
+		expect(await emailWithPath.json()).toMatchObject({
+			error: 'push_path_not_allowed',
+		})
+
+		const ok = await post({ subject: 'Hi', content: 'News', pushPath: '/menu' })
+		expect(ok.status).toBe(200)
+		const { campaignId } = (await ok.json()) as { campaignId: string }
+		expect(await getCampaign(db, campaignId)).toMatchObject({
+			channel: 'push',
+			subject: 'Hi',
+			pushPath: '/menu',
+			status: 'Scheduled',
+		})
 	})
 })
