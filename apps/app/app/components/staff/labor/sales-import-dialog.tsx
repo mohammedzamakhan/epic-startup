@@ -1,5 +1,6 @@
 import { Trans, plural, t } from '@lingui/macro'
 import { useLingui } from '@lingui/react'
+import { type XlsxSheet } from '@repo/common/xlsx'
 import {
 	parseSalesCsv,
 	SALES_CSV_DATE_ORDERS,
@@ -36,13 +37,20 @@ import {
 import { type StaffClient } from '#app/utils/staffing/staff-client.ts'
 import { formatMoneyMinor } from '#app/utils/staffing/staff-format.ts'
 import { formatDateLabel } from '#app/utils/staffing/timesheet-view.ts'
+import {
+	isXlsxFile,
+	readSalesWorkbook,
+	WorkbookTooLargeError,
+	xlsxRowsToSalesCsv,
+} from '#app/utils/staffing/xlsx-sales.ts'
 
+/** A workbook is zipped XML, so it is larger than the CSV it turns into. */
+const XLSX_MAX_BYTES = 2_000_000
 const PREVIEW_ROWS = 5
 const SHOWN_ERRORS = 8
 
 /**
- * Daily sales from a spreadsheet saved as CSV (a register export, for
- * example). The file is read here in the browser with the same parser the
+ * Daily sales from a CSV or Excel file (a register export, for example). The file is read here in the browser with the same parser the
  * tests cover, shown back as a preview with every line it could not read, and
  * only the readable days are sent. Days already entered are replaced; nothing
  * is guessed: an unreadable line is named and left out.
@@ -62,25 +70,76 @@ export function SalesImportDialog({
 }) {
 	const { _, i18n } = useLingui()
 	const locale = i18n.locale
-	const [text, setText] = useState('')
+	const [pastedText, setPastedText] = useState('')
+	// An Excel file is kept as rows so its dates follow the date order chosen below.
+	const [sheet, setSheet] = useState<XlsxSheet | null>(null)
 	const [dateOrder, setDateOrder] = useState<SalesCsvDateOrder>('iso')
 	const [fileProblem, setFileProblem] = useState<string | null>(null)
 	const fileRef = useRef<HTMLInputElement>(null)
+	const readRequest = useRef(0)
 	const action = useStaffAction(describeLaborError)
 
+	const text = useMemo(
+		() =>
+			sheet
+				? xlsxRowsToSalesCsv(sheet.rows, dateOrder, sheet.date1904)
+				: pastedText,
+		[sheet, pastedText, dateOrder],
+	)
+
 	const parsed = useMemo(
-		() => (text.trim() === '' ? null : parseSalesCsv(text, { dateOrder })),
-		[text, dateOrder],
+		() =>
+			text.trim() === ''
+				? null
+				: parseSalesCsv(text, {
+						dateOrder,
+						// Text written from a workbook is always comma separated.
+						delimiter: sheet ? ',' : undefined,
+					}),
+		[text, dateOrder, sheet],
 	)
 
 	async function readFile(file: File | undefined) {
 		if (!file) return
-		if (file.size > SALES_CSV_MAX_BYTES) {
-			setFileProblem(_(t`That file is too large. Split it into smaller files.`))
+		const request = ++readRequest.current
+		const xlsx = isXlsxFile(file)
+		if (file.size > (xlsx ? XLSX_MAX_BYTES : SALES_CSV_MAX_BYTES)) {
+			setFileProblem(
+				xlsx
+					? _(t`That Excel file is too large. The limit is 2 MB.`)
+					: _(t`That file is too large. Split it into smaller files.`),
+			)
 			return
 		}
 		setFileProblem(null)
-		setText(await file.text())
+		try {
+			if (!xlsx) {
+				const content = await file.text()
+				if (request === readRequest.current) {
+					setSheet(null)
+					setPastedText(content)
+				}
+				return
+			}
+			const workbook = await readSalesWorkbook(file)
+			if (request !== readRequest.current) return
+			setSheet(workbook)
+		} catch (error) {
+			if (request !== readRequest.current) return
+			setSheet(null)
+			setPastedText('')
+			setFileProblem(
+				error instanceof WorkbookTooLargeError
+					? _(
+							t`That Excel file has more than 2,000 rows. Split it into smaller files.`,
+						)
+					: xlsx
+						? _(
+								t`That Excel file could not be read. Save it as CSV and try again.`,
+							)
+						: _(t`That file could not be read. Try another file.`),
+			)
+		}
 	}
 
 	async function submit() {
@@ -123,8 +182,8 @@ export function SalesImportDialog({
 					</DialogTitle>
 					<DialogDescription>
 						<Trans>
-							Use a CSV file with a Date column and a Net sales column. Days you
-							have already entered are replaced.
+							Use a CSV or Excel file with a Date column and a Net sales column.
+							Days you have already entered are replaced.
 						</Trans>
 					</DialogDescription>
 				</DialogHeader>
@@ -134,10 +193,14 @@ export function SalesImportDialog({
 						<input
 							ref={fileRef}
 							type="file"
-							accept=".csv,.txt,text/csv,text/plain"
+							accept=".csv,.txt,.xlsx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 							className="sr-only"
-							aria-label={_(t`Choose a CSV file`)}
-							onChange={(event) => void readFile(event.target.files?.[0])}
+							aria-label={_(t`Choose a CSV or Excel file`)}
+							onChange={(event) => {
+								void readFile(event.target.files?.[0])
+								// Allow choosing the same file again after fixing it.
+								event.target.value = ''
+							}}
 						/>
 						<Button
 							type="button"
@@ -153,7 +216,12 @@ export function SalesImportDialog({
 					{fileProblem ? <FieldError>{fileProblem}</FieldError> : null}
 					<Textarea
 						value={text}
-						onChange={(event) => setText(event.target.value)}
+						onChange={(event) => {
+							readRequest.current += 1
+							setFileProblem(null)
+							setSheet(null)
+							setPastedText(event.target.value)
+						}}
 						rows={5}
 						dir="ltr"
 						spellCheck={false}

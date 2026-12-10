@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseXlsxToRows } from './xlsx.ts'
+import { parseXlsxSheet, parseXlsxToRows } from './xlsx.ts'
 
 function writeUint16(buf: number[], value: number) {
 	buf.push(value & 0xff, (value >>> 8) & 0xff)
@@ -209,5 +209,49 @@ describe('parseXlsxToRows (#505, #506)', () => {
 			},
 		])
 		expect(await parseXlsxToRows(bytes)).toEqual([['right']])
+	})
+
+	it('refuses a sheet past the row cap instead of returning its start', async () => {
+		const row = (n: number) =>
+			`<row r="${n}"><c r="A${n}" t="inlineStr"><is><t>x</t></is></c></row>`
+		const bytes = buildStoredZip([
+			{
+				name: 'xl/worksheets/sheet1.xml',
+				content:
+					'<worksheet><sheetData>' +
+					Array.from({ length: 2001 }, (_, i) => row(i + 1)).join('') +
+					'</sheetData></worksheet>',
+			},
+		])
+		const sheet = await parseXlsxSheet(bytes)
+		expect(sheet.truncated).toBe(true)
+		expect(sheet.rows).toHaveLength(2000)
+		await expect(parseXlsxToRows(bytes)).rejects.toThrow(/too many rows/)
+	})
+
+	it('reports the 1904 date system', async () => {
+		const sheetXml = {
+			name: 'xl/worksheets/sheet1.xml',
+			content:
+				'<worksheet><sheetData><row r="1"><c r="A1"><v>1</v></c></row></sheetData></worksheet>',
+		}
+		const workbook = (pr: string) => ({
+			name: 'xl/workbook.xml',
+			content: `<workbook>${pr}<sheets/></workbook>`,
+		})
+		expect(
+			(
+				await parseXlsxSheet(
+					buildStoredZip([workbook('<workbookPr date1904="1"/>'), sheetXml]),
+				)
+			).date1904,
+		).toBe(true)
+		expect(
+			(
+				await parseXlsxSheet(
+					buildStoredZip([workbook('<workbookPr/>'), sheetXml]),
+				)
+			).date1904,
+		).toBe(false)
 	})
 })

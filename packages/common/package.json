@@ -7,7 +7,6 @@
   "module": "./index.ts",
   "types": "./index.ts",
   "exports": {
-    "./translation-status": "./src/translation-status.ts",
     "./app-update": "./src/app-update.ts",
     "./app-version": "./src/app-version.ts",
     "./site-motion": "./src/site-motion.ts",
@@ -327,16 +326,6 @@
       "types": "./src/links.ts",
       "import": "./src/links.ts",
       "default": "./src/links.ts"
-    },
-    "./assistant-feedback": {
-      "types": "./src/assistant-feedback.ts",
-      "import": "./src/assistant-feedback.ts",
-      "default": "./src/assistant-feedback.ts"
-    },
-    "./assistant-speech": {
-      "types": "./src/assistant-speech.ts",
-      "import": "./src/assistant-speech.ts",
-      "default": "./src/assistant-speech.ts"
     },
     "./phone-usage": {
       "types": "./src/phone-usage.ts",

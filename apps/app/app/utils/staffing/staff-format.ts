@@ -26,8 +26,10 @@ export function staffInitials(name: string): string {
 }
 
 /**
- * Minor units to a currency string. SAR, USD and CAD all use two decimals, so
- * `minor / 100` is exact. Tabular numerals are applied by the caller's class.
+ * Minor units to a currency string. Staff money is stored in hundredths for
+ * every currency, as `parseMoneyToMinor` and `minorToInput` read it, so
+ * `minor / 100` is the one reading that round-trips. Tabular numerals are
+ * applied by the caller's class.
  */
 export function formatMoneyMinor(
 	minor: number,

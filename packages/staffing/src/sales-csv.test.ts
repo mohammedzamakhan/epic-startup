@@ -95,6 +95,13 @@ describe('splitCsvRecords', () => {
 })
 
 describe('parseSalesCsv', () => {
+	it('uses a delimiter the caller names instead of detecting one', () => {
+		const text = 'Date,Net sales,a;b;c;d\n2026-03-31,10,x'
+		expect(parseSalesCsv(text).errors[0]?.code).toBe('missing_header')
+		const result = parseSalesCsv(text, { delimiter: ',' })
+		expect(result.errors).toEqual([])
+		expect(result.rows).toHaveLength(1)
+	})
 	it('reads a plain file', () => {
 		const result = parseSalesCsv(
 			'Date,Net Sales,Note\n2026-03-02,"1,234.50",Rainy\n2026-03-03,800,\n',

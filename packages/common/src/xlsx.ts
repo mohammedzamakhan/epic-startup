@@ -322,11 +322,11 @@ function parseXmlAttr(attrs: string, name: string): string | null {
 function parseWorksheetXml(
 	xml: string,
 	sharedStrings: readonly string[],
-): string[][] {
+): { rows: string[][]; truncated: boolean } {
 	const rows: string[][] = []
+	let truncated = false
 
 	scanXmlElements(xml, 'row', (_rowAttrs, rowInner) => {
-		if (rows.length >= MAX_XLSX_ROWS) return false
 		const cells: string[] = []
 		let fallbackCol = 0
 
@@ -367,12 +367,17 @@ function parseWorksheetXml(
 		})
 
 		if (cells.some((cell) => cell !== '')) {
+			// A filled row past the cap means the sheet is cut short: say so
+			// instead of handing back a prefix that looks complete.
+			if (rows.length >= MAX_XLSX_ROWS) {
+				truncated = true
+				return false
+			}
 			rows.push(cells)
 		}
-		if (rows.length >= MAX_XLSX_ROWS) return false
 	})
 
-	return rows
+	return { rows, truncated }
 }
 
 export function isZipMagicBytes(bytes: Uint8Array): boolean {
@@ -443,7 +448,47 @@ async function firstSheetEntryName(
 	}
 }
 
+/** Whether the workbook counts dates from 1904 (older Mac Excel), not 1900. */
+async function usesDate1904(
+	bytes: Uint8Array,
+	entries: ReturnType<typeof parseCentralDirectory>,
+): Promise<boolean> {
+	const workbook = entries.get('xl/workbook.xml')
+	if (!workbook) return false
+	try {
+		let date1904 = false
+		scanXmlElements(
+			await readZipEntryText(bytes, workbook, MAX_XLSX_XML_BYTES),
+			'workbookPr',
+			(attrs) => {
+				const value = parseXmlAttr(attrs, 'date1904')
+				date1904 = value === '1' || value === 'true'
+				return false
+			},
+		)
+		return date1904
+	} catch {
+		return false
+	}
+}
+
+export type XlsxSheet = {
+	/** The first sheet's filled rows, at most 2,000. */
+	rows: string[][]
+	/** More filled rows followed the cap; `rows` is only the start of the sheet. */
+	truncated: boolean
+	/** Date serials count from 1904-01-01 instead of 1900. */
+	date1904: boolean
+}
+
+/** The first sheet's rows. Throws when the sheet has more rows than the cap. */
 export async function parseXlsxToRows(bytes: Uint8Array): Promise<string[][]> {
+	const sheet = await parseXlsxSheet(bytes)
+	if (sheet.truncated) throw new Error('XLSX worksheet has too many rows')
+	return sheet.rows
+}
+
+export async function parseXlsxSheet(bytes: Uint8Array): Promise<XlsxSheet> {
 	if (!isZipMagicBytes(bytes)) {
 		throw new Error('File is not a valid XLSX archive')
 	}
@@ -473,5 +518,8 @@ export async function parseXlsxToRows(bytes: Uint8Array): Promise<string[][]> {
 		entries.get(sheetName)!,
 		MAX_XLSX_XML_BYTES,
 	)
-	return parseWorksheetXml(sheetXml, sharedStrings)
+	return {
+		...parseWorksheetXml(sheetXml, sharedStrings),
+		date1904: await usesDate1904(bytes, entries),
+	}
 }

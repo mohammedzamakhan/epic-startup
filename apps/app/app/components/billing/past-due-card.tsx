@@ -1,5 +1,6 @@
 import { Plural, Trans, msg } from '@lingui/macro'
 import { useLingui } from '@lingui/react'
+import { formatMinor } from '@repo/common/money-format'
 import { Alert, AlertDescription, AlertTitle } from '@repo/ui/alert'
 import { Badge } from '@repo/ui/badge'
 import { Button } from '@repo/ui/button'
@@ -67,6 +68,17 @@ export function cardLabel(brand: string | null) {
  * "Failed with Visa ending 1234 on 3 Nov. Next try 6 Nov", with Retry payment.
  * The banner says it is wrong; this page lets the owner fix it.
  */
+/**
+ * Stripe sends ISK and UGX with two implied decimals (5 ISK is 500) although
+ * both currencies have none, so strip them before formatting.
+ */
+const STRIPE_TWO_DECIMAL_ZERO_CURRENCIES = new Set(['ISK', 'UGX'])
+function stripeToMinor(amount: number, currency: string): number {
+	return STRIPE_TWO_DECIMAL_ZERO_CURRENCIES.has(currency.toUpperCase())
+		? Math.round(amount / 100)
+		: amount
+}
+
 export function PastDueCard({
 	view,
 	retry,
@@ -84,10 +96,7 @@ export function PastDueCard({
 			month: 'short',
 		}).format(new Date(unixSeconds * 1000))
 	const money = (amount: number, currency: string) =>
-		new Intl.NumberFormat(i18n.locale, {
-			style: 'currency',
-			currency: currency.toUpperCase(),
-		}).format(amount / 100)
+		formatMinor(stripeToMinor(amount, currency), currency, i18n.locale)
 	const invoice = view.issue?.invoice ?? null
 	const attempts = view.issue?.attempts ?? []
 	const days = view.daysOverdue
