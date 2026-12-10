@@ -1461,7 +1461,7 @@ msgstr "2026-03-31 (year first)"
 msgid "3 to 6 photos from your media library."
 msgstr "3 to 6 photos from your media library."
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:72
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:78
 msgid "30 days before"
 msgstr "30 days before"
 
@@ -1489,7 +1489,7 @@ msgstr "6-digit code"
 msgid "6-digit verification code"
 msgstr "6-digit verification code"
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:74
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:80
 msgid "7 days before"
 msgstr "7 days before"
 
@@ -1805,7 +1805,7 @@ msgstr "A push notification cannot use merge tags such as {{name}}."
 msgid "A re-send is available 48 hours after the broadcast finished."
 msgstr "A re-send is available 48 hours after the broadcast finished."
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:106
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:114
 msgid "A removed tier"
 msgstr "A removed tier"
 
@@ -3341,8 +3341,8 @@ msgstr "Any review"
 msgid "Any status"
 msgstr "Any status"
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:105
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:111
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:112
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:119
 #: app/components/loyalty/loyalty-audience-field.tsx:79
 msgid "Any tier"
 msgstr "Any tier"
@@ -3745,11 +3745,11 @@ msgstr "Assistant instructions"
 msgid "at {time} ({zone})"
 msgstr "at {time} ({zone})"
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:224
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:232
 msgid "At least this many points about to expire"
 msgstr "At least this many points about to expire"
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:177
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:185
 msgid "At least this many points earned in total"
 msgstr "At least this many points earned in total"
 
@@ -3836,7 +3836,7 @@ msgstr "Auto clock-out"
 msgid "Automated assistant notice"
 msgstr "Automated assistant notice"
 
-#: app/routes/_app+/$orgSlug_+/marketing+/automations.new.tsx:147
+#: app/routes/_app+/$orgSlug_+/marketing+/automations.new.tsx:151
 msgid "Automated lifecycle journey created via visual builder."
 msgstr ""
 
@@ -3853,15 +3853,15 @@ msgstr ""
 msgid "Automation not found"
 msgstr ""
 
-#: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.tsx:242
+#: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.tsx:243
 msgid "Automation paused"
 msgstr ""
 
-#: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.tsx:220
+#: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.tsx:221
 msgid "Automation published and activated!"
 msgstr ""
 
-#: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.tsx:224
+#: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.tsx:225
 msgid "Automation saved successfully"
 msgstr ""
 
@@ -7395,7 +7395,7 @@ msgstr "Customer personal data"
 msgid "Customer UUID"
 msgstr ""
 
-#: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.tsx:263
+#: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.tsx:264
 msgid "customerId is required"
 msgstr ""
 
@@ -7408,6 +7408,10 @@ msgstr ""
 #: app/components/loyalty/loyalty-page.tsx:538
 msgid "Customers appear here after they sign up on your site."
 msgstr "Customers appear here after they sign up on your site."
+
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:89
+msgid "Customers are checked when the event is processed, usually within a few minutes of it. Only those who match start this automation. Leave empty to start it for everyone."
+msgstr "Customers are checked when the event is processed, usually within a few minutes of it. Only those who match start this automation. Leave empty to start it for everyone."
 
 #: app/components/loyalty/loyalty-page.tsx:528
 msgid "Customers could not be loaded."
@@ -10011,11 +10015,11 @@ msgstr ""
 msgid "Failed to create and dispatch campaign"
 msgstr ""
 
-#: app/routes/_app+/$orgSlug_+/marketing+/automations.new.tsx:160
+#: app/routes/_app+/$orgSlug_+/marketing+/automations.new.tsx:164
 msgid "Failed to create journey"
 msgstr ""
 
-#: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.tsx:253
+#: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.tsx:254
 msgid "Failed to delete automation"
 msgstr ""
 
@@ -10075,7 +10079,7 @@ msgstr "Failed to load runs"
 #~ msgid "Failed to load timeline"
 #~ msgstr ""
 
-#: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.tsx:238
+#: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.tsx:239
 msgid "Failed to pause automation"
 msgstr ""
 
@@ -10083,7 +10087,7 @@ msgstr ""
 msgid "Failed to pause journey"
 msgstr ""
 
-#: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.tsx:214
+#: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.tsx:215
 msgid "Failed to publish automation"
 msgstr ""
 
@@ -10091,7 +10095,7 @@ msgstr ""
 msgid "Failed to publish journey"
 msgstr ""
 
-#: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.tsx:201
+#: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.tsx:202
 msgid "Failed to save automation"
 msgstr ""
 
@@ -10107,7 +10111,7 @@ msgstr ""
 msgid "Failed to search for users"
 msgstr ""
 
-#: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.tsx:278
+#: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.tsx:279
 msgid "Failed to trigger test automation"
 msgstr ""
 
@@ -10866,11 +10870,11 @@ msgstr "Google Tag Manager ID"
 msgid "Got it"
 msgstr "Got it"
 
-#: app/routes/_app+/$orgSlug_+/marketing+/automations.new.tsx:122
+#: app/routes/_app+/$orgSlug_+/marketing+/automations.new.tsx:126
 msgid "Graph data is required"
 msgstr ""
 
-#: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.tsx:160
+#: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.tsx:161
 msgid "Graph data missing"
 msgstr ""
 
@@ -11166,7 +11170,7 @@ msgstr "High"
 msgid "High impact"
 msgstr "High impact"
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:151
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:159
 msgid "Highest balance"
 msgstr "Highest balance"
 
@@ -11922,8 +11926,8 @@ msgstr "Invalid content translations"
 msgid "Invalid email address"
 msgstr "Invalid email address"
 
-#: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.tsx:167
-#: app/routes/_app+/$orgSlug_+/marketing+/automations.new.tsx:129
+#: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.tsx:168
+#: app/routes/_app+/$orgSlug_+/marketing+/automations.new.tsx:133
 msgid "Invalid graph format"
 msgstr ""
 
@@ -13267,7 +13271,7 @@ msgstr "Low rating"
 msgid "Low ratings"
 msgstr "Low ratings"
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:133
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:141
 msgid "Lowest balance"
 msgstr "Lowest balance"
 
@@ -13276,7 +13280,7 @@ msgstr "Lowest balance"
 msgid "Loyalty"
 msgstr "Loyalty"
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:80
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:86
 #: app/components/loyalty/loyalty-audience-field.tsx:41
 msgid "Loyalty audience"
 msgstr "Loyalty audience"
@@ -14409,8 +14413,8 @@ msgstr ""
 msgid "New channel"
 msgstr "New channel"
 
-#: app/routes/_app+/$orgSlug_+/marketing+/automations.new.tsx:117
-#: app/routes/_app+/$orgSlug_+/marketing+/automations.new.tsx:219
+#: app/routes/_app+/$orgSlug_+/marketing+/automations.new.tsx:121
+#: app/routes/_app+/$orgSlug_+/marketing+/automations.new.tsx:223
 msgid "New Customer Journey"
 msgstr ""
 
@@ -16379,8 +16383,8 @@ msgid "Only send to customers who match. Leave empty to send to everyone who agr
 msgstr "Only send to customers who match. Leave empty to send to everyone who agreed to hear from you."
 
 #: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:83
-msgid "Only start this automation for customers who match when the event happens. Leave empty to start it for everyone."
-msgstr "Only start this automation for customers who match when the event happens. Leave empty to start it for everyone."
+#~ msgid "Only start this automation for customers who match when the event happens. Leave empty to start it for everyone."
+#~ msgstr "Only start this automation for customers who match when the event happens. Leave empty to start it for everyone."
 
 #: app/utils/staffing/staff-errors.ts:26
 msgid "Only the current pay row can change."
@@ -17298,7 +17302,7 @@ msgstr ""
 msgid "Paused after failures"
 msgstr "Paused after failures"
 
-#: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.tsx:345
+#: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.tsx:346
 msgid "Pausing automation..."
 msgstr ""
 
@@ -18757,11 +18761,11 @@ msgstr "Published version {version}"
 msgid "Publishing"
 msgstr "Publishing"
 
-#: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.tsx:335
+#: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.tsx:336
 msgid "Publishing and activating automation..."
 msgstr ""
 
-#: app/routes/_app+/$orgSlug_+/marketing+/automations.new.tsx:210
+#: app/routes/_app+/$orgSlug_+/marketing+/automations.new.tsx:214
 msgid "Publishing new journey..."
 msgstr ""
 
@@ -20692,7 +20696,7 @@ msgstr ""
 msgid "Save the file and restart Kiro IDE"
 msgstr ""
 
-#: app/routes/_app+/$orgSlug_+/marketing+/automations.new.tsx:226
+#: app/routes/_app+/$orgSlug_+/marketing+/automations.new.tsx:230
 msgid "Save the journey first before running test triggers."
 msgstr ""
 
@@ -20752,6 +20756,7 @@ msgstr "Saved on this tablet. It will be recorded when the connection is back."
 msgid "Saved reports"
 msgstr "Saved reports"
 
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:114
 #: app/components/loyalty/loyalty-audience-field.tsx:83
 msgid "Saved tier"
 msgstr "Saved tier"
@@ -20780,7 +20785,7 @@ msgstr "Saves this layout for next time. A template keeps the blocks only: no au
 msgid "Saving as new copy…"
 msgstr "Saving as new copy…"
 
-#: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.tsx:323
+#: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.tsx:324
 msgid "Saving automation draft..."
 msgstr ""
 
@@ -20788,7 +20793,7 @@ msgstr ""
 msgid "Saving edited image…"
 msgstr "Saving edited image…"
 
-#: app/routes/_app+/$orgSlug_+/marketing+/automations.new.tsx:198
+#: app/routes/_app+/$orgSlug_+/marketing+/automations.new.tsx:202
 msgid "Saving new journey draft..."
 msgstr ""
 
@@ -22771,7 +22776,7 @@ msgstr "Start a call to see what you and your agent say in real time."
 msgid "Start a test call"
 msgstr "Start a test call"
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:197
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:205
 msgid "Start at"
 msgstr "Start at"
 
@@ -23665,7 +23670,7 @@ msgstr "Test mode — responses are not saved"
 msgid "Test run"
 msgstr ""
 
-#: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.tsx:286
+#: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.tsx:287
 msgid "Test run triggered successfully (Run ID: {runId})"
 msgstr ""
 
@@ -24514,7 +24519,7 @@ msgstr "The file is empty."
 msgid "The file is too large. Split it into smaller files."
 msgstr "The file is too large. Split it into smaller files."
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:75
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:81
 msgid "The first notice (30 or 7 days before)"
 msgstr "The first notice (30 or 7 days before)"
 
@@ -24635,7 +24640,7 @@ msgstr "The link opens your website. It's texted to the number they're calling f
 msgid "The link was turned off."
 msgstr "The link was turned off."
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:172
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:180
 msgid "The lowest balance cannot be above the highest."
 msgstr "The lowest balance cannot be above the highest."
 
@@ -26022,7 +26027,7 @@ msgstr "This takes someone over an hour limit. Say why you are going ahead to co
 msgid "This test has already ended."
 msgstr "This test has already ended."
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:122
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:130
 msgid "This tier was removed, so the automation starts for nobody. Choose another tier."
 msgstr "This tier was removed, so the automation starts for nobody. Choose another tier."
 
@@ -26111,7 +26116,7 @@ msgstr "Three letters, such as USD."
 msgid "Thursday"
 msgstr "Thursday"
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:91
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:98
 #: app/components/loyalty/loyalty-audience-field.tsx:75
 #: app/components/loyalty/loyalty-page.tsx:556
 msgid "Tier"
@@ -26714,7 +26719,7 @@ msgstr ""
 msgid "Triggered via operator test or API"
 msgstr ""
 
-#: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.tsx:356
+#: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.tsx:357
 msgid "Triggering test run for customer \"{customerId}\"..."
 msgstr ""
 
@@ -27117,7 +27122,7 @@ msgid "Unknown error"
 msgstr ""
 
 #: app/routes/_app+/$orgSlug_+/marketing+/automations._index.tsx:249
-#: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.tsx:291
+#: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.tsx:292
 msgid "Unknown intent"
 msgstr ""
 

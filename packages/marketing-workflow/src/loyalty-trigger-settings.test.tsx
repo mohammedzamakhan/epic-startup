@@ -34,6 +34,18 @@ describe('LoyaltyTriggerSettings', () => {
 		expect(html).not.toContain('Any tier')
 	})
 
+	it('keeps a saved tier as saved when the tiers could not be read', () => {
+		const html = renderToStaticMarkup(
+			<LoyaltyTriggerSettings
+				triggerType="loyalty_tier_reached"
+				config={{ loyaltyAudience: { tierId: 't-silver' } }}
+				onChange={() => {}}
+			/>,
+		)
+		expect(html).toContain('Saved tier')
+		expect(html).not.toContain('This tier was removed')
+	})
+
 	it('shows saved values, the expiring fields, and warns about a removed tier', () => {
 		const html = renderToStaticMarkup(
 			<LoyaltyTriggerSettings

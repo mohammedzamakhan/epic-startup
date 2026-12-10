@@ -587,4 +587,21 @@ describe('readLoyaltyJourneyAudience', () => {
 			).toEqual({ status: 'invalid' })
 		}
 	})
+
+	it('ignores invalid expiring settings on other loyalty triggers', () => {
+		expect(
+			readLoyaltyJourneyAudience('loyalty_welcome_paid', {
+				expiringNoticeDays: 14,
+				minExpiringPoints: 0,
+				loyaltyAudience: { minBalance: 5 },
+			}),
+		).toEqual({
+			status: 'ok',
+			audience: {
+				standing: { minBalance: 5 },
+				expiringNoticeDays: null,
+				minExpiringPoints: null,
+			},
+		})
+	})
 })

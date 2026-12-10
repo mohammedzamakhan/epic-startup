@@ -1060,10 +1060,17 @@ export function readLoyaltyJourneyAudience(
 	if (typeof value !== 'object' || Array.isArray(value)) {
 		return { status: 'invalid' }
 	}
-	const parsed = loyaltyJourneyTriggerConfigSchema.safeParse(value)
+	const expiring = trigger === 'loyalty_points_expiring'
+	// The expiring settings belong to that trigger only: left over from it on
+	// another trigger, they are ignored like any other foreign key.
+	const own = { ...(value as Record<string, unknown>) }
+	if (!expiring) {
+		delete own.expiringNoticeDays
+		delete own.minExpiringPoints
+	}
+	const parsed = loyaltyJourneyTriggerConfigSchema.safeParse(own)
 	if (!parsed.success) return { status: 'invalid' }
 	const standing = parsed.data.loyaltyAudience
-	const expiring = trigger === 'loyalty_points_expiring'
 	return {
 		status: 'ok',
 		audience: {

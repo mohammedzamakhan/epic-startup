@@ -1459,7 +1459,7 @@ msgstr "2026-03-31 (السنة أولًا)"
 msgid "3 to 6 photos from your media library."
 msgstr "من 3 إلى 6 صور من مكتبة الوسائط."
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:72
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:78
 msgid "30 days before"
 msgstr "قبل 30 يومًا"
 
@@ -1487,7 +1487,7 @@ msgstr "رمز من 6 أرقام"
 msgid "6-digit verification code"
 msgstr "رمز التحقق المكوّن من 6 أرقام"
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:74
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:80
 msgid "7 days before"
 msgstr "قبل 7 أيام"
 
@@ -1803,7 +1803,7 @@ msgstr "لا يمكن لإشعار الدفع استخدام وسوم الدمج
 msgid "A re-send is available 48 hours after the broadcast finished."
 msgstr "يتوفر إعادة الإرسال بعد 48 ساعة من انتهاء البث."
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:106
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:114
 msgid "A removed tier"
 msgstr "مستوى محذوف"
 
@@ -3339,8 +3339,8 @@ msgstr "أي مراجعة"
 msgid "Any status"
 msgstr "أي حالة"
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:105
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:111
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:112
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:119
 #: app/components/loyalty/loyalty-audience-field.tsx:79
 msgid "Any tier"
 msgstr "أي مستوى"
@@ -3743,11 +3743,11 @@ msgstr "تعليمات المساعد"
 msgid "at {time} ({zone})"
 msgstr "الساعة {time} ({zone})"
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:224
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:232
 msgid "At least this many points about to expire"
 msgstr "النقاط التي ستنتهي صلاحيتها قريبًا لا تقل عن"
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:177
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:185
 msgid "At least this many points earned in total"
 msgstr "إجمالي النقاط المكتسبة لا يقل عن"
 
@@ -3834,7 +3834,7 @@ msgstr "انصراف تلقائي"
 msgid "Automated assistant notice"
 msgstr "إشعار المساعد الآلي"
 
-#: app/routes/_app+/$orgSlug_+/marketing+/automations.new.tsx:147
+#: app/routes/_app+/$orgSlug_+/marketing+/automations.new.tsx:151
 msgid "Automated lifecycle journey created via visual builder."
 msgstr "رحلة دورة حياة مؤتمتة أُنشئت عبر المُنشئ المرئي."
 
@@ -3851,15 +3851,15 @@ msgstr "قائمة الأتمتة"
 msgid "Automation not found"
 msgstr "لم يتم العثور على الأتمتة"
 
-#: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.tsx:242
+#: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.tsx:243
 msgid "Automation paused"
 msgstr "تم إيقاف الأتمتة مؤقتاً"
 
-#: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.tsx:220
+#: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.tsx:221
 msgid "Automation published and activated!"
 msgstr "تم نشر الأتمتة وتفعيلها!"
 
-#: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.tsx:224
+#: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.tsx:225
 msgid "Automation saved successfully"
 msgstr "تم حفظ الأتمتة بنجاح"
 
@@ -7393,7 +7393,7 @@ msgstr "البيانات الشخصية للعملاء"
 msgid "Customer UUID"
 msgstr "معرّف العميل الفريد"
 
-#: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.tsx:263
+#: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.tsx:264
 msgid "customerId is required"
 msgstr "معرّف العميل مطلوب"
 
@@ -7406,6 +7406,10 @@ msgstr "العملاء"
 #: app/components/loyalty/loyalty-page.tsx:538
 msgid "Customers appear here after they sign up on your site."
 msgstr "يظهر العملاء هنا بعد تسجيلهم في موقعك."
+
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:89
+msgid "Customers are checked when the event is processed, usually within a few minutes of it. Only those who match start this automation. Leave empty to start it for everyone."
+msgstr "يُفحص العملاء عند معالجة الحدث، عادةً خلال دقائق من وقوعه. لا تبدأ هذه الأتمتة إلا لمن يطابق الشروط. اتركها فارغة لبدئها للجميع."
 
 #: app/components/loyalty/loyalty-page.tsx:528
 msgid "Customers could not be loaded."
@@ -10009,11 +10013,11 @@ msgstr "فشل نسخ معرف الحساب"
 msgid "Failed to create and dispatch campaign"
 msgstr "فشل إنشاء الحملة وإرسالها"
 
-#: app/routes/_app+/$orgSlug_+/marketing+/automations.new.tsx:160
+#: app/routes/_app+/$orgSlug_+/marketing+/automations.new.tsx:164
 msgid "Failed to create journey"
 msgstr "فشل إنشاء الرحلة"
 
-#: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.tsx:253
+#: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.tsx:254
 msgid "Failed to delete automation"
 msgstr "فشل حذف الأتمتة"
 
@@ -10073,7 +10077,7 @@ msgstr "تعذّر تحميل عمليات التشغيل"
 #~ msgid "Failed to load timeline"
 #~ msgstr "فشل تحميل الجدول الزمني"
 
-#: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.tsx:238
+#: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.tsx:239
 msgid "Failed to pause automation"
 msgstr "فشل إيقاف الأتمتة مؤقتاً"
 
@@ -10081,7 +10085,7 @@ msgstr "فشل إيقاف الأتمتة مؤقتاً"
 msgid "Failed to pause journey"
 msgstr "فشل إيقاف الرحلة مؤقتاً"
 
-#: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.tsx:214
+#: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.tsx:215
 msgid "Failed to publish automation"
 msgstr "فشل نشر الأتمتة"
 
@@ -10089,7 +10093,7 @@ msgstr "فشل نشر الأتمتة"
 msgid "Failed to publish journey"
 msgstr "فشل نشر الرحلة"
 
-#: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.tsx:201
+#: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.tsx:202
 msgid "Failed to save automation"
 msgstr "فشل حفظ الأتمتة"
 
@@ -10105,7 +10109,7 @@ msgstr "فشل الحفظ:"
 msgid "Failed to search for users"
 msgstr "فشل البحث عن المستخدمين"
 
-#: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.tsx:278
+#: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.tsx:279
 msgid "Failed to trigger test automation"
 msgstr "فشل تشغيل اختبار الأتمتة"
 
@@ -10864,11 +10868,11 @@ msgstr "معرّف Google Tag Manager"
 msgid "Got it"
 msgstr "فهمت"
 
-#: app/routes/_app+/$orgSlug_+/marketing+/automations.new.tsx:122
+#: app/routes/_app+/$orgSlug_+/marketing+/automations.new.tsx:126
 msgid "Graph data is required"
 msgstr "بيانات الرسم البياني مطلوبة"
 
-#: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.tsx:160
+#: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.tsx:161
 msgid "Graph data missing"
 msgstr "بيانات الرسم البياني مفقودة"
 
@@ -11164,7 +11168,7 @@ msgstr "عالية"
 msgid "High impact"
 msgstr "تأثير كبير"
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:151
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:159
 msgid "Highest balance"
 msgstr "أعلى رصيد"
 
@@ -11920,8 +11924,8 @@ msgstr "ترجمات المحتوى غير صالحة"
 msgid "Invalid email address"
 msgstr "عنوان البريد الإلكتروني غير صالح"
 
-#: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.tsx:167
-#: app/routes/_app+/$orgSlug_+/marketing+/automations.new.tsx:129
+#: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.tsx:168
+#: app/routes/_app+/$orgSlug_+/marketing+/automations.new.tsx:133
 msgid "Invalid graph format"
 msgstr "تنسيق الرسم البياني غير صالح"
 
@@ -13265,7 +13269,7 @@ msgstr "تقييم منخفض"
 msgid "Low ratings"
 msgstr "التقييمات المنخفضة"
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:133
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:141
 msgid "Lowest balance"
 msgstr "أقل رصيد"
 
@@ -13274,7 +13278,7 @@ msgstr "أقل رصيد"
 msgid "Loyalty"
 msgstr "الولاء"
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:80
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:86
 #: app/components/loyalty/loyalty-audience-field.tsx:41
 msgid "Loyalty audience"
 msgstr "جمهور الولاء"
@@ -14407,8 +14411,8 @@ msgstr "بث جديد"
 msgid "New channel"
 msgstr "قناة جديدة"
 
-#: app/routes/_app+/$orgSlug_+/marketing+/automations.new.tsx:117
-#: app/routes/_app+/$orgSlug_+/marketing+/automations.new.tsx:219
+#: app/routes/_app+/$orgSlug_+/marketing+/automations.new.tsx:121
+#: app/routes/_app+/$orgSlug_+/marketing+/automations.new.tsx:223
 msgid "New Customer Journey"
 msgstr "رحلة عميل جديدة"
 
@@ -16377,8 +16381,8 @@ msgid "Only send to customers who match. Leave empty to send to everyone who agr
 msgstr "أرسل فقط إلى العملاء المطابقين. اتركه فارغاً للإرسال إلى كل من وافق على تلقي رسائلك."
 
 #: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:83
-msgid "Only start this automation for customers who match when the event happens. Leave empty to start it for everyone."
-msgstr "ابدأ هذه الأتمتة فقط للعملاء المطابقين عند وقوع الحدث. اتركها فارغة لبدئها للجميع."
+#~ msgid "Only start this automation for customers who match when the event happens. Leave empty to start it for everyone."
+#~ msgstr "ابدأ هذه الأتمتة فقط للعملاء المطابقين عند وقوع الحدث. اتركها فارغة لبدئها للجميع."
 
 #: app/utils/staffing/staff-errors.ts:26
 msgid "Only the current pay row can change."
@@ -17296,7 +17300,7 @@ msgstr "متوقف مؤقتاً"
 msgid "Paused after failures"
 msgstr "متوقف بعد إخفاقات"
 
-#: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.tsx:345
+#: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.tsx:346
 msgid "Pausing automation..."
 msgstr "جارٍ إيقاف الأتمتة مؤقتاً..."
 
@@ -18755,11 +18759,11 @@ msgstr "تم نشر الإصدار {version}"
 msgid "Publishing"
 msgstr "جارٍ النشر"
 
-#: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.tsx:335
+#: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.tsx:336
 msgid "Publishing and activating automation..."
 msgstr "جارٍ نشر وتفعيل الأتمتة..."
 
-#: app/routes/_app+/$orgSlug_+/marketing+/automations.new.tsx:210
+#: app/routes/_app+/$orgSlug_+/marketing+/automations.new.tsx:214
 msgid "Publishing new journey..."
 msgstr "جارٍ نشر الرحلة الجديدة..."
 
@@ -20690,7 +20694,7 @@ msgstr "احفظ الملف وأعد تشغيل Claude Desktop"
 msgid "Save the file and restart Kiro IDE"
 msgstr "احفظ الملف وأعد تشغيل Kiro IDE"
 
-#: app/routes/_app+/$orgSlug_+/marketing+/automations.new.tsx:226
+#: app/routes/_app+/$orgSlug_+/marketing+/automations.new.tsx:230
 msgid "Save the journey first before running test triggers."
 msgstr "احفظ الرحلة أولاً قبل تشغيل محفّزات الاختبار."
 
@@ -20750,6 +20754,7 @@ msgstr "تم الحفظ على هذا الجهاز. سيُسجَّل عند عو
 msgid "Saved reports"
 msgstr "التقارير المحفوظة"
 
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:114
 #: app/components/loyalty/loyalty-audience-field.tsx:83
 msgid "Saved tier"
 msgstr "المستوى المحفوظ"
@@ -20778,7 +20783,7 @@ msgstr "يحفظ هذا التخطيط للمرة القادمة. يحتفظ ا�
 msgid "Saving as new copy…"
 msgstr "جارٍ الحفظ كنسخة جديدة…"
 
-#: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.tsx:323
+#: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.tsx:324
 msgid "Saving automation draft..."
 msgstr "جارٍ حفظ مسودة الأتمتة..."
 
@@ -20786,7 +20791,7 @@ msgstr "جارٍ حفظ مسودة الأتمتة..."
 msgid "Saving edited image…"
 msgstr "جارٍ حفظ الصورة المعدّلة…"
 
-#: app/routes/_app+/$orgSlug_+/marketing+/automations.new.tsx:198
+#: app/routes/_app+/$orgSlug_+/marketing+/automations.new.tsx:202
 msgid "Saving new journey draft..."
 msgstr "جارٍ حفظ مسودة الرحلة الجديدة..."
 
@@ -22769,7 +22774,7 @@ msgstr "ابدأ مكالمة لترى ما تقوله أنت والوكيل ف�
 msgid "Start a test call"
 msgstr "بدء مكالمة تجريبية"
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:197
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:205
 msgid "Start at"
 msgstr "البدء عند"
 
@@ -23663,7 +23668,7 @@ msgstr "وضع الاختبار — لا يتم حفظ الردود"
 msgid "Test run"
 msgstr "تشغيل اختباري"
 
-#: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.tsx:286
+#: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.tsx:287
 msgid "Test run triggered successfully (Run ID: {runId})"
 msgstr "تم تشغيل الاختبار بنجاح (معرّف التشغيل: {runId})"
 
@@ -24512,7 +24517,7 @@ msgstr "الملف فارغ."
 msgid "The file is too large. Split it into smaller files."
 msgstr "الملف كبير جدًا. قسّمه إلى ملفات أصغر."
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:75
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:81
 msgid "The first notice (30 or 7 days before)"
 msgstr "أول تنبيه (قبل 30 أو 7 أيام)"
 
@@ -24633,7 +24638,7 @@ msgstr "يفتح الرابط موقعك الإلكتروني. ويُرسل بر
 msgid "The link was turned off."
 msgstr "تم إيقاف الرابط."
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:172
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:180
 msgid "The lowest balance cannot be above the highest."
 msgstr "لا يمكن أن يكون أقل رصيد أعلى من أعلى رصيد."
 
@@ -26020,7 +26025,7 @@ msgstr "هذا يجعل شخصًا يتجاوز حد الساعات. اذكر س
 msgid "This test has already ended."
 msgstr "انتهت هذه التجربة بالفعل."
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:122
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:130
 msgid "This tier was removed, so the automation starts for nobody. Choose another tier."
 msgstr "حُذف هذا المستوى، لذلك لن تبدأ الأتمتة لأحد. اختر مستوى آخر."
 
@@ -26109,7 +26114,7 @@ msgstr "ثلاثة أحرف، مثل USD."
 msgid "Thursday"
 msgstr "الخميس"
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:91
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:98
 #: app/components/loyalty/loyalty-audience-field.tsx:75
 #: app/components/loyalty/loyalty-page.tsx:556
 msgid "Tier"
@@ -26712,7 +26717,7 @@ msgstr "يُفعَّل عبر اختبار المسؤول أو API"
 msgid "Triggered via operator test or API"
 msgstr "يُفعَّل عبر اختبار المشغّل أو API"
 
-#: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.tsx:356
+#: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.tsx:357
 msgid "Triggering test run for customer \"{customerId}\"..."
 msgstr "جارٍ تشغيل اختبار للعميل \"{customerId}\"..."
 
@@ -27115,7 +27120,7 @@ msgid "Unknown error"
 msgstr "خطأ غير معروف"
 
 #: app/routes/_app+/$orgSlug_+/marketing+/automations._index.tsx:249
-#: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.tsx:291
+#: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.tsx:292
 msgid "Unknown intent"
 msgstr "نية غير معروفة"
 

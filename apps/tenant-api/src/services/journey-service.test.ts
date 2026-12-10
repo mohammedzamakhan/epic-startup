@@ -888,6 +888,19 @@ describe('Journey Service & Regional Message Dispatching', () => {
 			})
 			expect(bad.success).toBe(false)
 			expect(bad.statusCode).toBe(400)
+			// Expiring settings left on another loyalty trigger are ignored.
+			const leftover = await createJourney(orgId, {
+				...base,
+				triggerType: 'custom_event',
+				triggerConfig: {
+					expiringNoticeDays: 14,
+					loyaltyAudience: { minBalance: 5 },
+				},
+			})
+			const switched = await updateJourney(orgId, leftover.journeyId!, {
+				triggerType: 'loyalty_welcome_paid',
+			})
+			expect(switched.success).toBe(true)
 		})
 
 		it('refuses switching to the birthday trigger over an invalid stored config', async () => {

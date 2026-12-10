@@ -66,7 +66,10 @@ interface WorkflowCanvasProps {
 	headerExtras?: ReactNode
 	/** Where saved email templates live; turns on the Templates dialog. */
 	emailTemplatesEndpoint?: string
-	/** The loyalty program's tiers, for the loyalty trigger audience. */
+	/**
+	 * The loyalty program's tiers, for the loyalty trigger audience. Leave it
+	 * out when they could not be read: a saved tier is then kept as it is.
+	 */
 	loyaltyTiers?: ReadonlyArray<{ id: string; name: string }>
 	/** Inset the canvas so the app's docked AI panel doesn't cover it. */
 	reserveAiPanelWidth?: boolean

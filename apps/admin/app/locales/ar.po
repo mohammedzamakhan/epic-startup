@@ -227,11 +227,11 @@ msgstr "مستخدم واحد"
 msgid "1-10 (higher = more permissions)"
 msgstr "1-10 (أعلى = صلاحيات أكثر)"
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:72
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:78
 msgid "30 days before"
 msgstr "قبل 30 يومًا"
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:74
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:80
 msgid "7 days before"
 msgstr "قبل 7 أيام"
 
@@ -259,7 +259,7 @@ msgstr "لا يمكن لإشعار الدفع استخدام وسوم الدمج
 msgid "A reference is 16 letters and digits, for example a1b2c3d4e5f6a7b8."
 msgstr "المرجع مكوّن من 16 حرفًا ورقمًا، مثل a1b2c3d4e5f6a7b8."
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:106
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:114
 msgid "A removed tier"
 msgstr "مستوى محذوف"
 
@@ -621,8 +621,8 @@ msgstr "أي - أي موارد"
 msgid "Any member (just them)"
 msgstr "أي عضو (لنفسه فقط)"
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:105
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:111
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:112
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:119
 msgid "Any tier"
 msgstr "أي مستوى"
 
@@ -704,11 +704,11 @@ msgstr "معيَّن، غير متصل"
 msgid "Assignments"
 msgstr "التعيينات"
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:224
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:232
 msgid "At least this many points about to expire"
 msgstr "النقاط التي ستنتهي صلاحيتها قريبًا لا تقل عن"
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:177
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:185
 msgid "At least this many points earned in total"
 msgstr "إجمالي النقاط المكتسبة لا يقل عن"
 
@@ -1426,6 +1426,10 @@ msgstr "معرّف العميل"
 #: ../../packages/marketing-workflow/src/workflow-labels.ts:46
 #~ msgid "Customer Signup (Registration)"
 #~ msgstr "تسجيل العميل (التسجيل)"
+
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:89
+msgid "Customers are checked when the event is processed, usually within a few minutes of it. Only those who match start this automation. Leave empty to start it for everyone."
+msgstr "يُفحص العملاء عند معالجة الحدث، عادةً خلال دقائق من وقوعه. لا تبدأ هذه الأتمتة إلا لمن يطابق الشروط. اتركها فارغة لبدئها للجميع."
 
 #: ../../packages/marketing-workflow/src/workflow-toolbar.tsx:301
 msgid "Cycles"
@@ -2256,7 +2260,7 @@ msgstr "مرحباً {{name}}، منظمتك {{organizationName}} جاهزة."
 msgid "Higher level roles can manage lower level roles"
 msgstr "الأدوار ذات المستوى الأعلى يمكنها إدارة الأدوار ذات المستوى الأقل"
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:151
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:159
 msgid "Highest balance"
 msgstr "أعلى رصيد"
 
@@ -2646,11 +2650,11 @@ msgstr "الموقع"
 msgid "Look up"
 msgstr "بحث"
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:133
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:141
 msgid "Lowest balance"
 msgstr "أقل رصيد"
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:80
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:86
 msgid "Loyalty audience"
 msgstr "جمهور الولاء"
 
@@ -3274,8 +3278,8 @@ msgid "Only an order held after a partial cancel can be refunded in part."
 msgstr "لا يُسترد جزئيًا إلا الطلب الموقوف بعد إلغاء جزئي."
 
 #: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:83
-msgid "Only start this automation for customers who match when the event happens. Leave empty to start it for everyone."
-msgstr "ابدأ هذه الأتمتة فقط للعملاء المطابقين عند وقوع الحدث. اتركها فارغة لبدئها للجميع."
+#~ msgid "Only start this automation for customers who match when the event happens. Leave empty to start it for everyone."
+#~ msgstr "ابدأ هذه الأتمتة فقط للعملاء المطابقين عند وقوع الحدث. اتركها فارغة لبدئها للجميع."
 
 #: ../../packages/marketing-workflow/src/workflow-toolbar.tsx:395
 msgid "Only the customer ID is sent. Regional tenant-api resolves PII locally."
@@ -4393,6 +4397,10 @@ msgstr "حفظ هذا التصميم كقالب"
 msgid "Saved"
 msgstr "تم الحفظ"
 
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:114
+msgid "Saved tier"
+msgstr "المستوى المحفوظ"
+
 #: app/routes/_admin+/print-shop.tsx:261
 msgid "Saved: {item}"
 msgstr "تم الحفظ: {item}"
@@ -4850,7 +4858,7 @@ msgstr "مستخدمو SSO"
 msgid "SSO Users ({userCount})"
 msgstr "مستخدمو SSO ({userCount})"
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:197
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:205
 msgid "Start at"
 msgstr "البدء عند"
 
@@ -5214,7 +5222,7 @@ msgstr "خصم القسيمة متوقف أو مؤرشف أو محذوف. است
 msgid "The execution engine will durably sleep for {0} {1} before continuing to the next node."
 msgstr "سينتظر محرك التنفيذ لمدة {0} {1} قبل الانتقال إلى العقدة التالية."
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:75
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:81
 msgid "The first notice (30 or 7 days before)"
 msgstr "أول تنبيه (قبل 30 أو 7 أيام)"
 
@@ -5234,7 +5242,7 @@ msgstr "لم يستجب مزوّد السجلات. حاول مرة أخرى بع
 msgid "The log provider is not set up here. Add the Better Stack Telemetry token and source id, then look up again."
 msgstr "مزوّد السجلات غير مُعدّ هنا. أضف رمز Better Stack Telemetry ومعرّف المصدر ثم ابحث مرة أخرى."
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:172
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:180
 msgid "The lowest balance cannot be above the highest."
 msgstr "لا يمكن أن يكون أقل رصيد أعلى من أعلى رصيد."
 
@@ -5414,11 +5422,11 @@ msgstr "سيؤدي هذا إلى استبدال الكتل الحالية بنس
 msgid "This request has ended. Ask for a new code."
 msgstr "انتهى هذا الطلب. اطلب رمزًا جديدًا."
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:122
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:130
 msgid "This tier was removed, so the automation starts for nobody. Choose another tier."
 msgstr "حُذف هذا المستوى، لذلك لن تبدأ الأتمتة لأحد. اختر مستوى آخر."
 
-#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:91
+#: ../../packages/marketing-workflow/src/loyalty-trigger-settings.tsx:98
 msgid "Tier"
 msgstr "المستوى"
 

@@ -81,7 +81,11 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 	)
 
 	const loyalty = await loadLoyaltyAudienceOptions(request, orgSlug, orgId)
-	return { orgSlug, loyaltyTiers: loyalty.enabled ? loyalty.tiers : [] }
+	return {
+		orgSlug,
+		// null: the tiers could not be read (not "there are none")
+		loyaltyTiers: loyalty.enabled && loyalty.tiersLoaded ? loyalty.tiers : null,
+	}
 }
 
 export async function action({ request, params }: ActionFunctionArgs) {
@@ -214,7 +218,7 @@ export default function NewJourneyRoute() {
 		<div className="bg-muted fixed inset-0 z-50 flex h-dvh flex-col overflow-hidden">
 			<WorkflowCanvas
 				emailTemplatesEndpoint={`/${orgSlug}/marketing/templates/designer`}
-				loyaltyTiers={loyaltyTiers}
+				loyaltyTiers={loyaltyTiers ?? undefined}
 				initialGraph={initialGraph}
 				journeyName={_(msg`New Customer Journey`)}
 				journeyStatus="draft"

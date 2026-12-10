@@ -109,7 +109,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
 	return {
 		orgSlug,
-		loyaltyTiers: loyalty.enabled ? loyalty.tiers : [],
+		// null: the tiers could not be read (not "there are none")
+		loyaltyTiers: loyalty.enabled && loyalty.tiersLoaded ? loyalty.tiers : null,
 		journey: {
 			id: String(journey.id),
 			name: String(journey.name),
@@ -360,7 +361,7 @@ export default function JourneyBuilderRoute() {
 		<div className="bg-muted fixed inset-0 z-50 flex h-dvh flex-col overflow-hidden">
 			<WorkflowCanvas
 				emailTemplatesEndpoint={`/${orgSlug}/marketing/templates/designer`}
-				loyaltyTiers={loyaltyTiers}
+				loyaltyTiers={loyaltyTiers ?? undefined}
 				initialGraph={initialGraph}
 				journeyName={journey.name}
 				journeyStatus={journey.status}

@@ -23,7 +23,11 @@ interface LoyaltyTriggerSettingsProps {
 	triggerType: string
 	config: Record<string, unknown>
 	onChange: (key: string, value: unknown) => void
-	/** The program's tiers; the tier picker is hidden when there are none. */
+	/**
+	 * The program's tiers; the tier picker is hidden when there are none.
+	 * `undefined` when they could not be read: a saved tier is then shown as
+	 * saved, never as removed.
+	 */
 	tiers?: ReadonlyArray<LoyaltyTierOption>
 }
 
@@ -51,8 +55,10 @@ export function LoyaltyTriggerSettings({
 	triggerType,
 	config,
 	onChange,
-	tiers = [],
+	tiers: tierOptions,
 }: LoyaltyTriggerSettingsProps) {
+	const tiersKnown = tierOptions !== undefined
+	const tiers = tierOptions ?? []
 	const { _ } = useLingui()
 	const standing = standingOf(config)
 	const setStanding = (key: keyof LoyaltyAudienceFilter, value: unknown) => {
@@ -81,8 +87,9 @@ export function LoyaltyTriggerSettings({
 			</legend>
 			<p className="text-muted-foreground text-[11px]">
 				<Trans>
-					Only start this automation for customers who match when the event
-					happens. Leave empty to start it for everyone.
+					Customers are checked when the event is processed, usually within a
+					few minutes of it. Only those who match start this automation. Leave
+					empty to start it for everyone.
 				</Trans>
 			</p>
 			{tiers.length > 0 || standing.tierId ? (
@@ -103,7 +110,8 @@ export function LoyaltyTriggerSettings({
 							<SelectValue>
 								{tierId === ANY
 									? _(msg`Any tier`)
-									: (tierNames.get(tierId) ?? _(msg`A removed tier`))}
+									: (tierNames.get(tierId) ??
+										(tiersKnown ? _(msg`A removed tier`) : _(msg`Saved tier`)))}
 							</SelectValue>
 						</SelectTrigger>
 						<SelectContent>
@@ -117,7 +125,7 @@ export function LoyaltyTriggerSettings({
 							))}
 						</SelectContent>
 					</Select>
-					{tierId !== ANY && !tierNames.has(tierId) ? (
+					{tiersKnown && tierId !== ANY && !tierNames.has(tierId) ? (
 						<p className="text-destructive text-[11px]" role="alert">
 							<Trans>
 								This tier was removed, so the automation starts for nobody.
