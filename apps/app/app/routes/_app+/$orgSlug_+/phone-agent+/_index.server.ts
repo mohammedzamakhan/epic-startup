@@ -78,20 +78,29 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 		throw redirect(`/${params.orgSlug}/phone-agent/calls`)
 	}
 	const { orgId, orgName } = section
+	const scopesLoad = phoneAgentServerVertical.listScopes(orgId)
+	// Streamed, not awaited: a slow region must not hold up the page. The card
+	// appears when it resolves (null hides it).
+	const usage = scopesLoad
+		.then((scopes) =>
+			loadPhoneUsage({
+				organizationId: orgId,
+				scopeIds: scopes.map((scope) => scope.id),
+			}),
+		)
+		.catch((error: unknown) => {
+			console.error('Phone usage failed', { organizationId: orgId, error })
+			return null
+		})
 	const [agent, numbers, assignableNumbers, scopes, rules, canUpdate] =
 		await Promise.all([
 			getPhoneAgent(orgId),
 			listPhoneNumbers(orgId),
 			listAssignablePlatformNumbers(orgId),
-			phoneAgentServerVertical.listScopes(orgId),
+			scopesLoad,
 			listTrainingRules(orgId),
 			canUpdatePhoneAgent(request, orgId),
 		])
-	// Shown once the agent has a number or has answered calls this month.
-	const usage = await loadPhoneUsage({
-		organizationId: orgId,
-		scopeIds: scopes.map((scope) => scope.id),
-	})
 	return data(
 		{
 			settings: agent.settings,

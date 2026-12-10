@@ -36,8 +36,8 @@ import {
 import { Separator } from '@repo/ui/separator'
 import { Switch } from '@repo/ui/switch'
 import { Textarea } from '@repo/ui/textarea'
-import { type ReactNode, useEffect, useState } from 'react'
-import { Link, useFetcher, useLoaderData, useParams } from 'react-router'
+import { type ReactNode, Suspense, useEffect, useState } from 'react'
+import { Await, Link, useFetcher, useLoaderData, useParams } from 'react-router'
 import { GeneralErrorBoundary } from '#app/components/error-boundary.tsx'
 import { AgentDetails } from '#app/components/phone-agent/agent-details.tsx'
 import { PhoneNumbersSection } from '#app/components/phone-agent/phone-number-dialogs.tsx'
@@ -166,10 +166,17 @@ export default function PhoneAgentSetup() {
 				agentFormDirty={agentFormDirty}
 			/>
 
-			{usage &&
-			(usage.calls > 0 || numbers.some((number) => number.isActive)) ? (
-				<PhoneUsageCard usage={usage} scopes={scopes} />
-			) : null}
+			<Suspense fallback={null}>
+				<Await resolve={usage} errorElement={null}>
+					{(resolved) =>
+						resolved &&
+						(resolved.calls > 0 ||
+							numbers.some((number) => number.isActive)) ? (
+							<PhoneUsageCard usage={resolved} scopes={scopes} />
+						) : null
+					}
+				</Await>
+			</Suspense>
 
 			<AnnotatedLayout>
 				<div id="phone-numbers" className="scroll-mt-6">

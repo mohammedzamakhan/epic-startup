@@ -118,13 +118,20 @@ describe('loadPhoneUsage', () => {
 			now: NOW,
 		})
 		expect(usage?.percentUsed).toBeNull()
+		// Nothing used yet is still no share of nothing.
+		respond({ days: [] })
+		expect(
+			(await loadPhoneUsage({ organizationId: orgId, scopeIds: [], now: NOW }))
+				?.percentUsed,
+		).toBeNull()
 		expect(
 			(JSON.parse(JSON.stringify(usage)) as { percentUsed: unknown })
 				.percentUsed,
 		).toBeNull()
 	})
 
-	it('returns null when the region fails or answers something else', async () => {
+	it('returns null and logs why when the region fails or answers something else', async () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
 		const orgId = await organization('Pro')
 		respond({ error: 'down' }, 503)
 		expect(
@@ -134,9 +141,21 @@ describe('loadPhoneUsage', () => {
 		expect(
 			await loadPhoneUsage({ organizationId: orgId, scopeIds: [], now: NOW }),
 		).toBeNull()
-		fetchSpy.mockRejectedValue(new Error('timeout'))
+		fetchSpy.mockRejectedValue(
+			Object.assign(new Error('timed out'), { name: 'TimeoutError' }),
+		)
 		expect(
 			await loadPhoneUsage({ organizationId: orgId, scopeIds: [], now: NOW }),
 		).toBeNull()
+		expect(warn.mock.calls.map((call) => call[1].reason)).toEqual([
+			'region_status',
+			'region_shape',
+			'region_timeout',
+		])
+		expect(warn.mock.calls[0]![1]).toMatchObject({
+			organizationId: orgId,
+			detail: 503,
+		})
+		warn.mockRestore()
 	})
 })

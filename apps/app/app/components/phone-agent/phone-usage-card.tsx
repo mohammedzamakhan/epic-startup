@@ -3,6 +3,7 @@ import { useLingui } from '@lingui/react'
 import { formatMinor } from '@repo/common/money-format'
 import { Card, CardContent } from '@repo/ui/card'
 import { Progress } from '@repo/ui/progress'
+import { useId } from 'react'
 import { type PhoneUsageView } from '#app/utils/phone-agent/usage.server.ts'
 import { useVerticalLabels } from './vertical-labels.ts'
 
@@ -21,6 +22,7 @@ export function PhoneUsageCard({
 	scopes: readonly Scope[]
 }) {
 	const { _, i18n } = useLingui()
+	const headingId = useId()
 	const scopeLabels = useVerticalLabels().scope
 	const money = (minor: number) =>
 		formatMinor(minor, usage.currency, i18n.locale)
@@ -44,10 +46,10 @@ export function PhoneUsageCard({
 		scopes.find((scope) => scope.id === key)?.name ?? scopeLabels?.unknown
 
 	return (
-		<Card aria-labelledby="phone-usage-heading">
+		<Card role="region" aria-labelledby={headingId}>
 			<CardContent className="flex flex-col gap-4">
 				<div className="flex flex-wrap items-baseline justify-between gap-2">
-					<h2 id="phone-usage-heading" className="text-base font-semibold">
+					<h2 id={headingId} className="text-base font-semibold">
 						<Trans>Usage this month</Trans>
 					</h2>
 					<p className="text-muted-foreground text-xs">
@@ -80,7 +82,7 @@ export function PhoneUsageCard({
 				<dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-3">
 					<div className="flex flex-col gap-0.5">
 						<dt className="text-muted-foreground text-xs">
-							<Trans>Calls answered</Trans>
+							<Trans>Calls</Trans>
 						</dt>
 						<dd className="font-medium tabular-nums">{number(usage.calls)}</dd>
 					</div>
@@ -143,7 +145,7 @@ export function PhoneUsageCard({
 				<p className="text-muted-foreground text-xs">
 					<Trans>
 						Minutes past what your plan includes cost {rate} each. Minutes are
-						rounded up, and test calls are free.
+						rounded up, and test calls from the browser are free.
 					</Trans>
 				</p>
 			</CardContent>

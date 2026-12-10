@@ -657,8 +657,8 @@ msgstr "{dayName}: {people} people scheduled, {open} open shifts. Open this day.
 msgid "{days, plural, one {It has been # day.} other {It has been # days.}}"
 msgstr "{days, plural, one {It has been # day.} other {It has been # days.}}"
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:821
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:833
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:828
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:840
 msgid "{days} days"
 msgstr "{days} days"
 
@@ -683,11 +683,11 @@ msgstr ""
 msgid "{done, plural, one {# card marked as reviewed} other {# cards marked as reviewed}}"
 msgstr "{done, plural, one {# card marked as reviewed} other {# cards marked as reviewed}}"
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:394
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:401
 msgid "{doneCount} of {total} done"
 msgstr "{doneCount} of {total} done"
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:412
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:419
 msgid "{doneCount} of {total} steps done"
 msgstr "{doneCount} of {total} steps done"
 
@@ -711,7 +711,7 @@ msgstr "{excluded, plural, one {# record is left out of this ratio because it ha
 msgid "{expiringCount} certificates are expiring or have expired"
 msgstr "{expiringCount} certificates are expiring or have expired"
 
-#: app/components/phone-agent/phone-usage-card.tsx:93
+#: app/components/phone-agent/phone-usage-card.tsx:95
 msgid "{extra} · {cost}"
 msgstr "{extra} · {cost}"
 
@@ -824,7 +824,7 @@ msgstr "{mailboxUnreadLabelCount} unread"
 msgid "{memberCount, plural, one {# person} other {# people}}"
 msgstr "{memberCount, plural, one {# person} other {# people}}"
 
-#: app/components/phone-agent/phone-usage-card.tsx:134
+#: app/components/phone-agent/phone-usage-card.tsx:136
 msgid "{minutes} min"
 msgstr "{minutes} min"
 
@@ -999,7 +999,7 @@ msgstr "{pairedName} is ready. People can clock in with their PIN."
 msgid "{people, plural, one {# person} other {# people}}"
 msgstr "{people, plural, one {# person} other {# people}}"
 
-#: app/components/phone-agent/phone-usage-card.tsx:75
+#: app/components/phone-agent/phone-usage-card.tsx:77
 msgid "{percent}% of included minutes"
 msgstr "{percent}% of included minutes"
 
@@ -1027,11 +1027,11 @@ msgstr "{previewTitle} is a preview. Some parts are unfinished."
 msgid "{processedObjects} of {totalObjects} files copied{failedObjectsText}"
 msgstr ""
 
-#: app/components/phone-agent/phone-usage-card.tsx:108
+#: app/components/phone-agent/phone-usage-card.tsx:110
 msgid "{projected} minutes · about {projectedCost}"
 msgstr "{projected} minutes · about {projectedCost}"
 
-#: app/components/phone-agent/phone-usage-card.tsx:112
+#: app/components/phone-agent/phone-usage-card.tsx:114
 msgid "{projected} minutes, within your plan"
 msgstr "{projected} minutes, within your plan"
 
@@ -2177,7 +2177,7 @@ msgstr ""
 msgid "Add a note"
 msgstr "Add a note"
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:313
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:320
 msgid "Add a number"
 msgstr "Add a number"
 
@@ -2313,7 +2313,7 @@ msgstr ""
 msgid "Add another team member to start a conversation."
 msgstr "Add another team member to start a conversation."
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:333
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:340
 msgid "Add answers"
 msgstr "Add answers"
 
@@ -2844,7 +2844,7 @@ msgstr "After-hours calls"
 #: app/components/phone-agent/call-detail-sheet.tsx:444
 #: app/components/phone-agent/settings-nav.tsx:52
 #: app/components/phone-agent/test-call-panel.tsx:679
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:590
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:597
 msgid "Agent"
 msgstr "Agent"
 
@@ -2853,7 +2853,7 @@ msgid "Agent is getting ready…"
 msgstr "Agent is getting ready…"
 
 #: app/components/phone-agent/agent-details.tsx:37
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:623
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:630
 msgid "Agent name"
 msgstr "Agent name"
 
@@ -3268,11 +3268,11 @@ msgstr ""
 msgid "Answer {optionLabel}"
 msgstr "Answer {optionLabel}"
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:600
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:607
 msgid "Answer calls with the AI agent"
 msgstr "Answer calls with the AI agent"
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:322
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:329
 msgid "Answer common questions, or let AI draft the answers from your business details."
 msgstr "Answer common questions, or let AI draft the answers from your business details."
 
@@ -3728,7 +3728,7 @@ msgstr "At most"
 msgid "At sign-up"
 msgstr "At sign-up"
 
-#: app/components/phone-agent/phone-usage-card.tsx:104
+#: app/components/phone-agent/phone-usage-card.tsx:106
 msgid "At this pace"
 msgstr "At this pace"
 
@@ -4584,9 +4584,10 @@ msgstr "Calling…"
 
 #: app/components/app-sidebar.tsx:383
 #: app/components/command-menu.tsx:122
+#: app/components/phone-agent/phone-usage-card.tsx:85
 #: app/components/workspace-breadcrumb.tsx:46
 #: app/routes/_app+/$orgSlug_+/mailbox.tsx:49
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:779
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:786
 #: app/routes/_app+/$orgSlug_+/phone-agent+/calls.tsx:332
 #: app/routes/_app+/$orgSlug_+/phone-agent+/calls.tsx:406
 msgid "Calls"
@@ -4597,8 +4598,8 @@ msgid "Calls {phone}"
 msgstr "Calls {phone}"
 
 #: app/components/phone-agent/phone-usage-card.tsx:83
-msgid "Calls answered"
-msgstr "Calls answered"
+#~ msgid "Calls answered"
+#~ msgstr "Calls answered"
 
 #: app/routes/_app+/$orgSlug_+/phone-agent+/advanced.tsx:155
 #~ msgid "Calls go straight to your business line. If no line is known, callers hear an apology."
@@ -4951,7 +4952,7 @@ msgstr "Cards with a missing clock-out, a missed break or a very long shift show
 msgid "Careers page"
 msgstr "Careers page"
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:711
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:718
 msgid "Cartesia voice ID. Leave empty for the default voice."
 msgstr "Cartesia voice ID. Leave empty for the default voice."
 
@@ -5957,7 +5958,7 @@ msgid "Closes on"
 msgstr "Closes on"
 
 #: app/components/phone-agent/agent-details.tsx:41
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:751
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:758
 msgid "Closing"
 msgstr "Closing"
 
@@ -6305,7 +6306,7 @@ msgstr "Connect a Facebook Page or an Instagram professional account to start pu
 msgid "Connect a payout account before payouts can be shown."
 msgstr "Connect a payout account before payouts can be shown."
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:303
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:310
 msgid "Connect a phone number"
 msgstr "Connect a phone number"
 
@@ -7656,7 +7657,7 @@ msgstr ""
 msgid "Default voice"
 msgstr "Default voice"
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:669
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:676
 msgid "Default: {defaultLanguage}. The first language you select is the default; callers can switch to the others."
 msgstr "Default: {defaultLanguage}. The first language you select is the default; callers can switch to the others."
 
@@ -8307,7 +8308,7 @@ msgstr "Don't retry"
 #: app/components/staff/pin-panel.tsx:96
 #: app/components/staff/schedule/publish-dialog.tsx:412
 #: app/components/website/domain/buy-card.tsx:117
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:221
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:228
 #: app/routes/_app+/$orgSlug_+/phone-agent+/calls.tsx:528
 #: app/routes/_app+/$orgSlug_+/staff+/team.bulk.tsx:153
 #: app/routes/_app+/$orgSlug_+/staff+/team.import.tsx:188
@@ -9587,7 +9588,7 @@ msgstr "Est. labor {labor}"
 msgid "Est. pay"
 msgstr "Est. pay"
 
-#: app/components/phone-agent/phone-usage-card.tsx:57
+#: app/components/phone-agent/phone-usage-card.tsx:59
 msgid "Estimate · resets {resets}"
 msgstr "Estimate · resets {resets}"
 
@@ -9886,7 +9887,7 @@ msgstr "Extra direction (optional)"
 msgid "Extra domains redirect to your primary domain."
 msgstr "Extra domains redirect to your primary domain."
 
-#: app/components/phone-agent/phone-usage-card.tsx:89
+#: app/components/phone-agent/phone-usage-card.tsx:91
 msgid "Extra minutes so far"
 msgstr "Extra minutes so far"
 
@@ -10198,7 +10199,7 @@ msgstr "Filter by workplace"
 msgid "Filter media"
 msgstr "Filter media"
 
-#: app/components/phone-agent/phone-usage-card.tsx:55
+#: app/components/phone-agent/phone-usage-card.tsx:57
 msgid "Final for the month"
 msgstr "Final for the month"
 
@@ -10464,7 +10465,7 @@ msgstr "Found"
 msgid "Four"
 msgstr ""
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:400
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:407
 msgid "Four steps. Everything else has defaults you can change later."
 msgstr "Four steps. Everything else has defaults you can change later."
 
@@ -10651,7 +10652,7 @@ msgstr ""
 msgid "Get started: {completedCount} of {totalSteps} steps complete"
 msgstr ""
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:391
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:398
 msgid "Get your agent answering calls"
 msgstr "Get your agent answering calls"
 
@@ -10828,7 +10829,7 @@ msgid "Green"
 msgstr "Green"
 
 #: app/components/phone-agent/agent-details.tsx:40
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:735
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:742
 msgid "Greeting"
 msgstr "Greeting"
 
@@ -11704,7 +11705,7 @@ msgstr "Include the country code, like +14155550123."
 msgid "Included"
 msgstr "Included"
 
-#: app/components/phone-agent/phone-usage-card.tsx:74
+#: app/components/phone-agent/phone-usage-card.tsx:76
 msgid "Included minutes used"
 msgstr "Included minutes used"
 
@@ -12051,7 +12052,7 @@ msgstr "It leaves the Print shop list. Orders already placed keep printing it."
 msgid "It looks like a {builderName} site. It stops working once this domain points at your Menuza site."
 msgstr "It looks like a {builderName} site. It stops working once this domain points at your Menuza site."
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:366
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:373
 msgid "It starts answering on the next call."
 msgstr "It starts answering on the next call."
 
@@ -12218,7 +12219,7 @@ msgstr "Keep managing"
 msgid "Keep my text"
 msgstr "Keep my text"
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:814
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:821
 msgid "Keep recordings for"
 msgstr "Keep recordings for"
 
@@ -12425,7 +12426,7 @@ msgstr ""
 
 #: app/components/phone-agent/agent-details.tsx:38
 #: app/components/settings/cards/organization/site-locales-card.tsx:176
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:648
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:655
 msgid "Languages"
 msgstr ""
 
@@ -13259,7 +13260,7 @@ msgstr "Main position"
 msgid "Main workplace"
 msgstr "Main workplace"
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:342
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:349
 #: app/routes/_app+/$orgSlug_+/phone-agent+/calls.tsx:591
 msgid "Make a test call"
 msgstr "Make a test call"
@@ -13564,7 +13565,7 @@ msgstr "Maximum balance"
 msgid "Maximum call length"
 msgstr "Maximum call length"
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:874
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:881
 msgid "Maximum call length (minutes)"
 msgstr "Maximum call length (minutes)"
 
@@ -13826,7 +13827,7 @@ msgstr ""
 msgid "Minutes"
 msgstr ""
 
-#: app/components/phone-agent/phone-usage-card.tsx:68
+#: app/components/phone-agent/phone-usage-card.tsx:70
 msgid "minutes (your plan includes none)"
 msgstr "minutes (your plan includes none)"
 
@@ -13835,8 +13836,12 @@ msgid "Minutes past the start of a shift before a clock-in is marked late."
 msgstr "Minutes past the start of a shift before a clock-in is marked late."
 
 #: app/components/phone-agent/phone-usage-card.tsx:144
-msgid "Minutes past what your plan includes cost {rate} each. Minutes are rounded up, and test calls are free."
-msgstr "Minutes past what your plan includes cost {rate} each. Minutes are rounded up, and test calls are free."
+#~ msgid "Minutes past what your plan includes cost {rate} each. Minutes are rounded up, and test calls are free."
+#~ msgstr "Minutes past what your plan includes cost {rate} each. Minutes are rounded up, and test calls are free."
+
+#: app/components/phone-agent/phone-usage-card.tsx:146
+msgid "Minutes past what your plan includes cost {rate} each. Minutes are rounded up, and test calls from the browser are free."
+msgstr "Minutes past what your plan includes cost {rate} each. Minutes are rounded up, and test calls from the browser are free."
 
 #: app/components/staff/timesheets/issue-copy.ts:17
 msgid "Missed break"
@@ -15426,7 +15431,7 @@ msgstr "none"
 
 #: ../../packages/marketing-workflow/src/workflow-toolbar.tsx:314
 #: app/components/hiring/job-summary.tsx:47
-#: app/components/phone-agent/phone-usage-card.tsx:97
+#: app/components/phone-agent/phone-usage-card.tsx:99
 #: app/components/settings/cards/organization/site-theme-card.tsx:946
 #: app/components/staff/empty-value.tsx:14
 #: app/components/staff/labor-example.tsx:163
@@ -15496,7 +15501,7 @@ msgstr "Not checked"
 msgid "Not connected"
 msgstr ""
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:231
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:238
 msgid "Not done"
 msgstr "Not done"
 
@@ -15946,7 +15951,7 @@ msgstr "Numbers the agent answers. We assign agent numbers to your business; for
 msgid "OAuth tokens are scoped to your organization ({orgSlug})"
 msgstr ""
 
-#: app/components/phone-agent/phone-usage-card.tsx:66
+#: app/components/phone-agent/phone-usage-card.tsx:68
 msgid "of {included} included minutes"
 msgstr "of {included} included minutes"
 
@@ -18967,7 +18972,7 @@ msgstr "Record a message for your team to follow up."
 msgid "Record added"
 msgstr "Record added"
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:792
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:799
 msgid "Record calls"
 msgstr "Record calls"
 
@@ -19013,7 +19018,7 @@ msgstr "Recording retention"
 #~ msgid "Recording, transfers to staff, and after-hours calls."
 #~ msgstr "Recording, transfers to staff, and after-hours calls."
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:781
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:788
 msgid "Recording, what happens when you're closed, and how long calls can last. Transfers are in Call handling."
 msgstr "Recording, what happens when you're closed, and how long calls can last. Transfers are in Call handling."
 
@@ -21246,7 +21251,7 @@ msgid "Select an issue to jump to its step."
 msgstr "Select an issue to jump to its step."
 
 #: app/components/phone-agent/settings-page.tsx:379
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:676
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:683
 msgid "Select at least one language."
 msgstr "Select at least one language."
 
@@ -22619,7 +22624,7 @@ msgstr "Start"
 msgid "Start a call to see what you and your agent say in real time."
 msgstr "Start a call to see what you and your agent say in real time."
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:353
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:360
 msgid "Start a test call"
 msgstr "Start a test call"
 
@@ -23239,7 +23244,7 @@ msgstr "Taking the payment"
 msgid "Talk to your agent from this browser and use the dial pad to press keys. Test calls use the same call flow, rules, and business details as real calls and appear in Calls marked as tests."
 msgstr "Talk to your agent from this browser and use the dial pad to press keys. Test calls use the same call flow, rules, and business details as real calls and appear in Calls marked as tests."
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:344
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:351
 msgid "Talk to your agent from this browser before callers do."
 msgstr "Talk to your agent from this browser before callers do."
 
@@ -23350,7 +23355,7 @@ msgstr "Teammate"
 msgid "Tell callers which key does what."
 msgstr "Tell callers which key does what."
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:320
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:327
 msgid "Tell it about your business"
 msgstr "Tell it about your business"
 
@@ -24034,7 +24039,7 @@ msgstr "The agent stops following this rule. To pause it instead, turn it off."
 #~ msgid "The agent takes a message instead of transferring, even when callers press 0."
 #~ msgstr "The agent takes a message instead of transferring, even when callers press 0."
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:806
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:813
 msgid "The agent tells callers the call is recorded. Some US states require consent from everyone on the call."
 msgstr "The agent tells callers the call is recorded. Some US states require consent from everyone on the call."
 
@@ -24378,7 +24383,7 @@ msgstr ""
 msgid "The general application stays open until you close it."
 msgstr "The general application stays open until you close it."
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:725
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:732
 msgid "The greeting is used when the AI assistant answers first. The closing line ends calls when a step has no goodbye of its own."
 msgstr "The greeting is used when the AI assistant answers first. The closing line ends calls when a step has no goodbye of its own."
 
@@ -24531,7 +24536,7 @@ msgstr "The name is not valid."
 msgid "The name must be inside this domain."
 msgstr "The name must be inside this domain."
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:639
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:646
 msgid "The name the agent uses when it introduces itself."
 msgstr "The name the agent uses when it introduces itself."
 
@@ -24883,7 +24888,7 @@ msgstr "The value does not fit this record type."
 msgid "The voice service for your account hasn't been set up. Contact support and we'll turn it on."
 msgstr "The voice service for your account hasn't been set up. Contact support and we'll turn it on."
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:428
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:435
 msgid "The voice service isn't set up yet"
 msgstr "The voice service isn't set up yet"
 
@@ -26716,7 +26721,7 @@ msgstr "Turn off to add every shift as an open shift."
 msgid "Turn off to save every shift as an open shift."
 msgstr "Turn off to save every shift as an open shift."
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:377
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:384
 #: app/routes/_app+/$orgSlug_+/website+/seo._index.tsx:372
 msgid "Turn on"
 msgstr "Turn on"
@@ -26725,7 +26730,7 @@ msgstr "Turn on"
 msgid "Turn on agent audio"
 msgstr "Turn on agent audio"
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:360
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:367
 msgid "Turn on the agent"
 msgstr "Turn on the agent"
 
@@ -26757,7 +26762,7 @@ msgstr "Turning forwarding on replaces its mail provider, and its mailbox stops 
 msgid "Turning off…"
 msgstr "Turning off…"
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:377
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:384
 msgid "Turning on…"
 msgstr "Turning on…"
 
@@ -27339,7 +27344,7 @@ msgstr "URL:"
 msgid "Usage"
 msgstr "Usage"
 
-#: app/components/phone-agent/phone-usage-card.tsx:51
+#: app/components/phone-agent/phone-usage-card.tsx:53
 msgid "Usage this month"
 msgstr "Usage this month"
 
@@ -27428,7 +27433,7 @@ msgstr "Use a minus sign to remove, for example -10."
 msgid "Use a number like 18 or 18.50."
 msgstr "Use a number like 18 or 18.50."
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:305
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:312
 msgid "Use a number we assign, or forward your business line."
 msgstr "Use a number we assign, or forward your business line."
 
@@ -27914,7 +27919,7 @@ msgstr "Vivid"
 msgid "Voice"
 msgstr "Voice"
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:697
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:704
 msgid "Voice ID (optional)"
 msgstr "Voice ID (optional)"
 
@@ -28703,7 +28708,7 @@ msgstr "What should your reply include? (optional)"
 #~ msgid "What the agent does on each call."
 #~ msgstr "What the agent does on each call."
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:723
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:730
 msgid "What the agent says"
 msgstr "What the agent says"
 
@@ -28793,7 +28798,7 @@ msgstr "When an owner accepts an agreement, it is listed here with the version a
 msgid "When it shows"
 msgstr "When it shows"
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:606
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:613
 msgid "When it's off, calls go straight to your business line. If no line is known, callers hear an apology."
 msgstr "When it's off, calls go straight to your business line. If no line is known, callers hear an apology."
 
@@ -28869,7 +28874,7 @@ msgstr ""
 msgid "When you publish a page, Bing and other search engines that use IndexNow are told which addresses changed, so they visit sooner."
 msgstr "When you publish a page, Bing and other search engines that use IndexNow are told which addresses changed, so they visit sooner."
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:845
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:852
 msgid "When you're closed"
 msgstr "When you're closed"
 
@@ -28947,7 +28952,7 @@ msgstr "White marble surface, bright and premium"
 msgid "Who"
 msgstr "Who"
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:592
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:599
 msgid "Who answers, in which languages, and with which voice."
 msgstr "Who answers, in which languages, and with which voice."
 
@@ -29544,7 +29549,7 @@ msgstr "You have reached today's limit. Try again tomorrow."
 #~ msgid "You have sent too many tests this hour. Try again later."
 #~ msgstr "You have sent too many tests this hour. Try again later."
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:362
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:369
 msgid "You have unsaved changes below. Turn the agent on there and save."
 msgstr "You have unsaved changes below. Turn the agent on there and save."
 
@@ -29904,7 +29909,7 @@ msgstr "Your plan no longer includes this, so it can only be turned off."
 msgid "Your plan no longer includes this. You can still read everything until {readOnlyDate}, then it switches off. Nothing is deleted."
 msgstr "Your plan no longer includes this. You can still read everything until {readOnlyDate}, then it switches off. Nothing is deleted."
 
-#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:431
+#: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:438
 msgid "Your platform administrator sets the LiveKit credentials. Until then, calls and test calls won't connect."
 msgstr "Your platform administrator sets the LiveKit credentials. Until then, calls and test calls won't connect."
 
