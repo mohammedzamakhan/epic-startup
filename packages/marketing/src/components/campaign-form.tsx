@@ -88,6 +88,8 @@ export function CampaignForm({
 	const [pushContent, setPushContent] = useState(
 		defaults?.channel === 'push' ? (defaults.content ?? '') : '',
 	)
+	// Kept here, not in the field: switching channel unmounts the push fields.
+	const [pushPath, setPushPath] = useState(defaults?.pushPath ?? '')
 
 	const rootRef = useRef<HTMLDivElement>(null)
 	const bypassRef = useRef(false)
@@ -251,7 +253,8 @@ export function CampaignForm({
 						onTitleChange={setPushTitle}
 						content={pushContent}
 						onContentChange={setPushContent}
-						defaultPath={defaults?.pushPath ?? ''}
+						path={pushPath}
+						onPathChange={setPushPath}
 					/>
 				) : channel === 'email' && emailDesigner ? (
 					<div className="space-y-2">
@@ -360,13 +363,15 @@ function PushFields({
 	onTitleChange,
 	content,
 	onContentChange,
-	defaultPath,
+	path,
+	onPathChange,
 }: {
 	title: string
 	onTitleChange: (value: string) => void
 	content: string
 	onContentChange: (value: string) => void
-	defaultPath: string
+	path: string
+	onPathChange: (value: string) => void
 }) {
 	const { _ } = useLingui()
 	return (
@@ -418,7 +423,8 @@ function PushFields({
 				<Input
 					id="pushPath"
 					name="pushPath"
-					defaultValue={defaultPath}
+					value={path}
+					onChange={(e) => onPathChange(e.target.value)}
 					placeholder="/menu"
 					dir="ltr"
 					autoComplete="off"

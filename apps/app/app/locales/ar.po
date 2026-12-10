@@ -822,7 +822,7 @@ msgstr "{late, plural, one {متأخرة بيوم} two {متأخرة بيومي�
 msgid "{length, plural, =0 {No digits entered} one {# digit entered} other {# digits entered}}"
 msgstr "{length, plural, =0 {لم يتم إدخال أي رقم} one {تم إدخال رقم واحد} two {تم إدخال رقمين} few {تم إدخال # أرقام} many {تم إدخال # رقمًا} other {تم إدخال # رقم}}"
 
-#: ../../packages/marketing-workflow/src/node-inspector.tsx:731
+#: ../../packages/marketing-workflow/src/node-inspector.tsx:732
 msgid "{length} / {max} chars"
 msgstr "{length} / {max} حرفًا"
 
@@ -1108,7 +1108,7 @@ msgstr "{referenceCount, plural, zero {لا أماكن} one {مكان واحد} 
 msgid "{referralCount, plural, one {# person joined using your link!} other {# people joined using your link!}}"
 msgstr "{referralCount, plural, one {شخص واحد انضم باستخدام رابطك!} other {# أشخاص انضموا باستخدام رابطك!}}"
 
-#: ../../packages/marketing-workflow/src/node-inspector.tsx:751
+#: ../../packages/marketing-workflow/src/node-inspector.tsx:752
 msgid "{remaining} characters left"
 msgstr "الأحرف المتبقية: {remaining}"
 
@@ -1752,7 +1752,7 @@ msgid "A page in that file has too many sections."
 msgstr "تحتوي صفحة في هذا الملف على أقسام كثيرة جدًا."
 
 #: ../../packages/marketing-workflow/src/node-inspector.tsx:517
-#: ../../packages/marketing/src/components/campaign-form.tsx:431
+#: ../../packages/marketing/src/components/campaign-form.tsx:437
 msgid "A page of your site, such as /menu. Leave it empty to open the app."
 msgstr "صفحة من موقعك، مثل /menu. اتركه فارغًا لفتح التطبيق."
 
@@ -1815,6 +1815,11 @@ msgstr "يمكن أن تحتوي المطبوعة على {max} قطعة كحد �
 #: app/components/print/print-labels.ts:33
 msgid "A print of your design."
 msgstr "مطبوعة من تصميمك."
+
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:230
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.new.tsx:199
+msgid "A push notification cannot be sent as a test."
+msgstr "لا يمكن إرسال إشعار فوري كتجربة."
 
 #: ../../packages/marketing/src/components/broadcast-check-dialog.tsx:34
 msgid "A push notification cannot use merge tags such as {{name}}."
@@ -2356,7 +2361,7 @@ msgstr "أضف عضوًا آخر إلى الفريق لبدء محادثة."
 msgid "Add answers"
 msgstr "إضافة إجابات"
 
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:211
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:212
 #: app/routes/_app+/$orgSlug_+/marketing+/campaigns.new.tsx:178
 msgid "Add at least one email block"
 msgstr "أضف كتلة بريد إلكتروني واحدة على الأقل"
@@ -4683,7 +4688,7 @@ msgstr "تبقى المكالمات ذات الوسم المهم مفتوحة د
 msgid "Calls your agent answers will appear here. Try a test call from your browser to see how it sounds."
 msgstr "ستظهر هنا المكالمات التي يرد عليها وكيلك. جرّب مكالمة تجريبية من متصفحك لتسمع كيف يبدو."
 
-#: ../../packages/marketing/src/components/campaign-form.tsx:225
+#: ../../packages/marketing/src/components/campaign-form.tsx:227
 msgid "Campaign name"
 msgstr "اسم الحملة"
 
@@ -4708,7 +4713,7 @@ msgid "Can't text that number"
 msgstr "تعذّر إرسال رسالة نصية إلى هذا الرقم"
 
 #: ../../packages/marketing-workflow/src/workflow-toolbar.tsx:410
-#: ../../packages/marketing/src/components/campaign-form.tsx:311
+#: ../../packages/marketing/src/components/campaign-form.tsx:314
 #: ../../packages/marketing/src/components/email/add-email-block-dialog.tsx:132
 #: ../../packages/marketing/src/components/email/email-design-overlay.tsx:171
 #: app/components/chat/chat-compose-dialog.tsx:411
@@ -5189,7 +5194,7 @@ msgstr "تم التراجع عن التغييرات."
 msgid "Changing this URL will break existing links to the page."
 msgstr "تغيير هذا الرابط سيؤدي إلى تعطيل الروابط الحالية لهذه الصفحة."
 
-#: ../../packages/marketing/src/components/campaign-form.tsx:193
+#: ../../packages/marketing/src/components/campaign-form.tsx:195
 #: app/components/note/integration-controls.tsx:333
 msgid "Channel"
 msgstr "القناة"
@@ -5266,7 +5271,7 @@ msgstr "فحص خوادم الأسماء"
 msgid "Check now"
 msgstr "افحص الآن"
 
-#: ../../packages/marketing/src/components/campaign-form.tsx:242
+#: ../../packages/marketing/src/components/campaign-form.tsx:244
 msgid "Check out our new summer menu"
 msgstr "اطّلع على قائمة الصيف الجديدة"
 
@@ -5290,8 +5295,8 @@ msgstr "راجع الحقول المحددة وحاول مرة أخرى."
 msgid "Check the highlighted fields."
 msgstr "تحقق من الحقول المميزة."
 
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:186
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.new.tsx:212
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:187
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.new.tsx:218
 msgid "Check the loyalty audience numbers and try again."
 msgstr "تحقق من أرقام جمهور الولاء وحاول مرة أخرى."
 
@@ -8807,7 +8812,7 @@ msgstr "تعديل {rewardName}"
 msgid "Edit announcement"
 msgstr "تعديل الإعلان"
 
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:293
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:300
 msgid "Edit broadcast"
 msgstr "تعديل الرسالة الجماعية"
 
@@ -9015,7 +9020,7 @@ msgstr "محتوى نص البريد الإلكتروني مطلوب."
 
 #: ../../packages/marketing-workflow/src/node-inspector.tsx:323
 #: ../../packages/marketing-workflow/src/node-inspector.tsx:407
-#: ../../packages/marketing/src/components/campaign-form.tsx:258
+#: ../../packages/marketing/src/components/campaign-form.tsx:261
 #: ../../packages/marketing/src/components/email/email-design-overlay.tsx:120
 #: ../../packages/marketing/src/components/email/email-design-overlay.tsx:144
 msgid "Email design"
@@ -9342,6 +9347,11 @@ msgstr "أدخل عدد الساعات، أو اتركه فارغًا."
 #: app/components/staff/labor-policy-fields.tsx:109
 msgid "Enter a number."
 msgstr "أدخل رقمًا."
+
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:142
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.new.tsx:268
+msgid "Enter a page of your site, such as /menu, or leave it empty."
+msgstr "أدخل صفحة من موقعك، مثل /menu، أو اتركه فارغًا."
 
 #: app/components/hiring/job-editor.tsx:449
 msgid "Enter a pay amount, or choose not to show pay."
@@ -10038,7 +10048,7 @@ msgstr "فشل التحقق باستخدام مفتاح المرور: {errorMess
 msgid "Failed to copy account ID"
 msgstr "فشل نسخ معرف الحساب"
 
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.new.tsx:251
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.new.tsx:257
 msgid "Failed to create and dispatch campaign"
 msgstr "فشل إنشاء الحملة وإرسالها"
 
@@ -10126,7 +10136,7 @@ msgstr "فشل نشر الرحلة"
 msgid "Failed to save automation"
 msgstr "فشل حفظ الأتمتة"
 
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:268
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:275
 msgid "Failed to save the broadcast"
 msgstr "تعذّر حفظ الرسالة الجماعية"
 
@@ -10844,7 +10854,7 @@ msgstr "تُنشر {preview}"
 msgid "Goes live {when}"
 msgstr "تُنشر {when}"
 
-#: ../../packages/marketing/src/components/campaign-form.tsx:376
+#: ../../packages/marketing/src/components/campaign-form.tsx:381
 msgid "Goes to the phones of customers who turned on marketing notifications in your app. The text is sent exactly as written: notifications pass through Apple and Google, so merge tags such as names are not allowed."
 msgstr "يصل إلى هواتف العملاء الذين فعّلوا إشعارات التسويق في تطبيقك. يُرسل النص كما كُتب تمامًا: تمر الإشعارات عبر Apple وGoogle، لذلك لا يُسمح بوسوم الدمج مثل الأسماء."
 
@@ -13825,8 +13835,8 @@ msgstr "فعّلت منزا هذا لمطعمك."
 
 #: ../../packages/marketing-workflow/src/node-inspector.tsx:485
 #: ../../packages/marketing/src/components/campaign-detail.tsx:103
-#: ../../packages/marketing/src/components/campaign-form.tsx:264
-#: ../../packages/marketing/src/components/campaign-form.tsx:399
+#: ../../packages/marketing/src/components/campaign-form.tsx:267
+#: ../../packages/marketing/src/components/campaign-form.tsx:404
 #: app/components/phone-agent/flow-editor/node-inspector.tsx:415
 #: app/components/staff/announcements/announcements-page.tsx:312
 #: app/routes/_app+/$orgSlug_+/mailbox.tsx:632
@@ -13851,7 +13861,7 @@ msgstr "إجراءات الرسالة"
 msgid "Message composer"
 msgstr "محرر الرسائل"
 
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:223
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:224
 #: app/routes/_app+/$orgSlug_+/marketing+/campaigns.new.tsx:192
 msgid "Message content is required"
 msgstr "محتوى الرسالة مطلوب"
@@ -14437,7 +14447,7 @@ msgid "New blocks are added at the bottom of the dashboard."
 msgstr "تُضاف الكتل الجديدة في أسفل لوحة التحكم."
 
 #: app/routes/_app+/$orgSlug_+/marketing+/campaigns._index.tsx:95
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.new.tsx:274
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.new.tsx:281
 msgid "New broadcast"
 msgstr "بث جديد"
 
@@ -16370,7 +16380,7 @@ msgstr "يمكن إعادة إرسال البث المنتهي فقط."
 msgid "Only a form task has a link."
 msgstr "مهمة النموذج فقط لها رابط."
 
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.new.tsx:261
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.new.tsx:267
 msgid "Only a push can open a page of your site."
 msgstr "الإشعار وحده يمكنه فتح صفحة من موقعك."
 
@@ -16674,7 +16684,7 @@ msgid "Open team chat"
 msgstr "افتح دردشة الفريق"
 
 #: ../../packages/marketing-workflow/src/workflow-labels.ts:139
-#: ../../packages/marketing/src/components/campaign-form.tsx:411
+#: ../../packages/marketing/src/components/campaign-form.tsx:416
 msgid "Open the app to see what's new."
 msgstr "افتح التطبيق لترى الجديد."
 
@@ -16776,7 +16786,7 @@ msgid "Opening hours"
 msgstr "ساعات العمل"
 
 #: ../../packages/marketing-workflow/src/node-inspector.tsx:493
-#: ../../packages/marketing/src/components/campaign-form.tsx:417
+#: ../../packages/marketing/src/components/campaign-form.tsx:422
 msgid "Opens page (optional)"
 msgstr "الصفحة التي يفتحها (اختياري)"
 
@@ -18579,7 +18589,7 @@ msgid "Private"
 msgstr "خاص"
 
 #: ../../packages/marketing-workflow/src/node-palette.tsx:41
-#: ../../packages/marketing/src/components/campaign-form.tsx:213
+#: ../../packages/marketing/src/components/campaign-form.tsx:215
 msgid "Pro"
 msgstr "احترافي"
 
@@ -20665,7 +20675,7 @@ msgstr "حفظ التغيير"
 #: app/components/phone-agent/training-rules-section.tsx:645
 #: app/components/settings/cards/organization/announcement-sheet.tsx:736
 #: app/components/staff/timesheets/card-sheet.tsx:310
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:333
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:340
 #: app/routes/_app+/$orgSlug_+/media.tsx:2951
 #: app/routes/_app+/$orgSlug_+/notes-cards.tsx:446
 #: app/routes/_app+/$orgSlug_+/settings+/chat.tsx:432
@@ -20681,7 +20691,7 @@ msgstr "حفظ البيانات"
 #: app/components/hiring/job-editor.tsx:411
 #: app/components/phone-agent/flow-editor/flow-canvas.tsx:695
 #: app/components/social/post-composer.tsx:437
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:344
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:351
 #: app/routes/_app+/$orgSlug_+/website+/forms.$formId.tsx:616
 msgid "Save draft"
 msgstr "حفظ المسودة"
@@ -20875,7 +20885,7 @@ msgstr "جارٍ حفظ مسودة الرحلة الجديدة..."
 
 #: ../../packages/marketing-workflow/src/workflow-toolbar.tsx:193
 #: app/components/hiring/job-editor.tsx:409
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:334
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:341
 msgid "Saving..."
 msgstr "جارٍ الحفظ..."
 
@@ -21569,7 +21579,7 @@ msgstr "إرسال رمز جديد"
 #~ msgid "Send a one-time email or SMS to your audience."
 #~ msgstr "أرسل بريداً إلكترونياً أو رسالة نصية لمرة واحدة إلى جمهورك."
 
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.new.tsx:276
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.new.tsx:283
 msgid "Send a one-time email, text or push notification to your audience."
 msgstr "أرسل بريدًا إلكترونيًا أو رسالة نصية أو إشعارًا لمرة واحدة إلى جمهورك."
 
@@ -21577,7 +21587,7 @@ msgstr "أرسل بريدًا إلكترونيًا أو رسالة نصية أو
 #~ msgid "Send a short call summary by text or email when something needs attention. Alerts include the caller's number."
 #~ msgstr "أرسل ملخصًا قصيرًا للمكالمة برسالة نصية أو بريد إلكتروني عندما يتطلب أمر ما الانتباه. تتضمن التنبيهات رقم المتصل."
 
-#: ../../packages/marketing/src/components/campaign-form.tsx:326
+#: ../../packages/marketing/src/components/campaign-form.tsx:329
 msgid "Send a test"
 msgstr "إرسال رسالة تجريبية"
 
@@ -21644,8 +21654,8 @@ msgstr "حوّل البريد المرسل إلى عناوين مثل info@{fqdn
 msgid "Send message"
 msgstr "إرسال رسالة"
 
-#: ../../packages/marketing/src/components/campaign-form.tsx:151
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:333
+#: ../../packages/marketing/src/components/campaign-form.tsx:153
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:340
 msgid "Send now"
 msgstr "إرسال الآن"
 
@@ -21707,8 +21717,8 @@ msgstr "يتطلب الإرسال إلى Canva إنشاء ملفات PDF، وه�
 msgid "Sending to the printer"
 msgstr "جارٍ الإرسال إلى المطبعة"
 
-#: ../../packages/marketing/src/components/campaign-form.tsx:152
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:334
+#: ../../packages/marketing/src/components/campaign-form.tsx:154
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:341
 msgid "Sending..."
 msgstr "جارٍ الإرسال..."
 
@@ -22649,7 +22659,7 @@ msgid "Something is broken"
 msgstr "هناك شيء معطّل"
 
 #: ../../packages/marketing-workflow/src/workflow-labels.ts:138
-#: ../../packages/marketing/src/components/campaign-form.tsx:393
+#: ../../packages/marketing/src/components/campaign-form.tsx:398
 msgid "Something new for you"
 msgstr "شيء جديد لك"
 
@@ -22687,7 +22697,7 @@ msgstr "حدث خطأ ما. أعد تحميل الصفحة وحاول مرة أ�
 #: ../../packages/ai/src/components/ai-chat.tsx:237
 #: ../../packages/marketing/src/components/email/email-templates.tsx:59
 #: app/components/hiring/job-editor.tsx:486
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:170
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:171
 #: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId.tsx:98
 #: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId.tsx:151
 #: app/utils/marketing/campaign-test-send.server.ts:46
@@ -23208,7 +23218,7 @@ msgstr "الكيانات الفرعية"
 msgid "Subdomain URL"
 msgstr "رابط النطاق الفرعي"
 
-#: ../../packages/marketing/src/components/campaign-form.tsx:237
+#: ../../packages/marketing/src/components/campaign-form.tsx:239
 #: app/components/website/link-inspector.tsx:477
 #: app/routes/_app+/$orgSlug_+/mailbox.tsx:619
 msgid "Subject"
@@ -23298,7 +23308,7 @@ msgstr "تلخيص هذه الملاحظة"
 msgid "Summary"
 msgstr "الملخص"
 
-#: ../../packages/marketing/src/components/campaign-form.tsx:230
+#: ../../packages/marketing/src/components/campaign-form.tsx:232
 msgid "Summer promo"
 msgstr "عرض الصيف"
 
@@ -23323,7 +23333,7 @@ msgstr "طلب دعم"
 msgid "Support requests"
 msgstr "طلبات الدعم"
 
-#: ../../packages/marketing/src/components/campaign-form.tsx:271
+#: ../../packages/marketing/src/components/campaign-form.tsx:274
 msgid "supported"
 msgstr "مدعوم"
 
@@ -24802,12 +24812,12 @@ msgid "The new hire"
 msgstr "الموظف الجديد"
 
 #: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:141
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.new.tsx:260
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.new.tsx:266
 msgid "The notification message can have at most 240 characters."
 msgstr "يمكن أن تحتوي رسالة الإشعار على 240 حرفًا كحد أقصى."
 
 #: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:140
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.new.tsx:259
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.new.tsx:265
 msgid "The notification title can have at most 80 characters."
 msgstr "يمكن أن يحتوي عنوان الإشعار على 80 حرفًا كحد أقصى."
 
@@ -25491,15 +25501,15 @@ msgid "This broadcast can no longer be edited."
 msgstr "لم يعد بالإمكان تعديل هذه الرسالة الجماعية."
 
 #: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:139
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.new.tsx:244
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.new.tsx:250
 msgid "This broadcast has a problem that stops it from going out. Check the message and try again."
 msgstr "يوجد في هذا البث مشكلة تمنع إرساله. راجع الرسالة وحاول مرة أخرى."
 
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:297
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:304
 msgid "This broadcast is a draft. Nothing is sent until you send it."
 msgstr "هذه الرسالة الجماعية مسودة. لن يُرسل شيء حتى ترسلها."
 
-#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:299
+#: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:306
 msgid "This broadcast is scheduled. Saving keeps it scheduled."
 msgstr "هذه الرسالة الجماعية مجدولة. الحفظ يُبقيها مجدولة."
 
@@ -26449,7 +26459,7 @@ msgid "Tips on online orders that count toward sales, by business day. How a poo
 msgstr "البقشيش على الطلبات عبر الإنترنت المحتسبة ضمن المبيعات، حسب يوم العمل. تُحدَّد طريقة توزيع الصندوق بين الأشخاص في صفحة العمالة."
 
 #: ../../packages/marketing-workflow/src/node-inspector.tsx:478
-#: ../../packages/marketing/src/components/campaign-form.tsx:381
+#: ../../packages/marketing/src/components/campaign-form.tsx:386
 #: app/components/phone-agent/training-rules-section.tsx:516
 #: app/components/staff/announcements/announcements-page.tsx:306
 #: app/routes/_app+/$orgSlug_+/website+/pages.$pageId.tsx:4112
@@ -29535,7 +29545,7 @@ msgstr "اكتب السياسة التي سيقرّون بها."
 msgid "Write the question."
 msgstr "اكتب السؤال."
 
-#: ../../packages/marketing/src/components/campaign-form.tsx:293
+#: ../../packages/marketing/src/components/campaign-form.tsx:296
 msgid "Write your email. Use {{name}} to personalize."
 msgstr "اكتب بريدك الإلكتروني. استخدم {{name}} للتخصيص."
 
@@ -29551,7 +29561,7 @@ msgstr "اكتب محتوى ملاحظتك..."
 msgid "Write your reply…"
 msgstr "اكتب ردك…"
 
-#: ../../packages/marketing/src/components/campaign-form.tsx:282
+#: ../../packages/marketing/src/components/campaign-form.tsx:285
 msgid "Write your text message"
 msgstr "اكتب رسالتك النصية"
 

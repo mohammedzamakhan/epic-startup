@@ -139,6 +139,7 @@ const ERRORS: Record<string, MessageDescriptor> = {
 	broadcast_blocked: msg`This broadcast has a problem that stops it from going out. Check the message and try again.`,
 	push_title_too_long: msg`The notification title can have at most 80 characters.`,
 	push_message_too_long: msg`The notification message can have at most 240 characters.`,
+	invalid_push_path: msg`Enter a page of your site, such as /menu, or leave it empty.`,
 }
 
 export async function action({ request, params }: ActionFunctionArgs) {
@@ -223,6 +224,12 @@ export async function action({ request, params }: ActionFunctionArgs) {
 	if (!content) return { error: i18n._(t`Message content is required`) }
 
 	if (intent === 'test_send') {
+		// A push has no test send: it would go out as an email or a text.
+		if (stored.channel === 'push') {
+			return {
+				error: i18n._(msg`A push notification cannot be sent as a test.`),
+			}
+		}
 		const testResult = await sendTestBroadcast({
 			makeFetchTenant: testSendClientFor(request, orgSlug),
 			userId: await requireUserId(request),

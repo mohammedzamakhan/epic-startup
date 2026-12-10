@@ -639,7 +639,11 @@ async function loyaltyAudienceProblem(
 
 /** A push only: a page of the organization's site, or empty to open the app. */
 const pushPathSchema = z
-	.union([customerPushPathSchema, z.literal('')])
+	.string()
+	.refine(
+		(value) => value === '' || customerPushPathSchema.safeParse(value).success,
+		{ error: 'invalid_push_path' },
+	)
 	.nullable()
 	.optional()
 

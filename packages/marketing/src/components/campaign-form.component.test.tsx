@@ -171,6 +171,17 @@ describe('CampaignForm push channel', () => {
 		expect(data.get('pushPath')).toBe('/menu')
 	})
 
+	it('keeps the page when the channel changes and back', () => {
+		setup({ channels: ['email', 'sms', 'push'], defaults: { channel: 'push' } })
+		fill('Opens page (optional)', '/menu')
+		fireEvent.click(screen.getByRole('button', { name: /Email/ }))
+		fireEvent.click(screen.getByRole('button', { name: /Push/ }))
+		expect(
+			(screen.getByLabelText('Opens page (optional)') as HTMLInputElement)
+				.value,
+		).toBe('/menu')
+	})
+
 	it('caps the title and the message', () => {
 		setup({ channels: ['email', 'sms', 'push'], defaults: { channel: 'push' } })
 		fill('Title', 'a'.repeat(100))

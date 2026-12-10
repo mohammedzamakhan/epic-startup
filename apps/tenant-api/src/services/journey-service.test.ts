@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { eq, sql } from 'drizzle-orm'
 import { sendOciEmail } from '@repo/email'
-import { MockPushProvider } from '@repo/common/expo-push'
+import { ExpoPushProvider, MockPushProvider } from '@repo/common/expo-push'
 import { sendSms } from '@repo/sms'
 import {
 	provisionTenantDb,
@@ -2097,6 +2097,34 @@ describe('Journey Service & Regional Message Dispatching', () => {
 			setCustomerPushProvider(provider)
 			expect(await step(config)).toMatchObject({ status: 'delivered' })
 			expect(provider.sent).toHaveLength(1)
+		})
+
+		it('never resends when the push service answer was lost', async () => {
+			const { step } = await setup()
+			// The real Expo adapter: the POST reaches the service, but the answer
+			// cannot be read, so it reports the ticket as unreachable.
+			let posts = 0
+			setCustomerPushProvider(
+				new ExpoPushProvider({
+					fetchImpl: async () => {
+						posts += 1
+						return new Response('{"data": [', {
+							status: 200,
+							headers: { 'Content-Type': 'application/json' },
+						})
+					},
+				}),
+			)
+			expect(await step(config)).toMatchObject({
+				success: true,
+				status: 'unknown',
+			})
+			expect(posts).toBe(1)
+
+			setCustomerPushProvider(provider)
+			await step(config)
+			expect(posts).toBe(1)
+			expect(provider.sent).toHaveLength(0)
 		})
 
 		it('never resends after any other error from the sender', async () => {

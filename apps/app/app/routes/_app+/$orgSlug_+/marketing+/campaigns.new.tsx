@@ -193,6 +193,12 @@ export async function action({ request, params }: ActionFunctionArgs) {
 	}
 
 	if (intent === 'test_send') {
+		// A push has no test send: it would go out as an email or a text.
+		if (channel === 'push') {
+			return {
+				error: i18n._(msg`A push notification cannot be sent as a test.`),
+			}
+		}
 		const testResult = await sendTestBroadcast({
 			makeFetchTenant: testSendClientFor(request, orgSlug),
 			userId: await requireUserId(request),
@@ -259,6 +265,7 @@ const CREATE_ERRORS: Record<string, MessageDescriptor> = {
 	push_title_too_long: msg`The notification title can have at most 80 characters.`,
 	push_message_too_long: msg`The notification message can have at most 240 characters.`,
 	push_path_not_allowed: msg`Only a push can open a page of your site.`,
+	invalid_push_path: msg`Enter a page of your site, such as /menu, or leave it empty.`,
 }
 
 export default function NewCampaignRoute() {

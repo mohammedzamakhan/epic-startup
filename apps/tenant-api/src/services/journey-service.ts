@@ -1148,8 +1148,21 @@ async function executePushStep(
 		}
 	}
 
+	if (result.accepted === 0 && result.uncertain > 0) {
+		// The request timed out or its answer was lost: the push service may
+		// have taken it, so it is never sent again.
+		return retryOnSqliteBusy(() =>
+			recordOutcomeUnknown(db, {
+				stepExecutionId,
+				channel: 'push',
+				messageId: stepExecutionId,
+				errorMessage: 'The push service did not answer clearly',
+			}),
+		)
+	}
+
 	if (result.accepted === 0) {
-		// Nothing reached a phone, so a retry cannot send twice.
+		// Every device was refused outright, so a retry cannot send twice.
 		return fail(
 			result.failed === 0
 				? 'The push service returned no result'

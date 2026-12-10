@@ -174,7 +174,18 @@ export type SendCustomerPushResult =
 			status: 'skipped'
 			reason: 'disabled' | 'no_marketing_consent' | 'no_device'
 	  }
-	| { status: 'sent'; accepted: number; failed: number; removed: number }
+	| {
+			status: 'sent'
+			accepted: number
+			failed: number
+			removed: number
+			/**
+			 * Of `failed`, the tickets whose outcome is not known: the request
+			 * timed out or its answer was lost, so the push service may still
+			 * have taken them. A caller that retries must not resend these.
+			 */
+			uncertain: number
+	  }
 
 /**
  * Sends one push to every device the customer registered. Throws a ZodError for
@@ -224,10 +235,14 @@ export async function sendCustomerPush(
 	const gone: string[] = []
 	let accepted = 0
 	let failed = 0
+	let uncertain = 0
 	for (const ticket of tickets) {
 		if (ticket.status === 'ok') accepted += 1
 		else {
 			failed += 1
+			if (ticket.status === 'error' && ticket.code === 'provider_unreachable') {
+				uncertain += 1
+			}
 			const deviceId = byMessage.get(ticket.messageId)
 			if (ticket.status === 'invalid_token' && deviceId) gone.push(deviceId)
 		}
@@ -241,7 +256,7 @@ export async function sendCustomerPush(
 			),
 		)
 	}
-	return { status: 'sent', accepted, failed, removed: gone.length }
+	return { status: 'sent', accepted, failed, removed: gone.length, uncertain }
 }
 
 /**

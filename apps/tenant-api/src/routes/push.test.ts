@@ -269,6 +269,7 @@ describe('customer push routes and sender', () => {
 				accepted: 2,
 				failed: 0,
 				removed: 0,
+				uncertain: 0,
 			})
 			expect(provider.sent).toHaveLength(2)
 			for (const message of provider.sent) {
@@ -354,6 +355,7 @@ describe('customer push routes and sender', () => {
 				accepted: 1,
 				failed: 1,
 				removed: 1,
+				uncertain: 0,
 			})
 			const left = await db
 				.select()

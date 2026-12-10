@@ -851,10 +851,11 @@ describe('push broadcast', () => {
 		expect(
 			(await post({ subject: 'Hi', content: 'a'.repeat(241) })).status,
 		).toBe(400)
-		expect(
-			(await post({ subject: 'Hi', content: 'x', pushPath: '//evil.test' }))
-				.status,
-		).toBe(400)
+		for (const pushPath of ['//evil.test', 'https://example.com']) {
+			const badPath = await post({ subject: 'Hi', content: 'x', pushPath })
+			expect(badPath.status).toBe(400)
+			expect(await badPath.json()).toEqual({ error: 'invalid_push_path' })
+		}
 		const emailWithPath = await post({
 			channel: 'email',
 			subject: 'Hi',
