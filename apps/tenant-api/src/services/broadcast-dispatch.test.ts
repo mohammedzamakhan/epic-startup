@@ -6,7 +6,7 @@ import { eq } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { SignJWT } from 'jose'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { MockPushProvider } from '@repo/common/expo-push'
+import { ExpoPushProvider, MockPushProvider } from '@repo/common/expo-push'
 import { brand } from '@repo/config/brand'
 import {
 	fetchOciEngagementEvents,
@@ -763,6 +763,32 @@ describe('push broadcast', () => {
 		])
 		expect(vi.mocked(sendTenantEmail)).not.toHaveBeenCalled()
 		expect((await getCampaign(db, id))?.targetAudienceCount).toBe(1)
+	})
+
+	it('records a push whose answer was lost as Unknown, not Failed', async () => {
+		const db = await getTenantDb(orgId)
+		const { optedIn } = await pushCustomers(db)
+		setCustomerPushProvider(
+			new ExpoPushProvider({
+				fetchImpl: async () =>
+					new Response('{"data": [', {
+						status: 200,
+						headers: { 'Content-Type': 'application/json' },
+					}),
+			}),
+		)
+		const lease = broadcastLease(Date.now())
+		const id = await campaign(db, {
+			channel: 'push',
+			subject: 'Hi',
+			content: 'News',
+			updatedAt: lease,
+		})
+
+		expect(await dispatchBroadcast(orgId, id, lease)).toBe('completed')
+		expect(await messagesOf(db, id)).toEqual([
+			expect.objectContaining({ customerId: optedIn.id, status: 'Unknown' }),
+		])
 	})
 
 	it('fails the campaign when push is switched off on the node', async () => {

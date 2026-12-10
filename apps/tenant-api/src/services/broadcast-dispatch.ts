@@ -421,12 +421,15 @@ export async function dispatchBroadcast(
 			const sentIds: string[] = []
 			const failedIds: string[] = []
 			const skippedIds: string[] = []
+			const unknownIds: string[] = []
 			results.forEach((res, idx) => {
 				const id = items[idx]!.messageId
 				if (res.status === 'fulfilled') {
 					sentIds.push(id)
 				} else if (res.reason instanceof ConsentWithdrawnError) {
 					skippedIds.push(id)
+				} else if (res.reason instanceof OutcomeUnknownError) {
+					unknownIds.push(id)
 				} else {
 					console.error('Broadcast send failed', {
 						orgId,
@@ -461,6 +464,17 @@ export async function dispatchBroadcast(
 					.where(
 						and(
 							inJsonList(marketingMessages.id, skippedIds),
+							eq(marketingMessages.status, 'Processing'),
+						),
+					)
+			}
+			if (unknownIds.length > 0) {
+				await db
+					.update(marketingMessages)
+					.set({ status: 'Unknown' })
+					.where(
+						and(
+							inJsonList(marketingMessages.id, unknownIds),
 							eq(marketingMessages.status, 'Processing'),
 						),
 					)
@@ -537,6 +551,8 @@ export async function dispatchBroadcast(
 
 /** A customer withdrew consent between claiming the batch and the send. */
 class ConsentWithdrawnError extends Error {}
+/** The provider may have taken the message: recorded as `Unknown`, not `Failed`. */
+class OutcomeUnknownError extends Error {}
 
 async function sendOne(params: {
 	db: Db
@@ -562,6 +578,10 @@ async function sendOne(params: {
 		})
 		if (result.status === 'skipped') {
 			throw new ConsentWithdrawnError(result.reason)
+		}
+		if (result.accepted === 0 && result.uncertain > 0) {
+			// Timed out or unreadable answer: the push may have gone out.
+			throw new OutcomeUnknownError('The push service did not answer clearly')
 		}
 		if (result.accepted === 0) {
 			throw new Error('The push service accepted none of the notifications')
