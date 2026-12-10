@@ -1046,15 +1046,17 @@ async function executePushStep(
 		errorMessage: string,
 		statusCode: number,
 	): Promise<StepExecutionResult> => {
-		await db
-			.update(journeyStepExecutions)
-			.set({
-				status: 'failed',
-				errorMessage,
-				executionDetails: null,
-				completedAt: new Date(),
-			})
-			.where(eq(journeyStepExecutions.id, stepExecutionId))
+		await retryOnSqliteBusy(() =>
+			db
+				.update(journeyStepExecutions)
+				.set({
+					status: 'failed',
+					errorMessage,
+					executionDetails: null,
+					completedAt: new Date(),
+				})
+				.where(eq(journeyStepExecutions.id, stepExecutionId)),
+		)
 		return {
 			success: false,
 			executionId: stepExecutionId,
@@ -1108,33 +1110,36 @@ async function executePushStep(
 				422,
 			)
 		}
-		const errorMessage =
-			error instanceof Error ? error.message : 'Push dispatch failed'
-		// The push service may have taken the message: never send it twice.
-		if (isAmbiguousDispatchError(error)) {
-			return recordOutcomeUnknown(db, {
+		// Anything else may have happened after the push service took the
+		// message (a dropped connection, a failure while removing gone devices),
+		// so it is never sent again.
+		return retryOnSqliteBusy(() =>
+			recordOutcomeUnknown(db, {
 				stepExecutionId,
 				channel: 'push',
-				errorMessage,
-			})
-		}
-		return fail(errorMessage, 500)
+				messageId: stepExecutionId,
+				errorMessage:
+					error instanceof Error ? error.message : 'Push dispatch failed',
+			}),
+		)
 	}
 
 	if (result.status === 'skipped') {
 		const reason = PUSH_SKIP_REASONS[result.reason]
-		await db
-			.update(journeyStepExecutions)
-			.set({
-				status: 'skipped',
-				errorMessage: PUSH_SKIP_MESSAGES[result.reason],
-				executionDetails: JSON.stringify({
-					skipReason: reason,
-					channel: 'push',
-				}),
-				completedAt: new Date(),
-			})
-			.where(eq(journeyStepExecutions.id, stepExecutionId))
+		await retryOnSqliteBusy(() =>
+			db
+				.update(journeyStepExecutions)
+				.set({
+					status: 'skipped',
+					errorMessage: PUSH_SKIP_MESSAGES[result.reason],
+					executionDetails: JSON.stringify({
+						skipReason: reason,
+						channel: 'push',
+					}),
+					completedAt: new Date(),
+				})
+				.where(eq(journeyStepExecutions.id, stepExecutionId)),
+		)
 		return {
 			success: true,
 			executionId: stepExecutionId,

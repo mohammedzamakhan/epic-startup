@@ -2099,6 +2099,26 @@ describe('Journey Service & Regional Message Dispatching', () => {
 			expect(provider.sent).toHaveLength(1)
 		})
 
+		it('never resends after any other error from the sender', async () => {
+			const { step } = await setup()
+			const send = provider.send.bind(provider)
+			setCustomerPushProvider({
+				name: 'sent-then-threw',
+				send: async (messages) => {
+					await send(messages)
+					throw new Error('device cleanup failed')
+				},
+				receipts: async () => [],
+			})
+			expect(await step(config)).toMatchObject({
+				success: true,
+				status: 'unknown',
+			})
+			setCustomerPushProvider(provider)
+			await step(config)
+			expect(provider.sent).toHaveLength(1)
+		})
+
 		it('records an unknown outcome instead of resending after a dropped connection', async () => {
 			const { db, step } = await setup()
 			setCustomerPushProvider({
