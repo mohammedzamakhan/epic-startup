@@ -4,6 +4,7 @@ import {
 	getSubject,
 	isReportRunError,
 	reportDefinitionSchema,
+	reportListPageSchema,
 	reportTimeZoneForRequest,
 	runReport,
 } from '@repo/reports'
@@ -77,8 +78,14 @@ export async function action({ request, params }: Route.ActionArgs) {
 		organizationId: organization.id,
 		viewerUserId: userId,
 	})
+	// A list report's page, for an export read page by page; a bad page is
+	// ignored and the first rows come back as usual.
+	const page = reportListPageSchema.safeParse(
+		body && typeof body === 'object' && 'page' in body ? body.page : undefined,
+	)
 	const result = runReport(catalog, parsed.data, records, new Date(), {
 		timeZone: reportTimeZoneForRequest(parsed.data, body),
+		listPage: page.success ? page.data : undefined,
 	})
 	if (isReportRunError(result)) {
 		return data(result, {

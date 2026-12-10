@@ -16,6 +16,7 @@ import {
 	organizationCatalog,
 	type ReportDefinition,
 	reportDefinitionSchema,
+	reportListPageSchema,
 	referencedFieldIds,
 	resolveReportTimeZone,
 	timeframeLoadWindow,
@@ -54,6 +55,8 @@ const querySchema = z.object({
 	 * future: it can only look back over data the token already reads.
 	 */
 	asOf: z.string().datetime().optional(),
+	/** A list report's page, for an export read page by page. */
+	page: reportListPageSchema.optional(),
 })
 
 const TENANT_ANALYTICS_SUBJECTS = new Set([
@@ -476,6 +479,7 @@ analyticsRoutes.post('/query', async (c) => {
 
 	const result = runReport(organizationCatalog, definition, records, now, {
 		timeZone,
+		listPage: parsed.data.page,
 	})
 	if (isReportRunError(result)) {
 		const status = result.error === 'missing_group_by' ? 422 : 400

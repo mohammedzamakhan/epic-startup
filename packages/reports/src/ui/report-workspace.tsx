@@ -9,7 +9,10 @@ import { type ReportCatalog, type ReportScope } from '../catalog.ts'
 import { type ReportDefinition, reportDefinitionSchema } from '../dsl.ts'
 import { definitionForNewReport } from '../templates.ts'
 import { ReportBuilder } from './report-builder.tsx'
-import { useReportRunner } from './use-report-runner.ts'
+import {
+	createReportPageFetcher,
+	useReportRunner,
+} from './use-report-runner.ts'
 
 function cloneDefinition(definition: ReportDefinition): ReportDefinition {
 	return reportDefinitionSchema.parse(definition)
@@ -85,6 +88,15 @@ export function ReportWorkspace({
 				hasTenantDb={hasTenantDb}
 				headerExtras={headerExtras}
 				contentClassName={contentClassName}
+				createListPageFetcher={() =>
+					createReportPageFetcher({
+						catalog,
+						definition,
+						controlPlaneRunUrl,
+						tenantTokenUrl,
+						tenantApiUrl,
+					})
+				}
 				onSave={() => {
 					fetcher.submit(
 						{

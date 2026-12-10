@@ -674,6 +674,7 @@ function listResult(
 	matched: ReportRecord[],
 	now: Date,
 	zones: ZoneContext,
+	page: ReportListPage | undefined,
 ): ReportResult {
 	const columnIds =
 		definition.columns.length > 0
@@ -689,8 +690,10 @@ function listResult(
 		const right = asDate(b[definition.timeframe.field])?.getTime() ?? 0
 		return right - left
 	})
-	const truncated = sorted.length > MAX_LIST_ROWS
-	const visible = sorted.slice(0, MAX_LIST_ROWS)
+	const offset = page?.offset ?? 0
+	const limit = page?.limit ?? MAX_LIST_ROWS
+	const truncated = sorted.length > offset + limit
+	const visible = sorted.slice(offset, offset + limit)
 	const rows = visible.map((record) => {
 		const row: Record<string, string> = {}
 		const zone = zoneOf(record, zones)
@@ -720,7 +723,14 @@ export type RunReportOptions = {
 	 * {@link resolveReportTimeZone}). UTC when omitted.
 	 */
 	timeZone?: string
+	/**
+	 * A list report's rows from `offset`, at most `limit` of them, for an
+	 * export read page by page. Ignored by every other report.
+	 */
+	listPage?: ReportListPage
 }
+
+export type ReportListPage = { offset: number; limit: number }
 
 export function runReport(
 	catalog: ReportCatalog,
@@ -746,7 +756,14 @@ export function runReport(
 	)
 
 	if (isListReport(definition)) {
-		return listResult(subject, definition, matched, now, zones)
+		return listResult(
+			subject,
+			definition,
+			matched,
+			now,
+			zones,
+			options.listPage,
+		)
 	}
 
 	const measured = measuredValue(subject, definition, matched)

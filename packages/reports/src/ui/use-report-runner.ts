@@ -5,7 +5,11 @@ import {
 	type ReportResult,
 	type ReportRunError,
 } from '../dsl.ts'
-import { isReportRunError, validateReportDefinition } from '../engine.ts'
+import {
+	type ReportListPage,
+	isReportRunError,
+	validateReportDefinition,
+} from '../engine.ts'
 
 /** The viewer's own IANA zone, which a report set to "user timezone" follows. */
 function viewerTimeZone() {
@@ -161,4 +165,95 @@ export function useReportRunner(options: {
 	])
 
 	return { result, error, loading, updatedAt }
+}
+
+/**
+ * Reads a list report one page at a time, for an export larger than the list
+ * view. The regional token is fetched once (again after a 401), and the
+ * regional cut instant is fixed when the export starts so relative timeframes
+ * do not move between pages.
+ */
+export function createReportPageFetcher(options: {
+	catalog: ReportCatalog
+	definition: ReportDefinition
+	controlPlaneRunUrl: string
+	tenantTokenUrl?: string | null
+	tenantApiUrl?: string | null
+}) {
+	const subject = getSubject(options.catalog, options.definition.subject)
+	const regional = subject?.source === 'tenant-api'
+	const asOf = new Date().toISOString()
+	let token: string | null = null
+
+	async function regionalToken(signal: AbortSignal) {
+		if (token) return token
+		if (!options.tenantTokenUrl) {
+			throw new Error('Regional analytics requires a tenant API URL.')
+		}
+		const response = await fetch(options.tenantTokenUrl, { signal })
+		const payload = await readJson(response)
+		if (!response.ok || typeof payload.token !== 'string') {
+			throw new Error(
+				typeof payload.message === 'string'
+					? payload.message
+					: 'Could not authorize regional analytics.',
+			)
+		}
+		token = payload.token
+		return token
+	}
+
+	async function request(
+		page: ReportListPage,
+		signal: AbortSignal,
+	): Promise<Response> {
+		const body = {
+			definition: options.definition,
+			timeZone: viewerTimeZone(),
+			page,
+		}
+		if (!regional) {
+			return fetch(options.controlPlaneRunUrl, {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify(body),
+				signal,
+			})
+		}
+		if (!options.tenantApiUrl) {
+			throw new Error('Regional analytics requires a tenant API URL.')
+		}
+		return fetch(`${options.tenantApiUrl}/analytics/query`, {
+			method: 'POST',
+			headers: {
+				Authorization: `Bearer ${await regionalToken(signal)}`,
+				'Content-Type': 'application/json',
+			},
+			body: JSON.stringify({ ...body, asOf }),
+			signal,
+		})
+	}
+
+	return async function fetchListPage(
+		page: ReportListPage,
+		signal: AbortSignal,
+	): Promise<ReportResult> {
+		let response = await request(page, signal)
+		if (regional && response.status === 401) {
+			token = null
+			response = await request(page, signal)
+		}
+		const payload = await readJson(response)
+		if (
+			!response.ok ||
+			isReportRunError(payload as ReportResult | ReportRunError)
+		) {
+			throw new Error(
+				typeof payload.message === 'string'
+					? payload.message
+					: 'Failed to run report.',
+			)
+		}
+		return payload as ReportResult
+	}
 }

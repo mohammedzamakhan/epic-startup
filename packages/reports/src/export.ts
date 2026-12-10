@@ -1,4 +1,5 @@
 import { neutralizeCsvCell } from '@repo/staffing'
+import { z } from 'zod'
 import {
 	type ReportDefinition,
 	type ReportResult,
@@ -56,6 +57,12 @@ export const EXPORT_CHUNK_ROWS = 2_000
 
 /** The most rows one export ever holds; past it the file is cut and says so. */
 export const EXPORT_MAX_ROWS = 50_000
+
+/** A page of a list report, as an export asks the run endpoints for one. */
+export const reportListPageSchema = z.object({
+	offset: z.number().int().min(0).max(EXPORT_MAX_ROWS),
+	limit: z.number().int().min(1).max(EXPORT_CHUNK_ROWS),
+})
 
 /** One page of an export, as the region answers it. */
 export type ExportChunk = {
@@ -229,6 +236,49 @@ export async function runChunkedCsvExport(options: {
 	} finally {
 		parts = null
 		options.signal?.removeEventListener('abort', onOuterAbort)
+	}
+}
+
+/**
+ * The export pages of a list report, read through `fetchListPage` (the run
+ * endpoint with a page). The cursor is the next row offset. The file holds at
+ * most {@link EXPORT_MAX_ROWS} rows; past that a footer says how many matched.
+ */
+export function listReportChunks(
+	definition: ReportDefinition,
+	fetchListPage: (
+		page: { offset: number; limit: number },
+		signal: AbortSignal,
+	) => Promise<ReportResult>,
+) {
+	return async function fetchChunk(
+		cursor: string | null,
+		signal: AbortSignal,
+	): Promise<ExportChunk> {
+		const offset = cursor === null ? 0 : Number(cursor)
+		const limit = Math.min(EXPORT_CHUNK_ROWS, EXPORT_MAX_ROWS - offset)
+		const result = await fetchListPage({ offset, limit }, signal)
+		const [header, ...rows] = reportToRows(definition, result)
+		const matching = result.total
+		const total = Math.min(matching, EXPORT_MAX_ROWS)
+		const next = offset + rows.length
+		const truncated = matching > EXPORT_MAX_ROWS
+		const done = rows.length === 0 || next >= total
+		return {
+			header,
+			rows,
+			nextCursor: done ? null : String(next),
+			total,
+			matching,
+			truncated,
+			footer: truncated
+				? [
+						[
+							`Cut at ${EXPORT_MAX_ROWS.toLocaleString('en')} of ${matching.toLocaleString('en')} rows. Narrow the filters to export the rest.`,
+						],
+					]
+				: null,
+		}
 	}
 }
 

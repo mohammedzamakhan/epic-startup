@@ -13,7 +13,13 @@ import {
 } from '@repo/ui/select'
 import { Textarea } from '@repo/ui/textarea'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@repo/ui/tooltip'
-import { useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import {
+	type ComponentProps,
+	useMemo,
+	useRef,
+	useState,
+	useSyncExternalStore,
+} from 'react'
 import { Link } from 'react-router'
 import {
 	type ReportCatalog,
@@ -222,6 +228,7 @@ export function ReportBuilder({
 	hasTenantDb,
 	headerExtras,
 	contentClassName,
+	createListPageFetcher,
 }: {
 	catalog: ReportCatalog
 	definition: ReportDefinition
@@ -237,6 +244,9 @@ export function ReportBuilder({
 	hasTenantDb?: boolean
 	headerExtras?: React.ReactNode
 	contentClassName?: string
+	createListPageFetcher?: ComponentProps<
+		typeof ReportExportMenu
+	>['createListPageFetcher']
 }) {
 	const isCompact = useSyncExternalStore(
 		subscribeToCompactViewport,
@@ -345,6 +355,7 @@ export function ReportBuilder({
 								result={result}
 								error={error}
 								chartRef={chartRef}
+								createListPageFetcher={createListPageFetcher}
 							/>
 						</div>
 						<Button onClick={onSave} disabled={saving}>
