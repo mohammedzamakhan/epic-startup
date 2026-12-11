@@ -121,7 +121,9 @@ export function dataForSeoProvider(
 				)
 				if (!response.ok) throw new Error(`rank_provider_${response.status}`)
 				const data = (await response.json()) as {
+					status_code?: number
 					tasks?: Array<{
+						status_code?: number
 						result?: Array<{
 							items?: Array<{
 								rank_group?: number
@@ -131,19 +133,45 @@ export function dataForSeoProvider(
 						}>
 					}>
 				}
-				const items = data.tasks?.[0]?.result?.[0]?.items ?? []
-				const name = query.business.name.toLowerCase()
-				const host = query.business.host?.replace(/^www\./, '') ?? null
-				const match = items.find(
-					(item) =>
-						(host && item.domain?.replace(/^www\./, '') === host) ||
-						(name && item.title?.toLowerCase().includes(name)),
-				)
-				ranks.push(cleanRank(match?.rank_group))
+				// DataForSEO answers 200 with an error code (bad credentials, no
+				// money, a refused task); only 20000 is a result, and anything
+				// else must fail the check rather than read as "not ranking".
+				const task = data.tasks?.[0]
+				if (data.status_code !== 20000 || task?.status_code !== 20000) {
+					throw new Error(
+						`rank_provider_${task?.status_code ?? data.status_code ?? 'unknown'}`,
+					)
+				}
+				const items = task.result?.[0]?.items ?? []
+				ranks.push(cleanRank(matchBusiness(items, query.business)?.rank_group))
 			}
 			return ranks
 		},
 	}
+}
+
+/**
+ * The business's own listing: the live domain wins over a title that merely
+ * contains the name, so a competitor called "<name> Plus" listed higher up
+ * cannot take the rank.
+ */
+export function matchBusiness<T extends { title?: string; domain?: string }>(
+	items: T[],
+	business: RankQuery['business'],
+): T | undefined {
+	const host = business.host?.replace(/^www\./, '') ?? null
+	if (host) {
+		const byDomain = items.find(
+			(item) => item.domain?.replace(/^www\./, '').toLowerCase() === host,
+		)
+		if (byDomain) return byDomain
+	}
+	const name = business.name.trim().toLowerCase()
+	if (!name) return undefined
+	return (
+		items.find((item) => item.title?.trim().toLowerCase() === name) ??
+		items.find((item) => item.title?.toLowerCase().includes(name))
+	)
 }
 
 let providerOverride: LocalRankProvider | null | undefined
@@ -416,6 +444,33 @@ async function recordCheck(values: typeof SeoRankCheck.$inferInsert) {
 	await db.insert(SeoRankCheck).values(values)
 }
 
+/**
+ * A skip repeats daily until its cause is fixed; instead of a new history row
+ * each day, the latest row is moved forward when it is the same skip.
+ */
+async function recordSkip(
+	values: typeof SeoRankCheck.$inferInsert & { reason: string },
+) {
+	const [latest] = await db
+		.select({
+			id: SeoRankCheck.id,
+			status: SeoRankCheck.status,
+			reason: SeoRankCheck.reason,
+		})
+		.from(SeoRankCheck)
+		.where(eq(SeoRankCheck.keywordId, values.keywordId))
+		.orderBy(desc(SeoRankCheck.checkedAt), desc(sql`rowid`))
+		.limit(1)
+	if (latest?.status === 'skipped' && latest.reason === values.reason) {
+		await db
+			.update(SeoRankCheck)
+			.set({ checkedAt: values.checkedAt })
+			.where(eq(SeoRankCheck.id, latest.id))
+		return
+	}
+	await recordCheck({ ...values, status: 'skipped' })
+}
+
 async function bumpUsage(
 	organizationId: string,
 	month: string,
@@ -497,7 +552,14 @@ export async function runOrganizationRankChecks(
 				lastCheckedAt: sql<number | null>`max(${SeoRankCheck.checkedAt})`,
 			})
 			.from(SeoRankCheck)
-			.where(eq(SeoRankCheck.organizationId, organization.id))
+			// Only a completed check starts the week: a skip (no center, no
+			// provider, no budget) or a failure is retried the next day.
+			.where(
+				and(
+					eq(SeoRankCheck.organizationId, organization.id),
+					eq(SeoRankCheck.status, 'ok'),
+				),
+			)
 			.groupBy(SeoRankCheck.keywordId),
 		loadRankSettings(organization.id),
 	])
@@ -527,31 +589,19 @@ export async function runOrganizationRankChecks(
 			spacingMeters: DEFAULT_GRID_SPACING_METERS,
 		}
 		if (!center) {
-			await recordCheck({
-				...base,
-				status: 'skipped',
-				reason: 'no_search_center',
-			})
+			await recordSkip({ ...base, reason: 'no_search_center' })
 			outcome.skipped_no_center++
 			continue
 		}
 		if (used >= budget) {
 			// Reported on the screen and in the job's answer; not charged.
-			await recordCheck({
-				...base,
-				status: 'skipped',
-				reason: 'budget_exhausted',
-			})
+			await recordSkip({ ...base, reason: 'budget_exhausted' })
 			await bumpUsage(organization.id, month, 'skipped')
 			outcome.skipped_budget++
 			continue
 		}
 		if (!provider) {
-			await recordCheck({
-				...base,
-				status: 'skipped',
-				reason: 'provider_not_configured',
-			})
+			await recordSkip({ ...base, reason: 'provider_not_configured' })
 			outcome.skipped_provider++
 			continue
 		}

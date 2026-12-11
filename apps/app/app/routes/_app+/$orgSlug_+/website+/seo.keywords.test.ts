@@ -21,6 +21,8 @@ import { ENV } from 'varlock/env'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { action as jobAction } from '#app/routes/resources+/jobs.seo-rank-check.ts'
 import {
+	dataForSeoProvider,
+	matchBusiness,
 	purgeRemovedKeywords,
 	type RankQuery,
 	removeKeyword,
@@ -514,6 +516,81 @@ describe('weekly rank check', () => {
 		expect(body).toMatchObject({ success: true })
 		expect(body.checked).toBeGreaterThanOrEqual(1)
 		expect(await keywordChecks(ctx.organization.id)).toBe(1)
+	})
+})
+
+describe('fixes from review', () => {
+	it('checks the next day once a search center is set, and keeps one row per repeated skip', async () => {
+		const ctx = await setup({ center: false })
+		await add(ctx, 'plumber near me')
+		setRankProvider({
+			name: 'test',
+			checkGrid: async (q) => q.points.map(() => 3),
+		})
+		const run = (at: string) =>
+			runOrganizationRankChecks(organizationOf(ctx), new Date(at))
+		await run('2026-11-02T03:00:00Z')
+		expect(await run('2026-11-03T03:00:00Z')).toMatchObject({
+			skipped_no_center: 1,
+		})
+		await post(ctx, {
+			intent: 'save-center',
+			latitude: '24.7',
+			longitude: '46.68',
+		})
+		expect(await run('2026-11-04T03:00:00Z')).toMatchObject({ checked: 1 })
+		const checks = await db
+			.select({ status: SeoRankCheck.status, reason: SeoRankCheck.reason })
+			.from(SeoRankCheck)
+			.where(eq(SeoRankCheck.organizationId, ctx.organization.id))
+		expect(checks).toEqual(
+			expect.arrayContaining([
+				{ status: 'skipped', reason: 'no_search_center' },
+				{ status: 'ok', reason: null },
+			]),
+		)
+		expect(checks).toHaveLength(2)
+	})
+
+	it('fails the check when DataForSEO answers 200 with an error code', async () => {
+		const ctx = await setup()
+		await add(ctx, 'plumber near me')
+		const fetchImpl = vi.fn(
+			async () =>
+				new Response(
+					JSON.stringify({
+						status_code: 20000,
+						tasks: [{ status_code: 40200, result: null }],
+					}),
+				),
+		)
+		setRankProvider(dataForSeoProvider('login', 'password', fetchImpl))
+		const outcome = await runOrganizationRankChecks(
+			organizationOf(ctx),
+			new Date('2026-11-02T03:00:00Z'),
+		)
+		expect(outcome).toMatchObject({ checked: 0, failed: 1 })
+		const checks = await db
+			.select({ status: SeoRankCheck.status, reason: SeoRankCheck.reason })
+			.from(SeoRankCheck)
+			.where(eq(SeoRankCheck.organizationId, ctx.organization.id))
+		expect(checks).toEqual([{ status: 'failed', reason: 'provider_error' }])
+	})
+
+	it('prefers the listing on the live domain over a title that contains the name', () => {
+		const items = [
+			{ rank_group: 1, title: 'Acme Plumbing Plus', domain: 'rival.example' },
+			{ rank_group: 4, title: 'Acme', domain: 'www.acme.example' },
+		]
+		expect(
+			matchBusiness(items, { name: 'Acme', host: 'acme.example' })?.rank_group,
+		).toBe(4)
+		expect(matchBusiness(items, { name: 'Acme', host: null })?.rank_group).toBe(
+			4,
+		)
+		expect(
+			matchBusiness(items, { name: 'Acme Plumbing', host: null })?.rank_group,
+		).toBe(1)
 	})
 })
 

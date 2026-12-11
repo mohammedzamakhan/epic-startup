@@ -128,7 +128,7 @@ export function budgetMonth(at: Date): string {
 }
 
 /**
- * Whether a keyword is due: never checked, or its last check (run or skipped)
+ * Whether a keyword is due: never checked, or its last completed check
  * is at least a week old.
  */
 export function isKeywordDue(lastCheckedAt: Date | null, now: Date): boolean {
