@@ -34,6 +34,9 @@ const NOW = Date.UTC(2026, 2, 1, 12, 0, 0)
 const SECRET_URL =
 	'https://calendar.google.com/calendar/ical/abc%40group.calendar.google.com/private-SECRETTOKEN123/basic.ics'
 const publicResolve = async () => ['142.250.1.1']
+/** A different calendar's secret address (the same address is one source). */
+const calendarUrl = (n: number) =>
+	`https://calendar.google.com/calendar/ical/cal${n}%40group.calendar.google.com/private-TOKEN${n}/basic.ics`
 
 function vevent(lines: string[]) {
 	return `BEGIN:VEVENT\r\n${lines.join('\r\n')}\r\nEND:VEVENT`
@@ -209,9 +212,11 @@ describe('connecting a calendar', () => {
 	it('refuses more than five calendars', async () => {
 		const ctx = await setup()
 		for (let i = 0; i < MAX_CALENDARS_PER_ORGANIZATION; i++) {
-			expect((await connect(ctx, feed(quiz()))).result.ok).toBe(true)
+			expect((await connect(ctx, feed(quiz()), calendarUrl(i))).result.ok).toBe(
+				true,
+			)
 		}
-		expect((await connect(ctx, feed(quiz()))).result).toEqual({
+		expect((await connect(ctx, feed(quiz()), calendarUrl(99))).result).toEqual({
 			ok: false,
 			error: 'too_many_calendars',
 		})
@@ -255,14 +260,76 @@ describe('a connection is all or nothing', () => {
 		expect(await eventsOf(result.sourceId)).toHaveLength(2)
 	})
 
+	it('a half-made source a failed cleanup left behind is reused, never duplicated, on reconnect', async () => {
+		const ctx = await setup()
+		// What a first import leaves when it fails and its cleanup fails too:
+		// the source, still leased as `syncing`, with none of its events.
+		const { result: made } = await connect(ctx, feed(quiz(), band))
+		if (!made.ok) throw new Error(made.error)
+		await db.delete(SiteEvent).where(eq(SiteEvent.sourceId, made.sourceId))
+		await db
+			.update(SiteEventCalendarSource)
+			.set({
+				status: 'syncing',
+				nextSyncAt: new Date(NOW + CALENDAR_SYNC_LEASE_MS),
+			})
+			.where(eq(SiteEventCalendarSource.id, made.sourceId))
+		const sourcesOf = () =>
+			db
+				.select()
+				.from(SiteEventCalendarSource)
+				.where(eq(SiteEventCalendarSource.organizationId, ctx.organization.id))
+
+		// While its lease lasts, connecting the same address again says busy.
+		const { result: early } = await connect(ctx, feed(quiz(), band))
+		expect(early).toEqual({ ok: false, error: 'busy' })
+		expect(await sourcesOf()).toHaveLength(1)
+
+		// Once the lease ends, the same address reads into that source.
+		const later = deps(
+			serve(feed(quiz(), band)),
+			NOW + CALENDAR_SYNC_LEASE_MS + 1,
+		)
+		const result = await connectCalendar(
+			{
+				organizationId: ctx.organization.id,
+				userId: ctx.userId,
+				address: SECRET_URL,
+			},
+			later,
+		)
+		if (!result.ok) throw new Error(result.error)
+		expect(result.sourceId).toBe(made.sourceId)
+		expect(await sourcesOf()).toHaveLength(1)
+		expect(await eventsOf(made.sourceId)).toHaveLength(2)
+	})
+
+	it('connecting a calendar that is already connected updates it instead of adding another', async () => {
+		const ctx = await setup()
+		const { result: first } = await connect(ctx, feed(quiz()))
+		if (!first.ok) throw new Error(first.error)
+		const { result: again } = await connect(ctx, feed(quiz(), band))
+		if (!again.ok) throw new Error(again.error)
+		expect(again.sourceId).toBe(first.sourceId)
+		expect(await eventsOf(first.sourceId)).toHaveLength(2)
+		expect(
+			await db
+				.select()
+				.from(SiteEventCalendarSource)
+				.where(eq(SiteEventCalendarSource.organizationId, ctx.organization.id)),
+		).toHaveLength(1)
+	})
+
 	it('two connections at once never pass the five-calendar limit', async () => {
 		const ctx = await setup()
 		for (let i = 0; i < MAX_CALENDARS_PER_ORGANIZATION - 1; i++) {
-			expect((await connect(ctx, feed(quiz()))).result.ok).toBe(true)
+			expect((await connect(ctx, feed(quiz()), calendarUrl(i))).result.ok).toBe(
+				true,
+			)
 		}
 		const results = await Promise.all([
-			connect(ctx, feed(quiz())),
-			connect(ctx, feed(band)),
+			connect(ctx, feed(quiz()), calendarUrl(50)),
+			connect(ctx, feed(band), calendarUrl(51)),
 		])
 		const sources = await db
 			.select()
@@ -567,8 +634,8 @@ describe('events appear and stay in step with the calendar', () => {
 				timezone: 'America/New_York',
 			})
 			.returning({ id: SiteEvent.id })
-		const first = await connect(ctx, feed(quiz()))
-		const second = await connect(ctx, feed(band))
+		const first = await connect(ctx, feed(quiz()), calendarUrl(1))
+		const second = await connect(ctx, feed(band), calendarUrl(2))
 		if (!first.result.ok || !second.result.ok) throw new Error('connect')
 		// An emptied calendar needs two empty reads in a row to clear its events.
 		for (const step of [1, 2]) {
@@ -711,8 +778,8 @@ describe('the hourly sweep', () => {
 describe('the sweep stays within one invocation', () => {
 	it('stops after its write budget and leaves the rest due', async () => {
 		const ctx = await setup()
-		const a = await connect(ctx, feed(quiz()))
-		const b = await connect(ctx, feed(quiz()))
+		const a = await connect(ctx, feed(quiz()), calendarUrl(1))
+		const b = await connect(ctx, feed(quiz()), calendarUrl(2))
 		if (!a.result.ok || !b.result.ok) throw new Error('connect')
 		// Other tests' sources share this database: make these two the only due ones.
 		const at = NOW - 60 * 60_000

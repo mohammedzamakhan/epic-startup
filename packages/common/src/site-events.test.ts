@@ -305,6 +305,41 @@ describe('review follow-ups', () => {
 		).toEqual(['2028-02-29', '2032-02-29'])
 	})
 
+	it('looks past skipped dates for the next and the last occurrence', () => {
+		// Endless February 29, with 2032 and 2036 skipped: next is 2040.
+		const leap: SiteEventSchedule = {
+			startLocal: '2028-02-29T10:00',
+			endLocal: '2028-02-29T11:00',
+			timezone: 'UTC',
+			recurrence: { frequency: 'monthly', mode: 'date', interval: 12 },
+			exceptions: { skipped: ['2032-02-29', '2036-02-29'], moved: [] },
+		}
+		const now = utc('2028-03-01T00:00:00Z')
+		expect(eventPhase(leap, now)).toBe('upcoming')
+		const next = nextOccurrence(leap, now)
+		expect(next.ok && next.occurrence.date).toBe('2040-02-29')
+
+		// Yearly until 2040 with every date from 2030 on skipped: the last
+		// occurrence is 2029, found although it lies before the usual lookback.
+		const yearly: SiteEventSchedule = {
+			startLocal: '2026-06-15T10:00',
+			endLocal: '2026-06-15T11:00',
+			timezone: 'UTC',
+			recurrence: {
+				frequency: 'monthly',
+				mode: 'date',
+				interval: 12,
+				until: '2040-12-31',
+			},
+			exceptions: {
+				skipped: Array.from({ length: 11 }, (_, i) => `${2030 + i}-06-15`),
+				moved: [],
+			},
+		}
+		expect(lastOccurrenceEndMs(yearly)).toBe(utc('2029-06-15T11:00:00Z'))
+		expect(eventPhase(yearly, utc('2029-07-01T00:00:00Z'))).toBe('ended')
+	})
+
 	it('finds the last end of a long until series, past the listing cap and the walk horizon', () => {
 		const daily: SiteEventSchedule = {
 			startLocal: '2026-01-01T10:00',

@@ -77,6 +77,8 @@ export type ConnectError =
 	| 'too_large'
 	| 'too_many_events'
 	| 'too_many_calendars'
+	/** The same calendar is already connected and being read right now. */
+	| 'busy'
 
 export type SyncReport = {
 	created: number
@@ -144,6 +146,21 @@ export async function connectCalendar(
 	const now = deps.now?.() ?? Date.now()
 	const address = normalizeCalendarAddress(input.address)
 	if (!address.ok) return { ok: false, error: address.error }
+	// The same calendar again (including one a failed connect could not clean
+	// up) is read into its existing source, never added a second time.
+	const existing = await findSourceByAddress(input.organizationId, address.url)
+	if (existing) {
+		const outcome = await syncCalendarSource(existing, deps)
+		if (outcome.ok)
+			return { ok: true, sourceId: existing, report: outcome.report }
+		if (outcome.error === 'busy' || outcome.error === 'not_due') {
+			return { ok: false, error: 'busy' }
+		}
+		return {
+			ok: false,
+			error: CONNECT_ERROR_FOR[outcome.error] ?? 'fetch_failed',
+		}
+	}
 	if (
 		(await countCalendars(input.organizationId)) >=
 		MAX_CALENDARS_PER_ORGANIZATION
@@ -214,6 +231,37 @@ async function countCalendars(organizationId: string) {
 		.from(SiteEventCalendarSource)
 		.where(eq(SiteEventCalendarSource.organizationId, organizationId))
 	return existing?.total ?? 0
+}
+
+/** Sync failures a reconnect reports as the matching connect error. */
+const CONNECT_ERROR_FOR: Partial<Record<string, ConnectError>> = {
+	url_not_allowed: 'url_not_allowed',
+	fetch_failed: 'fetch_failed',
+	invalid_calendar: 'invalid_calendar',
+	too_large: 'too_large',
+	too_many_events: 'too_many_events',
+}
+
+/** The organization's source for this address, if it is already connected. */
+async function findSourceByAddress(organizationId: string, url: string) {
+	const sources = await db
+		.select({
+			id: SiteEventCalendarSource.id,
+			urlEncrypted: SiteEventCalendarSource.urlEncrypted,
+		})
+		.from(SiteEventCalendarSource)
+		// bounded: at most MAX_CALENDARS_PER_ORGANIZATION (plus a race's extra)
+		.where(eq(SiteEventCalendarSource.organizationId, organizationId))
+	for (const source of sources) {
+		try {
+			if ((await decryptAsync(source.urlEncrypted, key())) === url) {
+				return source.id
+			}
+		} catch {
+			// An unreadable address cannot be this one.
+		}
+	}
+	return null
 }
 
 async function removeSource(sourceId: string) {

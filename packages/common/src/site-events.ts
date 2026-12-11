@@ -231,6 +231,11 @@ function* ruleDates(
 	recurrence: SiteEventRecurrence,
 	/** A rule without `count` may start walking here (a few days before). */
 	aroundDate?: string,
+	/**
+	 * The latest skipped date. Skipped dates can empty any stretch of an
+	 * endless rule, so its search runs a full `MAX_WALK_DAYS` past this too.
+	 */
+	lastSkipped?: string,
 ): Generator<string> {
 	if (recurrence.frequency === 'none') {
 		yield firstDate
@@ -255,7 +260,11 @@ function* ruleDates(
 	// each of its cycles), so only the supported years bound it: weekly every 8
 	// weeks for 500 times is 77 years, February 29 yearly twice is 4. An endless
 	// rule is searched `MAX_WALK_DAYS` ahead.
-	const horizon = addDays(jumpTo ?? firstDate, MAX_WALK_DAYS)
+	const walkFrom = jumpTo ?? firstDate
+	const horizon = addDays(
+		lastSkipped && lastSkipped > walkFrom ? lastSkipped : walkFrom,
+		MAX_WALK_DAYS,
+	)
 	const limit =
 		count !== null || until !== null
 			? null
@@ -365,7 +374,13 @@ function* occurrencesOf(
 	const moved = new Map(
 		(schedule.exceptions?.moved ?? []).map((entry) => [entry.date, entry]),
 	)
-	for (const date of ruleDates(firstDate, schedule.recurrence, aroundDate)) {
+	const lastSkipped = [...skipped].sort().at(-1)
+	for (const date of ruleDates(
+		firstDate,
+		schedule.recurrence,
+		aroundDate,
+		lastSkipped,
+	)) {
 		const dayMs = Date.parse(`${date}T00:00:00Z`)
 		if (skipped.has(date)) continue
 		const change = moved.get(date)
@@ -430,12 +445,21 @@ export function lastOccurrenceEndMs(
 	if (!check.ok) return 0
 	// A rule that ends on a date (and has no count): its last occurrence lies in
 	// the last stretch before that date, so the walk starts there.
-	const aroundDate =
+	// Skipped dates can empty that stretch, so it starts a full stretch before
+	// the earliest skipped date as well.
+	const firstSkipped = [...(schedule.exceptions?.skipped ?? [])].sort()[0]
+	let aroundDate: string | undefined
+	if (
 		(recurrence.frequency === 'weekly' || recurrence.frequency === 'monthly') &&
 		recurrence.until &&
 		!recurrence.count
-			? addDays(recurrence.until, -MAX_WALK_DAYS)
-			: undefined
+	) {
+		const lookFrom =
+			firstSkipped && firstSkipped < recurrence.until
+				? firstSkipped
+				: recurrence.until
+		aroundDate = addDays(lookFrom, -MAX_WALK_DAYS)
+	}
 	let last = 0
 	for (const { occurrence } of occurrencesOf(
 		schedule,
