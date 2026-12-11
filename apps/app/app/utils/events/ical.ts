@@ -832,20 +832,27 @@ export function parseCalendar(
 		compact()
 	}
 	const fromDate = new Date(window.fromMs).toISOString().slice(0, 10)
-	// The walk of an endless rule starts just before the window, unless an
-	// instance from before it was moved into the window: the walk must reach
-	// that instance's own date, where its replacement is found.
-	const seekDateFor = (uid: string, zone: string) => {
-		let date = fromDate
+	// The walk of an endless rule starts just before the window. An instance
+	// from before it that was moved into the window is added by its original
+	// date and time (its RECURRENCE-ID), where its replacement is found, so the
+	// walk never goes back for it: a long series cannot hit the step cap that
+	// way and lose its upcoming dates.
+	const movedIntoWindow = (uid: string, zone: string) => {
+		const out: Array<{ date: string; time: string }> = []
 		for (const move of movesOf.get(uid) ?? []) {
 			const movedTo = move.start ? toWallIn(move.start, zone) : null
-			if (!movedTo || movedTo.date < addDays(fromDate, -2)) continue
+			if (!movedTo) continue
+			if (movedTo.date < addDays(fromDate, -2) || movedTo.date > lastDate) {
+				continue
+			}
 			const original = move.recurrenceId
 				? toWallIn(move.recurrenceId, zone)
 				: null
-			if (original && original.date < date) date = original.date
+			if (original && original.date < fromDate) {
+				out.push({ date: original.date, time: original.time })
+			}
 		}
-		return date
+		return out
 	}
 
 	for (const raw of masters) {
@@ -900,27 +907,23 @@ export function parseCalendar(
 			const startIso = new Date(raw.start.ms).toISOString()
 			const utcDate = startIso.slice(0, 10)
 			const utcTime = startIso.slice(11, 16)
-			for (const date of ruleDates(
-				utcDate,
-				raw.rule,
-				walkTo,
-				seekDateFor(raw.uid, 'UTC'),
-				walk,
-			)) {
+			for (const date of ruleDates(utcDate, raw.rule, walkTo, fromDate, walk)) {
 				const ms = Date.parse(`${date}T${utcTime}:00Z`)
 				const at = toWall({ kind: 'utc', ms }, defaultZone)
 				if (at) instances.push({ date: at.date, time: at.time })
 			}
+			instances.push(...movedIntoWindow(raw.uid, defaultZone))
 		} else if (raw.rule) {
 			for (const date of ruleDates(
 				wall.date,
 				raw.rule,
 				walkTo,
-				seekDateFor(raw.uid, wall.timezone),
+				fromDate,
 				walk,
 			)) {
 				instances.push({ date, time: wall.time })
 			}
+			instances.push(...movedIntoWindow(raw.uid, wall.timezone))
 		} else {
 			instances.push({ date: wall.date, time: wall.time })
 		}
