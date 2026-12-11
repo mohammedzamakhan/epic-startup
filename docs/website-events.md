@@ -50,8 +50,10 @@ App, Website, Events (`website+/events._index.tsx`, `events.$eventId.tsx`):
   12 (the same dates the page lists). It is a snapshot: it carries no repeat
   rule and is not refreshed, so a visitor who wants later dates of a long series
   downloads it again.
-- Published pages are cached at the edge for up to a minute, so an unpublished
-  or changed event can show there for that long after the App saves it.
+- Published pages are cached like every other site page (`max-age=60` with
+  `stale-while-revalidate=300`): a cache may keep showing an unpublished or
+  changed event for up to a minute, and up to five minutes more while it
+  revalidates, so about six minutes at most after the App saves it.
 - `sitemap.xml` and `llms.txt` list upcoming events only.
 
 ## Calendar sync
