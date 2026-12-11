@@ -851,6 +851,33 @@ describe('review follow-ups', () => {
 		).toBe('old@x|2010-01-01')
 	})
 
+	it('an old instance moved to the last local day of the window, ahead of UTC, is kept', () => {
+		// Window: 1 March 12:00 UTC + 90 days = 30 May 12:00 UTC, which is
+		// already 31 May in Kiritimati (UTC+14).
+		const result = parseCalendar(
+			calendar(
+				event([
+					'UID:kiri@x',
+					'SUMMARY:Daily',
+					'DTSTART;TZID=Pacific/Kiritimati:20090101T090000',
+					'DTEND;TZID=Pacific/Kiritimati:20090101T100000',
+					'RRULE:FREQ=DAILY',
+				]),
+				event([
+					'UID:kiri@x',
+					'RECURRENCE-ID;TZID=Pacific/Kiritimati:20100101T090000',
+					'DTSTART;TZID=Pacific/Kiritimati:20260531T010000',
+					'DTEND;TZID=Pacific/Kiritimati:20260531T020000',
+				]),
+			),
+			{ defaultTimezone: 'UTC', now: NOW },
+		)
+		if (!result.ok) throw new Error(result.error)
+		expect(
+			result.occurrences.find((o) => o.key === 'kiri@x|2010-01-01')?.startLocal,
+		).toBe('2026-05-31T01:00')
+	})
+
 	it('a moved instance uses its own DURATION', () => {
 		const { occurrences } = parse(
 			calendar(

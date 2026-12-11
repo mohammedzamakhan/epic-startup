@@ -842,7 +842,12 @@ export function parseCalendar(
 		for (const move of movesOf.get(uid) ?? []) {
 			const movedTo = move.start ? toWallIn(move.start, zone) : null
 			if (!movedTo) continue
-			if (movedTo.date < addDays(fromDate, -2) || movedTo.date > lastDate) {
+			// A zone ahead of UTC is already on the next date at the window's
+			// end (as for the walk); the exact instant check in `push` decides.
+			if (
+				movedTo.date < addDays(fromDate, -2) ||
+				movedTo.date > addDays(lastDate, 1)
+			) {
 				continue
 			}
 			const original = move.recurrenceId
