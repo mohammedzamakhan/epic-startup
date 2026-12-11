@@ -351,6 +351,13 @@
 			"when": 1796945070082,
 			"tag": "0049_site_events",
 			"breakpoints": true
+		},
+		{
+			"idx": 50,
+			"version": "6",
+			"when": 1796970152770,
+			"tag": "0050_seo_rank_tracking",
+			"breakpoints": true
 		}
 	]
 }

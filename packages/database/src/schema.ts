@@ -5543,6 +5543,130 @@ export const SearchConsoleTop = sqliteTable(
 	],
 )
 
+/**
+ * Search keywords for local rank checks (flag `seo.rank_tracking`), up to ten
+ * per organization, one primary. A removed keyword is soft-deleted
+ * (`deletedAt`) and purged with its history after 90 days. Business data only.
+ */
+export const SeoKeyword = sqliteTable(
+	'SeoKeyword',
+	{
+		id: text()
+			.primaryKey()
+			.$defaultFn(() => createId())
+			.notNull(),
+		organizationId: text()
+			.notNull()
+			.references(() => Organization.id, {
+				onDelete: 'cascade',
+				onUpdate: 'cascade',
+			}),
+		/** Lower-cased, 2 to 80 characters. */
+		phrase: text().notNull(),
+		/** `en` or `ar`: the language the check runs in. */
+		locale: text().default('en').notNull(),
+		isPrimary: integer({ mode: 'boolean' }).default(false).notNull(),
+		/** `home` or `page:<id>`; a hint only. */
+		pageRef: text(),
+		createdAt: integer({ mode: 'timestamp_ms' })
+			.$defaultFn(() => new Date())
+			.notNull(),
+		deletedAt: integer({ mode: 'timestamp_ms' }),
+	},
+	(table) => [
+		index('SeoKeyword_organizationId_idx').on(table.organizationId),
+		uniqueIndex('SeoKeyword_organizationId_phrase_key')
+			.on(table.organizationId, table.phrase)
+			.where(sql`${table.deletedAt} IS NULL`),
+	],
+)
+
+/**
+ * One local rank check: the business's position in map results at each point
+ * of a grid around the search center, and their average. `status` is `ok`,
+ * `skipped` (with `reason`, e.g. `budget_exhausted`) or `failed`.
+ */
+export const SeoRankCheck = sqliteTable(
+	'SeoRankCheck',
+	{
+		id: text()
+			.primaryKey()
+			.$defaultFn(() => createId())
+			.notNull(),
+		organizationId: text()
+			.notNull()
+			.references(() => Organization.id, {
+				onDelete: 'cascade',
+				onUpdate: 'cascade',
+			}),
+		keywordId: text()
+			.notNull()
+			.references(() => SeoKeyword.id, {
+				onDelete: 'cascade',
+				onUpdate: 'cascade',
+			}),
+		checkedAt: integer({ mode: 'timestamp_ms' }).notNull(),
+		status: text().default('ok').notNull(),
+		reason: text(),
+		gridSize: integer().default(5).notNull(),
+		spacingMeters: integer().default(1000).notNull(),
+		averageRank: real(),
+		/** JSON `[{ lat, lng, rank }]`, rank null when not in the top 20. */
+		points: text().default('[]').notNull(),
+	},
+	(table) => [
+		index('SeoRankCheck_keywordId_checkedAt_idx').on(
+			table.keywordId,
+			table.checkedAt,
+		),
+		index('SeoRankCheck_organizationId_idx').on(table.organizationId),
+	],
+)
+
+/** Rank checks used per organization per month (`YYYY-MM`), for the budget. */
+export const SeoUsage = sqliteTable(
+	'SeoUsage',
+	{
+		organizationId: text()
+			.notNull()
+			.references(() => Organization.id, {
+				onDelete: 'cascade',
+				onUpdate: 'cascade',
+			}),
+		month: text().notNull(),
+		checks: integer().default(0).notNull(),
+		skipped: integer().default(0).notNull(),
+	},
+	(table) => [
+		primaryKey({
+			columns: [table.organizationId, table.month],
+			name: 'SeoUsage_organizationId_month_pk',
+		}),
+	],
+)
+
+/**
+ * Where rank checks search from: the center of the grid ("the spot your
+ * customers search from"), set on Website, SEO, Keywords. No row: checks are
+ * skipped as `no_search_center`. `businessName` overrides the organization
+ * name when matching map results.
+ */
+export const SeoRankSettings = sqliteTable('SeoRankSettings', {
+	organizationId: text()
+		.primaryKey()
+		.notNull()
+		.references(() => Organization.id, {
+			onDelete: 'cascade',
+			onUpdate: 'cascade',
+		}),
+	latitude: real().notNull(),
+	longitude: real().notNull(),
+	businessName: text(),
+	updatedAt: integer({ mode: 'timestamp_ms' })
+		.$defaultFn(() => new Date())
+		.notNull(),
+})
+
 /** When each URL was last sent to IndexNow: once per URL per hour. */
 export const IndexNowPing = sqliteTable(
 	'IndexNowPing',

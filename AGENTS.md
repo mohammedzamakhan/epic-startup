@@ -637,6 +637,10 @@ git commit --no-verify -m "fix: resolve ESLint warnings (verified manually)"
   buttons. `CANVA_MOCK` is a local emulator, ignored unless `BASE_URL` is local.
   Tokens are encrypted with `INTEGRATION_ENCRYPTION_KEY`. See
   `docs/print-shop-canva.md`.
+- `SEO_RANK_API_LOGIN` / `SEO_RANK_API_PASSWORD` - App only, optional.
+  DataForSEO Google Maps SERP credentials for the weekly keyword rank checks
+  (`seo.rank_tracking`, Website, SEO, Keywords). Empty: checks are skipped as
+  not set up (a local `BASE_URL` uses a mock). See `docs/seo-rank-tracking.md`.
 - `META_APP_ID` / `META_APP_SECRET` / `SOCIAL_MOCK` - App only. Meta app for
   Marketing, Social media (Facebook Pages and Instagram professional accounts;
   redirect URL `<BASE_URL>/resources/social/meta/callback`); empty means

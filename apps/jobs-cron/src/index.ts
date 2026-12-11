@@ -60,6 +60,9 @@ export const JOB_ROUTES: Record<string, readonly string[]> = {
 		'/resources/jobs/module-downgrades',
 		// Daily Search Console fetch.
 		'/resources/jobs/search-console-sync',
+		// Weekly local rank checks per keyword; daily so a new keyword gets its
+		// baseline the next day (seo.rank_tracking).
+		'/resources/jobs/seo-rank-check',
 	],
 	'0 4 * * *': [
 		'/resources/jobs/gdpr-erasure',

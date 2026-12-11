@@ -33,6 +33,7 @@ import { useEffect, useRef } from 'react'
 import {
 	type ActionFunctionArgs,
 	Form,
+	Link,
 	type LoaderFunctionArgs,
 	useFetcher,
 	useLoaderData,
@@ -45,6 +46,7 @@ import {
 	requireUserWithOrganizationPermission,
 } from '#app/utils/organization/permissions.server.ts'
 import { ensureIndexNowKey } from '#app/utils/seo/indexnow.server.ts'
+import { isRankTrackingEnabled } from '#app/utils/seo/rank-tracking.server.ts'
 import {
 	isSearchConsoleEnabled,
 	loadSearchConsoleIntegration,
@@ -78,7 +80,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 		organization.id,
 		ORG_PERMISSIONS.READ_WEBSITE_ANY,
 	)
-	const searchConsole = await isSearchConsoleEnabled(organization.id)
+	const [searchConsole, rankTracking] = await Promise.all([
+		isSearchConsoleEnabled(organization.id),
+		isRankTrackingEnabled(organization.id),
+	])
 	const siteUrl = primarySiteUrl(organization)
 	return {
 		orgSlug: organization.slug,
@@ -91,7 +96,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 			? { keyUrl: `${siteUrl}${organization.indexNowKey}.txt` }
 			: null,
 		sitePublished: organization.sitePublished,
-		features: { searchConsole },
+		features: { searchConsole, rankTracking },
 		searchConsole: searchConsole
 			? await readSearchConsoleSummary(organization.id)
 			: null,
@@ -375,6 +380,30 @@ export default function WebsiteSeoRoute() {
 					)}
 				</CardContent>
 			</Card>
+
+			{data.features.rankTracking ? (
+				<Card data-testid="rank-tracking-card">
+					<CardHeader className="flex flex-row items-center justify-between gap-4">
+						<div>
+							<CardTitle className="text-base">
+								<Trans>Local search keywords</Trans>
+							</CardTitle>
+							<CardDescription>
+								<Trans>
+									Choose up to ten searches and see where you show up on the map
+									each week.
+								</Trans>
+							</CardDescription>
+						</div>
+						<Button
+							variant="outline"
+							render={<Link to={`/${data.orgSlug}/website/seo/keywords`} />}
+						>
+							<Trans>Keywords</Trans>
+						</Button>
+					</CardHeader>
+				</Card>
+			) : null}
 
 			{summary ? (
 				<Card data-testid="search-console-card">
