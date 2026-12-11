@@ -15,10 +15,18 @@ export const DEFAULT_GRID_SIZE = 5
 export const DEFAULT_GRID_SPACING_METERS = 1000
 /** Days between two checks of one keyword (weekly). */
 export const RANK_CHECK_INTERVAL_DAYS = 7
+/**
+ * A keyword is due this long after its last completed check: a week, less an
+ * hour so a daily job that starts a little earlier than last week still runs.
+ */
+export const RANK_CHECK_DUE_AFTER_MS =
+	RANK_CHECK_INTERVAL_DAYS * 86_400_000 - 60 * 60_000
 /** Checks (one keyword, one grid) an organization may run per month. */
 export const DEFAULT_MONTHLY_CHECK_BUDGET = 50
 /** History of a removed keyword is kept this long, then purged. */
 export const REMOVED_KEYWORD_RETENTION_DAYS = 90
+/** Checks of a live keyword are kept this long, then purged. */
+export const RANK_CHECK_RETENTION_DAYS = 400
 export const BUSINESS_NAME_MAX_LENGTH = 120
 
 export type KeywordLocale = 'en' | 'ar'
@@ -133,10 +141,7 @@ export function budgetMonth(at: Date): string {
  */
 export function isKeywordDue(lastCheckedAt: Date | null, now: Date): boolean {
 	if (!lastCheckedAt) return true
-	return (
-		now.getTime() - lastCheckedAt.getTime() >=
-		RANK_CHECK_INTERVAL_DAYS * 86_400_000 - 60 * 60_000
-	)
+	return now.getTime() - lastCheckedAt.getTime() >= RANK_CHECK_DUE_AFTER_MS
 }
 
 /**

@@ -40,6 +40,10 @@ msgstr "لا يوجد رقم تتصل به الخطوة «{label}»، لذا ي�
 #~ msgid "\"{label}\" has no number to call, so callers go straight to its no-answer path. Enter a number for this step, or set a staff phone number in Setup."
 #~ msgstr "لا يوجد رقم تتصل به الخطوة «{label}»، لذا ينتقل المتصلون مباشرةً إلى مسار عدم الرد. أدخل رقمًا لهذه الخطوة، أو عيّن رقم هاتف الموظفين في الإعداد."
 
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:490
+msgid "“{phrase}” is now the primary keyword."
+msgstr "أصبحت «{phrase}» الكلمة الرئيسية."
+
 #: app/components/phone-agent/flow-editor/flow-meta.ts:35
 msgid "\"Press 1 for…\" options. Callers can also say their choice."
 msgstr "خيارات «اضغط 1 لـ…». يمكن للمتصلين أيضًا نطق اختيارهم."
@@ -591,13 +595,17 @@ msgstr "{count} بحاجة إلى متابعة"
 msgid "{count} of {limit} templates"
 msgstr "{count} من {limit} قالب"
 
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:405
+msgid "{count} of {max} keywords"
+msgstr "{count} من {max} كلمات مفتاحية"
+
 #: app/components/website/hero-video-maker.tsx:485
 msgid "{count} of {min} to {max} chosen"
 msgstr "تم اختيار {count} من {min} إلى {max}"
 
 #: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:362
-msgid "{count} of 10 keywords"
-msgstr "{count} من 10 كلمات مفتاحية"
+#~ msgid "{count} of 10 keywords"
+#~ msgstr "{count} من 10 كلمات مفتاحية"
 
 #: app/components/website/publish-controls.tsx:613
 #~ msgid "{count} redirects send visitors to \"{title}\". While it is unpublished, they go to the home page instead, and return to this page when you publish it again."
@@ -2465,7 +2473,7 @@ msgstr "إضافة صورة"
 msgid "Add images"
 msgstr "إضافة صور"
 
-#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:381
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:426
 msgid "Add keyword"
 msgstr "إضافة كلمة مفتاحية"
 
@@ -3981,13 +3989,25 @@ msgstr "الأدوات المتاحة"
 msgid "Average position"
 msgstr "متوسط الترتيب"
 
-#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:428
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:542
 msgid "Average rank {average}"
 msgstr "متوسط الترتيب {average}"
 
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:687
+msgid "Average rank {average}. Best {best}, worst {worst}."
+msgstr "متوسط الترتيب {average}. الأفضل {best}، والأسوأ {worst}."
+
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:689
+msgid "Average rank {average}. Best {best}; not in the top {RANK_DEPTH} at {missing} of {total} points."
+msgstr "متوسط الترتيب {average}. الأفضل {best}؛ وليس ضمن أول {RANK_DEPTH} في {missing} من {total} نقطة."
+
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:540
+msgid "Average: not in the top {RANK_DEPTH}"
+msgstr "المتوسط: ليس ضمن أول {RANK_DEPTH}"
+
 #: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:426
-msgid "Average: not in the top 20"
-msgstr "المتوسط: خارج أول 20 نتيجة"
+#~ msgid "Average: not in the top 20"
+#~ msgstr "المتوسط: خارج أول 20 نتيجة"
 
 #: app/routes/_app+/$orgSlug_+/index.tsx:196
 msgid "Avg per day"
@@ -4080,7 +4100,7 @@ msgstr "العودة إلى وكيل الهاتف"
 msgid "Back to reports"
 msgstr "العودة إلى التقارير"
 
-#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:218
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:257
 msgid "Back to SEO"
 msgstr "العودة إلى تحسين محركات البحث"
 
@@ -5418,6 +5438,11 @@ msgstr "يجري الفحص كل بضع دقائق أثناء وجود أشخا�
 msgid "Checking for staff records…"
 msgstr "جارٍ التحقق من سجلات الموظفين…"
 
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:506
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:620
+msgid "Checking now."
+msgstr "جارٍ الفحص الآن."
+
 #: app/routes/_app+/$orgSlug_+/media.tsx:2492
 msgid "Checking references…"
 msgstr "جارٍ التحقق من المراجع…"
@@ -5454,7 +5479,7 @@ msgstr "Checkout.com: محاكاة"
 msgid "Checkout.com: real"
 msgstr "Checkout.com: حقيقي"
 
-#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:256
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:295
 msgid "Checks look at map results on a 5 by 5 grid around this point, 1 km apart."
 msgstr "تفحص عمليات التحقق نتائج الخريطة على شبكة من 5 × 5 نقاط حول هذه النقطة، تفصل بينها مسافة 1 كم."
 
@@ -5532,7 +5557,7 @@ msgstr "اختر صورة بتنسيق JPEG أو PNG أو GIF أو WebP أو AVI
 msgid "Choose a member"
 msgstr "اختر عضوًا"
 
-#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:170
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:192
 msgid "Choose a page from the list."
 msgstr "اختر صفحة من القائمة."
 
@@ -6161,6 +6186,10 @@ msgstr "اجمع بريدًا إلكترونيًا صالحًا."
 #: app/routes/_app+/$orgSlug_+/staff+/positions.tsx:403
 msgid "Color"
 msgstr "اللون"
+
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:730
+msgid "Column {column}"
+msgstr "العمود {column}"
 
 #: app/routes/_app+/$orgSlug_+/notes-kanban-board.tsx:857
 #: app/routes/_app+/$orgSlug_+/notes-kanban-board.tsx:900
@@ -9418,7 +9447,7 @@ msgstr "أدخل رقم الهاتف كاملًا مع رمز الدولة، م�
 msgid "Enter a last name."
 msgstr "أدخل اسم العائلة."
 
-#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:171
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:193
 msgid "Enter a latitude from -90 to 90 and a longitude from -180 to 180."
 msgstr "أدخل خط عرض من ‎-90 إلى 90 وخط طول من ‎-180 إلى 180."
 
@@ -12348,6 +12377,10 @@ msgstr "يبدأ الرد من المكالمة التالية."
 msgid "It stayed unconnected for 30 days, so we released it. You can connect it again any time."
 msgstr "بقي غير مربوط لمدة 30 يومًا فأفرجنا عنه. يمكنك ربطه من جديد في أي وقت."
 
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:634
+msgid "It stops being checked at once. Its history is deleted after 90 days."
+msgstr "يتوقف فحصها فورًا، ويُحذف سجلها بعد 90 يومًا."
+
 #: app/components/website/domain/site-domains-card.tsx:286
 msgid "It stops serving your site at once and becomes free for others to connect."
 msgstr "يتوقف فورًا عن عرض موقعك ويصبح متاحًا للآخرين."
@@ -12496,6 +12529,7 @@ msgstr "متابعة التعديل"
 #: app/routes/_app+/$orgSlug_+/marketing+/social.$postId.tsx:186
 #: app/routes/_app+/$orgSlug_+/marketing+/social.accounts.tsx:363
 #: app/routes/_app+/$orgSlug_+/marketing+/templates._index.tsx:325
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:642
 msgid "Keep it"
 msgstr "إبقاؤه"
 
@@ -12605,8 +12639,12 @@ msgstr "لوحة المفاتيح"
 msgid "Keypad menu"
 msgstr "قائمة لوحة المفاتيح"
 
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:396
+msgid "Keyword added."
+msgstr "أُضيفت الكلمة المفتاحية."
+
 #: app/routes/_app+/$orgSlug_+/website+/seo._index.tsx:402
-#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:204
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:243
 msgid "Keywords"
 msgstr "الكلمات المفتاحية"
 
@@ -12850,7 +12888,7 @@ msgstr "أحدث"
 msgid "Later weeks"
 msgstr "الأسابيع القادمة"
 
-#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:275
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:314
 msgid "Latitude"
 msgstr "خط العرض"
 
@@ -13010,6 +13048,10 @@ msgstr "الاسم القانوني للنشاط التجاري"
 #: app/routes/_app+/$orgSlug_+/website+/legal.tsx:293
 msgid "Legal pages"
 msgstr "الصفحات القانونية"
+
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:754
+msgid "Legend"
+msgstr "دليل الألوان"
 
 #: app/components/hiring/interview-dialog.tsx:215
 #: app/components/staff/labor-policy-editor.tsx:1166
@@ -13478,7 +13520,7 @@ msgstr "أطول من المعتاد."
 msgid "Longer than your long-shift limit. Check it is not a missed clock-out."
 msgstr "أطول من حد الوردية الطويلة لديك. تأكد أنها ليست انصرافًا لم يُسجَّل."
 
-#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:291
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:330
 msgid "Longitude"
 msgstr "خط الطول"
 
@@ -13583,6 +13625,10 @@ msgstr "المنصب الرئيسي"
 msgid "Main workplace"
 msgstr "مكان العمل الرئيسي"
 
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:531
+msgid "Make “{phrase}” the primary keyword"
+msgstr "اجعل «{phrase}» الكلمة الرئيسية"
+
 #: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:349
 #: app/routes/_app+/$orgSlug_+/phone-agent+/calls.tsx:622
 msgid "Make a test call"
@@ -13606,7 +13652,7 @@ msgid "Make open"
 msgstr "جعلها شاغرة"
 
 #: app/components/website/domain/site-domains-card.tsx:262
-#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:420
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:534
 msgid "Make primary"
 msgstr "جعلها رئيسية"
 
@@ -14517,7 +14563,7 @@ msgstr "سمِّه لتميّز بين الأجهزة، ثم افتح صفحة �
 msgid "Name on card"
 msgstr "الاسم على البطاقة"
 
-#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:307
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:346
 msgid "Name on the map"
 msgstr "الاسم على الخريطة"
 
@@ -14731,7 +14777,7 @@ msgstr "معاينة الأيقونة الجديدة"
 msgid "New job"
 msgstr "وظيفة جديدة"
 
-#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:378
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:423
 msgid "New keyword"
 msgstr "كلمة مفتاحية جديدة"
 
@@ -15417,6 +15463,10 @@ msgstr "لا توجد منظمة بالمعرف \"{orgSlug}\""
 msgid "No other members to share with"
 msgstr "لا يوجد أعضاء آخرون للمشاركة معهم"
 
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:501
+msgid "No page"
+msgstr "بلا صفحة"
+
 #: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:1122
 msgid "No pages match that search"
 msgstr "لا توجد صفحات تطابق هذا البحث"
@@ -15918,6 +15968,14 @@ msgstr "لم تُنشأ"
 #: app/components/hiring/candidate-parts.tsx:80
 msgid "Not given"
 msgstr "غير مذكور"
+
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:694
+msgid "Not in the top {RANK_DEPTH}"
+msgstr "ليس ضمن أول {RANK_DEPTH}"
+
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:685
+msgid "Not in the top {RANK_DEPTH} at any of the {total} points."
+msgstr "ليس ضمن أول {RANK_DEPTH} في أي من النقاط الـ{total}."
 
 #: app/components/modules/module-card.tsx:81
 msgid "Not in your plan"
@@ -17411,14 +17469,22 @@ msgstr "الصفحة {page} من {lastPage}"
 msgid "Page actions"
 msgstr "إجراءات الصفحة"
 
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:492
+msgid "Page saved for “{phrase}”."
+msgstr "حُفظت الصفحة لـ«{phrase}»."
+
 #: app/routes/_app+/$orgSlug_+/website+/pages.$pageId.tsx:2783
 #: app/routes/_app+/$orgSlug_+/website+/pages.$pageId.tsx:5732
 msgid "Page Settings"
 msgstr "إعدادات الصفحة"
 
 #: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:433
-msgid "Page that should rank"
-msgstr "الصفحة التي يجب أن تظهر في النتائج"
+#~ msgid "Page that should rank"
+#~ msgstr "الصفحة التي يجب أن تظهر في النتائج"
+
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:564
+msgid "Page that should rank for “{phrase}”"
+msgstr "الصفحة التي يجب أن تظهر لـ«{phrase}»"
 
 #: app/components/website/create-page-dialog.tsx:156
 msgid "Page Title"
@@ -18761,7 +18827,7 @@ msgstr "الأسعار غير متاحة"
 
 #: app/components/website/domain/site-domains-card.tsx:148
 #: app/components/website/link-inspector.tsx:394
-#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:407
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:524
 msgid "Primary"
 msgstr "أساسي"
 
@@ -19241,9 +19307,25 @@ msgstr "تعديل سريع"
 msgid "Quote"
 msgstr "اقتباس"
 
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:756
+msgid "Rank 1 to 3"
+msgstr "الترتيب من 1 إلى 3"
+
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:760
+msgid "Rank 11 to {RANK_DEPTH}"
+msgstr "الترتيب من 11 إلى {RANK_DEPTH}"
+
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:757
+msgid "Rank 4 to 10"
+msgstr "الترتيب من 4 إلى 10"
+
 #: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:480
-msgid "Rank at each point around the center"
-msgstr "الترتيب عند كل نقطة حول المركز"
+#~ msgid "Rank at each point around the center"
+#~ msgstr "الترتيب عند كل نقطة حول المركز"
+
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:719
+msgid "Rank at each point. Row 1 is the north edge, column 1 the west edge."
+msgstr "الترتيب عند كل نقطة. الصف 1 هو الطرف الشمالي، والعمود 1 هو الطرف الغربي."
 
 #: app/components/staff/positions-tab.tsx:812
 msgid "Rate updated."
@@ -19785,9 +19867,18 @@ msgstr "الإزالة غير منشورة"
 #: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:936
 #: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:961
 #: app/routes/_app+/$orgSlug_+/website+/pages.$pageId.tsx:3015
-#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:464
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:584
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:652
 msgid "Remove"
 msgstr "إزالة"
+
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:581
+msgid "Remove “{phrase}”"
+msgstr "إزالة «{phrase}»"
+
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:631
+msgid "Remove “{phrase}”?"
+msgstr "إزالة «{phrase}»؟"
 
 #. placeholder {0}: attachment.name
 #: ../../packages/ai/src/components/chat-attachment-list.tsx:36
@@ -20012,6 +20103,10 @@ msgstr "أزل علامات التتبع قبل إيقاف الشريط: فهي 
 #: app/components/staff/kiosk-manager.tsx:296
 msgid "Removed"
 msgstr "تمت الإزالة"
+
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:488
+msgid "Removed “{phrase}”."
+msgstr "أُزيلت «{phrase}»."
 
 #: app/routes/_app+/$orgSlug_+/website+/activity.tsx:60
 msgid "Removed a redirect"
@@ -20657,6 +20752,10 @@ msgstr "وجّه الزيارات الواردة من مسار قديم إلى �
 msgid "Routing Logic:"
 msgstr "منطق التوجيه:"
 
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:742
+msgid "Row {row}"
+msgstr "الصف {row}"
+
 #: app/components/staff/review-rows.tsx:58
 msgid "Row {rowNumber}"
 msgstr "الصف {rowNumber}"
@@ -20910,7 +21009,7 @@ msgstr "المملكة العربية السعودية (KSA)"
 #: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:567
 #: app/routes/_app+/$orgSlug_+/website+/popups.$popupId.tsx:820
 #: app/routes/_app+/$orgSlug_+/website+/seo._index.tsx:344
-#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:330
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:369
 msgid "Save"
 msgstr "حفظ"
 
@@ -21159,7 +21258,7 @@ msgstr "تم حفظ قاعدة التدريب \"{title}\""
 #: app/components/hiring/job-editor.tsx:145
 #: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:478
 #: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:597
-#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:326
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:365
 msgid "Saved."
 msgstr "تم الحفظ."
 
@@ -21461,7 +21560,7 @@ msgstr "ابحث عن نطاق"
 msgid "Search for users in your organization"
 msgstr "البحث عن المستخدمين في منظمتك"
 
-#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:359
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:402
 msgid "Search keywords"
 msgstr "كلمات البحث"
 
@@ -22201,7 +22300,7 @@ msgstr "حدّد أجرهم من ملفهم."
 msgid "Set these at your registrar. Your site stays on the old setup until we see them. We check every 15 minutes."
 msgstr "اضبطها لدى المسجّل. يبقى موقعك على الإعداد القديم إلى أن نراها. نفحص كل 15 دقيقة."
 
-#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:262
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:301
 msgid "Set this point first: checks are skipped until it is set."
 msgstr "حدد هذه النقطة أولًا: يتم تخطي عمليات التحقق حتى يتم تحديدها."
 
@@ -22827,15 +22926,15 @@ msgstr "تم التخطي: لا صلاحية"
 msgid "skipped: no longer a member"
 msgstr "تم التخطي: لم يعد عضوًا"
 
-#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:178
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:200
 msgid "Skipped: rank checks are not set up yet."
 msgstr "تم التخطي: لم يتم إعداد التحقق من الترتيب بعد."
 
-#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:177
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:199
 msgid "Skipped: set the spot your customers search from first."
 msgstr "تم التخطي: حدد أولًا المكان الذي يبحث منه عملاؤك."
 
-#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:176
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:198
 msgid "Skipped: this month's checks are used up."
 msgstr "تم التخطي: استُنفدت عمليات التحقق لهذا الشهر."
 
@@ -23048,6 +23147,7 @@ msgstr "حدث خطأ ما. أعد تحميل الصفحة وحاول مرة أ�
 #: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:171
 #: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId.tsx:98
 #: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId.tsx:151
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:236
 #: app/utils/marketing/campaign-test-send.server.ts:46
 #: app/utils/staffing/staff-errors.ts:51
 msgid "Something went wrong. Try again."
@@ -24799,9 +24899,25 @@ msgstr "الكتالوج ممتلئ. المكافآت المؤرشفة ما زا
 msgid "The change could not be saved. Try again."
 msgstr "تعذّر حفظ التغيير. حاول مرة أخرى."
 
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:202
+msgid "The check failed: the rank provider asked us to slow down. It runs again tomorrow."
+msgstr "تعذّر الفحص: طلب مزوّد الترتيب تخفيف عدد الطلبات. سيُعاد غدًا."
+
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:201
+msgid "The check failed: the rank provider did not accept our account. It runs again tomorrow."
+msgstr "تعذّر الفحص: لم يقبل مزوّد الترتيب حسابنا. سيُعاد غدًا."
+
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:203
+msgid "The check failed: the rank provider took too long to answer. It runs again tomorrow."
+msgstr "تعذّر الفحص: تأخر مزوّد الترتيب في الرد. سيُعاد غدًا."
+
 #: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:179
-msgid "The check failed. It runs again next week."
-msgstr "فشل التحقق. سيُعاد تشغيله الأسبوع القادم."
+#~ msgid "The check failed. It runs again next week."
+#~ msgstr "فشل التحقق. سيُعاد تشغيله الأسبوع القادم."
+
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:204
+msgid "The check failed. It runs again tomorrow."
+msgstr "تعذّر الفحص. سيُعاد غدًا."
 
 #: app/components/hiring/job-editor.tsx:794
 msgid "The closing date has passed. Choose a new one."
@@ -25464,7 +25580,7 @@ msgstr "الإعداد البسيط مناسب: دع Menuza تدير هذا ال
 msgid "The single sign-on settings look wrong, such as an expired client secret."
 msgstr "تبدو إعدادات تسجيل الدخول الموحد غير صحيحة، مثل انتهاء صلاحية سر العميل."
 
-#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:252
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:291
 msgid "The spot your customers search from"
 msgstr "المكان الذي يبحث منه عملاؤك"
 
@@ -26169,9 +26285,13 @@ msgstr "هذه الوظيفة ليست جاهزة للنشر بعد. راجع خ
 msgid "This job no longer exists. Go back to the list."
 msgstr "هذه الوظيفة لم تعد موجودة. ارجع إلى القائمة."
 
-#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:168
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:189
 msgid "This keyword is already on the list."
 msgstr "هذه الكلمة المفتاحية موجودة في القائمة بالفعل."
+
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:191
+msgid "This keyword is no longer on the list. Reload the page."
+msgstr "لم تعد هذه الكلمة المفتاحية في القائمة. أعد تحميل الصفحة."
 
 #: app/utils/my-schedule/my-schedule-messages.ts:87
 msgid "This link does not work"
@@ -28195,25 +28315,37 @@ msgstr "استخدم صورة بحجم 1200×630 بكسل على الأقل (1.9
 msgid "Use any authenticator app on your mobile device to scan the QR code, or enter the Setup Key manually."
 msgstr "استخدم أي تطبيق مصادقة على جهازك المحمول لمسح رمز QR، أو أدخل مفتاح الإعداد يدوياً."
 
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:187
+msgid "Use at least {KEYWORD_MIN_LENGTH} characters."
+msgstr "استخدم {KEYWORD_MIN_LENGTH} أحرف على الأقل."
+
 #: app/components/hiring/job-editor.tsx:447
 msgid "Use at least 3 letters."
 msgstr "استخدم 3 أحرف على الأقل."
 
 #: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:166
-msgid "Use at least two characters."
-msgstr "استخدم حرفين على الأقل."
+#~ msgid "Use at least two characters."
+#~ msgstr "استخدم حرفين على الأقل."
+
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:194
+msgid "Use at most {BUSINESS_NAME_MAX_LENGTH} characters for the business name."
+msgstr "استخدم {BUSINESS_NAME_MAX_LENGTH} حرفًا على الأكثر لاسم النشاط التجاري."
+
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:188
+msgid "Use at most {KEYWORD_MAX_LENGTH} characters."
+msgstr "استخدم {KEYWORD_MAX_LENGTH} حرفًا على الأكثر."
 
 #: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:172
-msgid "Use at most 120 characters for the business name."
-msgstr "استخدم 120 حرفًا كحد أقصى لاسم النشاط التجاري."
+#~ msgid "Use at most 120 characters for the business name."
+#~ msgstr "استخدم 120 حرفًا كحد أقصى لاسم النشاط التجاري."
 
 #: app/components/loyalty/rewards-panel.tsx:448
 msgid "Use at most 280 characters."
 msgstr "استخدم 280 حرفاً كحد أقصى."
 
 #: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:167
-msgid "Use at most 80 characters."
-msgstr "استخدم 80 حرفًا كحد أقصى."
+#~ msgid "Use at most 80 characters."
+#~ msgstr "استخدم 80 حرفًا كحد أقصى."
 
 #: app/components/settings/two-factor-form.tsx:111
 #: app/routes/_auth+/verify.tsx:191
@@ -29673,7 +29805,7 @@ msgstr "من أين تأتي المبيعات"
 msgid "Where to go, who to ask for, or the call-in details or meeting link."
 msgstr "أين يذهب، وعمّن يسأل، أو تفاصيل الاتصال أو رابط الاجتماع."
 
-#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:206
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:245
 msgid "Where your business shows up on the map for the searches you choose, checked every week. {used} of {budget} checks used this month."
 msgstr "موقع ظهور نشاطك التجاري على الخريطة لعمليات البحث التي تختارها، ويتم التحقق منه كل أسبوع. استُخدمت {used} من {budget} عمليات تحقق هذا الشهر."
 
@@ -30218,9 +30350,13 @@ msgstr "يمكنك إلغاء هذا الوصول في أي وقت من صفحة
 msgid "You can see the domain setup. Changing it needs permission to edit settings."
 msgstr "يمكنك رؤية إعداد النطاق. تغييره يحتاج إلى صلاحية تعديل الإعدادات."
 
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:190
+msgid "You can track at most {MAX_KEYWORDS_PER_ORGANIZATION} keywords."
+msgstr "يمكنك تتبّع {MAX_KEYWORDS_PER_ORGANIZATION} كلمات مفتاحية على الأكثر."
+
 #: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:169
-msgid "You can track at most ten keywords."
-msgstr "يمكنك تتبع عشر كلمات مفتاحية كحد أقصى."
+#~ msgid "You can track at most ten keywords."
+#~ msgstr "يمكنك تتبع عشر كلمات مفتاحية كحد أقصى."
 
 #: app/components/billing/past-due-card.tsx:252
 msgid "You can try again in about a minute."

@@ -34,7 +34,7 @@ as the Admin cache route).
 | `0 3 * * *`    | `/resources/jobs/job-postings-expiry`       | Mark job postings past their closing date                                                 |
 | `0 3 * * *`    | `/resources/jobs/seat-reconcile`            | Sync Stripe seat counts with active members                                               |
 | `0 3 * * *`    | `/resources/jobs/module-downgrades`         | Read-only window and switch-off for modules the plan dropped; refresh plan modules (#127) |
-| `0 3 * * *`    | `/resources/jobs/seo-rank-check`            | Weekly keyword rank checks that are due; purge removed keywords after 90 days             |
+| `0 3 * * *`    | `/resources/jobs/seo-rank-check`            | Due weekly keyword rank checks (20 per run); purge removed keywords and old checks        |
 | `0 4 * * *`    | `/resources/jobs/gdpr-erasure`              | Process pending GDPR erasures                                                             |
 | `0 4 * * *`    | `/resources/jobs/voice-retention`           | Delete expired call recordings and caller data                                            |
 | `0 4 * * *`    | `/resources/jobs/staffing-outbox`           | Deliver staffing link, unlink, and erase events                                           |

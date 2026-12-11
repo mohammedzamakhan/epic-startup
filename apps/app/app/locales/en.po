@@ -42,6 +42,10 @@ msgstr "\"{label}\" has no number to call, so callers go straight to its no-answ
 #~ msgid "\"{label}\" has no number to call, so callers go straight to its no-answer path. Enter a number for this step, or set a staff phone number in Setup."
 #~ msgstr "\"{label}\" has no number to call, so callers go straight to its no-answer path. Enter a number for this step, or set a staff phone number in Setup."
 
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:490
+msgid "“{phrase}” is now the primary keyword."
+msgstr "“{phrase}” is now the primary keyword."
+
 #: app/components/phone-agent/flow-editor/flow-meta.ts:35
 msgid "\"Press 1 for…\" options. Callers can also say their choice."
 msgstr "\"Press 1 for…\" options. Callers can also say their choice."
@@ -593,13 +597,17 @@ msgstr "{count} need follow-up"
 msgid "{count} of {limit} templates"
 msgstr "{count} of {limit} templates"
 
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:405
+msgid "{count} of {max} keywords"
+msgstr "{count} of {max} keywords"
+
 #: app/components/website/hero-video-maker.tsx:485
 msgid "{count} of {min} to {max} chosen"
 msgstr "{count} of {min} to {max} chosen"
 
 #: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:362
-msgid "{count} of 10 keywords"
-msgstr "{count} of 10 keywords"
+#~ msgid "{count} of 10 keywords"
+#~ msgstr "{count} of 10 keywords"
 
 #: app/components/website/publish-controls.tsx:613
 #~ msgid "{count} redirects send visitors to \"{title}\". While it is unpublished, they go to the home page instead, and return to this page when you publish it again."
@@ -2467,7 +2475,7 @@ msgstr "Add image"
 msgid "Add images"
 msgstr ""
 
-#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:381
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:426
 msgid "Add keyword"
 msgstr "Add keyword"
 
@@ -3983,13 +3991,25 @@ msgstr ""
 msgid "Average position"
 msgstr "Average position"
 
-#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:428
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:542
 msgid "Average rank {average}"
 msgstr "Average rank {average}"
 
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:687
+msgid "Average rank {average}. Best {best}, worst {worst}."
+msgstr "Average rank {average}. Best {best}, worst {worst}."
+
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:689
+msgid "Average rank {average}. Best {best}; not in the top {RANK_DEPTH} at {missing} of {total} points."
+msgstr "Average rank {average}. Best {best}; not in the top {RANK_DEPTH} at {missing} of {total} points."
+
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:540
+msgid "Average: not in the top {RANK_DEPTH}"
+msgstr "Average: not in the top {RANK_DEPTH}"
+
 #: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:426
-msgid "Average: not in the top 20"
-msgstr "Average: not in the top 20"
+#~ msgid "Average: not in the top 20"
+#~ msgstr "Average: not in the top 20"
 
 #: app/routes/_app+/$orgSlug_+/index.tsx:196
 msgid "Avg per day"
@@ -4082,7 +4102,7 @@ msgstr "Back to phone agent"
 msgid "Back to reports"
 msgstr "Back to reports"
 
-#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:218
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:257
 msgid "Back to SEO"
 msgstr "Back to SEO"
 
@@ -5420,6 +5440,11 @@ msgstr "Checked every few minutes while people are clocked in, and at least once
 msgid "Checking for staff records…"
 msgstr "Checking for staff records…"
 
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:506
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:620
+msgid "Checking now."
+msgstr "Checking now."
+
 #: app/routes/_app+/$orgSlug_+/media.tsx:2492
 msgid "Checking references…"
 msgstr "Checking references…"
@@ -5456,7 +5481,7 @@ msgstr "Checkout.com: mocked"
 msgid "Checkout.com: real"
 msgstr "Checkout.com: real"
 
-#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:256
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:295
 msgid "Checks look at map results on a 5 by 5 grid around this point, 1 km apart."
 msgstr "Checks look at map results on a 5 by 5 grid around this point, 1 km apart."
 
@@ -5534,7 +5559,7 @@ msgstr "Choose a JPEG, PNG, GIF, WebP, or AVIF image."
 msgid "Choose a member"
 msgstr "Choose a member"
 
-#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:170
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:192
 msgid "Choose a page from the list."
 msgstr "Choose a page from the list."
 
@@ -6163,6 +6188,10 @@ msgstr "Collect a valid email address."
 #: app/routes/_app+/$orgSlug_+/staff+/positions.tsx:403
 msgid "Color"
 msgstr "Color"
+
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:730
+msgid "Column {column}"
+msgstr "Column {column}"
 
 #: app/routes/_app+/$orgSlug_+/notes-kanban-board.tsx:857
 #: app/routes/_app+/$orgSlug_+/notes-kanban-board.tsx:900
@@ -9420,7 +9449,7 @@ msgstr "Enter a full phone number with the country code, like +14155550123."
 msgid "Enter a last name."
 msgstr "Enter a last name."
 
-#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:171
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:193
 msgid "Enter a latitude from -90 to 90 and a longitude from -180 to 180."
 msgstr "Enter a latitude from -90 to 90 and a longitude from -180 to 180."
 
@@ -12350,6 +12379,10 @@ msgstr "It starts answering on the next call."
 msgid "It stayed unconnected for 30 days, so we released it. You can connect it again any time."
 msgstr "It stayed unconnected for 30 days, so we released it. You can connect it again any time."
 
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:634
+msgid "It stops being checked at once. Its history is deleted after 90 days."
+msgstr "It stops being checked at once. Its history is deleted after 90 days."
+
 #: app/components/website/domain/site-domains-card.tsx:286
 msgid "It stops serving your site at once and becomes free for others to connect."
 msgstr "It stops serving your site at once and becomes free for others to connect."
@@ -12498,6 +12531,7 @@ msgstr "Keep editing"
 #: app/routes/_app+/$orgSlug_+/marketing+/social.$postId.tsx:186
 #: app/routes/_app+/$orgSlug_+/marketing+/social.accounts.tsx:363
 #: app/routes/_app+/$orgSlug_+/marketing+/templates._index.tsx:325
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:642
 msgid "Keep it"
 msgstr "Keep it"
 
@@ -12607,8 +12641,12 @@ msgstr "Keypad"
 msgid "Keypad menu"
 msgstr "Keypad menu"
 
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:396
+msgid "Keyword added."
+msgstr "Keyword added."
+
 #: app/routes/_app+/$orgSlug_+/website+/seo._index.tsx:402
-#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:204
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:243
 msgid "Keywords"
 msgstr "Keywords"
 
@@ -12852,7 +12890,7 @@ msgstr "Later"
 msgid "Later weeks"
 msgstr "Later weeks"
 
-#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:275
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:314
 msgid "Latitude"
 msgstr "Latitude"
 
@@ -13012,6 +13050,10 @@ msgstr "Legal name of the business"
 #: app/routes/_app+/$orgSlug_+/website+/legal.tsx:293
 msgid "Legal pages"
 msgstr "Legal pages"
+
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:754
+msgid "Legend"
+msgstr "Legend"
 
 #: app/components/hiring/interview-dialog.tsx:215
 #: app/components/staff/labor-policy-editor.tsx:1166
@@ -13480,7 +13522,7 @@ msgstr "Longer than usual."
 msgid "Longer than your long-shift limit. Check it is not a missed clock-out."
 msgstr "Longer than your long-shift limit. Check it is not a missed clock-out."
 
-#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:291
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:330
 msgid "Longitude"
 msgstr "Longitude"
 
@@ -13585,6 +13627,10 @@ msgstr "Main position"
 msgid "Main workplace"
 msgstr "Main workplace"
 
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:531
+msgid "Make “{phrase}” the primary keyword"
+msgstr "Make “{phrase}” the primary keyword"
+
 #: app/routes/_app+/$orgSlug_+/phone-agent+/_index.tsx:349
 #: app/routes/_app+/$orgSlug_+/phone-agent+/calls.tsx:622
 msgid "Make a test call"
@@ -13608,7 +13654,7 @@ msgid "Make open"
 msgstr "Make open"
 
 #: app/components/website/domain/site-domains-card.tsx:262
-#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:420
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:534
 msgid "Make primary"
 msgstr "Make primary"
 
@@ -14519,7 +14565,7 @@ msgstr "Name it so you can tell tablets apart, then open the pairing page on it.
 msgid "Name on card"
 msgstr "Name on card"
 
-#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:307
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:346
 msgid "Name on the map"
 msgstr "Name on the map"
 
@@ -14733,7 +14779,7 @@ msgstr ""
 msgid "New job"
 msgstr "New job"
 
-#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:378
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:423
 msgid "New keyword"
 msgstr "New keyword"
 
@@ -15419,6 +15465,10 @@ msgstr ""
 msgid "No other members to share with"
 msgstr ""
 
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:501
+msgid "No page"
+msgstr "No page"
+
 #: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:1122
 msgid "No pages match that search"
 msgstr ""
@@ -15920,6 +15970,14 @@ msgstr "Not generated"
 #: app/components/hiring/candidate-parts.tsx:80
 msgid "Not given"
 msgstr "Not given"
+
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:694
+msgid "Not in the top {RANK_DEPTH}"
+msgstr "Not in the top {RANK_DEPTH}"
+
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:685
+msgid "Not in the top {RANK_DEPTH} at any of the {total} points."
+msgstr "Not in the top {RANK_DEPTH} at any of the {total} points."
 
 #: app/components/modules/module-card.tsx:81
 msgid "Not in your plan"
@@ -17413,14 +17471,22 @@ msgstr "Page {page} of {lastPage}"
 msgid "Page actions"
 msgstr ""
 
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:492
+msgid "Page saved for “{phrase}”."
+msgstr "Page saved for “{phrase}”."
+
 #: app/routes/_app+/$orgSlug_+/website+/pages.$pageId.tsx:2783
 #: app/routes/_app+/$orgSlug_+/website+/pages.$pageId.tsx:5732
 msgid "Page Settings"
 msgstr ""
 
 #: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:433
-msgid "Page that should rank"
-msgstr "Page that should rank"
+#~ msgid "Page that should rank"
+#~ msgstr "Page that should rank"
+
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:564
+msgid "Page that should rank for “{phrase}”"
+msgstr "Page that should rank for “{phrase}”"
 
 #: app/components/website/create-page-dialog.tsx:156
 msgid "Page Title"
@@ -18763,7 +18829,7 @@ msgstr ""
 
 #: app/components/website/domain/site-domains-card.tsx:148
 #: app/components/website/link-inspector.tsx:394
-#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:407
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:524
 msgid "Primary"
 msgstr ""
 
@@ -19243,9 +19309,25 @@ msgstr ""
 msgid "Quote"
 msgstr ""
 
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:756
+msgid "Rank 1 to 3"
+msgstr "Rank 1 to 3"
+
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:760
+msgid "Rank 11 to {RANK_DEPTH}"
+msgstr "Rank 11 to {RANK_DEPTH}"
+
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:757
+msgid "Rank 4 to 10"
+msgstr "Rank 4 to 10"
+
 #: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:480
-msgid "Rank at each point around the center"
-msgstr "Rank at each point around the center"
+#~ msgid "Rank at each point around the center"
+#~ msgstr "Rank at each point around the center"
+
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:719
+msgid "Rank at each point. Row 1 is the north edge, column 1 the west edge."
+msgstr "Rank at each point. Row 1 is the north edge, column 1 the west edge."
 
 #: app/components/staff/positions-tab.tsx:812
 msgid "Rate updated."
@@ -19787,9 +19869,18 @@ msgstr "Removal not published"
 #: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:936
 #: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:961
 #: app/routes/_app+/$orgSlug_+/website+/pages.$pageId.tsx:3015
-#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:464
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:584
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:652
 msgid "Remove"
 msgstr ""
+
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:581
+msgid "Remove “{phrase}”"
+msgstr "Remove “{phrase}”"
+
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:631
+msgid "Remove “{phrase}”?"
+msgstr "Remove “{phrase}”?"
 
 #. placeholder {0}: attachment.name
 #: ../../packages/ai/src/components/chat-attachment-list.tsx:36
@@ -20014,6 +20105,10 @@ msgstr "Remove your tracking tags before turning the banner off: they need visit
 #: app/components/staff/kiosk-manager.tsx:296
 msgid "Removed"
 msgstr "Removed"
+
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:488
+msgid "Removed “{phrase}”."
+msgstr "Removed “{phrase}”."
 
 #: app/routes/_app+/$orgSlug_+/website+/activity.tsx:60
 msgid "Removed a redirect"
@@ -20659,6 +20754,10 @@ msgstr "Route incoming traffic from an old path to a new destination."
 msgid "Routing Logic:"
 msgstr ""
 
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:742
+msgid "Row {row}"
+msgstr "Row {row}"
+
 #: app/components/staff/review-rows.tsx:58
 msgid "Row {rowNumber}"
 msgstr "Row {rowNumber}"
@@ -20912,7 +21011,7 @@ msgstr ""
 #: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:567
 #: app/routes/_app+/$orgSlug_+/website+/popups.$popupId.tsx:820
 #: app/routes/_app+/$orgSlug_+/website+/seo._index.tsx:344
-#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:330
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:369
 msgid "Save"
 msgstr ""
 
@@ -21161,7 +21260,7 @@ msgstr "Saved training rule \"{title}\""
 #: app/components/hiring/job-editor.tsx:145
 #: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:478
 #: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:597
-#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:326
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:365
 msgid "Saved."
 msgstr "Saved."
 
@@ -21463,7 +21562,7 @@ msgstr "Search for a domain"
 msgid "Search for users in your organization"
 msgstr ""
 
-#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:359
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:402
 msgid "Search keywords"
 msgstr "Search keywords"
 
@@ -22203,7 +22302,7 @@ msgstr "Set their pay on their profile."
 msgid "Set these at your registrar. Your site stays on the old setup until we see them. We check every 15 minutes."
 msgstr "Set these at your registrar. Your site stays on the old setup until we see them. We check every 15 minutes."
 
-#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:262
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:301
 msgid "Set this point first: checks are skipped until it is set."
 msgstr "Set this point first: checks are skipped until it is set."
 
@@ -22829,15 +22928,15 @@ msgstr "skipped: no access"
 msgid "skipped: no longer a member"
 msgstr "skipped: no longer a member"
 
-#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:178
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:200
 msgid "Skipped: rank checks are not set up yet."
 msgstr "Skipped: rank checks are not set up yet."
 
-#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:177
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:199
 msgid "Skipped: set the spot your customers search from first."
 msgstr "Skipped: set the spot your customers search from first."
 
-#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:176
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:198
 msgid "Skipped: this month's checks are used up."
 msgstr "Skipped: this month's checks are used up."
 
@@ -23050,6 +23149,7 @@ msgstr "Something went wrong. Reload the page and try again."
 #: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:171
 #: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId.tsx:98
 #: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId.tsx:151
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:236
 #: app/utils/marketing/campaign-test-send.server.ts:46
 #: app/utils/staffing/staff-errors.ts:51
 msgid "Something went wrong. Try again."
@@ -24801,9 +24901,25 @@ msgstr "The catalog is full. Archived rewards still count toward the limit."
 msgid "The change could not be saved. Try again."
 msgstr "The change could not be saved. Try again."
 
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:202
+msgid "The check failed: the rank provider asked us to slow down. It runs again tomorrow."
+msgstr "The check failed: the rank provider asked us to slow down. It runs again tomorrow."
+
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:201
+msgid "The check failed: the rank provider did not accept our account. It runs again tomorrow."
+msgstr "The check failed: the rank provider did not accept our account. It runs again tomorrow."
+
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:203
+msgid "The check failed: the rank provider took too long to answer. It runs again tomorrow."
+msgstr "The check failed: the rank provider took too long to answer. It runs again tomorrow."
+
 #: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:179
-msgid "The check failed. It runs again next week."
-msgstr "The check failed. It runs again next week."
+#~ msgid "The check failed. It runs again next week."
+#~ msgstr "The check failed. It runs again next week."
+
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:204
+msgid "The check failed. It runs again tomorrow."
+msgstr "The check failed. It runs again tomorrow."
 
 #: app/components/hiring/job-editor.tsx:794
 msgid "The closing date has passed. Choose a new one."
@@ -25466,7 +25582,7 @@ msgstr "The simple setup fits: let Menuza manage this domain."
 msgid "The single sign-on settings look wrong, such as an expired client secret."
 msgstr "The single sign-on settings look wrong, such as an expired client secret."
 
-#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:252
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:291
 msgid "The spot your customers search from"
 msgstr "The spot your customers search from"
 
@@ -26171,9 +26287,13 @@ msgstr "This job is not ready to go live yet. See the Review step."
 msgid "This job no longer exists. Go back to the list."
 msgstr "This job no longer exists. Go back to the list."
 
-#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:168
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:189
 msgid "This keyword is already on the list."
 msgstr "This keyword is already on the list."
+
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:191
+msgid "This keyword is no longer on the list. Reload the page."
+msgstr "This keyword is no longer on the list. Reload the page."
 
 #: app/utils/my-schedule/my-schedule-messages.ts:87
 msgid "This link does not work"
@@ -28197,25 +28317,37 @@ msgstr ""
 msgid "Use any authenticator app on your mobile device to scan the QR code, or enter the Setup Key manually."
 msgstr ""
 
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:187
+msgid "Use at least {KEYWORD_MIN_LENGTH} characters."
+msgstr "Use at least {KEYWORD_MIN_LENGTH} characters."
+
 #: app/components/hiring/job-editor.tsx:447
 msgid "Use at least 3 letters."
 msgstr "Use at least 3 letters."
 
 #: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:166
-msgid "Use at least two characters."
-msgstr "Use at least two characters."
+#~ msgid "Use at least two characters."
+#~ msgstr "Use at least two characters."
+
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:194
+msgid "Use at most {BUSINESS_NAME_MAX_LENGTH} characters for the business name."
+msgstr "Use at most {BUSINESS_NAME_MAX_LENGTH} characters for the business name."
+
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:188
+msgid "Use at most {KEYWORD_MAX_LENGTH} characters."
+msgstr "Use at most {KEYWORD_MAX_LENGTH} characters."
 
 #: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:172
-msgid "Use at most 120 characters for the business name."
-msgstr "Use at most 120 characters for the business name."
+#~ msgid "Use at most 120 characters for the business name."
+#~ msgstr "Use at most 120 characters for the business name."
 
 #: app/components/loyalty/rewards-panel.tsx:448
 msgid "Use at most 280 characters."
 msgstr "Use at most 280 characters."
 
 #: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:167
-msgid "Use at most 80 characters."
-msgstr "Use at most 80 characters."
+#~ msgid "Use at most 80 characters."
+#~ msgstr "Use at most 80 characters."
 
 #: app/components/settings/two-factor-form.tsx:111
 #: app/routes/_auth+/verify.tsx:191
@@ -29675,7 +29807,7 @@ msgstr "Where sales come from"
 msgid "Where to go, who to ask for, or the call-in details or meeting link."
 msgstr "Where to go, who to ask for, or the call-in details or meeting link."
 
-#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:206
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:245
 msgid "Where your business shows up on the map for the searches you choose, checked every week. {used} of {budget} checks used this month."
 msgstr "Where your business shows up on the map for the searches you choose, checked every week. {used} of {budget} checks used this month."
 
@@ -30220,9 +30352,13 @@ msgstr ""
 msgid "You can see the domain setup. Changing it needs permission to edit settings."
 msgstr "You can see the domain setup. Changing it needs permission to edit settings."
 
+#: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:190
+msgid "You can track at most {MAX_KEYWORDS_PER_ORGANIZATION} keywords."
+msgstr "You can track at most {MAX_KEYWORDS_PER_ORGANIZATION} keywords."
+
 #: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:169
-msgid "You can track at most ten keywords."
-msgstr "You can track at most ten keywords."
+#~ msgid "You can track at most ten keywords."
+#~ msgstr "You can track at most ten keywords."
 
 #: app/components/billing/past-due-card.tsx:252
 msgid "You can try again in about a minute."

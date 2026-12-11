@@ -21,6 +21,7 @@ import { ENV } from 'varlock/env'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { action as jobAction } from '#app/routes/resources+/jobs.seo-rank-check.ts'
 import {
+	addKeyword,
 	dataForSeoProvider,
 	matchBusiness,
 	purgeRemovedKeywords,
@@ -38,7 +39,15 @@ import {
 import { loader as seoLoader } from './seo._index.tsx'
 import { action, loader } from './seo.keywords.tsx'
 
-afterEach(() => setRankProvider(undefined))
+afterEach(() => {
+	setRankProvider(undefined)
+	vi.restoreAllMocks()
+})
+
+/** A failed check logs on purpose; the test setup fails on console.error. */
+function quietErrors() {
+	return vi.spyOn(console, 'error').mockImplementation(() => {})
+}
 
 type Ctx = Awaited<ReturnType<typeof setupSeoOrganization>>
 
@@ -363,7 +372,7 @@ describe('weekly rank check', () => {
 			averageRank: 12.6,
 			gridSize: 5,
 		})
-		expect(keyword.history[0]!.points).toHaveLength(25)
+		expect(keyword.latest!.points).toHaveLength(25)
 	})
 
 	it('matches by organization name and live custom domain by default', async () => {
@@ -565,6 +574,7 @@ describe('fixes from review', () => {
 				),
 		)
 		setRankProvider(dataForSeoProvider('login', 'password', fetchImpl))
+		quietErrors()
 		const outcome = await runOrganizationRankChecks(
 			organizationOf(ctx),
 			new Date('2026-11-02T03:00:00Z'),
@@ -591,6 +601,433 @@ describe('fixes from review', () => {
 		expect(
 			matchBusiness(items, { name: 'Acme Plumbing', host: null })?.rank_group,
 		).toBe(1)
+	})
+})
+
+describe('second review: limits, claims, matching, races', () => {
+	const at = new Date('2026-11-02T03:00:00Z')
+
+	async function usage(organizationId: string) {
+		const [row] = await db
+			.select({ checks: SeoUsage.checks, skipped: SeoUsage.skipped })
+			.from(SeoUsage)
+			.where(
+				and(
+					eq(SeoUsage.organizationId, organizationId),
+					eq(SeoUsage.month, '2026-11'),
+				),
+			)
+		return row ?? null
+	}
+
+	async function checkRows(organizationId: string) {
+		return db
+			.select({
+				keywordId: SeoRankCheck.keywordId,
+				status: SeoRankCheck.status,
+				reason: SeoRankCheck.reason,
+			})
+			.from(SeoRankCheck)
+			.where(eq(SeoRankCheck.organizationId, organizationId))
+	}
+
+	function okAnswer() {
+		return new Response(
+			JSON.stringify({
+				status_code: 20000,
+				tasks: [{ status_code: 20000, result: [{ items: [] }] }],
+			}),
+		)
+	}
+
+	it('asks DataForSEO for at most five grid points at a time', async () => {
+		let inFlight = 0
+		let most = 0
+		const fetchImpl = vi.fn(async () => {
+			inFlight++
+			most = Math.max(most, inFlight)
+			await new Promise((resolve) => setTimeout(resolve, 2))
+			inFlight--
+			return okAnswer()
+		})
+		const ranks = await dataForSeoProvider(
+			'login',
+			'password',
+			fetchImpl as unknown as typeof fetch,
+		).checkGrid({
+			keyword: 'plumber',
+			locale: 'en',
+			points: Array.from({ length: 25 }, (_, i) => ({ lat: i, lng: i })),
+			business: { name: 'Acme', host: null },
+		})
+		expect(ranks).toHaveLength(25)
+		expect(fetchImpl).toHaveBeenCalledTimes(25)
+		expect(most).toBe(5)
+	})
+
+	it('stops starting grid points after a failure and stores a coarse reason', async () => {
+		const cases: Array<[() => Promise<Response>, string]> = [
+			[async () => new Response('no', { status: 401 }), 'provider_auth'],
+			[
+				async () =>
+					new Response(JSON.stringify({ status_code: 40100, tasks: [] })),
+				'provider_auth',
+			],
+			[
+				async () => new Response('slow down', { status: 429 }),
+				'provider_rate_limited',
+			],
+			[
+				async () =>
+					new Response(
+						JSON.stringify({
+							status_code: 20000,
+							tasks: [{ status_code: 40202 }],
+						}),
+					),
+				'provider_rate_limited',
+			],
+			[
+				async () => {
+					throw new DOMException('timed out', 'TimeoutError')
+				},
+				'provider_timeout',
+			],
+			[async () => new Response('down', { status: 500 }), 'provider_error'],
+		]
+		for (const [answer, reason] of cases) {
+			const ctx = await setup()
+			await add(ctx, 'plumber near me')
+			const fetchImpl = vi.fn(answer)
+			setRankProvider(
+				dataForSeoProvider(
+					'login',
+					'secret-password',
+					fetchImpl as unknown as typeof fetch,
+				),
+			)
+			const logged = quietErrors()
+			const outcome = await runOrganizationRankChecks(organizationOf(ctx), at)
+			expect(outcome).toMatchObject({ failed: 1, checked: 0 })
+			// The first five were in flight; nothing new starts after a failure.
+			expect(fetchImpl.mock.calls.length).toBeLessThanOrEqual(5)
+			expect(await checkRows(ctx.organization.id)).toEqual([
+				expect.objectContaining({ status: 'failed', reason }),
+			])
+			// The failed check keeps its charge: the vendor calls were made.
+			expect(await usage(ctx.organization.id)).toMatchObject({ checks: 1 })
+			const [keyword] = await keywords(ctx.organization.id)
+			expect(logged).toHaveBeenCalledWith(
+				'seo rank check failed',
+				expect.objectContaining({
+					organizationId: ctx.organization.id,
+					keywordId: keyword!.id,
+					reason,
+				}),
+			)
+			const text = JSON.stringify(logged.mock.calls)
+			expect(text).not.toContain('secret-password')
+			expect(text).not.toContain(btoa('login:secret-password'))
+			vi.restoreAllMocks()
+		}
+	})
+
+	it('makes at most the allowed number of checks per run and defers the rest to the next run', async () => {
+		const ctx = await setup()
+		for (const phrase of ['first one', 'second one', 'third one'])
+			await add(ctx, phrase)
+		let calls = 0
+		setRankProvider({
+			name: 'test',
+			checkGrid: async (q) => {
+				calls++
+				return q.points.map(() => 2)
+			},
+		})
+		const allowance = { remaining: 1 }
+		expect(
+			await runOrganizationRankChecks(organizationOf(ctx), at, allowance),
+		).toMatchObject({ checked: 1, deferred: 2 })
+		expect(allowance.remaining).toBe(0)
+		expect(calls).toBe(1)
+		// Deferred keywords stay due: the next day's run checks them.
+		expect(
+			await runOrganizationRankChecks(
+				organizationOf(ctx),
+				new Date('2026-11-03T03:00:00Z'),
+			),
+		).toMatchObject({ checked: 2, deferred: 0 })
+		expect(calls).toBe(3)
+	})
+
+	it('claims the budget before paying, so overlapping runs never go over it', async () => {
+		const ctx = await setup()
+		await setOrgFlag(ctx.organization.id, 'seo.rank_budget', 1)
+		await add(ctx, 'plumber near me')
+		await add(ctx, 'boiler repair')
+		let calls = 0
+		setRankProvider({
+			name: 'test',
+			async checkGrid(q) {
+				calls++
+				await new Promise((resolve) => setTimeout(resolve, 20))
+				return q.points.map(() => 3)
+			},
+		})
+		const [a, b] = await Promise.all([
+			runOrganizationRankChecks(organizationOf(ctx), at),
+			runOrganizationRankChecks(organizationOf(ctx), at),
+		])
+		expect(calls).toBe(1)
+		expect(a.checked + b.checked).toBe(1)
+		expect(await usage(ctx.organization.id)).toMatchObject({ checks: 1 })
+		const rows = await checkRows(ctx.organization.id)
+		expect(rows.filter((row) => row.status === 'ok')).toHaveLength(1)
+		expect(rows.filter((row) => row.status === 'running')).toHaveLength(0)
+	})
+
+	it('treats a fresh running check as taken and a stale one as abandoned', async () => {
+		const ctx = await setup()
+		await add(ctx, 'plumber near me')
+		const [keyword] = await keywords(ctx.organization.id)
+		let calls = 0
+		setRankProvider({
+			name: 'test',
+			checkGrid: async (q) => {
+				calls++
+				return q.points.map(() => 3)
+			},
+		})
+		const running = (minutesAgo: number) =>
+			db.insert(SeoRankCheck).values({
+				organizationId: ctx.organization.id,
+				keywordId: keyword!.id,
+				checkedAt: new Date(at.getTime() - minutesAgo * 60_000),
+				status: 'running',
+			})
+		await running(10)
+		expect(
+			await runOrganizationRankChecks(organizationOf(ctx), at),
+		).toMatchObject({ checked: 0, in_progress: 1 })
+		expect(calls).toBe(0)
+		expect(await usage(ctx.organization.id)).toBeNull()
+		// The screen shows it as in progress.
+		vi.useFakeTimers({ toFake: ['Date'], now: at })
+		try {
+			expect((await load(ctx)).keywords[0]!.history[0]).toMatchObject({
+				status: 'running',
+			})
+		} finally {
+			vi.useRealTimers()
+		}
+
+		// Two hours later the claim is stale: the next run checks, and the
+		// stale row is neither shown nor kept.
+		const later = new Date(at.getTime() + 2 * 60 * 60_000)
+		expect(
+			await runOrganizationRankChecks(organizationOf(ctx), later),
+		).toMatchObject({ checked: 1 })
+		expect(calls).toBe(1)
+		vi.useFakeTimers({ toFake: ['Date'], now: later })
+		try {
+			const history = (await load(ctx)).keywords[0]!.history
+			expect(history.map((check) => check.status)).toEqual(['ok'])
+		} finally {
+			vi.useRealTimers()
+		}
+		await purgeRemovedKeywords(new Date(at.getTime() + 2 * 86_400_000))
+		expect(
+			(await checkRows(ctx.organization.id)).map((row) => row.status),
+		).toEqual(['ok'])
+	})
+
+	it('matches names normalized, as whole words, never as a raw substring or a too-short name', () => {
+		const items = [
+			{ rank_group: 1, title: 'Acmeplus Plumbing', domain: 'rival.example' },
+			{ rank_group: 2, title: 'AL', domain: 'al.example' },
+			{ rank_group: 3, title: 'Best ACME, Plumbing & Heating' },
+			{ rank_group: 5, title: 'Café  Acme!' },
+		]
+		const match = (name: string, host: string | null = null) =>
+			matchBusiness(items, { name, host })?.rank_group
+		// Whole words only: "Acmeplus" does not contain the word "Acme".
+		expect(match('Acme')).toBe(3)
+		expect(match('acme plumbing')).toBe(3)
+		// NFKC (full-width letters), case and punctuation: an exact match wins.
+		expect(match('ＣＡＦÉ acme')).toBe(5)
+		// Under three characters, a name never matches a title.
+		expect(match('Al')).toBeUndefined()
+		expect(match('A.')).toBeUndefined()
+		// Hosts compare lower-cased and without www. on both sides.
+		expect(match('nothing like it', 'WWW.Rival.Example')).toBe(1)
+		expect(
+			matchBusiness([{ rank_group: 7, domain: 'WWW.ACME.EXAMPLE' }], {
+				name: 'x',
+				host: 'acme.example',
+			})?.rank_group,
+		).toBe(7)
+	})
+
+	it('keeps the cap and a single primary when keywords are added at once', async () => {
+		const ctx = await setup()
+		const results = await Promise.all(
+			Array.from({ length: 13 }, (_, i) =>
+				addKeyword({
+					organizationId: ctx.organization.id,
+					phrase: `parallel keyword ${i}`,
+				}),
+			),
+		)
+		expect(results.filter((result) => result.ok)).toHaveLength(10)
+		expect(
+			results.filter(
+				(result) => !result.ok && result.error === 'too_many_keywords',
+			),
+		).toHaveLength(3)
+		const rows = await keywords(ctx.organization.id)
+		expect(rows).toHaveLength(10)
+		expect(rows.filter((row) => row.isPrimary)).toHaveLength(1)
+	})
+
+	it('hands the primary role on when keywords are removed at once', async () => {
+		const ctx = await setup()
+		for (const phrase of ['alpha', 'bravo', 'charlie']) await add(ctx, phrase)
+		const rows = await keywords(ctx.organization.id)
+		const id = (phrase: string) => rows.find((r) => r.phrase === phrase)!.id
+		await Promise.all([
+			removeKeyword(ctx.organization.id, id('alpha')),
+			removeKeyword(ctx.organization.id, id('bravo')),
+		])
+		const live = (await keywords(ctx.organization.id)).filter(
+			(row) => row.deletedAt === null,
+		)
+		expect(live.map((row) => [row.phrase, row.isPrimary])).toEqual([
+			['charlie', true],
+		])
+		expect(await removeKeyword(ctx.organization.id, id('alpha'))).toMatchObject(
+			{ ok: false, error: 'keyword_not_found' },
+		)
+	})
+
+	it('links a keyword only to a page of the same organization, and forgets deleted pages', async () => {
+		const ctx = await setup()
+		const other = await setup()
+		const page = async (organizationId: string, slug: string) => {
+			const [row] = await db
+				.insert(WebsitePage)
+				.values({
+					organizationId,
+					title: slug,
+					slug,
+					status: 'published',
+				} as typeof WebsitePage.$inferInsert)
+				.returning({ id: WebsitePage.id })
+			return row!.id
+		}
+		const theirs = await page(other.organization.id, 'theirs')
+		const mine = await page(ctx.organization.id, 'mine')
+
+		const refusedAdd = await add(ctx, 'plumber near me', {
+			pageRef: `page:${theirs}`,
+		})
+		expect(refusedAdd.status).toBe(400)
+		expect(await refusedAdd.json()).toMatchObject({ error: 'invalid_page' })
+		expect(await keywords(ctx.organization.id)).toHaveLength(0)
+
+		await add(ctx, 'plumber near me')
+		const [keyword] = await keywords(ctx.organization.id)
+		for (const pageRef of [`page:${theirs}`, 'page:doesnotexist']) {
+			const refused = await post(ctx, {
+				intent: 'set-page',
+				keywordId: keyword!.id,
+				pageRef,
+			})
+			expect(refused.status).toBe(400)
+			expect(await refused.json()).toMatchObject({ error: 'invalid_page' })
+		}
+		expect((await keywords(ctx.organization.id))[0]!.pageRef).toBeNull()
+
+		await post(ctx, {
+			intent: 'set-page',
+			keywordId: keyword!.id,
+			pageRef: `page:${mine}`,
+		})
+		expect((await load(ctx)).keywords[0]!.pageRef).toBe(`page:${mine}`)
+		await db.delete(WebsitePage).where(eq(WebsitePage.id, mine))
+		expect((await load(ctx)).keywords[0]!.pageRef).toBeNull()
+	})
+
+	it('purges checks older than 400 days for live keywords', async () => {
+		const ctx = await setup()
+		await add(ctx, 'plumber near me')
+		const [keyword] = await keywords(ctx.organization.id)
+		const now = new Date('2027-12-01T00:00:00Z')
+		const daysAgo = (days: number) =>
+			new Date(now.getTime() - days * 86_400_000)
+		await db.insert(SeoRankCheck).values(
+			[401, 399, 10].map((days) => ({
+				organizationId: ctx.organization.id,
+				keywordId: keyword!.id,
+				checkedAt: daysAgo(days),
+				status: 'ok',
+			})),
+		)
+		await purgeRemovedKeywords(now)
+		const left = await db
+			.select({ checkedAt: SeoRankCheck.checkedAt })
+			.from(SeoRankCheck)
+			.where(eq(SeoRankCheck.keywordId, keyword!.id))
+		expect(left.map((row) => row.checkedAt.getTime()).sort()).toEqual(
+			[daysAgo(399), daysAgo(10)].map((d) => d.getTime()).sort(),
+		)
+		expect(await keywords(ctx.organization.id)).toHaveLength(1)
+	})
+
+	it('loads at most 26 checks per keyword without grids, and the latest grid separately', async () => {
+		const ctx = await setup()
+		await add(ctx, 'plumber near me')
+		await add(ctx, 'boiler repair')
+		const rows = await keywords(ctx.organization.id)
+		const [first, second] = rows
+		const base = new Date('2026-01-01T00:00:00Z').getTime()
+		const points = JSON.stringify(
+			Array.from({ length: 25 }, () => ({ lat: 1, lng: 1, rank: 4 })),
+		)
+		await db.insert(SeoRankCheck).values([
+			{
+				organizationId: ctx.organization.id,
+				keywordId: first!.id,
+				checkedAt: new Date(base),
+				status: 'ok',
+				averageRank: 4,
+				points,
+			},
+			// Thirty newer skips push the completed check out of the history.
+			...Array.from({ length: 30 }, (_, i) => ({
+				organizationId: ctx.organization.id,
+				keywordId: first!.id,
+				checkedAt: new Date(base + (i + 1) * 86_400_000),
+				status: 'skipped',
+				reason: 'budget_exhausted',
+			})),
+			{
+				organizationId: ctx.organization.id,
+				keywordId: second!.id,
+				checkedAt: new Date(base),
+				status: 'skipped',
+				reason: 'no_search_center',
+			},
+		])
+		const data = await load(ctx)
+		const byId = new Map(data.keywords.map((k) => [k.id, k]))
+		const one = byId.get(first!.id)!
+		expect(one.history).toHaveLength(26)
+		expect(one.history.every((check) => !('points' in check))).toBe(true)
+		expect(one.latest).toMatchObject({ averageRank: 4 })
+		expect(one.latest!.points).toHaveLength(25)
+		const two = byId.get(second!.id)!
+		expect(two.history).toHaveLength(1)
+		expect(two.latest).toBeNull()
 	})
 })
 

@@ -8,8 +8,10 @@ import { runRankChecks } from '#app/utils/seo/rank-tracking.server.ts'
  * check), within each organization's monthly budget, for organizations with
  * `seo.rank_tracking` on. New keywords get their baseline the next day. A
  * check over the budget, or without a search center, is recorded as skipped
- * and counted here. Also drops keywords removed more than 90 days ago.
- * Counts only.
+ * and counted here. At most `MAX_CHECKS_PER_RUN` paid checks per run; the
+ * rest are counted as `deferred` and stay due for the next run. Also drops
+ * keywords removed more than 90 days ago, checks older than 400 days, and
+ * abandoned `running` claims. Counts only.
  */
 export async function action({ request }: ActionFunctionArgs) {
 	if (request.method !== 'POST') {

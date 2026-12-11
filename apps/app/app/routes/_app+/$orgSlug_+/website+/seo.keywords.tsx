@@ -9,12 +9,24 @@ import { Trans, msg } from '@lingui/macro'
 import { useLingui } from '@lingui/react'
 import { requireUserId } from '@repo/auth'
 import {
+	BUSINESS_NAME_MAX_LENGTH,
 	KEYWORD_MAX_LENGTH,
+	KEYWORD_MIN_LENGTH,
 	MAX_KEYWORDS_PER_ORGANIZATION,
 	RANK_DEPTH,
 } from '@repo/common/seo-keywords'
 import { and, db, eq, WebsitePage } from '@repo/database'
 import { cn } from '@repo/ui'
+import {
+	AlertDialog,
+	AlertDialogAction,
+	AlertDialogCancel,
+	AlertDialogContent,
+	AlertDialogDescription,
+	AlertDialogFooter,
+	AlertDialogHeader,
+	AlertDialogTitle,
+} from '@repo/ui/alert-dialog'
 import { Badge } from '@repo/ui/badge'
 import { Button } from '@repo/ui/button'
 import {
@@ -27,6 +39,15 @@ import {
 import { Input } from '@repo/ui/input'
 import { Label } from '@repo/ui/label'
 import { PageHeader } from '@repo/ui/page-header'
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from '@repo/ui/select'
+import { Spinner } from '@repo/ui/spinner'
+import { useEffect, useState } from 'react'
 import {
 	type ActionFunctionArgs,
 	Link,
@@ -163,40 +184,58 @@ export async function action({ request, params }: ActionFunctionArgs) {
 }
 
 const ERRORS = {
-	keyword_too_short: msg`Use at least two characters.`,
-	keyword_too_long: msg`Use at most 80 characters.`,
+	keyword_too_short: msg`Use at least ${KEYWORD_MIN_LENGTH} characters.`,
+	keyword_too_long: msg`Use at most ${KEYWORD_MAX_LENGTH} characters.`,
 	keyword_exists: msg`This keyword is already on the list.`,
-	too_many_keywords: msg`You can track at most ten keywords.`,
+	too_many_keywords: msg`You can track at most ${MAX_KEYWORDS_PER_ORGANIZATION} keywords.`,
+	keyword_not_found: msg`This keyword is no longer on the list. Reload the page.`,
 	invalid_page: msg`Choose a page from the list.`,
 	invalid_center: msg`Enter a latitude from -90 to 90 and a longitude from -180 to 180.`,
-	business_name_too_long: msg`Use at most 120 characters for the business name.`,
+	business_name_too_long: msg`Use at most ${BUSINESS_NAME_MAX_LENGTH} characters for the business name.`,
 } as const
 
 const REASONS = {
 	budget_exhausted: msg`Skipped: this month's checks are used up.`,
 	no_search_center: msg`Skipped: set the spot your customers search from first.`,
 	provider_not_configured: msg`Skipped: rank checks are not set up yet.`,
-	provider_error: msg`The check failed. It runs again next week.`,
+	provider_auth: msg`The check failed: the rank provider did not accept our account. It runs again tomorrow.`,
+	provider_rate_limited: msg`The check failed: the rank provider asked us to slow down. It runs again tomorrow.`,
+	provider_timeout: msg`The check failed: the rank provider took too long to answer. It runs again tomorrow.`,
+	provider_error: msg`The check failed. It runs again tomorrow.`,
+} as const
+
+/** The same tones as the success, warning and destructive badges. */
+const RANK_TONES = {
+	top3: 'bg-success/10 text-success',
+	top10: 'bg-warning/12 text-warning',
+	top20: 'bg-destructive/10 text-destructive',
+	missing: 'bg-muted text-muted-foreground',
 } as const
 
 function rankTone(rank: number | null) {
-	if (rank === null) return 'bg-muted text-muted-foreground'
-	if (rank <= 3) return 'bg-success/20 text-success'
-	if (rank <= 10) return 'bg-warning/20 text-warning'
-	return 'bg-destructive/15 text-destructive'
+	if (rank === null) return RANK_TONES.missing
+	if (rank <= 3) return RANK_TONES.top3
+	if (rank <= 10) return RANK_TONES.top10
+	return RANK_TONES.top20
 }
 
 type ActionResult = { ok: boolean; error?: string; intent?: string }
 type LoaderData = ReturnType<typeof useLoaderData<typeof loader>>
+type KeywordData = LoaderData['keywords'][number]
+type Translate = (code: string | null | undefined) => string | null
 
 export default function SeoKeywordsRoute() {
 	const data = useLoaderData<typeof loader>()
 	const { _, i18n } = useLingui()
 	const used = data.usage.used
 	const budget = data.usage.budget
-	const errorText = (code: string | undefined) =>
-		code && code in ERRORS ? _(ERRORS[code as keyof typeof ERRORS]) : null
-	const reasonText = (code: string | null) =>
+	const errorText: Translate = (code) =>
+		code
+			? code in ERRORS
+				? _(ERRORS[code as keyof typeof ERRORS])
+				: _(msg`Something went wrong. Try again.`)
+			: null
+	const reasonText: Translate = (code) =>
 		code && code in REASONS ? _(REASONS[code as keyof typeof REASONS]) : null
 	return (
 		<div className="space-y-6">
@@ -241,7 +280,7 @@ function SearchCenterCard({
 }: {
 	settings: LoaderData['settings']
 	organizationName: string
-	errorText: (code: string | undefined) => string | null
+	errorText: Translate
 }) {
 	const fetcher = useFetcher<ActionResult>()
 	const error = errorText(fetcher.data?.error)
@@ -309,7 +348,7 @@ function SearchCenterCard({
 							<Input
 								id="seo-center-name"
 								name="businessName"
-								maxLength={120}
+								maxLength={BUSINESS_NAME_MAX_LENGTH}
 								dir="auto"
 								placeholder={organizationName}
 								defaultValue={settings?.businessName ?? ''}
@@ -342,16 +381,20 @@ function KeywordList({
 	formatDate,
 }: {
 	data: LoaderData
-	errorText: (code: string | undefined) => string | null
-	reasonText: (code: string | null) => string | null
+	errorText: Translate
+	reasonText: Translate
 	formatDate: (iso: string) => string
 }) {
 	const { _ } = useLingui()
-	const addFetcher = useFetcher<ActionResult>()
-	const actionFetcher = useFetcher<ActionResult>()
+	const addFetcher = useFetcher<ActionResult>({ key: 'keyword-add' })
+	const [announcement, setAnnouncement] = useState('')
 	const count = data.keywords.length
-	const full = count >= MAX_KEYWORDS_PER_ORGANIZATION
+	const max = MAX_KEYWORDS_PER_ORGANIZATION
+	const full = count >= max
 	const error = errorText(addFetcher.data?.error)
+	useEffect(() => {
+		if (addFetcher.data?.ok) setAnnouncement(_(msg`Keyword added.`))
+	}, [addFetcher.data, _])
 	return (
 		<Card data-testid="keywords">
 			<CardHeader>
@@ -359,7 +402,9 @@ function KeywordList({
 					<Trans>Search keywords</Trans>
 				</CardTitle>
 				<CardDescription>
-					<Trans>{count} of 10 keywords</Trans>
+					<Trans>
+						{count} of {max} keywords
+					</Trans>
 				</CardDescription>
 			</CardHeader>
 			<CardContent className="space-y-5">
@@ -386,133 +431,345 @@ function KeywordList({
 						</p>
 					) : null}
 				</addFetcher.Form>
+				<p
+					role="status"
+					aria-live="polite"
+					className="sr-only"
+					data-testid="keywords-status"
+				>
+					{announcement}
+				</p>
 				<ul className="divide-y">
-					{data.keywords.map((keyword) => {
-						const latest = keyword.history.find(
-							(check) => check.status === 'ok',
-						)
-						const lastSkipped =
-							keyword.history[0] && keyword.history[0].status !== 'ok'
-								? keyword.history[0]
-								: null
-						const average = latest?.averageRank ?? null
-						return (
-							<li key={keyword.id} className="space-y-3 py-3">
-								<div className="flex flex-wrap items-center gap-2">
-									<span className="font-medium" dir="auto">
-										{keyword.phrase}
-									</span>
-									{keyword.isPrimary ? (
-										<Badge variant="secondary">
-											<Trans>Primary</Trans>
-										</Badge>
-									) : (
-										<Button
-											size="sm"
-											variant="ghost"
-											onClick={() =>
-												void actionFetcher.submit(
-													{ intent: 'set-primary', keywordId: keyword.id },
-													{ method: 'POST' },
-												)
-											}
-										>
-											<Trans>Make primary</Trans>
-										</Button>
-									)}
-									{average !== null ? (
-										<Badge variant="outline" data-testid="keyword-average">
-											{average > RANK_DEPTH ? (
-												<Trans>Average: not in the top 20</Trans>
-											) : (
-												<Trans>Average rank {average}</Trans>
-											)}
-										</Badge>
-									) : null}
-									<select
-										aria-label={_(msg`Page that should rank`)}
-										className="border-input bg-background ms-auto h-8 rounded-md border px-2 text-sm"
-										defaultValue={keyword.pageRef ?? ''}
-										onChange={(event) =>
-											void actionFetcher.submit(
-												{
-													intent: 'set-page',
-													keywordId: keyword.id,
-													pageRef: event.currentTarget.value,
-												},
-												{ method: 'POST' },
-											)
-										}
-									>
-										<option value="">—</option>
-										{data.pageOptions.map((option) => (
-											<option key={option.value} value={option.value}>
-												{option.label}
-											</option>
-										))}
-									</select>
-									<Button
-										size="sm"
-										variant="ghost"
-										onClick={() =>
-											void actionFetcher.submit(
-												{ intent: 'remove-keyword', keywordId: keyword.id },
-												{ method: 'POST' },
-											)
-										}
-									>
-										<Trans>Remove</Trans>
-									</Button>
-								</div>
-								{lastSkipped ? (
-									<p
-										className="text-muted-foreground text-xs"
-										data-testid="keyword-skipped"
-									>
-										{reasonText(lastSkipped.reason)}
-									</p>
-								) : null}
-								{latest ? (
-									<div className="flex flex-wrap items-start gap-6">
-										<div
-											// Checks always use the default 5 by 5 grid.
-											className="grid w-fit grid-cols-5 gap-0.5"
-											aria-label={_(msg`Rank at each point around the center`)}
-										>
-											{latest.points.map((point, index) => (
-												<span
-													key={index}
-													className={cn(
-														'flex size-7 items-center justify-center rounded text-xs font-medium tabular-nums',
-														rankTone(point.rank),
-													)}
-												>
-													{point.rank ?? '20+'}
-												</span>
-											))}
-										</div>
-										<ol
-											className="text-muted-foreground space-y-1 text-xs"
-											data-testid="keyword-history"
-										>
-											{keyword.history.slice(0, 8).map((check) => (
-												<li key={check.id}>
-													{formatDate(check.checkedAt)}:{' '}
-													{check.status === 'ok' && check.averageRank !== null
-														? check.averageRank > RANK_DEPTH
-															? '20+'
-															: check.averageRank
-														: (reasonText(check.reason) ?? '—')}
-												</li>
-											))}
-										</ol>
-									</div>
-								) : null}
-							</li>
-						)
-					})}
+					{data.keywords.map((keyword) => (
+						<KeywordRow
+							key={keyword.id}
+							keyword={keyword}
+							pageOptions={data.pageOptions}
+							errorText={errorText}
+							reasonText={reasonText}
+							formatDate={formatDate}
+							announce={setAnnouncement}
+						/>
+					))}
 				</ul>
 			</CardContent>
 		</Card>
+	)
+}
+
+const NO_PAGE = 'none'
+
+function KeywordRow({
+	keyword,
+	pageOptions,
+	errorText,
+	reasonText,
+	formatDate,
+	announce,
+}: {
+	keyword: KeywordData
+	pageOptions: LoaderData['pageOptions']
+	errorText: Translate
+	reasonText: Translate
+	formatDate: (iso: string) => string
+	announce: (message: string) => void
+}) {
+	const { _ } = useLingui()
+	// One fetcher per row: a second row's action never hides this row's error.
+	const fetcher = useFetcher<ActionResult>({ key: `keyword-${keyword.id}` })
+	const [confirmRemove, setConfirmRemove] = useState(false)
+	const phrase = keyword.phrase
+	const busy = fetcher.state !== 'idle'
+	const pendingIntent = fetcher.formData?.get('intent')
+	const error = fetcher.data && !fetcher.data.ok ? fetcher.data.error : null
+	useEffect(() => {
+		if (!fetcher.data?.ok) return
+		if (fetcher.data.intent === 'remove-keyword')
+			announce(_(msg`Removed “${phrase}”.`))
+		else if (fetcher.data.intent === 'set-primary')
+			announce(_(msg`“${phrase}” is now the primary keyword.`))
+		else if (fetcher.data.intent === 'set-page')
+			announce(_(msg`Page saved for “${phrase}”.`))
+	}, [fetcher.data, announce, phrase, _])
+	// While a change is on its way the picker shows it; afterwards it shows
+	// what was saved, so a refused change snaps back.
+	const savedPage = keyword.pageRef ?? NO_PAGE
+	const pageValue =
+		pendingIntent === 'set-page'
+			? String(fetcher.formData?.get('pageRef') || NO_PAGE)
+			: savedPage
+	const pageItems = [{ value: NO_PAGE, label: _(msg`No page`) }, ...pageOptions]
+	const latest = keyword.latest
+	const newest = keyword.history[0]
+	const notice =
+		newest && newest.status === 'running'
+			? _(msg`Checking now.`)
+			: newest && newest.status !== 'ok'
+				? reasonText(newest.reason)
+				: null
+	const average = latest?.averageRank ?? null
+	const submit = (fields: Record<string, string>) =>
+		void fetcher.submit(
+			{ keywordId: keyword.id, ...fields },
+			{ method: 'POST' },
+		)
+	return (
+		<li className="space-y-3 py-3" data-testid="keyword-row">
+			<div className="flex flex-wrap items-center gap-2">
+				<span className="font-medium" dir="auto">
+					{phrase}
+				</span>
+				{keyword.isPrimary ? (
+					<Badge variant="secondary">
+						<Trans>Primary</Trans>
+					</Badge>
+				) : (
+					<Button
+						size="sm"
+						variant="ghost"
+						disabled={busy}
+						aria-label={_(msg`Make “${phrase}” the primary keyword`)}
+						onClick={() => submit({ intent: 'set-primary' })}
+					>
+						<Trans>Make primary</Trans>
+					</Button>
+				)}
+				{average !== null ? (
+					<Badge variant="outline" data-testid="keyword-average">
+						{average > RANK_DEPTH ? (
+							<Trans>Average: not in the top {RANK_DEPTH}</Trans>
+						) : (
+							<Trans>Average rank {average}</Trans>
+						)}
+					</Badge>
+				) : null}
+				<div className="ms-auto flex items-center gap-2">
+					{pendingIntent === 'set-page' ? <Spinner /> : null}
+					<Select
+						key={savedPage}
+						value={pageValue}
+						items={pageItems}
+						disabled={busy}
+						onValueChange={(value) => {
+							const next = String(value ?? NO_PAGE)
+							if (next === savedPage) return
+							submit({
+								intent: 'set-page',
+								pageRef: next === NO_PAGE ? '' : next,
+							})
+						}}
+					>
+						<SelectTrigger
+							size="sm"
+							aria-label={_(msg`Page that should rank for “${phrase}”`)}
+							aria-invalid={error === 'invalid_page' ? true : undefined}
+						>
+							<SelectValue />
+						</SelectTrigger>
+						<SelectContent>
+							{pageItems.map((option) => (
+								<SelectItem key={option.value} value={option.value}>
+									{option.label}
+								</SelectItem>
+							))}
+						</SelectContent>
+					</Select>
+					<Button
+						size="sm"
+						variant="ghost"
+						disabled={busy}
+						aria-label={_(msg`Remove “${phrase}”`)}
+						onClick={() => setConfirmRemove(true)}
+					>
+						<Trans>Remove</Trans>
+					</Button>
+				</div>
+			</div>
+			{error ? (
+				<p
+					role="alert"
+					className="text-destructive text-sm"
+					data-testid="keyword-error"
+				>
+					{errorText(error)}
+				</p>
+			) : null}
+			{notice ? (
+				<p
+					className="text-muted-foreground text-xs"
+					data-testid="keyword-skipped"
+				>
+					{notice}
+				</p>
+			) : null}
+			{latest ? (
+				<div className="flex flex-wrap items-start gap-6">
+					<RankGrid points={latest.points} averageRank={average} />
+					<ol
+						className="text-muted-foreground space-y-1 text-xs"
+						data-testid="keyword-history"
+					>
+						{keyword.history.slice(0, 8).map((check) => (
+							<li key={check.id}>
+								{formatDate(check.checkedAt)}:{' '}
+								{check.status === 'ok' && check.averageRank !== null
+									? check.averageRank > RANK_DEPTH
+										? `${RANK_DEPTH}+`
+										: check.averageRank
+									: check.status === 'running'
+										? _(msg`Checking now.`)
+										: (reasonText(check.reason) ?? '—')}
+							</li>
+						))}
+					</ol>
+				</div>
+			) : null}
+			<AlertDialog open={confirmRemove} onOpenChange={setConfirmRemove}>
+				<AlertDialogContent>
+					<AlertDialogHeader>
+						<AlertDialogTitle>
+							<Trans>Remove “{phrase}”?</Trans>
+						</AlertDialogTitle>
+						<AlertDialogDescription>
+							<Trans>
+								It stops being checked at once. Its history is deleted after 90
+								days.
+							</Trans>
+						</AlertDialogDescription>
+					</AlertDialogHeader>
+					<AlertDialogFooter>
+						<AlertDialogCancel>
+							<Trans>Keep it</Trans>
+						</AlertDialogCancel>
+						<AlertDialogAction
+							variant="destructive"
+							disabled={busy}
+							onClick={() => {
+								setConfirmRemove(false)
+								submit({ intent: 'remove-keyword' })
+							}}
+						>
+							<Trans>Remove</Trans>
+						</AlertDialogAction>
+					</AlertDialogFooter>
+				</AlertDialogContent>
+			</AlertDialog>
+		</li>
+	)
+}
+
+/**
+ * The grid as colored cells, north at the top and west at the start (always
+ * left to right, like a map, also in Arabic). Screen readers get a summary
+ * and a table of every point instead.
+ */
+function RankGrid({
+	points,
+	averageRank,
+}: {
+	points: ReadonlyArray<{ rank: number | null }>
+	averageRank: number | null
+}) {
+	const { _ } = useLingui()
+	const average = averageRank ?? '—'
+	// Checks always use the default 5 by 5 grid.
+	const size = Math.max(1, Math.round(Math.sqrt(points.length)))
+	const ranks = points.map((point) => point.rank)
+	const found = ranks.filter((rank): rank is number => rank !== null)
+	const total = ranks.length
+	const missing = total - found.length
+	const best = Math.min(...found)
+	const worst = Math.max(...found)
+	const summary =
+		found.length === 0
+			? _(msg`Not in the top ${RANK_DEPTH} at any of the ${total} points.`)
+			: missing === 0
+				? _(msg`Average rank ${average}. Best ${best}, worst ${worst}.`)
+				: _(
+						msg`Average rank ${average}. Best ${best}; not in the top ${RANK_DEPTH} at ${missing} of ${total} points.`,
+					)
+	const rows = Array.from({ length: size }, (_unused, row) =>
+		ranks.slice(row * size, row * size + size),
+	)
+	const missingLabel = _(msg`Not in the top ${RANK_DEPTH}`)
+	return (
+		<div className="space-y-2">
+			<div
+				role="img"
+				aria-label={summary}
+				dir="ltr"
+				className="grid w-fit grid-cols-5 gap-0.5"
+				data-testid="rank-grid"
+			>
+				{ranks.map((rank, index) => (
+					<span
+						key={index}
+						aria-hidden="true"
+						className={cn(
+							'flex size-7 items-center justify-center rounded text-xs font-medium tabular-nums',
+							rankTone(rank),
+						)}
+					>
+						{rank ?? `${RANK_DEPTH}+`}
+					</span>
+				))}
+			</div>
+			<table className="sr-only">
+				<caption>
+					<Trans>
+						Rank at each point. Row 1 is the north edge, column 1 the west edge.
+					</Trans>
+				</caption>
+				<thead>
+					<tr>
+						<td />
+						{rows[0]?.map((_rank, index) => {
+							const column = index + 1
+							return (
+								<th key={column} scope="col">
+									<Trans>Column {column}</Trans>
+								</th>
+							)
+						})}
+					</tr>
+				</thead>
+				<tbody>
+					{rows.map((cells, index) => {
+						const row = index + 1
+						return (
+							<tr key={row}>
+								<th scope="row">
+									<Trans>Row {row}</Trans>
+								</th>
+								{cells.map((rank, col) => (
+									<td key={col}>{rank ?? missingLabel}</td>
+								))}
+							</tr>
+						)
+					})}
+				</tbody>
+			</table>
+			<ul
+				className="text-muted-foreground flex flex-wrap gap-x-3 gap-y-1 text-xs"
+				aria-label={_(msg`Legend`)}
+			>
+				<LegendItem tone={RANK_TONES.top3} label={_(msg`Rank 1 to 3`)} />
+				<LegendItem tone={RANK_TONES.top10} label={_(msg`Rank 4 to 10`)} />
+				<LegendItem
+					tone={RANK_TONES.top20}
+					label={_(msg`Rank 11 to ${RANK_DEPTH}`)}
+				/>
+				<LegendItem tone={RANK_TONES.missing} label={missingLabel} />
+			</ul>
+		</div>
+	)
+}
+
+function LegendItem({ tone, label }: { tone: string; label: string }) {
+	return (
+		<li className="flex items-center gap-1.5">
+			<span aria-hidden="true" className={cn('size-3 rounded-sm', tone)} />
+			{label}
+		</li>
 	)
 }
