@@ -441,6 +441,7 @@ function generateSharedSecrets() {
 			INTEGRATION_ENCRYPTION_KEY: randomHex(32),
 			INTEGRATIONS_OAUTH_STATE_SECRET: randomHex(16),
 			OPERATOR_ANALYTICS_TOKEN: operatorAnalyticsToken,
+			CUSTOMER_APP_PIPELINE_TOKEN: randomHex(32),
 		},
 		tenant_api: {
 			JWT_SECRET: customerJwtSecret,
@@ -456,6 +457,7 @@ function generateSharedSecrets() {
 			'TENANT_CUSTOMER_JWT_SECRET (App) must equal JWT_SECRET on US tenant-api.',
 			'VOICE_AGENT_TOKEN must match on App, US tenant-api, and the LiveKit Cloud voice agent (launch.voice-agent.env).',
 			'OPERATOR_ANALYTICS_TOKEN must match on App and every tenant-api, and must differ from INTERNAL_COMMAND_TOKEN.',
+			'CUSTOMER_APP_PIPELINE_TOKEN is App-only; give the same value to the customer-app build pipeline (never INTERNAL_COMMAND_TOKEN).',
 			'launch:setup can apply these via wrangler secret put after deploy — never commit values to git.',
 		],
 	}
@@ -633,6 +635,14 @@ function applyGeneratedWranglerSecrets(
 				['OPERATOR_ANALYTICS_TOKEN', secrets.app.OPERATOR_ANALYTICS_TOKEN],
 				['JWT_SECRET', secrets.app.JWT_SECRET],
 				['TENANT_CUSTOMER_JWT_SECRET', secrets.app.TENANT_CUSTOMER_JWT_SECRET],
+				...(secrets.app.CUSTOMER_APP_PIPELINE_TOKEN
+					? [
+							[
+								'CUSTOMER_APP_PIPELINE_TOKEN',
+								secrets.app.CUSTOMER_APP_PIPELINE_TOKEN,
+							],
+						]
+					: []),
 				...(secrets.app.INTEGRATION_ENCRYPTION_KEY
 					? [
 							[
@@ -1223,6 +1233,14 @@ function printWranglerSecrets(secrets, { autoApplied = false } = {}) {
 							'TENANT_CUSTOMER_JWT_SECRET',
 							secrets.app.TENANT_CUSTOMER_JWT_SECRET,
 						],
+						...(secrets.app.CUSTOMER_APP_PIPELINE_TOKEN
+							? [
+									[
+										'CUSTOMER_APP_PIPELINE_TOKEN',
+										secrets.app.CUSTOMER_APP_PIPELINE_TOKEN,
+									],
+								]
+							: []),
 						['SSO_ENCRYPTION_KEY', secrets.shared.SSO_ENCRYPTION_KEY],
 						['AUDIT_LOG_SECRET_KEY', secrets.shared.AUDIT_LOG_SECRET_KEY],
 						['VOICE_AGENT_TOKEN', secrets.voice_agent.VOICE_AGENT_TOKEN],

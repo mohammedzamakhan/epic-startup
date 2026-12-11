@@ -10,7 +10,9 @@ import { type ConfigContext, type ExpoConfig } from 'expo/config'
  *   site on first launch. Endpoints are the local dev servers, or production
  *   with `CUSTOMER_ENV=production`.
  * - `CUSTOMER_TENANT=<slug>`: a white-label build from `tenants/<slug>.json`
- *   (name, bundle ids, endpoints, and the site the app is bound to).
+ *   (name, bundle ids, endpoints, and the site the app is bound to), or from
+ *   `tenants/generated/<slug>/tenant.json` when the registry wrote one
+ *   (`npm run tenant -- --tenant <slug> --registry`).
  *
  * The site origin decides tenant-api's origin check: the app sends it as the
  * `Origin` header (https sites), which is how the server knows which tenant's
@@ -122,7 +124,12 @@ function readTenant(slug: string): TenantFile {
 	if (!TENANT_SLUG.test(slug)) {
 		fail(`CUSTOMER_TENANT must name a file in tenants/ (got "${slug}")`)
 	}
-	const file = `${slug}.json`
+	// A config generated from the registry (`npm run tenant -- --registry`)
+	// wins over the committed file.
+	const generated = `generated/${slug}/tenant.json`
+	const file = existsSync(join(__dirname, 'tenants', generated))
+		? generated
+		: `${slug}.json`
 	const path = join(__dirname, 'tenants', file)
 	if (!existsSync(path)) fail(`no tenant config at tenants/${file}`)
 	let raw: unknown
@@ -136,7 +143,10 @@ function readTenant(slug: string): TenantFile {
 	requireText(tenant, 'displayName', file)
 	requireText(tenant, 'bundleId', file)
 	requireText(tenant, 'appUrl', file)
-	requireText(tenant, 'tenantApiUs', file)
+	// A registry config fills only the organization's own region.
+	if (!text(tenant.tenantApiUs) && !text(tenant.tenantApiKsa)) {
+		fail(`tenants/${file} needs "tenantApiUs" or "tenantApiKsa"`)
+	}
 	const site = (tenant.site ?? {}) as Record<string, unknown>
 	if (!text(site.slug) && !text(site.host)) {
 		fail(

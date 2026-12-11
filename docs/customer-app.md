@@ -1,0 +1,150 @@
+# Branded customer apps: registry, credentials and builds
+
+One organization, one branded build of the customer app (`apps/customer`),
+managed by platform admins in Admin, **Customer apps**. This page covers the
+registry: the app record, its push credentials, builds and releases, and the
+store account facts. Push itself is in `docs/customer-push.md`; universal links
+and app links are in its "Deep links" section.
+
+Tracking issue: #722. Store health (version, rating, reviews), the expiring
+account alert and the organization-facing screens come in a later slice.
+
+## One source of truth for the app identity
+
+The app's public identity (Apple team ID, iOS bundle ID, Android package,
+Android signing fingerprints) is **`Organization.customerApp`**, the binding
+Sites serves `apple-app-site-association` and `assetlinks.json` from. The
+registry does not copy it:
+
+- `CustomerApp` (control plane, migration `0051_customer_app_registry`) holds
+  what only the registry needs: build slug, display name, marketing version,
+  status (`draft`, `published`, `archived`), publisher (`platform` or
+  `organization`), icon background, store listing text, store links and the
+  account snapshot. One row per organization.
+- Admin, Customer apps edits the identity fields of that binding, and Admin's
+  organization **Customer app** page edits the same binding. Both enforce the
+  same two rules (`@repo/common/customer-app-server`):
+  - the iOS bundle ID and the Android package are unique across organizations;
+  - once the app is published they are frozen (the stores key the listing on
+    them). The team ID and fingerprints can still change.
+- Creating an app adopts an identity already entered on the organization;
+  otherwise it suggests `<reverse brand domain>.<slug>` ids and writes them to
+  the binding. Deleting an app keeps the binding (clear it on the organization's
+  page).
+
+## Admin, Customer apps
+
+Permission: **`update:customer_app:any`** (system context, granted to the
+built-in `admin` role by the migration and `setup-roles`). Every loader and
+action checks it first (`customer-apps-guards.test.ts`).
+
+- **Create** from an organization whose website is published and active.
+- **Details**: display name, version, ids, team ID, fingerprints, icon
+  background, publisher, store links (App Store and Google Play only, https),
+  listing text.
+- **Push credentials**: the APNs key (`.p8`, key ID, team ID) and the Firebase
+  service account JSON. See "Credentials" below.
+- **Builds**: start one release for one app (both platforms by default). A build
+  already queued, running or succeeded for that release is left alone; a failed
+  or cancelled one is retried on the same row (`attempts` counts).
+- **Release**: build every draft or published app for one release name. Each app
+  is built on its own; one failure does not stop the others, and the report
+  lists the failed apps so they are retried alone.
+- **Store account checks**: record the developer account expiry date and whether
+  the store terms, payment terms and our access are in order. The page shows
+  pass, warning (expiry within 30 days) or fail with the steps to fix it.
+- **Publish, archive or delete**: "Mark as published" once a store lists the app
+  (freezes the ids). An unpublished app can be deleted; a published one is
+  archived instead. An archived app takes no builds and serves no build config.
+
+Admin reads the registry directly and never selects a ciphertext. Every change
+goes to the App's internal route `POST /resources/customer-apps/command`
+(`INTERNAL_COMMAND_TOKEN`), because the App holds the encryption key and the
+build adapter. Admin audits every successful change (`admin_config_changed`, no
+secret in the details).
+
+## Credentials are write-only
+
+- Encrypted with `INTEGRATION_ENCRYPTION_KEY` (AES-256-GCM) in
+  `CustomerAppCredential.ciphertext`. Only the validated fields are stored
+  (`parseCredentialUpload`); error messages never echo the upload.
+- No loader, route or API returns a credential. Readers get `set` and
+  `uploadedAt` (`listCredentialStatuses`). The only function that decrypts is
+  `checkStoredCredential`, which answers yes or no ("Check it still works").
+- Nothing sends with them yet: customer push goes through Expo's push service,
+  which holds its own copies. They are kept for the build pipeline and for a
+  direct sender later.
+
+## Build pipeline
+
+A build is a recorded job plus status callbacks. Nothing in the App submits to a
+store.
+
+- With `CUSTOMER_APP_BUILD_REPO`, `CUSTOMER_APP_BUILD_WORKFLOW` and
+  `CUSTOMER_APP_BUILD_TOKEN` set (optional `CUSTOMER_APP_BUILD_REF`, default
+  `main`), starting a build dispatches that GitHub Actions workflow with the
+  inputs `tenant`, `release`, `platform`, `build_id`, `config_url`,
+  `callback_url` and `callback_token`. Without them the build stays `queued` for
+  whatever runner reports back.
+- `GET /resources/customer-app/config?slug=<slug>` answers the fields
+  `tenants/<slug>.json` holds (name, bundle ID, package, version, endpoints,
+  site binding, `appLinks`), from the registry and the binding. Only the
+  organization's own region endpoint is filled, and the region at build time is
+  recorded: Admin shows "Rebuild needed" after a region change.
+- `POST /resources/customer-app/build-callback` with
+  `{ buildId, status, externalBuildId?, logUrl?, error? }`. A finished build
+  never moves back; a log link is kept only when it is https on `expo.dev` or
+  the configured repository's `actions/` pages.
+- `npm run tenant -w customer -- --tenant <slug> --registry --registry-url <app origin>`
+  reads the config with `CUSTOMER_APP_PIPELINE_TOKEN` from the environment and
+  writes `apps/customer/tenants/generated/<slug>/tenant.json`, which
+  `app.config.ts` prefers over the committed `tenants/<slug>.json`.
+
+### Pipeline authentication
+
+`CUSTOMER_APP_PIPELINE_TOKEN` (App only, at least 32 characters) is the
+pipeline's own secret, so a leaked CI credential cannot reach cron, provisioning
+or Admin commands:
+
+- config reads use `Authorization: Bearer <pipeline token>`;
+- each callback uses
+  `Authorization: Bearer <HMAC-SHA256(pipeline token, "customer-app-build:v1:<buildId>")>`
+  with the same id in `X-Customer-App-Build-Id` and the body, so a callback
+  token is good for one build only.
+
+The App refuses the token (401 on both routes) when it is shorter than 32
+characters, equal to `INTERNAL_COMMAND_TOKEN` or `CUSTOMER_APP_BUILD_TOKEN`, or
+a documented placeholder on a production deploy. `launch:setup` generates it.
+
+## Readiness for regional nodes
+
+`GET /resources/customer-app/summary?orgId=<id>` (`INTERNAL_COMMAND_TOKEN`)
+answers `customer_app.enabled` and, for a non-archived app, its display name,
+status, whether an identity is set and whether each platform's push credential
+is set. Never a credential, a build or an account fact.
+
+## Flags
+
+`customer_app.enabled` is a plain organization flag (seeded `false` at system
+level by the migration), not a registered module: it has no plan, no
+sub-features and nothing in this slice reads it except the summary. Turn it on
+per organization in Admin, Feature Flags.
+
+## Local development and tests
+
+- `CUSTOMER_APP_MOCK=true` (or `MOCKS=true`) with a local `BASE_URL` uses an
+  in-memory build pipeline; it is ignored with a public `BASE_URL`.
+- Tests inject `MockBuildAdapter` with `setCustomerAppAdapters`; the GitHub
+  adapter is tested with an injected `fetch`. No test calls a third party.
+- Tests: `apps/app/app/utils/customer-apps/*.test.ts`,
+  `apps/app/app/routes/resources+/customer-apps.routes.test.ts`,
+  `apps/admin/app/routes/_admin+/customer-apps.test.ts`,
+  `apps/admin/app/routes/_admin+/organizations+/$organizationId_+/customer-app.server.test.ts`,
+  `packages/common/src/customer-app.test.ts`.
+
+## Deploy
+
+1. Apply migration `0051_customer_app_registry` (D1).
+2. Set `CUSTOMER_APP_PIPELINE_TOKEN` on the App Worker (and give the same value
+   to the build pipeline). Optionally set the `CUSTOMER_APP_BUILD_*` values.
+3. Deploy App, then Admin.

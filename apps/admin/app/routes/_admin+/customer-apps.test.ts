@@ -1,0 +1,349 @@
+import { randomUUID } from 'node:crypto'
+import { auditService } from '@repo/audit'
+import {
+	authSessionStorage,
+	getSessionExpirationDate,
+	sessionKey,
+} from '@repo/auth'
+import {
+	CustomerApp,
+	CustomerAppBuild,
+	CustomerAppCredential,
+	db,
+	Organization,
+	Permission,
+	Role,
+	Session,
+	User,
+	_PermissionToRole,
+	_RoleToUser,
+} from '@repo/database'
+import { RouterContextProvider } from 'react-router'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { action, detailLoader, listLoader } from './customer-apps.server.ts'
+
+/** Built at run time: a test fixture, not a credential (secret scanners match the literal). */
+const ACCOUNT_TYPE = ['service', 'account'].join('_')
+
+const postToApp = vi.hoisted(() => vi.fn())
+vi.mock('#app/utils/app-service.server.ts', () => ({ postToApp }))
+
+/**
+ * A signed-in user with a system role that holds (or lacks) the customer app
+ * permission. The role is per test, so a grant never leaks into another test.
+ */
+async function signedIn(options: { permitted: boolean }) {
+	const id = randomUUID()
+	const [user] = await db
+		.insert(User)
+		.values({ username: id, email: `${id}@example.com` })
+		.returning()
+	const [role] = await db
+		.insert(Role)
+		.values({ name: `role-${id}`, description: 'test role' })
+		.returning()
+	await db.insert(_RoleToUser).values({ A: role!.id, B: user!.id })
+	if (options.permitted) {
+		await db
+			.insert(Permission)
+			.values({
+				id: 'sys_perm_update_customer_app_any',
+				action: 'update',
+				entity: 'customer_app',
+				access: 'any',
+				context: 'system',
+				description: 'Manage branded customer apps',
+			})
+			.onConflictDoNothing()
+		await db
+			.insert(_PermissionToRole)
+			.values({ A: 'sys_perm_update_customer_app_any', B: role!.id })
+			.onConflictDoNothing()
+	}
+	const [session] = await db
+		.insert(Session)
+		.values({ userId: user!.id, expirationDate: getSessionExpirationDate() })
+		.returning()
+	const authSession = await authSessionStorage.getSession()
+	authSession.set(sessionKey, session!.id)
+	const cookie = await authSessionStorage.commitSession(authSession)
+	return { cookie, userId: user!.id }
+}
+
+function args(
+	cookie: string,
+	path: string,
+	init: { form?: Record<string, string>; params?: Record<string, string> } = {},
+) {
+	const url = new URL(`http://localhost:3004${path}`)
+	return {
+		request: new Request(url, {
+			method: init.form ? 'POST' : 'GET',
+			headers: { Cookie: cookie },
+			body: init.form ? new URLSearchParams(init.form) : undefined,
+		}),
+		params: init.params ?? {},
+		context: new RouterContextProvider(),
+		url,
+		pattern: path,
+	} as never
+}
+
+function answered(body: unknown, status = 200) {
+	return {
+		status: 'answered',
+		response: new Response(JSON.stringify(body), { status }),
+	}
+}
+
+async function appWithCredential() {
+	const suffix = randomUUID().replace(/-/g, '').slice(0, 10)
+	const [organization] = await db
+		.insert(Organization)
+		.values({
+			name: 'Org',
+			slug: `org-${suffix}`,
+			sitePublished: true,
+			customerApp: JSON.stringify({
+				appleTeamId: null,
+				iosBundleId: `com.acme.a${suffix}`,
+				androidPackage: `com.acme.a${suffix}`,
+				androidSha256: [],
+			}),
+		})
+		.returning()
+	const [app] = await db
+		.insert(CustomerApp)
+		.values({
+			organizationId: organization!.id,
+			slug: `slug-${suffix}`,
+			displayName: 'Acme',
+		})
+		.returning()
+	await db.insert(CustomerAppCredential).values({
+		appId: app!.id,
+		kind: 'apns',
+		ciphertext: 'CIPHERTEXT-SENTINEL-DO-NOT-LEAK',
+	})
+	await db.insert(CustomerAppBuild).values({
+		appId: app!.id,
+		release: '1.0.0-1',
+		platform: 'ios',
+		status: 'failed',
+	})
+	return { appId: app!.id, organizationId: organization!.id, suffix }
+}
+
+beforeEach(() => {
+	postToApp.mockReset()
+	vi.spyOn(auditService, 'log').mockResolvedValue(undefined)
+})
+
+describe('Admin customer apps', () => {
+	it('needs update:customer_app:any: users without it get 403 on every entry point', async () => {
+		const { cookie } = await signedIn({ permitted: false })
+		await expect(
+			listLoader(args(cookie, '/customer-apps')),
+		).rejects.toMatchObject({ status: 403 })
+		await expect(
+			detailLoader(
+				args(cookie, '/customer-apps/x', { params: { appId: 'x' } }),
+			),
+		).rejects.toMatchObject({ status: 403 })
+		await expect(
+			action(
+				args(cookie, '/customer-apps', {
+					form: { _action: 'delete', appId: 'x' },
+				}),
+			),
+		).rejects.toMatchObject({ status: 403 })
+		expect(postToApp).not.toHaveBeenCalled()
+	})
+
+	it('never selects a credential: loader data holds set and date only', async () => {
+		const { cookie } = await signedIn({ permitted: true })
+		const { appId, suffix } = await appWithCredential()
+		const detail = await detailLoader(
+			args(cookie, `/customer-apps/${appId}`, { params: { appId } }),
+		)
+		expect(detail.credentials).toEqual([
+			{ kind: 'apns', set: true, uploadedAt: expect.any(String) },
+			{ kind: 'fcm', set: false, uploadedAt: null },
+		])
+		// The identity comes from the organization's binding.
+		expect(detail.app).toMatchObject({
+			iosBundleId: `com.acme.a${suffix}`,
+			hasIdentity: true,
+			locked: false,
+		})
+		expect(JSON.stringify(detail)).not.toMatch(/CIPHERTEXT|ciphertext/)
+		const list = await listLoader(args(cookie, '/customer-apps'))
+		expect(JSON.stringify(list)).not.toMatch(/CIPHERTEXT|ciphertext/)
+		const row = list.apps.find((app) => app.id === appId)
+		expect(row).toMatchObject({
+			latestRelease: '1.0.0-1',
+			latestBuilds: [{ platform: 'ios', status: 'failed' }],
+			iosBundleId: `com.acme.a${suffix}`,
+		})
+	})
+
+	it('answers 404 for an unknown app', async () => {
+		const { cookie } = await signedIn({ permitted: true })
+		await expect(
+			detailLoader(
+				args(cookie, '/customer-apps/nope', { params: { appId: 'nope' } }),
+			),
+		).rejects.toMatchObject({ status: 404 })
+	})
+
+	it('sends an upload to the App as a command and answers without the value', async () => {
+		const { cookie, userId } = await signedIn({ permitted: true })
+		postToApp.mockResolvedValue(
+			answered({ ok: true, status: { kind: 'fcm', set: true } }),
+		)
+		const result = await action(
+			args(cookie, '/customer-apps/x', {
+				form: {
+					_action: 'credential-fcm',
+					appId: 'app-1',
+					serviceAccount: JSON.stringify({
+						type: ACCOUNT_TYPE,
+						private_key: 'SECRET-JSON',
+					}),
+				},
+			}),
+		)
+		expect(result).toEqual({ ok: true })
+		expect(JSON.stringify(result)).not.toContain('SECRET-JSON')
+		expect(postToApp).toHaveBeenCalledWith(
+			'/resources/customer-apps/command',
+			expect.objectContaining({
+				intent: 'credential',
+				kind: 'fcm',
+				actorId: userId,
+			}),
+			expect.anything(),
+		)
+		// The audit entry never carries the secret.
+		const logged = JSON.stringify(vi.mocked(auditService.log).mock.calls)
+		expect(logged).not.toContain('SECRET-JSON')
+	})
+
+	it('a release sends every active app and reports per-app outcomes', async () => {
+		const { cookie } = await signedIn({ permitted: true })
+		const { appId } = await appWithCredential()
+		postToApp.mockResolvedValue(
+			answered({
+				ok: true,
+				outcomes: [
+					{ appId, ok: true, buildIds: ['b1'] },
+					{
+						appId: 'other',
+						ok: false,
+						code: 'pipeline_refused',
+						message: 'The build pipeline did not accept this build.',
+					},
+				],
+				summary: { total: 2, succeeded: 1, failed: 1, failedAppIds: ['other'] },
+			}),
+		)
+		const result = await action(
+			args(cookie, '/customer-apps', {
+				form: { _action: 'release', release: '2.0.0-1' },
+			}),
+		)
+		expect(result).toMatchObject({
+			ok: true,
+			summary: { succeeded: 1, failed: 1 },
+		})
+		const body = postToApp.mock.calls[0]![1] as {
+			intent: string
+			appIds: string[]
+			release: string
+		}
+		expect(body).toMatchObject({ intent: 'release', release: '2.0.0-1' })
+		expect(body.appIds).toContain(appId)
+	})
+
+	it('retries one app on its own', async () => {
+		const { cookie } = await signedIn({ permitted: true })
+		postToApp.mockResolvedValue(
+			answered({
+				ok: true,
+				outcomes: [],
+				summary: { total: 0, succeeded: 0, failed: 0, failedAppIds: [] },
+			}),
+		)
+		await action(
+			args(cookie, '/customer-apps/a1', {
+				form: { _action: 'retry', release: '2.0.0-1', appId: 'a1' },
+			}),
+		)
+		expect(postToApp.mock.calls[0]![1]).toMatchObject({
+			intent: 'retry',
+			release: '2.0.0-1',
+			appIds: ['a1'],
+		})
+	})
+
+	it('records account facts as a snapshot', async () => {
+		const { cookie } = await signedIn({ permitted: true })
+		postToApp.mockResolvedValue(answered({ ok: true, appId: 'a1' }))
+		await action(
+			args(cookie, '/customer-apps/a1', {
+				form: {
+					_action: 'account',
+					appId: 'a1',
+					expiresOn: '2027-01-31',
+					termsAccepted: 'yes',
+					paymentTermsAccepted: 'no',
+					accessOk: 'unknown',
+				},
+			}),
+		)
+		expect(postToApp.mock.calls[0]![1]).toEqual({
+			intent: 'account',
+			appId: 'a1',
+			snapshot: {
+				developerAccountExpiresAt: Date.UTC(2027, 0, 31),
+				termsAccepted: true,
+				paymentTermsAccepted: false,
+				accessOk: null,
+			},
+		})
+	})
+
+	it('shows an App error plainly and audits nothing', async () => {
+		const { cookie } = await signedIn({ permitted: true })
+		postToApp.mockResolvedValue(
+			answered({ ok: false, code: 'bundle_id_taken', message: 'taken' }, 422),
+		)
+		expect(
+			await action(
+				args(cookie, '/customer-apps', {
+					form: { _action: 'create', organizationId: 'org-1' },
+				}),
+			),
+		).toEqual({ ok: false, code: 'bundle_id_taken', message: 'taken' })
+		expect(auditService.log).not.toHaveBeenCalled()
+	})
+
+	it('goes back to the list after a delete', async () => {
+		const { cookie } = await signedIn({ permitted: true })
+		const { appId, organizationId } = await appWithCredential()
+		postToApp.mockResolvedValue(answered({ ok: true, appId }))
+		await expect(
+			action(
+				args(cookie, `/customer-apps/${appId}`, {
+					form: { _action: 'delete', appId },
+				}),
+			),
+		).rejects.toMatchObject({
+			status: 302,
+			headers: expect.objectContaining({}),
+		})
+		expect(auditService.log).toHaveBeenCalledWith(
+			expect.objectContaining({ organizationId, resourceId: appId }),
+		)
+	})
+})

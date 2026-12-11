@@ -5769,3 +5769,166 @@ export const MarketingEmailTemplate = sqliteTable(
 		),
 	],
 )
+
+/**
+ * The registry record of an organization's branded customer app
+ * (`apps/customer`): what the platform builds and publishes for it. One per
+ * organization. Public branding and lifecycle only, never customer data.
+ *
+ * The app's public identity (Apple team id, iOS bundle id, Android package,
+ * signing fingerprints) is NOT stored here: it stays in
+ * `Organization.customerApp` (`customerAppBindingSchema`), the one value Sites
+ * serves the association files from. The registry reads and writes that
+ * binding, so both screens always agree.
+ */
+export const CustomerApp = sqliteTable(
+	'CustomerApp',
+	{
+		id: text()
+			.primaryKey()
+			.$defaultFn(() => createId())
+			.notNull(),
+		organizationId: text()
+			.notNull()
+			.references(() => Organization.id, {
+				onDelete: 'cascade',
+				onUpdate: 'cascade',
+			}),
+		/** Build slug (`tenants/<slug>`); also the app's URL scheme suffix. */
+		slug: text().notNull(),
+		displayName: text().notNull(),
+		marketingVersion: text().default('1.0.0').notNull(),
+		status: text({ enum: ['draft', 'published', 'archived'] })
+			.default('draft')
+			.notNull(),
+		/**
+		 * `platform`: the platform's own developer account publishes the app.
+		 * `organization`: the organization's own developer account does.
+		 */
+		publisher: text({ enum: ['platform', 'organization'] })
+			.default('platform')
+			.notNull(),
+		iconBackground: text().default('#0F172A').notNull(),
+		/** Store listing text (subtitle, description) as JSON. */
+		listingText: text(),
+		/** JSON `{ app_store?: url, play_store?: url }`; only validated store links. */
+		storeUrls: text(),
+		/** JSON account facts (expiry, terms, payment terms, access) the checks read. */
+		accountSnapshot: text(),
+		accountCheckedAt: integer({ mode: 'timestamp_ms' }),
+		/** Set when the app is first published. Locks the bundle ids. */
+		publishedAt: integer({ mode: 'timestamp_ms' }),
+		archivedAt: integer({ mode: 'timestamp_ms' }),
+		createdById: text().references(() => User.id, {
+			onDelete: 'set null',
+			onUpdate: 'cascade',
+		}),
+		createdAt: integer({ mode: 'timestamp_ms' })
+			.$defaultFn(() => new Date())
+			.notNull(),
+		updatedAt: integer({ mode: 'timestamp_ms' })
+			.$defaultFn(() => new Date())
+			.$onUpdate(() => new Date())
+			.notNull(),
+	},
+	(table) => [
+		uniqueIndex('CustomerApp_organizationId_key').on(table.organizationId),
+		uniqueIndex('CustomerApp_slug_key').on(table.slug),
+	],
+)
+
+/**
+ * A push credential of one app: the APNs key or the Firebase service account.
+ * `ciphertext` is encrypted with INTEGRATION_ENCRYPTION_KEY and is never
+ * selected by any loader or returned by any API: the only reader is
+ * `checkStoredCredential` in `apps/app/app/utils/customer-apps/credentials.server.ts`,
+ * which answers yes or no. Callers learn whether a credential is set, and when.
+ */
+export const CustomerAppCredential = sqliteTable(
+	'CustomerAppCredential',
+	{
+		id: text()
+			.primaryKey()
+			.$defaultFn(() => createId())
+			.notNull(),
+		appId: text()
+			.notNull()
+			.references(() => CustomerApp.id, {
+				onDelete: 'cascade',
+				onUpdate: 'cascade',
+			}),
+		kind: text({ enum: ['apns', 'fcm'] }).notNull(),
+		ciphertext: text().notNull(),
+		uploadedById: text().references(() => User.id, {
+			onDelete: 'set null',
+			onUpdate: 'cascade',
+		}),
+		uploadedAt: integer({ mode: 'timestamp_ms' })
+			.$defaultFn(() => new Date())
+			.notNull(),
+	},
+	(table) => [
+		uniqueIndex('CustomerAppCredential_appId_kind_key').on(
+			table.appId,
+			table.kind,
+		),
+	],
+)
+
+/**
+ * One build of one app on one platform for a release. A retry reuses the row
+ * (`attempts` counts), so one app's failure never touches the others. A build
+ * is a recorded job plus status callbacks, never a store submission.
+ */
+export const CustomerAppBuild = sqliteTable(
+	'CustomerAppBuild',
+	{
+		id: text()
+			.primaryKey()
+			.$defaultFn(() => createId())
+			.notNull(),
+		appId: text()
+			.notNull()
+			.references(() => CustomerApp.id, {
+				onDelete: 'cascade',
+				onUpdate: 'cascade',
+			}),
+		release: text().notNull(),
+		platform: text({ enum: ['ios', 'android'] }).notNull(),
+		status: text({
+			enum: ['queued', 'running', 'succeeded', 'failed', 'cancelled'],
+		})
+			.default('queued')
+			.notNull(),
+		attempts: integer().default(1).notNull(),
+		externalBuildId: text(),
+		logUrl: text(),
+		/** The organization's data region when the build started. */
+		dataRegion: text().default('us').notNull(),
+		/** A short machine reason on failure; never a log. */
+		error: text(),
+		startedById: text().references(() => User.id, {
+			onDelete: 'set null',
+			onUpdate: 'cascade',
+		}),
+		createdAt: integer({ mode: 'timestamp_ms' })
+			.$defaultFn(() => new Date())
+			.notNull(),
+		updatedAt: integer({ mode: 'timestamp_ms' })
+			.$defaultFn(() => new Date())
+			.$onUpdate(() => new Date())
+			.notNull(),
+		finishedAt: integer({ mode: 'timestamp_ms' }),
+	},
+	(table) => [
+		uniqueIndex('CustomerAppBuild_appId_release_platform_key').on(
+			table.appId,
+			table.release,
+			table.platform,
+		),
+		index('CustomerAppBuild_appId_createdAt_idx').on(
+			table.appId,
+			table.createdAt,
+		),
+	],
+)

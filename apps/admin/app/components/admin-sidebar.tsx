@@ -168,6 +168,12 @@ export function AdminSidebar({
 			icon: FileTextIcon,
 		},
 		{
+			title: _(msg`Customer apps`),
+			url: '/customer-apps',
+			isActive: location.pathname.startsWith('/customer-apps'),
+			icon: GlobeIcon,
+		},
+		{
 			title: _(msg`App versions`),
 			url: '/app-versions',
 			isActive: location.pathname.startsWith('/app-versions'),

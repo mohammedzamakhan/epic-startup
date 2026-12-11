@@ -117,3 +117,576 @@ export function customerAppAppleAssociation(binding: CustomerAppBinding) {
 export function customerAppAssetLinks(binding: CustomerAppBinding) {
 	return buildAssetLinks(appBinding(binding))
 }
+
+// ---------------------------------------------------------------------------
+// Registry (Admin, Customer apps): the pure rules shared by Admin and App. No
+// I/O, no UI strings. One `CustomerApp` row per organization holds branding
+// and lifecycle; the public identity above stays in `Organization.customerApp`.
+// Push credentials live in `CustomerAppCredential`, encrypted and write-only.
+// ---------------------------------------------------------------------------
+
+export const CUSTOMER_APP_FLAGS = {
+	/** Master switch for the organization's branded app features. */
+	enabled: 'customer_app.enabled',
+} as const
+
+/** Admin (system) permission: create apps, upload credentials, start builds. */
+export const CUSTOMER_APP_PERMISSION = 'update:customer_app:any' as const
+
+/**
+ * `CUSTOMER_APP_PIPELINE_TOKEN` length floor. The pipeline token authenticates
+ * config reads and (as an HMAC per build id) status callbacks; it is never
+ * `INTERNAL_COMMAND_TOKEN`.
+ */
+export const CUSTOMER_APP_PIPELINE_TOKEN_MIN_LENGTH = 32
+
+export const CUSTOMER_APP_CREDENTIAL_UPLOAD_MAX_BYTES = 8_000
+
+export const CUSTOMER_APP_STORES = ['app_store', 'play_store'] as const
+export type CustomerAppStore = (typeof CUSTOMER_APP_STORES)[number]
+
+export const CUSTOMER_APP_PLATFORMS = ['ios', 'android'] as const
+export type CustomerAppPlatform = (typeof CUSTOMER_APP_PLATFORMS)[number]
+
+export const CUSTOMER_APP_STATUSES = ['draft', 'published', 'archived'] as const
+export type CustomerAppStatus = (typeof CUSTOMER_APP_STATUSES)[number]
+
+export const CUSTOMER_APP_BUILD_STATUSES = [
+	'queued',
+	'running',
+	'succeeded',
+	'failed',
+	'cancelled',
+] as const
+export type CustomerAppBuildStatus =
+	(typeof CUSTOMER_APP_BUILD_STATUSES)[number]
+
+export const CUSTOMER_APP_CREDENTIAL_KINDS = ['apns', 'fcm'] as const
+export type CustomerAppCredentialKind =
+	(typeof CUSTOMER_APP_CREDENTIAL_KINDS)[number]
+
+/**
+ * Whose developer account publishes the app: the platform's own, or the
+ * organization's. Only `organization` apps show the account checks to the
+ * organization.
+ */
+export const CUSTOMER_APP_PUBLISHERS = ['platform', 'organization'] as const
+export type CustomerAppPublisher = (typeof CUSTOMER_APP_PUBLISHERS)[number]
+
+// Identifiers ---------------------------------------------------------------
+
+export const CUSTOMER_APP_SLUG = /^[a-z0-9][a-z0-9-]{0,62}$/
+/** iOS bundle id: reverse-DNS, letters, digits and hyphens. */
+export const IOS_BUNDLE_ID = /^[A-Za-z][A-Za-z0-9-]*(\.[A-Za-z0-9-]+)+$/
+/** Android application id: dot-separated Java identifiers. */
+export const ANDROID_PACKAGE_ID = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/
+export const MARKETING_VERSION = /^\d{1,3}\.\d{1,3}\.\d{1,3}$/
+
+/**
+ * The registry's stricter rules. A registry value must also pass
+ * `customerAppBindingSchema`, since it is stored in the binding.
+ */
+export const iosBundleIdSchema = z
+	.string()
+	.trim()
+	.min(3)
+	.max(155)
+	.regex(IOS_BUNDLE_ID, {
+		error: 'Use a reverse-domain id such as com.acme.app',
+	})
+export const androidPackageSchema = z
+	.string()
+	.trim()
+	.min(3)
+	.max(155)
+	.regex(ANDROID_PACKAGE_ID, {
+		error: 'Use lowercase segments such as com.acme.app',
+	})
+export const customerAppSlugSchema = z
+	.string()
+	.trim()
+	.toLowerCase()
+	.regex(CUSTOMER_APP_SLUG, {
+		error: 'Use lowercase letters, digits and hyphens',
+	})
+
+/** Store listing name limit (App Store and Google Play: 30 characters). */
+export const DISPLAY_NAME_MAX = 30
+export const displayNameSchema = z.string().trim().min(1).max(DISPLAY_NAME_MAX)
+export const marketingVersionSchema = z
+	.string()
+	.trim()
+	.regex(MARKETING_VERSION, { error: 'Use a version such as 1.2.0' })
+
+/** Hex colour used for the Android adaptive icon background. */
+export const iconBackgroundSchema = z
+	.string()
+	.trim()
+	.regex(/^#[0-9a-fA-F]{6}$/, { error: 'Use a hex colour such as #0F172A' })
+
+/**
+ * Suggested ids for a new app: the platform's reverse domain plus the
+ * organization slug (`com.example.acme`). Both pass the registry and binding
+ * rules for any slug.
+ */
+export function suggestAppIdentifiers(input: {
+	brandDomain: string
+	slug: string
+}): { iosBundleId: string; androidPackage: string } {
+	const prefix = input.brandDomain
+		.toLowerCase()
+		.split('.')
+		.map((part) => part.replace(/[^a-z0-9]/g, ''))
+		.filter(Boolean)
+		.reverse()
+		.map((part) => (/^[a-z]/.test(part) ? part : `a${part}`))
+	const base = prefix.length >= 1 ? prefix.join('.') : 'app.customer'
+	const ios = input.slug.toLowerCase().replace(/[^a-z0-9]/g, '') || 'app'
+	const android =
+		input.slug
+			.toLowerCase()
+			.replace(/[^a-z0-9]/g, '_')
+			.replace(/^[^a-z]+/, '') || 'app'
+	return {
+		iosBundleId: `${base}.${/^[a-z]/.test(ios) ? ios : `a${ios}`}`,
+		androidPackage: `${base}.${android}`,
+	}
+}
+
+// Store links -----------------------------------------------------------------
+
+const APP_STORE_HOSTS = new Set(['apps.apple.com', 'itunes.apple.com'])
+
+/** A store link safe to show on a public page or in an email, else null. */
+export function parseStoreUrl(
+	store: CustomerAppStore,
+	raw: unknown,
+): string | null {
+	if (typeof raw !== 'string') return null
+	let url: URL
+	try {
+		url = new URL(raw.trim())
+	} catch {
+		return null
+	}
+	if (url.protocol !== 'https:' || url.username || url.password) return null
+	if (store === 'app_store') {
+		return APP_STORE_HOSTS.has(url.hostname) && url.pathname.length > 1
+			? url.toString()
+			: null
+	}
+	return url.hostname === 'play.google.com' &&
+		url.pathname.startsWith('/store/apps/') &&
+		/^[A-Za-z0-9._]+$/.test(url.searchParams.get('id') ?? '')
+		? url.toString()
+		: null
+}
+
+export type StoreUrls = Partial<Record<CustomerAppStore, string>>
+
+export const storeUrlsSchema = z
+	.object({
+		app_store: z.string().nullish(),
+		play_store: z.string().nullish(),
+	})
+	.transform((value, ctx) => {
+		const result: StoreUrls = {}
+		for (const store of CUSTOMER_APP_STORES) {
+			const raw = value[store]
+			if (raw === null || raw === undefined || raw === '') continue
+			const parsed = parseStoreUrl(store, raw)
+			if (!parsed) {
+				ctx.addIssue({
+					code: 'custom',
+					path: [store],
+					message: 'Not a valid store link',
+				})
+				return z.NEVER
+			}
+			result[store] = parsed
+		}
+		return result
+	})
+
+/** The tolerant reader for the stored JSON column. */
+export function readStoreUrls(raw: string | null | undefined): StoreUrls {
+	if (!raw) return {}
+	try {
+		const parsed = JSON.parse(raw) as Record<string, unknown> | null
+		const result: StoreUrls = {}
+		for (const store of CUSTOMER_APP_STORES) {
+			const url = parseStoreUrl(store, parsed?.[store])
+			if (url) result[store] = url
+		}
+		return result
+	} catch {
+		return {}
+	}
+}
+
+// Lifecycle -------------------------------------------------------------------
+
+export type AppLifecycle = {
+	status: CustomerAppStatus
+	publishedAt: Date | number | null
+}
+
+/** Bundle ids and the package are immutable once an app was published. */
+export function identifiersLocked(app: AppLifecycle): boolean {
+	return app.publishedAt !== null && app.publishedAt !== undefined
+}
+
+/** Deleting is allowed only before the first publish; afterwards archive. */
+export function canDeleteApp(app: AppLifecycle): boolean {
+	return !identifiersLocked(app)
+}
+
+/** Archived apps take no builds and serve no build config. */
+export function canBuildApp(app: AppLifecycle): boolean {
+	return app.status !== 'archived'
+}
+
+// Build configuration (what `apps/customer/tenants/<slug>.json` holds) --------
+
+export type TenantApiEndpoints = {
+	appUrl: string
+	brandDomain: string
+	tenantApiUs: string
+	tenantApiKsa: string
+}
+
+export type BuildConfigApp = {
+	slug: string
+	displayName: string
+	marketingVersion: string
+	iconBackground: string
+}
+
+export type BuildConfigOrganization = {
+	slug: string
+	dataRegion: string
+	/** The published site's primary host (custom domain or `<slug>.<apex>`), no scheme. */
+	siteHost: string
+	siteOrigin: string
+}
+
+export type CustomerAppBuildConfig = {
+	slug: string
+	displayName: string
+	bundleId: string
+	androidPackage: string
+	marketingVersion: string
+	appUrl: string
+	brandDomain: string
+	/** Only the organization's own region is filled; a region change needs a new build. */
+	tenantApiUs: string
+	tenantApiKsa: string
+	dataRegion: 'us' | 'ksa'
+	iconBackground: string
+	useTls: boolean
+	site: { slug: string; host: string; origin: string }
+	/**
+	 * Claim the site's https links. On once the binding can serve an
+	 * association file (an Apple team id or an Android fingerprint is set).
+	 */
+	appLinks: boolean
+}
+
+/**
+ * The fields `tenants/<slug>.json` holds, from the registry row, the
+ * organization's binding (the one source of the bundle id and package) and the
+ * platform endpoints. A white-label app claims only its own site's host.
+ */
+export function buildCustomerAppConfig(
+	app: BuildConfigApp,
+	binding: CustomerAppBinding,
+	organization: BuildConfigOrganization,
+	endpoints: TenantApiEndpoints,
+): CustomerAppBuildConfig {
+	const region: 'us' | 'ksa' = organization.dataRegion === 'ksa' ? 'ksa' : 'us'
+	const useTls = !/^(localhost|127\.|10\.0\.2\.2|\[::1\])/.test(
+		endpoints.appUrl,
+	)
+	return {
+		slug: app.slug,
+		displayName: app.displayName,
+		bundleId: binding.iosBundleId,
+		androidPackage: binding.androidPackage,
+		marketingVersion: app.marketingVersion,
+		appUrl: endpoints.appUrl,
+		brandDomain: endpoints.brandDomain,
+		tenantApiUs: region === 'us' ? endpoints.tenantApiUs : '',
+		tenantApiKsa: region === 'ksa' ? endpoints.tenantApiKsa : '',
+		dataRegion: region,
+		iconBackground: app.iconBackground,
+		useTls,
+		site: {
+			slug: organization.slug,
+			host: organization.siteHost,
+			origin: organization.siteOrigin,
+		},
+		appLinks:
+			organization.siteOrigin.startsWith('https://') &&
+			(binding.appleTeamId !== null || binding.androidSha256.length > 0),
+	}
+}
+
+/** True when the organization moved regions after the last good build. */
+export function rebuildRequired(input: {
+	organizationRegion: string
+	lastBuiltRegion: string | null
+}): boolean {
+	return (
+		input.lastBuiltRegion !== null &&
+		input.lastBuiltRegion !== input.organizationRegion
+	)
+}
+
+// Builds and releases ---------------------------------------------------------
+
+export const RELEASE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/
+export const releaseSchema = z.string().trim().regex(RELEASE_PATTERN)
+
+export type BuildOutcome =
+	| { appId: string; ok: true; buildIds: string[] }
+	| { appId: string; ok: false; code: string; message: string }
+
+/** What a bulk release reports: per-app success or failure, retried one by one. */
+export function summarizeRelease(outcomes: BuildOutcome[]) {
+	const failed = outcomes.filter((outcome) => !outcome.ok)
+	return {
+		total: outcomes.length,
+		succeeded: outcomes.length - failed.length,
+		failed: failed.length,
+		failedAppIds: failed.map((outcome) => outcome.appId),
+	}
+}
+
+// Account checks ----------------------------------------------------------------
+
+export const ACCOUNT_CHECK_KINDS = [
+	'developer_account',
+	'store_terms',
+	'payment_terms',
+	'store_access',
+] as const
+export type AccountCheckKind = (typeof ACCOUNT_CHECK_KINDS)[number]
+
+export const ACCOUNT_CHECK_STATUSES = ['pass', 'warn', 'fail'] as const
+export type AccountCheckStatus = (typeof ACCOUNT_CHECK_STATUSES)[number]
+
+/** Store account facts, recorded by a platform admin. `null` means not checked. */
+export type AccountSnapshot = {
+	developerAccountExpiresAt: number | null
+	termsAccepted: boolean | null
+	paymentTermsAccepted: boolean | null
+	accessOk: boolean | null
+}
+
+export const accountSnapshotSchema = z.object({
+	developerAccountExpiresAt: z.number().int().nullable(),
+	termsAccepted: z.boolean().nullable(),
+	paymentTermsAccepted: z.boolean().nullable(),
+	accessOk: z.boolean().nullable(),
+})
+
+/** Tolerant reader for the stored JSON column. */
+export function readAccountSnapshot(
+	raw: string | null | undefined,
+): AccountSnapshot | null {
+	if (!raw) return null
+	try {
+		const parsed = accountSnapshotSchema.safeParse(JSON.parse(raw))
+		return parsed.success ? parsed.data : null
+	} catch {
+		return null
+	}
+}
+
+/** A developer account warns this many days before it expires. */
+export const ACCOUNT_EXPIRY_WARN_DAYS = 30
+const DAY_MS = 24 * 60 * 60 * 1000
+
+/** Step keys the UI maps to translated instructions. */
+export type AccountCheckStepKey =
+	| 'renew_developer_account'
+	| 'pay_developer_fee'
+	| 'accept_store_terms'
+	| 'accept_payment_terms'
+	| 'restore_store_access'
+
+export type AccountCheckResult = {
+	kind: AccountCheckKind
+	status: AccountCheckStatus
+	/** Whole days until the developer account expires; negative when expired. */
+	daysLeft: number | null
+	steps: AccountCheckStepKey[]
+}
+
+export function daysUntil(expiresAt: number, now: number): number {
+	return Math.floor((expiresAt - now) / DAY_MS)
+}
+
+/** Turns a snapshot into pass, warning or fail with the fix to follow. */
+export function evaluateAccountChecks(
+	snapshot: AccountSnapshot,
+	now: number,
+): AccountCheckResult[] {
+	const results: AccountCheckResult[] = []
+	if (snapshot.developerAccountExpiresAt !== null) {
+		const daysLeft = daysUntil(snapshot.developerAccountExpiresAt, now)
+		const status: AccountCheckStatus =
+			daysLeft < 0
+				? 'fail'
+				: daysLeft <= ACCOUNT_EXPIRY_WARN_DAYS
+					? 'warn'
+					: 'pass'
+		results.push({
+			kind: 'developer_account',
+			status,
+			daysLeft,
+			steps:
+				status === 'pass'
+					? []
+					: ['renew_developer_account', 'pay_developer_fee'],
+		})
+	}
+	const flags: Array<[AccountCheckKind, boolean | null, AccountCheckStepKey]> =
+		[
+			['store_terms', snapshot.termsAccepted, 'accept_store_terms'],
+			['payment_terms', snapshot.paymentTermsAccepted, 'accept_payment_terms'],
+			['store_access', snapshot.accessOk, 'restore_store_access'],
+		]
+	for (const [kind, value, step] of flags) {
+		if (value === null) continue
+		results.push({
+			kind,
+			status: value ? 'pass' : 'fail',
+			daysLeft: null,
+			steps: value ? [] : [step],
+		})
+	}
+	return results
+}
+
+/** Apps published under the platform's own account hide the checks from the organization. */
+export function showsAccountChecks(publisher: CustomerAppPublisher): boolean {
+	return publisher === 'organization'
+}
+
+// Credentials (write-only) ----------------------------------------------------
+
+const apnsUploadSchema = z.object({
+	/** The `.p8` key file text. */
+	key: z
+		.string()
+		.min(40)
+		.max(4_000)
+		.refine(
+			(value) =>
+				/-----BEGIN PRIVATE KEY-----[\s\S]+-----END PRIVATE KEY-----/.test(
+					value,
+				),
+			{ error: 'This is not an APNs .p8 key' },
+		),
+	keyId: z
+		.string()
+		.regex(/^[A-Z0-9]{10}$/, { error: 'Key id is 10 characters' }),
+	teamId: z
+		.string()
+		.regex(APPLE_TEAM_ID, { error: 'Team id is 10 characters' }),
+})
+
+const fcmUploadSchema = z.object({
+	type: z.literal('service_account'),
+	project_id: z.string().min(1).max(200),
+	client_email: z.email().max(300),
+	private_key: z.string().min(40).max(4_000),
+})
+
+export type CredentialParse =
+	| {
+			ok: true
+			kind: CustomerAppCredentialKind
+			secret: string
+			teamId?: string
+	  }
+	| { ok: false; message: string }
+
+/**
+ * Checks an upload and returns the exact text to encrypt: only the validated
+ * fields. Messages never echo the secret. The caller encrypts `secret` and
+ * stores only the ciphertext.
+ */
+export function parseCredentialUpload(
+	kind: CustomerAppCredentialKind,
+	input: unknown,
+): CredentialParse {
+	if (kind === 'apns') {
+		const parsed = apnsUploadSchema.safeParse(input)
+		if (!parsed.success) {
+			// Zod messages here are the fixed texts above, never the value.
+			return {
+				ok: false,
+				message: parsed.error.issues[0]?.message ?? 'Invalid key',
+			}
+		}
+		return {
+			ok: true,
+			kind,
+			teamId: parsed.data.teamId,
+			secret: JSON.stringify(parsed.data),
+		}
+	}
+	let value = input
+	if (typeof input === 'string') {
+		try {
+			value = JSON.parse(input)
+		} catch {
+			return {
+				ok: false,
+				message: 'This is not a Firebase service account file',
+			}
+		}
+	}
+	const parsed = fcmUploadSchema.safeParse(value)
+	if (!parsed.success) {
+		return { ok: false, message: 'This is not a Firebase service account file' }
+	}
+	const secret = JSON.stringify(parsed.data)
+	if (secret.length > CUSTOMER_APP_CREDENTIAL_UPLOAD_MAX_BYTES) {
+		return { ok: false, message: 'The service account file is too large' }
+	}
+	return { ok: true, kind, secret }
+}
+
+/** What any API may say about a credential: set or not, and when. Never the value. */
+export type CredentialStatus = {
+	kind: CustomerAppCredentialKind
+	set: boolean
+	uploadedAt: string | null
+}
+
+export function credentialStatuses(
+	rows: Array<{ kind: string; uploadedAt: Date | number }>,
+): CredentialStatus[] {
+	return CUSTOMER_APP_CREDENTIAL_KINDS.map((kind) => {
+		const row = rows.find((candidate) => candidate.kind === kind)
+		return {
+			kind,
+			set: Boolean(row),
+			uploadedAt: row ? new Date(row.uploadedAt).toISOString() : null,
+		}
+	})
+}
+
+/** Push readiness per platform: APNs for iOS, FCM for Android. */
+export function pushCredentialsReady(statuses: CredentialStatus[]): {
+	ios: boolean
+	android: boolean
+} {
+	return {
+		ios: statuses.find((status) => status.kind === 'apns')?.set ?? false,
+		android: statuses.find((status) => status.kind === 'fcm')?.set ?? false,
+	}
+}

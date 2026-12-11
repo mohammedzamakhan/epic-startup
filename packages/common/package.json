@@ -334,6 +334,11 @@
       "import": "./src/customer-app.ts",
       "default": "./src/customer-app.ts"
     },
+    "./customer-app-server": {
+      "types": "./src/customer-app.server.ts",
+      "import": "./src/customer-app.server.ts",
+      "default": "./src/customer-app.server.ts"
+    },
     "./links": {
       "types": "./src/links.ts",
       "import": "./src/links.ts",

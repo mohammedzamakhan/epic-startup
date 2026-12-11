@@ -45,10 +45,20 @@ export default function CustomerAppPage() {
 				.join(' ') || undefined,
 		disabled: pending,
 	})
+	const reason = actionData?.reason ?? null
 	const errorFor = (field: CustomerAppField, message: React.ReactNode) =>
 		failed === field ? (
 			<p id={ERROR_ID[field]} role="alert" className="text-destructive text-sm">
-				{message}
+				{reason === 'locked' ? (
+					<Trans>
+						The app was published, so its bundle ID and package can no longer
+						change.
+					</Trans>
+				) : reason === 'taken' ? (
+					<Trans>Another organization’s app already uses this ID.</Trans>
+				) : (
+					message
+				)}
 			</p>
 		) : null
 

@@ -6,6 +6,7 @@ import {
 	sessionKey,
 } from '@repo/auth'
 import {
+	CustomerApp,
 	db,
 	eq,
 	Organization,
@@ -206,6 +207,47 @@ describe('platform admin customer app', () => {
 			.where(eq(Organization.id, organization.id))
 		const loaded = await loader(args())
 		expect(loaded.data).toMatchObject({ binding: null, unreadable: true })
+	})
+
+	it('keeps the ids of a published registry app and refuses ids another organization uses', async () => {
+		const { organization, args } = await setup()
+		const ids = {
+			iosBundleId: `com.locked.a${randomUUID().replace(/-/g, '').slice(0, 10)}`,
+		}
+		const saved = (await action(args(ids))) as Response
+		expect(saved.status).toBe(302)
+		await db.insert(CustomerApp).values({
+			organizationId: organization.id,
+			slug: `app-${randomUUID()}`,
+			displayName: 'Locked',
+			status: 'published',
+			publishedAt: new Date(),
+		})
+		expect(
+			await action(args({ iosBundleId: 'com.locked.renamed' })),
+		).toMatchObject({
+			data: { field: 'iosBundleId', reason: 'locked' },
+			init: { status: 400 },
+		})
+		// Clearing the identity would change the ids too.
+		expect(await action(args({}))).toMatchObject({
+			data: { reason: 'locked' },
+		})
+		// The team id is not a store key: it may still change.
+		const teamOnly = (await action(
+			args({ ...ids, appleTeamId: 'ABCDE12345' }),
+		)) as Response
+		expect(teamOnly.status).toBe(302)
+
+		const other = await setup()
+		expect(await action(other.args(ids))).toMatchObject({
+			data: { field: 'iosBundleId', reason: 'taken' },
+			init: { status: 400 },
+		})
+		const untouched = await db.query.Organization.findFirst({
+			where: eq(Organization.id, other.organization.id),
+		})
+		expect(untouched?.customerApp).toBeNull()
 	})
 
 	it('denies tenant admins without the platform admin role', async () => {
