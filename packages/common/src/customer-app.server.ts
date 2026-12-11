@@ -1,0 +1,176 @@
+import { and, CustomerApp, db, eq, ne, Organization, sql } from '@repo/database'
+import {
+	type CustomerAppBinding,
+	identifiersLocked,
+	readCustomerAppBinding,
+} from './customer-app.ts'
+
+/**
+ * Rules on the organization's app identity (`Organization.customerApp`) that
+ * need the database. Both writers of the binding use them: the registry (App,
+ * Customer apps command) and Admin's organization Customer app page, so the
+ * two screens enforce the same thing.
+ */
+
+export type IdentityConflict = 'bundle_id_taken' | 'package_taken'
+
+/**
+ * Another organization's binding already uses this iOS bundle id or Android
+ * package. The prefilter (`instr`) only narrows the scan; every candidate is
+ * parsed and compared exactly.
+ */
+export async function findIdentityConflict(input: {
+	organizationId: string
+	iosBundleId: string
+	androidPackage: string
+}): Promise<IdentityConflict | null> {
+	const rows = await db
+		.select({ customerApp: Organization.customerApp })
+		.from(Organization)
+		.where(
+			and(
+				ne(Organization.id, input.organizationId),
+				sql`(instr(${Organization.customerApp}, ${input.iosBundleId}) > 0 OR instr(${Organization.customerApp}, ${input.androidPackage}) > 0)`,
+			),
+		)
+	for (const row of rows) {
+		const other = readCustomerAppBinding(row.customerApp)
+		if (!other) continue
+		if (other.iosBundleId === input.iosBundleId) return 'bundle_id_taken'
+		if (other.androidPackage === input.androidPackage) return 'package_taken'
+	}
+	return null
+}
+
+/**
+ * Whether the organization's registry app was published, which freezes the
+ * bundle id and the package (the stores key the listing on them).
+ */
+export async function customerAppIdentifiersLocked(
+	organizationId: string,
+): Promise<boolean> {
+	const [app] = await db
+		.select({
+			status: CustomerApp.status,
+			publishedAt: CustomerApp.publishedAt,
+		})
+		.from(CustomerApp)
+		.where(eq(CustomerApp.organizationId, organizationId))
+		.limit(1)
+	return app ? identifiersLocked(app) : false
+}
+
+/** True when `next` changes the bundle id or package of `current`. */
+export function changesIdentifiers(
+	current: CustomerAppBinding | null,
+	next: CustomerAppBinding | null,
+): boolean {
+	if (!current) return false
+	return (
+		next === null ||
+		next.iosBundleId !== current.iosBundleId ||
+		next.androidPackage !== current.androidPackage
+	)
+}
+
+const iosOf = (column: string) =>
+	`CASE WHEN json_valid(${column}) THEN json_extract(${column}, '$.iosBundleId') END`
+const androidOf = (column: string) =>
+	`CASE WHEN json_valid(${column}) THEN json_extract(${column}, '$.androidPackage') END`
+
+/**
+ * The organization's app identity, written in ONE statement whose WHERE
+ * re-checks both rules at commit time, so a check that raced another request
+ * cannot let a stale answer through:
+ *
+ * - no other organization's binding uses the bundle id or the package;
+ * - once the registry app is published (`publishedAt`), the stored bundle id
+ *   and package stay (a stored identity that cannot be read may be replaced,
+ *   so a published app is never left without one).
+ *
+ * With `appId`, the write also requires that registry app to still exist (a
+ * save of a draft deleted meanwhile must not commit its identity).
+ *
+ * Returns the statement, for `db.batch`, and `explain()` for a refused write
+ * (no row returned): the conflict or the lock, re-read after the fact, or
+ * `conflict` when neither blocks it any more (the race is over: try again).
+ */
+export function guardedBindingUpdate(input: {
+	organizationId: string
+	binding: CustomerAppBinding | null
+	appId?: string
+}) {
+	const { organizationId, binding, appId } = input
+	const self = '"Organization"."customerApp"'
+	const published = sql`EXISTS (SELECT 1 FROM "CustomerApp" WHERE "CustomerApp"."organizationId" = ${organizationId} AND "CustomerApp"."publishedAt" IS NOT NULL)`
+	const unreadable = sql.raw(
+		`(${self} IS NULL OR ${iosOf(self)} IS NULL OR ${androidOf(self)} IS NULL)`,
+	)
+	const lock = binding
+		? sql`(NOT ${published} OR ${unreadable} OR (${sql.raw(iosOf(self))} = ${binding.iosBundleId} AND ${sql.raw(androidOf(self))} = ${binding.androidPackage}))`
+		: sql`(NOT ${published} OR ${unreadable})`
+	const other = '"other"."customerApp"'
+	const unique = binding
+		? sql`NOT EXISTS (SELECT 1 FROM "Organization" AS "other" WHERE "other"."id" <> ${organizationId} AND "other"."customerApp" IS NOT NULL AND (${sql.raw(iosOf(other))} = ${binding.iosBundleId} OR ${sql.raw(androidOf(other))} = ${binding.androidPackage}))`
+		: sql`1 = 1`
+	const statement = db
+		.update(Organization)
+		.set({
+			customerApp: binding ? JSON.stringify(binding) : null,
+			updatedAt: new Date(),
+		})
+		.where(
+			and(
+				eq(Organization.id, organizationId),
+				lock,
+				unique,
+				appId
+					? sql`EXISTS (SELECT 1 FROM "CustomerApp" WHERE "CustomerApp"."id" = ${appId})`
+					: undefined,
+			),
+		)
+		.returning({ id: Organization.id })
+	return {
+		statement,
+		/** Why the write was refused, read after it was. */
+		async explain(): Promise<
+			IdentityConflict | 'identifiers_locked' | 'not_found' | 'conflict'
+		> {
+			const [row] = await db
+				.select({ customerApp: Organization.customerApp })
+				.from(Organization)
+				.where(eq(Organization.id, organizationId))
+				.limit(1)
+			if (!row) return 'not_found'
+			if (binding) {
+				const conflict = await findIdentityConflict({
+					organizationId,
+					iosBundleId: binding.iosBundleId,
+					androidPackage: binding.androidPackage,
+				})
+				if (conflict) return conflict
+			}
+			const [app] = await db
+				.select({
+					id: CustomerApp.id,
+					status: CustomerApp.status,
+					publishedAt: CustomerApp.publishedAt,
+				})
+				.from(CustomerApp)
+				.where(
+					appId
+						? eq(CustomerApp.id, appId)
+						: eq(CustomerApp.organizationId, organizationId),
+				)
+				.limit(1)
+			if (appId && !app) return 'not_found'
+			// The lock only when it blocks this change now: published, a
+			// readable stored identity, and different ids.
+			const stored = readCustomerAppBinding(row.customerApp)
+			if (app?.publishedAt && stored && changesIdentifiers(stored, binding)) {
+				return 'identifiers_locked'
+			}
+			return 'conflict'
+		},
+	}
+}

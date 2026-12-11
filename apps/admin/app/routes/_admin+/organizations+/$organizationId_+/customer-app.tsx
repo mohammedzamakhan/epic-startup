@@ -45,10 +45,22 @@ export default function CustomerAppPage() {
 				.join(' ') || undefined,
 		disabled: pending,
 	})
+	const reason = actionData?.reason ?? null
 	const errorFor = (field: CustomerAppField, message: React.ReactNode) =>
 		failed === field ? (
 			<p id={ERROR_ID[field]} role="alert" className="text-destructive text-sm">
-				{message}
+				{reason === 'locked' ? (
+					<Trans>
+						The app was published, so its bundle ID and package can no longer
+						change.
+					</Trans>
+				) : reason === 'taken' ? (
+					<Trans>Another organization’s app already uses this ID.</Trans>
+				) : reason === 'changed' ? (
+					<Trans>These values changed while you were saving. Try again.</Trans>
+				) : (
+					message
+				)}
 			</p>
 		) : null
 
@@ -85,7 +97,11 @@ export default function CustomerAppPage() {
 							The site serves apple-app-site-association and assetlinks.json
 							from these values. Use the identity of the white-label build the
 							platform publishes for this organization. Leave every field empty
-							to stop serving the files.
+							to stop serving the files. Once the app is published in Customer
+							apps, its bundle ID and package can no longer be changed or
+							cleared. Each file is still served only while its platform’s
+							signing details are set: the Apple team ID for iOS, the signing
+							fingerprints for Android.
 						</Trans>
 					</CardDescription>
 				</CardHeader>

@@ -670,6 +670,16 @@ git commit --no-verify -m "fix: resolve ESLint warnings (verified manually)"
 - `EXPO_ACCESS_TOKEN` - App (operator push) and tenant-api (customer push),
   optional: needed only if Expo's "Enhanced Security for Push Notifications" is
   on. Set it wherever that project sends.
+- `CUSTOMER_APP_PIPELINE_TOKEN` - App only (≥32 chars, distinct from
+  `INTERNAL_COMMAND_TOKEN` and `CUSTOMER_APP_BUILD_TOKEN`). The branded customer
+  app build pipeline's secret: Bearer for `/resources/customer-app/config`, and
+  the HMAC key of each build's callback token. A short, shared or placeholder
+  value makes both routes answer 401. Rotate with
+  `CUSTOMER_APP_PIPELINE_TOKEN_PREVIOUS` (also accepted until removed).
+  `CUSTOMER_APP_BUILD_REPO` / `CUSTOMER_APP_BUILD_WORKFLOW` /
+  `CUSTOMER_APP_BUILD_REF` / `CUSTOMER_APP_BUILD_TOKEN` (optional) dispatch a
+  GitHub Actions build; `CUSTOMER_APP_MOCK` is a local emulator, ignored unless
+  `BASE_URL` is local. See `docs/customer-app.md`.
 - `STAFFING_TICK_INTERVAL_SECONDS` - Tenant-api Node (OCI) runtime only,
   optional. Seconds between in-process staff ticks (default 300, minimum 60, `0`
   off). The hourly cron fan-out always runs; the Workers runtime uses Durable
@@ -1022,6 +1032,8 @@ npm install <pkg> -w <workspace>             # Add a dependency, then review pac
 - **Security**: See `docs/security.md`
 - **Getting Started**: See `docs/getting-started.md`
 - **Tenant data residency**: See `docs/tenant-data-residency.md`
+- **Branded customer apps (registry, credentials, builds)**: See
+  `docs/customer-app.md`
 - **Staff module (operator guide, flags, runbook)**: See `docs/staffing.md`
   (design in `docs/staffing-plan.md`)
 - **Scheduled jobs & video transforms**: See `docs/scheduled-jobs.md`

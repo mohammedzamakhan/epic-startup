@@ -441,6 +441,7 @@ function generateSharedSecrets() {
 			INTEGRATION_ENCRYPTION_KEY: randomHex(32),
 			INTEGRATIONS_OAUTH_STATE_SECRET: randomHex(16),
 			OPERATOR_ANALYTICS_TOKEN: operatorAnalyticsToken,
+			CUSTOMER_APP_PIPELINE_TOKEN: randomHex(32),
 		},
 		tenant_api: {
 			JWT_SECRET: customerJwtSecret,
@@ -456,12 +457,18 @@ function generateSharedSecrets() {
 			'TENANT_CUSTOMER_JWT_SECRET (App) must equal JWT_SECRET on US tenant-api.',
 			'VOICE_AGENT_TOKEN must match on App, US tenant-api, and the LiveKit Cloud voice agent (launch.voice-agent.env).',
 			'OPERATOR_ANALYTICS_TOKEN must match on App and every tenant-api, and must differ from INTERNAL_COMMAND_TOKEN.',
+			'CUSTOMER_APP_PIPELINE_TOKEN is App-only; give the same value to the customer-app build pipeline (never INTERNAL_COMMAND_TOKEN).',
 			'launch:setup can apply these via wrangler secret put after deploy — never commit values to git.',
 		],
 	}
 }
 
-function patchEnvFile(envPath, replacements) {
+/**
+ * Replaces existing `KEY=` lines. Keys listed in `appendIfMissing` are also
+ * added when absent (only secrets whose schema default would otherwise win;
+ * never URLs such as BASE_URL).
+ */
+function patchEnvFile(envPath, replacements, appendIfMissing = []) {
 	if (!existsSync(envPath)) return false
 	let content = readFileSync(envPath, 'utf8')
 	let changed = false
@@ -469,6 +476,11 @@ function patchEnvFile(envPath, replacements) {
 		const pattern = new RegExp(`^${key}=.*$`, 'm')
 		if (pattern.test(content)) {
 			content = content.replace(pattern, `${key}="${value}"`)
+			changed = true
+		} else if (appendIfMissing.includes(key)) {
+			let end = content.length
+			while (end > 0 && content[end - 1] === '\n') end--
+			content = `${content.slice(0, end)}\n${key}="${value}"\n`
 			changed = true
 		}
 	}
@@ -633,6 +645,14 @@ function applyGeneratedWranglerSecrets(
 				['OPERATOR_ANALYTICS_TOKEN', secrets.app.OPERATOR_ANALYTICS_TOKEN],
 				['JWT_SECRET', secrets.app.JWT_SECRET],
 				['TENANT_CUSTOMER_JWT_SECRET', secrets.app.TENANT_CUSTOMER_JWT_SECRET],
+				...(secrets.app.CUSTOMER_APP_PIPELINE_TOKEN
+					? [
+							[
+								'CUSTOMER_APP_PIPELINE_TOKEN',
+								secrets.app.CUSTOMER_APP_PIPELINE_TOKEN,
+							],
+						]
+					: []),
 				...(secrets.app.INTEGRATION_ENCRYPTION_KEY
 					? [
 							[
@@ -1223,6 +1243,14 @@ function printWranglerSecrets(secrets, { autoApplied = false } = {}) {
 							'TENANT_CUSTOMER_JWT_SECRET',
 							secrets.app.TENANT_CUSTOMER_JWT_SECRET,
 						],
+						...(secrets.app.CUSTOMER_APP_PIPELINE_TOKEN
+							? [
+									[
+										'CUSTOMER_APP_PIPELINE_TOKEN',
+										secrets.app.CUSTOMER_APP_PIPELINE_TOKEN,
+									],
+								]
+							: []),
 						['SSO_ENCRYPTION_KEY', secrets.shared.SSO_ENCRYPTION_KEY],
 						['AUDIT_LOG_SECRET_KEY', secrets.shared.AUDIT_LOG_SECRET_KEY],
 						['VOICE_AGENT_TOKEN', secrets.voice_agent.VOICE_AGENT_TOKEN],
@@ -1444,6 +1472,9 @@ async function main() {
 		OPERATOR_ANALYTICS_TOKEN: secrets.app.OPERATOR_ANALYTICS_TOKEN,
 		JWT_SECRET: secrets.app.JWT_SECRET,
 		TENANT_CUSTOMER_JWT_SECRET: secrets.app.TENANT_CUSTOMER_JWT_SECRET,
+		...(secrets.app.CUSTOMER_APP_PIPELINE_TOKEN
+			? { CUSTOMER_APP_PIPELINE_TOKEN: secrets.app.CUSTOMER_APP_PIPELINE_TOKEN }
+			: {}),
 		...(secrets.app.INTEGRATION_ENCRYPTION_KEY
 			? { INTEGRATION_ENCRYPTION_KEY: secrets.app.INTEGRATION_ENCRYPTION_KEY }
 			: {}),
@@ -1464,7 +1495,12 @@ async function main() {
 	if (secrets.discord) {
 		Object.assign(envPatches, secrets.discord)
 	}
-	const appEnvPatched = patchEnvFile(join(rootDir, 'apps/app/.env'), envPatches)
+	const appEnvPatched = patchEnvFile(
+		join(rootDir, 'apps/app/.env'),
+		envPatches,
+		// The schema has a development default, so the line is often absent.
+		['CUSTOMER_APP_PIPELINE_TOKEN'],
+	)
 	const adminEnvPatched = patchEnvFile(join(rootDir, 'apps/admin/.env'), {
 		SESSION_SECRET: secrets.shared.SESSION_SECRET,
 		HONEYPOT_SECRET: secrets.shared.HONEYPOT_SECRET,

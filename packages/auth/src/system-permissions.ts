@@ -12,6 +12,9 @@ export const SYSTEM_PERMISSIONS = {
 	// Platform marketing automations
 	READ_PLATFORM_AUTOMATION_ANY: 'read:platform_automation:any' as const,
 	UPDATE_PLATFORM_AUTOMATION_ANY: 'update:platform_automation:any' as const,
+
+	// Branded customer apps: create, push credentials, builds and releases
+	UPDATE_CUSTOMER_APP_ANY: 'update:customer_app:any' as const,
 } as const
 
 export type SystemPermissionString =

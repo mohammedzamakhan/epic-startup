@@ -56,6 +56,10 @@ const BASE_GUARDS: Record<string, GuardKind[]> = {
 	// Machine-to-machine credentials and signed requests.
 	requireInternalCommandAuth: ['machine'],
 	requireVoiceAgentAuth: ['machine'],
+	// Customer app build pipeline: CUSTOMER_APP_PIPELINE_TOKEN, or a per-build
+	// HMAC of it for status callbacks (utils/customer-apps/pipeline-auth.server.ts).
+	requireCustomerAppPipelineAuth: ['machine'],
+	requireCustomerAppBuildCallbackAuth: ['machine'],
 	verifyResendWebhook: ['machine'],
 	checkoutWebhookSignatureFromRequest: ['machine'],
 	verifyMediaSignature: ['machine'],

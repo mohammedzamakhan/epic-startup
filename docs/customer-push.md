@@ -171,6 +171,9 @@ every other link keeps opening the website. Three parts:
    SHA-256 signing fingerprints, including the Play app signing key). It is
    stored as `Organization.customerApp` (`customerAppBindingSchema` in
    `@repo/common/customer-app`), audited, and sent to Sites with the site.
+   Admin, Customer apps edits the same binding (one source of truth): the bundle
+   ID and package are unique across organizations and frozen once the registry
+   app is published. See `docs/customer-app.md`.
 2. **Sites** serves `/.well-known/apple-app-site-association` and
    `/.well-known/assetlinks.json` from it (`src/lib/app-association.ts`). They
    claim only `customerAppLinkPaths()`. A host with no site, no identity, or no

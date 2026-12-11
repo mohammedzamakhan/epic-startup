@@ -6,6 +6,12 @@ import {
 	readCustomerAppBinding,
 	type CustomerAppBinding,
 } from '@repo/common/customer-app'
+import {
+	changesIdentifiers,
+	customerAppIdentifiersLocked,
+	findIdentityConflict,
+	guardedBindingUpdate,
+} from '@repo/common/customer-app-server'
 import { redirectWithToast } from '@repo/common/toast'
 import { db, eq, Organization } from '@repo/database'
 import {
@@ -93,18 +99,75 @@ export async function action({ request, params }: ActionFunctionArgs) {
 	}
 	const result = readCustomerAppForm(await request.formData())
 	if (!result.ok) {
-		return data({ field: result.field }, { status: 400 })
+		return data(
+			{ field: result.field, reason: 'invalid' as const },
+			{ status: 400 },
+		)
 	}
-	const [updated] = await db
-		.update(Organization)
-		.set({
-			customerApp: result.binding ? JSON.stringify(result.binding) : null,
-			updatedAt: new Date(),
+	// The same rules as Admin, Customer apps (one identity, two screens): a
+	// published app keeps its ids, and no two organizations share them.
+	const current = await db.query.Organization.findFirst({
+		columns: { customerApp: true },
+		where: eq(Organization.id, params.organizationId),
+	})
+	if (!current) throw new Response('Organization not found', { status: 404 })
+	if (
+		changesIdentifiers(
+			readCustomerAppBinding(current.customerApp),
+			result.binding,
+		) &&
+		(await customerAppIdentifiersLocked(params.organizationId))
+	) {
+		return data(
+			{ field: 'iosBundleId' as CustomerAppField, reason: 'locked' as const },
+			{ status: 400 },
+		)
+	}
+	if (result.binding) {
+		const conflict = await findIdentityConflict({
+			organizationId: params.organizationId,
+			iosBundleId: result.binding.iosBundleId,
+			androidPackage: result.binding.androidPackage,
 		})
-		.where(eq(Organization.id, params.organizationId))
-		.returning({ id: Organization.id })
+		if (conflict) {
+			return data(
+				{
+					field: (conflict === 'bundle_id_taken'
+						? 'iosBundleId'
+						: 'androidPackage') as CustomerAppField,
+					reason: 'taken' as const,
+				},
+				{ status: 400 },
+			)
+		}
+	}
+	// The checks above give early answers; this write re-checks both rules at
+	// commit time, so a publish or another organization's save that lands in
+	// between cannot slip past them.
+	const guarded = guardedBindingUpdate({
+		organizationId: params.organizationId,
+		binding: result.binding,
+	})
+	const [updated] = await guarded.statement
 	if (!updated) {
-		throw new Response('Organization not found', { status: 404 })
+		const reason = await guarded.explain()
+		if (reason === 'not_found') {
+			throw new Response('Organization not found', { status: 404 })
+		}
+		return data(
+			{
+				field: (reason === 'package_taken'
+					? 'androidPackage'
+					: 'iosBundleId') as CustomerAppField,
+				reason:
+					reason === 'identifiers_locked'
+						? ('locked' as const)
+						: reason === 'conflict'
+							? ('changed' as const)
+							: ('taken' as const),
+			},
+			{ status: 400 },
+		)
 	}
 	// The site reads the binding from App's cached public payload: drop it so
 	// the next association request is built from the new values.
