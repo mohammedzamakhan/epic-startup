@@ -505,6 +505,49 @@ describe('what is not a calendar', () => {
 		).toEqual({ ok: false, error: 'too_large' })
 	})
 
+	it('refuses components that close out of order', () => {
+		const opts = { defaultTimezone: 'UTC', now: NOW }
+		// `END:VTODO` would close the VALARM, then `END:VEVENT` the event.
+		const mismatched = calendar(
+			event([
+				'UID:alarm@x',
+				'SUMMARY:With alarm',
+				'DTSTART:20260312T170000Z',
+				'BEGIN:VALARM',
+				'TRIGGER:-PT15M',
+				'END:VTODO',
+			]),
+		)
+		expect(parseCalendar(mismatched, opts)).toEqual({
+			ok: false,
+			error: 'invalid_calendar',
+		})
+		// A stray END inside an event is refused too.
+		expect(
+			parseCalendar(
+				calendar(
+					event(['UID:stray@x', 'DTSTART:20260312T170000Z', 'END:VALARM']),
+				),
+				opts,
+			),
+		).toEqual({ ok: false, error: 'invalid_calendar' })
+		// A well-formed alarm still reads.
+		const ok = parseCalendar(
+			calendar(
+				event([
+					'UID:fine@x',
+					'SUMMARY:Fine',
+					'DTSTART:20260312T170000Z',
+					'BEGIN:VALARM',
+					'TRIGGER:-PT15M',
+					'END:VALARM',
+				]),
+			),
+			opts,
+		)
+		expect(ok.ok && ok.occurrences.map((o) => o.title)).toEqual(['Fine'])
+	})
+
 	it('survives a feed of garbage events and counts what it could not read', () => {
 		const result = parse(
 			calendar(

@@ -547,12 +547,18 @@ function readEvents(
 	name: string | null
 	timezone: string | null
 	tooMany: boolean
-	/** A VEVENT (or the calendar) that never closed: the file was cut off. */
+	/**
+	 * A VEVENT (or the calendar) that never closed, or components that close
+	 * out of order: the file was cut off or is malformed.
+	 */
 	incomplete: boolean
 } {
 	const events: RawEvent[] = []
 	let current: RawEvent | null = null
-	let depth = 0
+	/** Components open inside the current VEVENT (a VALARM, say), innermost last. */
+	const nested: string[] = []
+	/** An END that does not match the component it would close. */
+	let mismatched = false
 	let name: string | null = null
 	let timezone: string | null = null
 	let tooMany = false
@@ -578,16 +584,20 @@ function readEvents(
 					rdates: [],
 					recurrenceId: null,
 				}
-				depth = 0
+				nested.length = 0
 			} else if (current) {
-				depth++ // a nested VALARM
+				nested.push(kind) // a nested VALARM
 			}
 			continue
 		}
 		if (property.name === 'END') {
 			const kind = property.value.trim().toUpperCase()
-			if (current && depth > 0) {
-				depth--
+			if (current && nested.length > 0) {
+				// Each END must close the component its BEGIN opened, so `END:VTODO`
+				// cannot close a VALARM and leave the event looking complete.
+				if (nested.pop() !== kind) mismatched = true
+			} else if (current && kind !== 'VEVENT') {
+				mismatched = true
 			} else if (current && kind === 'VEVENT') {
 				// A finished one-off is history: it never counts toward the cap, so a
 				// calendar with years of past events still reads its upcoming ones.
@@ -607,7 +617,7 @@ function readEvents(
 			}
 			continue
 		}
-		if (depth > 0) continue
+		if (nested.length > 0) continue
 		switch (property.name) {
 			case 'UID':
 				current.uid = property.value.trim().slice(0, 300)
@@ -653,7 +663,13 @@ function readEvents(
 				break
 		}
 	}
-	return { events, name, timezone, tooMany, incomplete: current !== null }
+	return {
+		events,
+		name,
+		timezone,
+		tooMany,
+		incomplete: current !== null || mismatched,
+	}
 }
 
 type Window = { fromMs: number; untilMs: number }

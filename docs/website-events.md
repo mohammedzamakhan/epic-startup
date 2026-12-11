@@ -67,6 +67,18 @@ public or secret address). Up to five calendars per organization.
   in the URL, every host (and every redirect hop, at most 3) resolved and
   refused when it points at a private, loopback or link-local address, a 15
   second deadline, a 2 MB cap on the body, and a calendar content type.
+- Residual risk (DNS rebinding): the address check resolves the host, and the
+  `fetch` resolves it again, so a host that answers differently between the two
+  is not caught by the check itself. The App runs on Cloudflare Workers, whose
+  `fetch` cannot be pinned to the checked address (no custom `lookup` or
+  dispatcher). What limits the damage is the platform's outbound proxy, which
+  sends a Worker's subrequests to public services only (see Cloudflare's
+  [Workers security model](https://developers.cloudflare.com/workers/reference/security-model/)),
+  and Cloudflare does not document how that holds against rebinding at connect
+  time. On top of that, a response must be a calendar within 2 MB and 15
+  seconds, and only its parsed title, description and times are stored. Moving
+  calendar fetches behind an egress proxy that refuses private ranges would
+  close this; it is accepted for now.
 - Parsing (`ical.ts`) treats every field as untrusted plain text, cut to a
   length. Only the title, description and times are kept; attendees, organizers
   and the calendar's location text are never stored. The title and description
