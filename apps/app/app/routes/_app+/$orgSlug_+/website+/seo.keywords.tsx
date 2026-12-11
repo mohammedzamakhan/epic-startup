@@ -678,29 +678,31 @@ function KeywordRow({
 					{latest ? (
 						<RankGrid points={latest.points} averageRank={average} />
 					) : null}
-					<ol
-						className="text-muted-foreground space-y-1 text-xs"
-						data-testid="keyword-history"
-					>
-						{keyword.history.slice(0, 8).map((check) => (
-							<li key={check.id}>{historyLine(check)}</li>
-						))}
-					</ol>
-					{keyword.history.length > 8 ? (
-						<details className="text-muted-foreground text-xs">
-							<summary className="cursor-pointer">
-								<Trans>Show {olderCount} older checks</Trans>
-							</summary>
-							<ol
-								className="mt-1 space-y-1"
-								data-testid="keyword-history-older"
-							>
-								{keyword.history.slice(8).map((check) => (
-									<li key={check.id}>{historyLine(check)}</li>
-								))}
-							</ol>
-						</details>
-					) : null}
+					<div className="space-y-2">
+						<ol
+							className="text-muted-foreground space-y-1 text-xs"
+							data-testid="keyword-history"
+						>
+							{keyword.history.slice(0, 8).map((check) => (
+								<li key={check.id}>{historyLine(check)}</li>
+							))}
+						</ol>
+						{keyword.history.length > 8 ? (
+							<details className="text-muted-foreground text-xs">
+								<summary className="cursor-pointer">
+									<Trans>Show {olderCount} older checks</Trans>
+								</summary>
+								<ol
+									className="mt-1 space-y-1"
+									data-testid="keyword-history-older"
+								>
+									{keyword.history.slice(8).map((check) => (
+										<li key={check.id}>{historyLine(check)}</li>
+									))}
+								</ol>
+							</details>
+						) : null}
+					</div>
 				</div>
 			) : null}
 			<AlertDialog open={confirmRemove} onOpenChange={setConfirmRemove}>
