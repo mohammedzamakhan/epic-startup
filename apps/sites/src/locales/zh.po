@@ -49,6 +49,10 @@ msgstr "账户"
 msgid "Account settings"
 msgstr "账户设置"
 
+#: src/pages/events/[slug].astro.ts:3
+msgid "Add to calendar"
+msgstr "添加到日历"
+
 #: src/pages/careers/[slug].astro.ts:3
 msgid "All jobs"
 msgstr "所有职位"
@@ -102,7 +106,7 @@ msgstr "卡号"
 msgid "Cards used on past shop purchases on this account."
 msgstr "此账户在商店过往购买中使用的银行卡。"
 
-#: src/lib/seo-data.ts:73
+#: src/lib/seo-data.ts:76
 #: src/pages/careers/[slug].astro.ts:3
 #: src/pages/careers/index.astro.ts:3
 msgid "Careers"
@@ -203,6 +207,10 @@ msgstr "无法加载您的奖励，请重试。"
 msgid "CVC"
 msgstr "CVC"
 
+#: src/pages/events/[slug].astro.ts:3
+msgid "Dates"
+msgstr "日期"
+
 #: src/components/BirthdayField.astro.ts:3
 msgid "Day"
 msgstr "日"
@@ -232,6 +240,11 @@ msgstr "请输入手机号，我们将发送验证码。"
 msgid "Essential storage (cart, sign-in, language) is always on."
 msgstr "必要存储（购物车、登录、语言）始终开启。"
 
+#: src/lib/seo-data.ts:97
+#: src/pages/events/index.astro.ts:3
+msgid "Events"
+msgstr "活动"
+
 #: src/pages/profile.astro.ts:3
 msgid "Expires"
 msgstr "到期"
@@ -239,6 +252,10 @@ msgstr "到期"
 #: src/pages/shop.astro.ts:3
 msgid "Expiry"
 msgstr "有效期"
+
+#: src/pages/events/[slug].astro.ts:3
+msgid "Find out more"
+msgstr "了解更多"
 
 #: src/components/careers/ApplyPanel.astro.ts:3
 msgid "First name"
@@ -301,6 +318,7 @@ msgid "Last name"
 msgstr "姓"
 
 #: src/components/careers/ShareJob.astro.ts:3
+#: src/pages/events/[slug].astro.ts:3
 msgid "Link copied"
 msgstr "链接已复制"
 
@@ -363,6 +381,10 @@ msgstr "否"
 #: src/pages/profile/rewards.astro.ts:3
 msgid "No activity yet."
 msgstr "暂无活动。"
+
+#: src/pages/events/index.astro.ts:3
+msgid "No events in the next 90 days. Check back soon."
+msgstr "未来 90 天内没有活动，请稍后再来看看。"
 
 #: src/pages/careers/index.astro.ts:3
 msgid "No openings right now."
@@ -598,6 +620,10 @@ msgstr "扫码在手机上查看此职位。"
 msgid "Seasonal"
 msgstr "季节性"
 
+#: src/components/blocks/EventsBlock.astro.ts:3
+msgid "See all events"
+msgstr "查看全部活动"
+
 #: src/pages/careers/[slug].astro.ts:3
 msgid "See all open jobs"
 msgstr "查看所有在招职位"
@@ -618,6 +644,10 @@ msgstr "发送验证码"
 #: src/pages/login.astro.ts:3
 msgid "Sending..."
 msgstr "发送中..."
+
+#: src/pages/events/[slug].astro.ts:3
+msgid "Share"
+msgstr "分享"
 
 #: src/components/careers/ShareJob.astro.ts:3
 msgid "Share this job"
@@ -735,6 +765,10 @@ msgstr "该商家目前未提供奖励。"
 msgid "This content is provided by another service and may set cookies."
 msgstr "此内容由其他服务提供，可能会设置 Cookie。"
 
+#: src/pages/events/[slug].astro.ts:3
+msgid "This event has ended."
+msgstr "此活动已结束。"
+
 #: src/components/blocks/FormBlock.astro.ts:3
 msgid "This form is currently unavailable."
 msgstr "此表单当前不可用。"
@@ -750,6 +784,10 @@ msgstr "此职位已不再招聘。"
 #: src/components/careers/ApplyPanel.astro.ts:3
 msgid "This job is no longer taking applications."
 msgstr "该职位已不再接受申请。"
+
+#: src/components/GonePage.astro.ts:3
+msgid "This page is no longer available."
+msgstr "此页面已不可用。"
 
 #: src/pages/profile/rewards.astro.ts:3
 msgid "This reward is no longer available."
@@ -774,6 +812,11 @@ msgstr "无法开始结账，请重试。"
 #: src/components/blocks/FormBlock.astro.ts:3
 msgid "Unable to submit the form. Please try again."
 msgstr "无法提交表单。请重试。"
+
+#: src/components/blocks/EventsBlock.astro.ts:3
+#: src/pages/events/[slug].astro.ts:3
+msgid "Upcoming events"
+msgstr "即将举行的活动"
 
 #: src/pages/profile.astro.ts:3
 msgid "Update your basic details below."
@@ -835,6 +878,10 @@ msgstr "周"
 #: src/pages/profile/rewards.astro.ts:3
 msgid "Welcome bonus"
 msgstr "欢迎奖励"
+
+#: src/pages/events/index.astro.ts:3
+msgid "What's coming up at {name}"
+msgstr "{name}近期活动"
 
 #: src/pages/complete-name.astro.ts:3
 msgid "What's your name?"

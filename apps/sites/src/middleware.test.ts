@@ -28,7 +28,9 @@ vi.mock('~/lib/org', () => {
 				: await fetchPublishedOrganizationForHost(...args),
 			unavailable: orgLookup.unavailable,
 		}),
-		fetchPublishedSitePage: vi.fn().mockResolvedValue(null),
+		fetchPublishedSitePageResult: vi
+			.fn()
+			.mockResolvedValue({ status: 'missing' }),
 		recordSiteRedirectHit: vi.fn().mockResolvedValue(true),
 		recordSiteNotFound: vi.fn().mockResolvedValue(true),
 	}

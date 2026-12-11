@@ -170,6 +170,7 @@ import {
 	useSectionTranslator,
 } from '#app/components/website/translate-provider.tsx'
 import { runAfterResponse } from '#app/utils/after-response.server.ts'
+import { eventsEnabled } from '#app/utils/events/site-events.server.ts'
 import { requireUserOrganization } from '#app/utils/organization/loader.server.ts'
 import {
 	requireUserWithOrganizationPermission,
@@ -188,7 +189,7 @@ import {
 import { getOperatorTenantClient } from '#app/utils/tenant-api.server.ts'
 import { logWebsiteActivity } from '#app/utils/website/activity.server.ts'
 import {
-	ADDABLE_BLOCK_TYPES,
+	addableBlockTypes,
 	BLOCK_TYPES,
 	composePageSectionsWithChrome,
 	getDefaultConfig,
@@ -659,8 +660,9 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 		// The page editor remains usable while the regional data plane is offline.
 	}
 
-	const [heroVideoOn, fontLicence] = await Promise.all([
+	const [heroVideoOn, eventsOn, fontLicence] = await Promise.all([
 		heroVideoEnabled(organization.id),
+		eventsEnabled(organization.id),
 		fontLicenceStatus({
 			organizationId: organization.id,
 			userId,
@@ -684,6 +686,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 		pageScheduleRunning,
 		fontLicence,
 		heroVideoOn,
+		eventsOn,
 		previewToken: signSitePreviewToken(organization.id),
 		websiteForms,
 		themeConfig,
@@ -1225,6 +1228,12 @@ export async function action({ request, params, context }: ActionFunctionArgs) {
 			return Response.json(
 				{ status: 'error', error: 'Unknown section type' },
 				{ status: 400 },
+			)
+		}
+		if (type === 'events' && !(await eventsEnabled(organization.id))) {
+			return Response.json(
+				{ status: 'error', error: 'Website events are not enabled' },
+				{ status: 403 },
 			)
 		}
 
@@ -2012,9 +2021,14 @@ function AddSectionDialog({
 	onAdd: (type: BlockType, position: number) => void
 	trigger?: 'button' | 'insert' | 'footer' | 'link'
 }) {
+	const { eventsOn } = useLoaderData<typeof loader>()
+	const addable = useMemo(
+		() => addableBlockTypes({ eventsEnabled: eventsOn }),
+		[eventsOn],
+	)
 	const [open, setOpen] = useState(false)
 	const [selected, setSelected] = useState<BlockType>(
-		ADDABLE_BLOCK_TYPES[0]?.type ?? 'hero',
+		addable[0]?.type ?? 'hero',
 	)
 
 	const confirmAdd = (type: BlockType = selected) => {
@@ -2027,7 +2041,7 @@ function AddSectionDialog({
 			open={open}
 			onOpenChange={(next) => {
 				setOpen(next)
-				if (next) setSelected(ADDABLE_BLOCK_TYPES[0]?.type ?? 'hero')
+				if (next) setSelected(addable[0]?.type ?? 'hero')
 			}}
 		>
 			{trigger === 'insert' ? (
@@ -2077,7 +2091,7 @@ function AddSectionDialog({
 						}
 					}}
 				>
-					{ADDABLE_BLOCK_TYPES.map((block) => {
+					{addable.map((block) => {
 						const isSelected = selected === block.type
 						return (
 							<button
@@ -2476,6 +2490,8 @@ function previewText(
 		}
 		case 'form':
 			return loc(config.formName) || 'Choose a form'
+		case 'events':
+			return loc(config.heading) || 'Upcoming events'
 		case 'cta':
 			return loc(config.heading) || 'Call to action'
 		default:
@@ -3190,6 +3206,8 @@ function renderBlockEditor(props: {
 			return <EmbedEditor config={config} updateField={updateField} />
 		case 'form':
 			return <FormBlockEditor config={config} updateField={updateField} />
+		case 'events':
+			return <EventsBlockEditor config={config} updateField={updateField} />
 		case 'cta':
 			return (
 				<CtaEditor config={config} updateField={updateField} {...editorProps} />
@@ -4461,6 +4479,40 @@ function CardsEditor({ config, updateField, listKey }: ListEditorProps) {
 					)}
 				/>
 			</div>
+		</div>
+	)
+}
+
+/** The Upcoming events section: a heading, three or six events, a background. */
+function EventsBlockEditor({ config, updateField }: EditorProps) {
+	const { _ } = useLingui()
+	const count = Number(config.count) === 6 ? 6 : 3
+	return (
+		<div className="space-y-5">
+			<EditorSection title={<Trans>Content</Trans>}>
+				<FieldInput
+					label={_(msg`Heading`)}
+					value={(config.heading as string) ?? ''}
+					onChange={(v) => updateField('heading', v)}
+				/>
+				<FieldSwitch
+					label={_(msg`Show the next six (instead of three)`)}
+					checked={count === 6}
+					onChange={(checked) => updateField('count', checked ? 6 : 3)}
+				/>
+				<p className="text-muted-foreground text-xs">
+					<Trans>
+						Events come from Website, Events. The section is hidden while no
+						event is coming up.
+					</Trans>
+				</p>
+			</EditorSection>
+			<EditorSection title={<Trans>Style</Trans>}>
+				<SectionBackgroundField
+					value={(config.background as string) ?? 'none'}
+					onChange={(v) => updateField('background', v)}
+				/>
+			</EditorSection>
 		</div>
 	)
 }

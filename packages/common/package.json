@@ -10,6 +10,8 @@
     "./app-update": "./src/app-update.ts",
     "./app-version": "./src/app-version.ts",
     "./site-motion": "./src/site-motion.ts",
+    "./site-events": "./src/site-events.ts",
+    "./zoned-time": "./src/zoned-time.ts",
     "./birthday": "./src/birthday.ts",
     "./short-links": "./src/short-links.ts",
     "./xlsx": "./src/xlsx.ts",

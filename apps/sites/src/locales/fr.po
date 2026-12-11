@@ -49,6 +49,10 @@ msgstr "Compte"
 msgid "Account settings"
 msgstr "Paramètres du compte"
 
+#: src/pages/events/[slug].astro.ts:3
+msgid "Add to calendar"
+msgstr "Ajouter au calendrier"
+
 #: src/pages/careers/[slug].astro.ts:3
 msgid "All jobs"
 msgstr "Toutes les offres"
@@ -102,7 +106,7 @@ msgstr "Numéro de carte"
 msgid "Cards used on past shop purchases on this account."
 msgstr "Cartes utilisées pour des achats précédents dans la boutique avec ce compte."
 
-#: src/lib/seo-data.ts:73
+#: src/lib/seo-data.ts:76
 #: src/pages/careers/[slug].astro.ts:3
 #: src/pages/careers/index.astro.ts:3
 msgid "Careers"
@@ -203,6 +207,10 @@ msgstr "Impossible de charger vos récompenses. Veuillez réessayer."
 msgid "CVC"
 msgstr "CVC"
 
+#: src/pages/events/[slug].astro.ts:3
+msgid "Dates"
+msgstr "Dates"
+
 #: src/components/BirthdayField.astro.ts:3
 msgid "Day"
 msgstr "Jour"
@@ -232,6 +240,11 @@ msgstr "Saisissez votre numéro de téléphone. Nous enverrons un code."
 msgid "Essential storage (cart, sign-in, language) is always on."
 msgstr "Le stockage essentiel (panier, connexion, langue) est toujours actif."
 
+#: src/lib/seo-data.ts:97
+#: src/pages/events/index.astro.ts:3
+msgid "Events"
+msgstr "Événements"
+
 #: src/pages/profile.astro.ts:3
 msgid "Expires"
 msgstr "Expire"
@@ -239,6 +252,10 @@ msgstr "Expire"
 #: src/pages/shop.astro.ts:3
 msgid "Expiry"
 msgstr "Expiration"
+
+#: src/pages/events/[slug].astro.ts:3
+msgid "Find out more"
+msgstr "En savoir plus"
 
 #: src/components/careers/ApplyPanel.astro.ts:3
 msgid "First name"
@@ -301,6 +318,7 @@ msgid "Last name"
 msgstr "Nom"
 
 #: src/components/careers/ShareJob.astro.ts:3
+#: src/pages/events/[slug].astro.ts:3
 msgid "Link copied"
 msgstr "Lien copié"
 
@@ -363,6 +381,10 @@ msgstr "Non"
 #: src/pages/profile/rewards.astro.ts:3
 msgid "No activity yet."
 msgstr "Aucune activité pour le moment."
+
+#: src/pages/events/index.astro.ts:3
+msgid "No events in the next 90 days. Check back soon."
+msgstr "Aucun événement dans les 90 prochains jours. Revenez bientôt."
 
 #: src/pages/careers/index.astro.ts:3
 msgid "No openings right now."
@@ -598,6 +620,10 @@ msgstr "Scannez pour ouvrir cette offre sur votre téléphone."
 msgid "Seasonal"
 msgstr "Saisonnier"
 
+#: src/components/blocks/EventsBlock.astro.ts:3
+msgid "See all events"
+msgstr "Voir tous les événements"
+
 #: src/pages/careers/[slug].astro.ts:3
 msgid "See all open jobs"
 msgstr "Voir tous les postes ouverts"
@@ -618,6 +644,10 @@ msgstr "Envoyer le code"
 #: src/pages/login.astro.ts:3
 msgid "Sending..."
 msgstr "Envoi..."
+
+#: src/pages/events/[slug].astro.ts:3
+msgid "Share"
+msgstr "Partager"
 
 #: src/components/careers/ShareJob.astro.ts:3
 msgid "Share this job"
@@ -735,6 +765,10 @@ msgstr "Cette entreprise ne propose pas de récompenses pour le moment."
 msgid "This content is provided by another service and may set cookies."
 msgstr "Ce contenu est fourni par un autre service et peut déposer des cookies."
 
+#: src/pages/events/[slug].astro.ts:3
+msgid "This event has ended."
+msgstr "Cet événement est terminé."
+
 #: src/components/blocks/FormBlock.astro.ts:3
 msgid "This form is currently unavailable."
 msgstr "Ce formulaire est actuellement indisponible."
@@ -750,6 +784,10 @@ msgstr "Cette offre n'est plus ouverte."
 #: src/components/careers/ApplyPanel.astro.ts:3
 msgid "This job is no longer taking applications."
 msgstr "Ce poste n'accepte plus de candidatures."
+
+#: src/components/GonePage.astro.ts:3
+msgid "This page is no longer available."
+msgstr "Cette page n'est plus disponible."
 
 #: src/pages/profile/rewards.astro.ts:3
 msgid "This reward is no longer available."
@@ -774,6 +812,11 @@ msgstr "Impossible de démarrer le paiement. Veuillez réessayer."
 #: src/components/blocks/FormBlock.astro.ts:3
 msgid "Unable to submit the form. Please try again."
 msgstr "Impossible d’envoyer le formulaire. Veuillez réessayer."
+
+#: src/components/blocks/EventsBlock.astro.ts:3
+#: src/pages/events/[slug].astro.ts:3
+msgid "Upcoming events"
+msgstr "Événements à venir"
 
 #: src/pages/profile.astro.ts:3
 msgid "Update your basic details below."
@@ -835,6 +878,10 @@ msgstr "semaine"
 #: src/pages/profile/rewards.astro.ts:3
 msgid "Welcome bonus"
 msgstr "Bonus de bienvenue"
+
+#: src/pages/events/index.astro.ts:3
+msgid "What's coming up at {name}"
+msgstr "À venir chez {name}"
 
 #: src/pages/complete-name.astro.ts:3
 msgid "What's your name?"

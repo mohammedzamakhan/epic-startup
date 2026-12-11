@@ -1,4 +1,9 @@
 import {
+	CALENDAR_SYNC_JOB_PATH,
+	CalendarSyncWorkflow,
+	type CalendarSyncWorkflowParams,
+} from './calendar-sync-workflow'
+import {
 	HERO_VIDEO_JOB_PATH,
 	HeroVideoWorkflow,
 	type HeroVideoWorkflowParams,
@@ -27,6 +32,7 @@ export interface Env {
 	SOCIAL_POST_WORKFLOW: Workflow<SocialPostWorkflowParams>
 	WEBSITE_PUBLISH_WORKFLOW?: Workflow<WebsitePublishWorkflowParams>
 	HERO_VIDEO_WORKFLOW?: Workflow<HeroVideoWorkflowParams>
+	CALENDAR_SYNC_WORKFLOW?: Workflow<CalendarSyncWorkflowParams>
 }
 
 // The Workers free plan allows five cron triggers per Worker, so daily jobs
@@ -82,6 +88,9 @@ const REPORT_SCHEDULES_PATH = '/resources/jobs/report-schedules'
 // the App and this Worker. A post due later is left to the hourly
 // social-publish sweep (the App logs the refused wake-up and carries on).
 const SOCIAL_POST_MAX_LEAD_MS = 364 * 24 * 60 * 60_000
+// A connected calendar is read every few hours; a wake-up is never further
+// ahead than this.
+const CALENDAR_SYNC_MAX_LEAD_MS = 30 * 24 * 60 * 60_000
 
 async function safeCompareAsync(
 	a: string | null | undefined,
@@ -447,6 +456,68 @@ export default {
 		}
 
 		// =========================================================================
+		// Calendar sync: wake the App when a connected calendar is due —
+		// POST /workflows/calendar-sync/start { sourceId, runAt }
+		// =========================================================================
+		if (
+			(pathname === '/workflows/calendar-sync/start' ||
+				pathname === '/api/workflows/calendar-sync/start') &&
+			request.method === 'POST'
+		) {
+			const unauthorized = await requireInternalAuth(request, env)
+			if (unauthorized) return unauthorized
+
+			if (!env.CALENDAR_SYNC_WORKFLOW) {
+				return Response.json(
+					{ error: 'Calendar sync workflow is not configured' },
+					{ status: 503 },
+				)
+			}
+
+			const body = ((await request.json().catch(() => ({}))) || {}) as {
+				sourceId?: unknown
+				runAt?: unknown
+			}
+			const sourceId = typeof body.sourceId === 'string' ? body.sourceId : ''
+			const runAt =
+				typeof body.runAt === 'string' ? new Date(body.runAt) : new Date('')
+			if (
+				!/^[a-z0-9]{8,64}$/i.test(sourceId) ||
+				Number.isNaN(runAt.getTime())
+			) {
+				return Response.json(
+					{ error: 'sourceId and runAt are required' },
+					{ status: 400 },
+				)
+			}
+			if (runAt.getTime() - Date.now() > CALENDAR_SYNC_MAX_LEAD_MS) {
+				return Response.json(
+					{ error: 'runAt is too far ahead to wait for' },
+					{ status: 400 },
+				)
+			}
+
+			// One instance per source and time: starting it twice is harmless.
+			const instanceId = `calendar-${sourceId}-${runAt.getTime()}`
+			try {
+				const instance = await env.CALENDAR_SYNC_WORKFLOW.create({
+					id: instanceId,
+					params: { sourceId, runAt: runAt.toISOString() },
+				})
+				return Response.json({ success: true, instanceId: instance.id })
+			} catch (err) {
+				const message = err instanceof Error ? err.message : String(err)
+				if (/already[ _]exists/i.test(message)) {
+					return Response.json({ success: true, instanceId })
+				}
+				return Response.json(
+					{ error: 'Failed to start calendar sync workflow', message },
+					{ status: 500 },
+				)
+			}
+		}
+
+		// =========================================================================
 		// Hero video: render one clip on request —
 		// POST /workflows/hero-video/start { generationId }
 		// =========================================================================
@@ -668,6 +739,13 @@ export default {
 					'Hero video sweep',
 					(jobEnv: Env) => invokeJob(jobEnv, HERO_VIDEO_JOB_PATH),
 				],
+				// Connected calendars are woken on time by CalendarSyncWorkflow; this
+				// hourly sweep reads the ones that are due and re-drives a wake-up
+				// that could not be started.
+				[
+					'Calendar sync sweep',
+					(jobEnv: Env) => invokeJob(jobEnv, CALENDAR_SYNC_JOB_PATH),
+				],
 			] as const) {
 				ctx.waitUntil(
 					run(env).catch((error) => {
@@ -709,4 +787,5 @@ export {
 	SocialPostWorkflow,
 	WebsitePublishWorkflow,
 	HeroVideoWorkflow,
+	CalendarSyncWorkflow,
 }

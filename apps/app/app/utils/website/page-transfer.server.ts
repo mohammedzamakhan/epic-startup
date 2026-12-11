@@ -253,6 +253,10 @@ export type PageTransferParse =
 export function parsePageTransfer(
 	raw: string,
 	existingSlugs: Iterable<string>,
+	options: {
+		/** Section types the organization cannot add (a flag is off): skipped. */
+		unavailableTypes?: ReadonlySet<string>
+	} = {},
 ): PageTransferParse {
 	if (byteLength(raw) > PAGE_TRANSFER_MAX_BYTES) {
 		return { ok: false, error: 'too_large' }
@@ -280,7 +284,8 @@ export function parsePageTransfer(
 			for (const section of page.sections) {
 				if (
 					!Object.prototype.hasOwnProperty.call(BLOCK_TYPES, section.type) ||
-					isLockedBlockType(section.type)
+					isLockedBlockType(section.type) ||
+					options.unavailableTypes?.has(section.type)
 				) {
 					skipped++
 					continue

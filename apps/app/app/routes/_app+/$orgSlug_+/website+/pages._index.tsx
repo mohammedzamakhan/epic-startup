@@ -71,6 +71,7 @@ import { z } from 'zod'
 import { EmptyState } from '#app/components/empty-state.tsx'
 import { CreatePageDialog } from '#app/components/website/create-page-dialog.tsx'
 import { runAfterResponse } from '#app/utils/after-response.server.ts'
+import { eventsEnabled } from '#app/utils/events/site-events.server.ts'
 import { requireUserOrganization } from '#app/utils/organization/loader.server.ts'
 import {
 	requireUserWithOrganizationPermission,
@@ -385,9 +386,16 @@ export async function action({ request, params, context }: ActionFunctionArgs) {
 			.select({ slug: WebsitePage.slug })
 			.from(WebsitePage)
 			.where(eq(WebsitePage.organizationId, organization.id))
+		// A section the organization cannot add here is skipped (and counted),
+		// as Add section would refuse it.
 		const parsed = parsePageTransfer(
 			text,
 			existing.map((row) => row.slug),
+			{
+				unavailableTypes: new Set(
+					(await eventsEnabled(organization.id)) ? [] : ['events'],
+				),
+			},
 		)
 		if (!parsed.ok) {
 			return Response.json(

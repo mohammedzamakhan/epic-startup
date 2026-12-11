@@ -1,7 +1,11 @@
 /// <reference types="astro/client" />
 
 import { type I18n } from '@lingui/core'
-import { type PublicOrganization, type PublicWebsitePage } from './lib/org'
+import {
+	type AppJsonResult,
+	type PublicOrganization,
+	type PublicWebsitePage,
+} from './lib/org'
 
 declare global {
 	namespace App {
@@ -15,6 +19,8 @@ declare global {
 			/** The organization lookup failed (App down or rate limited). */
 			organizationUnavailable: boolean
 			publishedPagePromise?: Promise<PublicWebsitePage | null>
+			/** The same lookup, telling a missing page from a failed lookup. */
+			publishedPageResultPromise?: Promise<AppJsonResult<PublicWebsitePage>>
 		}
 	}
 }

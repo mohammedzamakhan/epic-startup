@@ -10,6 +10,7 @@ import EmbedBlock from './EmbedBlock.astro'
 import CtaBlock from './CtaBlock.astro'
 import TestimonialsBlock from './TestimonialsBlock.astro'
 import FormBlock from './FormBlock.astro'
+import EventsBlock from './EventsBlock.astro'
 
 interface Props {
 	type: string
@@ -46,5 +47,7 @@ const { type, id, config, consentMode = 'off' } = Astro.props
 		<CtaBlock config={config} />
 	) : type === 'form' ? (
 		<FormBlock config={config} sectionId={id} />
+	) : type === 'events' ? (
+		<EventsBlock config={config} />
 	) : null
 }

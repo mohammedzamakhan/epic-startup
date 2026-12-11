@@ -92,7 +92,7 @@ function getAppUrl(): string {
  * page). `unavailable` is a timeout, a rate limit or a server error: the
  * caller knows nothing, and must not treat it as "does not exist".
  */
-type AppJsonResult<T> =
+export type AppJsonResult<T> =
 	{ status: 'ok'; data: T } | { status: 'missing' } | { status: 'unavailable' }
 
 async function fetchAppJsonResult<T>(
@@ -291,7 +291,7 @@ export type PublicWebsitePage = {
 	previewVerified?: boolean
 }
 
-export async function fetchPublishedSitePage(options: {
+type SitePageOptions = {
 	slug?: string | null
 	host?: string | null
 	pageSlug?: string
@@ -299,7 +299,9 @@ export async function fetchPublishedSitePage(options: {
 	preview?: boolean
 	previewToken?: string | null
 	lng?: string | null
-}): Promise<PublicWebsitePage | null> {
+}
+
+function sitePageUrl(options: SitePageOptions) {
 	const params = new URLSearchParams()
 	if (options.slug) params.set('slug', options.slug)
 	if (options.host) params.set('host', options.host)
@@ -310,9 +312,24 @@ export async function fetchPublishedSitePage(options: {
 		if (options.previewToken) params.set('pt', options.previewToken)
 	}
 	if (options.lng) params.set('lng', options.lng)
+	return `${getAppUrl()}/resources/sites/page?${params.toString()}`
+}
 
-	return fetchAppJson<PublicWebsitePage>(
-		`${getAppUrl()}/resources/sites/page?${params.toString()}`,
+export async function fetchPublishedSitePage(
+	options: SitePageOptions,
+): Promise<PublicWebsitePage | null> {
+	return fetchAppJson<PublicWebsitePage>(sitePageUrl(options), !options.preview)
+}
+
+/**
+ * The page, `missing` when the site has none at that address, or
+ * `unavailable` when the App could not answer (a page that may well exist).
+ */
+export async function fetchPublishedSitePageResult(
+	options: SitePageOptions,
+): Promise<AppJsonResult<PublicWebsitePage>> {
+	return fetchAppJsonResult<PublicWebsitePage>(
+		sitePageUrl(options),
 		!options.preview,
 	)
 }
@@ -555,4 +572,70 @@ export async function fetchPublishedJobPosting(options: {
 		`${getAppUrl()}/resources/sites/careers?${params.toString()}`,
 		false,
 	)
+}
+
+/** A published website event with its next occurrences. Public text only. */
+export type PublicSiteEvent = {
+	slug: string
+	title: string
+	description: string
+	imageUrl: string | null
+	link: { url: string; label: string | null } | null
+	timezone: string
+	phase: 'upcoming' | 'ended' | 'gone'
+	lastEndsAt: string | null
+	occurrences: Array<{
+		date: string
+		start: string
+		end: string
+		startMs: number
+		endMs: number
+	}>
+	updatedAt: string
+}
+
+/**
+ * Published website events: `missing` when the site has none (events off or
+ * not published), `unavailable` when the App could not answer (a timeout, a
+ * rate limit, a server error). `event` asks for one, ended ones included.
+ */
+export async function fetchPublishedEventsResult(options: {
+	slug?: string | null
+	host?: string | null
+	lng?: string | null
+	event?: string | null
+}): Promise<AppJsonResult<{ events: PublicSiteEvent[] }>> {
+	const params = new URLSearchParams()
+	if (options.slug) params.set('slug', options.slug)
+	if (options.host) params.set('host', options.host)
+	if (!params.size) return { status: 'missing' }
+	if (options.lng) params.set('lng', options.lng)
+	if (options.event) params.set('event', options.event)
+	// Occurrences move with the clock: never from the long-lived cache.
+	return fetchAppJsonResult<{ events: PublicSiteEvent[] }>(
+		`${getAppUrl()}/resources/sites/events?${params.toString()}`,
+		false,
+	)
+}
+
+/** Published website events, or `null` when there are none to show. */
+export async function fetchPublishedEvents(
+	options: Parameters<typeof fetchPublishedEventsResult>[0],
+): Promise<{ events: PublicSiteEvent[] } | null> {
+	const result = await fetchPublishedEventsResult(options)
+	return result.status === 'ok' ? result.data : null
+}
+
+/** `/events/<slug>`: a page, a 404, or 410 thirty days after the last date. */
+export function resolveEventPage(
+	payload: { events: PublicSiteEvent[] } | null,
+	slug: string,
+):
+	| { kind: 'page'; value: PublicSiteEvent }
+	| { kind: 'gone' }
+	| { kind: 'not_found' } {
+	const event = payload?.events.find((entry) => entry.slug === slug)
+	if (!event) return { kind: 'not_found' }
+	if (event.phase === 'gone') return { kind: 'gone' }
+	return { kind: 'page', value: event }
 }

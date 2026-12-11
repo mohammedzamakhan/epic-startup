@@ -245,6 +245,17 @@ export const BLOCK_TYPES = {
 			showTitle: true,
 		},
 	},
+	events: {
+		label: 'Upcoming events',
+		icon: 'calendar' as IconName,
+		description: 'The next events from Website, Events',
+		defaultConfig: {
+			// Empty: the site shows "Upcoming events" in the visitor's language.
+			heading: '',
+			count: 3,
+			background: 'none',
+		},
+	},
 	footer: {
 		label: 'Footer',
 		icon: 'share-2' as IconName,
@@ -275,9 +286,20 @@ export const BLOCK_TYPE_LIST = Object.entries(BLOCK_TYPES).map(
 	}),
 )
 
-export const ADDABLE_BLOCK_TYPES = BLOCK_TYPE_LIST.filter(
-	(block) => !isLockedBlockType(block.type),
-)
+/**
+ * Section types an operator may add. The Upcoming events section is offered
+ * only while `website.events` is on.
+ */
+export function addableBlockTypes(options: { eventsEnabled?: boolean }) {
+	return BLOCK_TYPE_LIST.filter(
+		(block) =>
+			!isLockedBlockType(block.type) &&
+			(block.type !== 'events' || Boolean(options.eventsEnabled)),
+	)
+}
+
+/** Every flag-free addable type (the AI assistant and defaults use this). */
+export const ADDABLE_BLOCK_TYPES = addableBlockTypes({ eventsEnabled: false })
 
 export function pinLockedChromeOrder(
 	orderedIds: string[],
@@ -410,6 +432,7 @@ export const LOCALIZED_FIELDS: Record<string, string[]> = {
 	],
 	video: ['title', 'subtitle'],
 	embed: ['title'],
+	events: ['heading'],
 	footer: [
 		'copyright',
 		'ctaLabel',

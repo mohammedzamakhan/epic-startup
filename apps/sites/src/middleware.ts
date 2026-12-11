@@ -9,7 +9,7 @@ import { createSiteI18n } from '~/lib/i18n'
 import {
 	fetchPublishedOrganizationForHost,
 	fetchPublishedOrganizationResultForHost,
-	fetchPublishedSitePage,
+	fetchPublishedSitePageResult,
 	recordSiteRedirectHit,
 } from '~/lib/org'
 import {
@@ -362,7 +362,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
 	}
 	if (organization && !isSitesAppRoute(routedPathname)) {
 		const pageSlug = routedPathname.replace(/^\/+|\/+$/g, '')
-		context.locals.publishedPagePromise = fetchPublishedSitePage({
+		const pageResult = fetchPublishedSitePageResult({
 			slug: context.locals.orgSlug,
 			host: context.locals.customHost,
 			home: pageSlug === '',
@@ -371,6 +371,10 @@ export const onRequest = defineMiddleware(async (context, next) => {
 			previewToken: url.searchParams.get('pt'),
 			lng: localeResult.locale,
 		})
+		context.locals.publishedPageResultPromise = pageResult
+		context.locals.publishedPagePromise = pageResult.then((result) =>
+			result.status === 'ok' ? result.data : null,
+		)
 	}
 
 	// Sample before `next()` so a boundary that falls during render is not

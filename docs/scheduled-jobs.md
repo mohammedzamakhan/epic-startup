@@ -188,6 +188,24 @@ Form-submission retention (delete regional website-form submissions older than
 `apps/jobs-cron/wrangler.jsonc`, so it does not run. Add that trigger only when
 you want old form submissions deleted.
 
+### Website calendar sync
+
+Connected website calendars (see [Website events](./website-events.md)) are read
+by `/resources/jobs/calendar-sync`. Two paths call it:
+
+- **Per calendar:** connecting a calendar, or finishing a sync, POSTs
+  `JOBS_CRON_WORKER_URL/workflows/calendar-sync/start` with
+  `{ sourceId, runAt }`. The Worker starts a `CalendarSyncWorkflow` (binding
+  `CALENDAR_SYNC_WORKFLOW`) that sleeps until `runAt` (at most 30 days ahead)
+  and then POSTs `{ sourceId }` to the App. The start route answers 503 when the
+  binding is missing.
+- **Sweep:** the hourly `0 * * * *` trigger POSTs the same route with no body;
+  the App syncs up to 25 calendars whose `nextSyncAt` has passed.
+
+Each sync takes a compare-and-set lease on `nextSyncAt`, so a workflow and the
+sweep never read the same calendar twice. The route needs
+`INTERNAL_COMMAND_TOKEN` and answers with counts only, never calendar text.
+
 ## Platform broadcasts (Admin cron)
 
 Platform broadcasts (Admin, Marketing, Platform Broadcasts) are sent by
@@ -322,5 +340,6 @@ source URLs.
 - [Organization S3 storage](./organization-s3-storage.md) — per-org buckets and
   BYO migration
 - [Image storage](./image-storage.md) — Tigris / proxy pattern for images
+- [Website events](./website-events.md) — calendar sync and public event pages
 - [Tenant data residency](./tenant-data-residency.md) — `INTERNAL_COMMAND_TOKEN`
   for tenant-api provision
