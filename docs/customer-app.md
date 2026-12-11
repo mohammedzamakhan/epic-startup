@@ -84,8 +84,11 @@ store.
   `CUSTOMER_APP_BUILD_TOKEN` set (optional `CUSTOMER_APP_BUILD_REF`, default
   `main`), starting a build dispatches that GitHub Actions workflow with the
   inputs `tenant`, `release`, `platform`, `build_id`, `config_url`,
-  `callback_url` and `callback_token`. Without them the build stays `queued` for
-  whatever runner reports back.
+  `callback_url` and `callback_token`. Without them the build is only recorded
+  (`queued`, `dispatchedAt` empty); starting the same release again once the
+  workflow is configured dispatches it. A build already dispatched is never
+  dispatched twice, and when one platform is refused the start reports that
+  platform while the other one builds.
 - `GET /resources/customer-app/config?slug=<slug>` answers the fields
   `tenants/<slug>.json` holds (name, bundle ID, package, version, endpoints,
   site binding, `appLinks`), from the registry and the binding. Only the
@@ -115,6 +118,15 @@ or Admin commands:
 The App refuses the token (401 on both routes) when it is shorter than 32
 characters, equal to `INTERNAL_COMMAND_TOKEN` or `CUSTOMER_APP_BUILD_TOKEN`, or
 a documented placeholder on a production deploy. `launch:setup` generates it.
+
+**Rotating the token.** Put the new value in `CUSTOMER_APP_PIPELINE_TOKEN` and
+the old one in `CUSTOMER_APP_PIPELINE_TOKEN_PREVIOUS` (same rules), then give
+the pipeline the new value. Both are accepted on both routes, so builds that
+were dispatched with the old value still report back; new builds get callback
+tokens from the new one. Remove the previous value once those builds finished.
+After a leak, do not keep the old value: builds still in flight then stay queued
+or running, and are started again from Admin after cancelling them in the
+pipeline (their callbacks answer 401).
 
 ## Readiness for regional nodes
 

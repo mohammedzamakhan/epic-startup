@@ -86,6 +86,20 @@ describe('configurationFromBuild', () => {
 		)
 	})
 
+	it('treats a blank US node as a KSA-only build, never the development default', () => {
+		const configuration = configurationFromBuild({
+			appBaseUrl: 'app.epic-startup.com',
+			tenantApiUs: '',
+			tenantApiKsa: 'tenant-ksa.epic-startup.com',
+		})
+		expect(configuration.tenantApiBaseUrlUs).toBeNull()
+		// An organization that moved to the US cannot sign in on this build.
+		expect(tenantApiBaseUrl(configuration, 'us')).toBeNull()
+		expect(tenantApiBaseUrl(configuration, 'ksa')).toBe(
+			'https://tenant-ksa.epic-startup.com',
+		)
+	})
+
 	it('points loopback endpoints at the host machine on the Android emulator', () => {
 		const configuration = configurationFromBuild(
 			{

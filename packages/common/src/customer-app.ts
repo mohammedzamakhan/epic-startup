@@ -126,7 +126,10 @@ export function customerAppAssetLinks(binding: CustomerAppBinding) {
 // ---------------------------------------------------------------------------
 
 export const CUSTOMER_APP_FLAGS = {
-	/** Master switch for the organization's branded app features. */
+	/**
+	 * Reported as `enabled` by the readiness summary (`/resources/customer-app/summary`).
+	 * It does not switch builds or the registry on or off.
+	 */
 	enabled: 'customer_app.enabled',
 } as const
 
@@ -176,32 +179,18 @@ export type CustomerAppPublisher = (typeof CUSTOMER_APP_PUBLISHERS)[number]
 // Identifiers ---------------------------------------------------------------
 
 export const CUSTOMER_APP_SLUG = /^[a-z0-9][a-z0-9-]{0,62}$/
-/** iOS bundle id: reverse-DNS, letters, digits and hyphens. */
-export const IOS_BUNDLE_ID = /^[A-Za-z][A-Za-z0-9-]*(\.[A-Za-z0-9-]+)+$/
-/** Android application id: dot-separated Java identifiers. */
-export const ANDROID_PACKAGE_ID = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/
 export const MARKETING_VERSION = /^\d{1,3}\.\d{1,3}\.\d{1,3}$/
 
 /**
- * The registry's stricter rules. A registry value must also pass
- * `customerAppBindingSchema`, since it is stored in the binding.
+ * One rule set for the app identity: the binding's. The registry and Admin's
+ * organization Customer app page both write `Organization.customerApp`, and
+ * Sites reads it with `customerAppBindingSchema`, so a stricter registry rule
+ * would refuse identities that page accepts (and tightening the binding would
+ * make stored identities unreadable).
  */
-export const iosBundleIdSchema = z
-	.string()
-	.trim()
-	.min(3)
-	.max(155)
-	.regex(IOS_BUNDLE_ID, {
-		error: 'Use a reverse-domain id such as com.acme.app',
-	})
-export const androidPackageSchema = z
-	.string()
-	.trim()
-	.min(3)
-	.max(155)
-	.regex(ANDROID_PACKAGE_ID, {
-		error: 'Use lowercase segments such as com.acme.app',
-	})
+export const iosBundleIdSchema = customerAppBindingSchema.shape.iosBundleId
+export const androidPackageSchema =
+	customerAppBindingSchema.shape.androidPackage
 export const customerAppSlugSchema = z
 	.string()
 	.trim()
@@ -241,7 +230,13 @@ export function suggestAppIdentifiers(input: {
 		.reverse()
 		.map((part) => (/^[a-z]/.test(part) ? part : `a${part}`))
 	const base = prefix.length >= 1 ? prefix.join('.') : 'app.customer'
-	const ios = input.slug.toLowerCase().replace(/[^a-z0-9]/g, '') || 'app'
+	// Keep inner hyphens (valid in a bundle id): `acme-corp` and `acmecorp`
+	// are different organizations and must not get the same id.
+	const ios =
+		input.slug
+			.toLowerCase()
+			.replace(/[^a-z0-9-]/g, '')
+			.replace(/^-+|-+$/g, '') || 'app'
 	const android =
 		input.slug
 			.toLowerCase()
@@ -442,18 +437,60 @@ export function rebuildRequired(input: {
 	)
 }
 
+/**
+ * Rebuild needed when any platform's most recent successful build targets
+ * another region than the organization's: after a move, a rebuild of one
+ * platform does not clear the warning while the other still points at the
+ * old region. `builds` may be in any order.
+ */
+export function rebuildRequiredForBuilds(
+	organizationRegion: string,
+	builds: ReadonlyArray<{
+		platform: string
+		status: string
+		dataRegion: string
+		createdAt: Date | string | number
+	}>,
+): boolean {
+	const latest = new Map<string, { dataRegion: string; at: number }>()
+	for (const build of builds) {
+		if (build.status !== 'succeeded') continue
+		const at = new Date(build.createdAt).getTime()
+		const seen = latest.get(build.platform)
+		if (!seen || at > seen.at) {
+			latest.set(build.platform, { dataRegion: build.dataRegion, at })
+		}
+	}
+	return [...latest.values()].some((build) =>
+		rebuildRequired({
+			organizationRegion,
+			lastBuiltRegion: build.dataRegion,
+		}),
+	)
+}
+
 // Builds and releases ---------------------------------------------------------
 
 export const RELEASE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/
 export const releaseSchema = z.string().trim().regex(RELEASE_PATTERN)
 
 export type BuildOutcome =
-	| { appId: string; ok: true; buildIds: string[] }
+	| {
+			appId: string
+			ok: true
+			buildIds: string[]
+			/** Platforms that did not start while another one did. */
+			failedPlatforms?: CustomerAppPlatform[]
+	  }
 	| { appId: string; ok: false; code: string; message: string }
 
 /** What a bulk release reports: per-app success or failure, retried one by one. */
 export function summarizeRelease(outcomes: BuildOutcome[]) {
-	const failed = outcomes.filter((outcome) => !outcome.ok)
+	// A partly started app counts as failed: retrying it rebuilds only the
+	// platforms that did not start.
+	const failed = outcomes.filter(
+		(outcome) => !outcome.ok || (outcome.failedPlatforms?.length ?? 0) > 0,
+	)
 	return {
 		total: outcomes.length,
 		succeeded: outcomes.length - failed.length,
@@ -535,10 +572,12 @@ export function evaluateAccountChecks(
 	const results: AccountCheckResult[] = []
 	if (snapshot.developerAccountExpiresAt !== null) {
 		const daysLeft = daysUntil(snapshot.developerAccountExpiresAt, now)
+		// The status compares the exact time left; `daysLeft` is for display.
+		const remaining = snapshot.developerAccountExpiresAt - now
 		const status: AccountCheckStatus =
-			daysLeft < 0
+			remaining <= 0
 				? 'fail'
-				: daysLeft <= ACCOUNT_EXPIRY_WARN_DAYS
+				: remaining <= ACCOUNT_EXPIRY_WARN_DAYS * DAY_MS
 					? 'warn'
 					: 'pass'
 		results.push({
@@ -576,19 +615,54 @@ export function showsAccountChecks(publisher: CustomerAppPublisher): boolean {
 
 // Credentials (write-only) ----------------------------------------------------
 
+/**
+ * The DER bytes of one PKCS#8 PEM private key, or null when the text is not
+ * one: a single BEGIN/END PRIVATE KEY block whose body is base64 and decodes
+ * to an ASN.1 SEQUENCE of a plausible size. No crypto here (Sites imports
+ * this file), and no network: whether Apple or Google still accept the key is
+ * a different question.
+ */
+export function pkcs8PrivateKeySize(text: string): number | null {
+	const match =
+		/^\s*-----BEGIN PRIVATE KEY-----\s*([A-Za-z0-9+/=\s]+?)\s*-----END PRIVATE KEY-----\s*$/.exec(
+			text,
+		)
+	if (!match) return null
+	const body = match[1]!.replace(/\s+/g, '')
+	if (!/^[A-Za-z0-9+/]+={0,2}$/.test(body) || body.length % 4 !== 0) {
+		return null
+	}
+	let bytes: string
+	try {
+		bytes = atob(body)
+	} catch {
+		return null
+	}
+	// PKCS#8 is an ASN.1 SEQUENCE.
+	return bytes.charCodeAt(0) === 0x30 ? bytes.length : null
+}
+
+/** An APNs `.p8` key is a P-256 key: about 138 bytes of PKCS#8. */
+const isApnsKey = (value: string) => {
+	const size = pkcs8PrivateKeySize(value)
+	return size !== null && size >= 100 && size <= 200
+}
+
+/** A Firebase service account key is RSA (2048 bits: about 1,200 bytes). */
+const isRsaKey = (value: string) => {
+	const size = pkcs8PrivateKeySize(value)
+	return size !== null && size >= 600 && size <= 2_500
+}
+
+const utf8Bytes = (value: string) => new TextEncoder().encode(value).byteLength
+
 const apnsUploadSchema = z.object({
 	/** The `.p8` key file text. */
 	key: z
 		.string()
 		.min(40)
 		.max(4_000)
-		.refine(
-			(value) =>
-				/-----BEGIN PRIVATE KEY-----[\s\S]+-----END PRIVATE KEY-----/.test(
-					value,
-				),
-			{ error: 'This is not an APNs .p8 key' },
-		),
+		.refine(isApnsKey, { error: 'This is not an APNs .p8 key' }),
 	keyId: z
 		.string()
 		.regex(/^[A-Z0-9]{10}$/, { error: 'Key id is 10 characters' }),
@@ -601,7 +675,7 @@ const fcmUploadSchema = z.object({
 	type: z.literal('service_account'),
 	project_id: z.string().min(1).max(200),
 	client_email: z.email().max(300),
-	private_key: z.string().min(40).max(4_000),
+	private_key: z.string().min(40).max(4_000).refine(isRsaKey),
 })
 
 export type CredentialParse =
@@ -654,7 +728,7 @@ export function parseCredentialUpload(
 		return { ok: false, message: 'This is not a Firebase service account file' }
 	}
 	const secret = JSON.stringify(parsed.data)
-	if (secret.length > CUSTOMER_APP_CREDENTIAL_UPLOAD_MAX_BYTES) {
+	if (utf8Bytes(secret) > CUSTOMER_APP_CREDENTIAL_UPLOAD_MAX_BYTES) {
 		return { ok: false, message: 'The service account file is too large' }
 	}
 	return { ok: true, kind, secret }

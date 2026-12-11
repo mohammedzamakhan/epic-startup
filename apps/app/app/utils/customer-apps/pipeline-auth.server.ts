@@ -13,6 +13,12 @@ import { readLiveEnv } from '#app/utils/env.server.ts'
  * - Status callbacks: `Authorization: Bearer <HMAC of the build id>` plus the
  *   same id in `X-Customer-App-Build-Id`, so a callback token is good for one
  *   build only.
+ *
+ * Rotation: set the new value as CUSTOMER_APP_PIPELINE_TOKEN and the old one as
+ * CUSTOMER_APP_PIPELINE_TOKEN_PREVIOUS. Both are accepted on both routes, so
+ * builds dispatched with the old value still report back; new builds get a
+ * callback token from the new value. Remove the previous value once those
+ * builds finished. A revoked (leaked) token is simply not kept as previous.
  */
 
 let warnedInsecureToken = false
@@ -63,7 +69,23 @@ export function customerAppBuildCallbackToken(
  * documented placeholder on a real production deploy.
  */
 export function getUsableCustomerAppPipelineToken(): string | null {
-	const token = readLiveEnv('CUSTOMER_APP_PIPELINE_TOKEN')
+	return usableToken('CUSTOMER_APP_PIPELINE_TOKEN')
+}
+
+/** Every token the routes accept: the current one, then the previous one. */
+function acceptedPipelineTokens(): string[] {
+	const current = getUsableCustomerAppPipelineToken()
+	if (!current) return []
+	const previous = usableToken('CUSTOMER_APP_PIPELINE_TOKEN_PREVIOUS')
+	return previous && !safeCompare(previous, current)
+		? [current, previous]
+		: [current]
+}
+
+function usableToken(
+	name: 'CUSTOMER_APP_PIPELINE_TOKEN' | 'CUSTOMER_APP_PIPELINE_TOKEN_PREVIOUS',
+): string | null {
+	const token = readLiveEnv(name)
 	if (token.length < CUSTOMER_APP_PIPELINE_TOKEN_MIN_LENGTH) return null
 	for (const other of [
 		readLiveEnv('INTERNAL_COMMAND_TOKEN'),
@@ -75,7 +97,7 @@ export function getUsableCustomerAppPipelineToken(): string | null {
 		if (!warnedInsecureToken) {
 			warnedInsecureToken = true
 			console.error(
-				'CUSTOMER_APP_PIPELINE_TOKEN is a placeholder; refusing pipeline requests until a real secret is set.',
+				`${name} is a placeholder; refusing pipeline requests until a real secret is set.`,
 			)
 		}
 		return null
@@ -95,9 +117,11 @@ function bearer(request: Request): string {
 /** Build config reads: the pipeline token itself. */
 export async function requireCustomerAppPipelineAuth(request: Request) {
 	await assertPrimary()
-	const expected = getUsableCustomerAppPipelineToken()
 	const presented = bearer(request)
-	if (!expected || !presented || !safeCompare(presented, expected)) {
+	if (
+		!presented ||
+		!acceptedPipelineTokens().some((token) => safeCompare(presented, token))
+	) {
 		unauthorized()
 	}
 }
@@ -107,9 +131,10 @@ export async function requireCustomerAppBuildCallbackAuth(request: Request) {
 	await assertPrimary()
 	const buildId = readCustomerAppBuildIdHeader(request)
 	if (!/^[A-Za-z0-9_-]{1,64}$/.test(buildId)) unauthorized()
-	const expected = getUsableCustomerAppPipelineToken()
 	const presented = bearer(request)
-	if (!expected || !presented) unauthorized()
-	if (!safeCompare(presented, customerAppBuildCallbackToken(buildId, expected)))
-		unauthorized()
+	if (!presented) unauthorized()
+	const valid = acceptedPipelineTokens().some((token) =>
+		safeCompare(presented, customerAppBuildCallbackToken(buildId, token)),
+	)
+	if (!valid) unauthorized()
 }

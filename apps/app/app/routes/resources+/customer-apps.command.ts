@@ -4,11 +4,13 @@ import {
 	CUSTOMER_APP_CREDENTIAL_UPLOAD_MAX_BYTES,
 	CUSTOMER_APP_PLATFORMS,
 	CUSTOMER_APP_PUBLISHERS,
+	releaseSchema,
 } from '@repo/common/customer-app'
 import { type ActionFunctionArgs } from 'react-router'
 import { z } from 'zod'
 import {
 	checkStoredCredential,
+	CredentialKeyUnavailableError,
 	removeCredential,
 	storeCredential,
 } from '#app/utils/customer-apps/credentials.server.ts'
@@ -88,19 +90,19 @@ const CommandSchema = z.discriminatedUnion('intent', [
 	z.object({
 		intent: z.literal('build'),
 		appId: id,
-		release: z.string().max(40),
+		release: releaseSchema,
 		platforms: z.array(z.enum(CUSTOMER_APP_PLATFORMS)).max(2).optional(),
 		actorId: id.nullable(),
 	}),
 	z.object({
 		intent: z.literal('release'),
 		appIds: z.array(id).min(1).max(200),
-		release: z.string().max(40),
+		release: releaseSchema,
 		actorId: id.nullable(),
 	}),
 	z.object({
 		intent: z.literal('retry'),
-		release: z.string().max(40),
+		release: releaseSchema,
 		appIds: z.array(id).max(200).optional(),
 		actorId: id.nullable(),
 	}),
@@ -138,7 +140,28 @@ export async function action({ request }: ActionFunctionArgs) {
 		)
 	}
 	const command = parsed.data
+	try {
+		return await run(command, answer, respond)
+	} catch (error) {
+		if (error instanceof CredentialKeyUnavailableError) {
+			return answer(
+				{
+					ok: false,
+					code: 'encryption_unavailable',
+					message: 'INTEGRATION_ENCRYPTION_KEY is missing or not valid.',
+				},
+				503,
+			)
+		}
+		throw error
+	}
+}
 
+async function run(
+	command: z.infer<typeof CommandSchema>,
+	answer: (result: object, status?: number) => Response,
+	respond: (result: { ok: boolean; code?: string }) => Response,
+): Promise<Response> {
 	switch (command.intent) {
 		case 'create': {
 			const { intent: _intent, ...input } = command
@@ -155,10 +178,12 @@ export async function action({ request }: ActionFunctionArgs) {
 		case 'archive':
 			return respond(await archiveCustomerApp(command.appId, command.archived))
 		case 'credential': {
-			const size =
+			// UTF-8 bytes of what was sent, before anything is parsed or dropped.
+			const size = new TextEncoder().encode(
 				typeof command.payload === 'string'
-					? command.payload.length
-					: (JSON.stringify(command.payload ?? null)?.length ?? 0)
+					? command.payload
+					: (JSON.stringify(command.payload ?? null) ?? ''),
+			).byteLength
 			if (size > CUSTOMER_APP_CREDENTIAL_UPLOAD_MAX_BYTES) {
 				return answer(
 					{ ok: false, code: 'too_large', message: 'The upload is too large.' },

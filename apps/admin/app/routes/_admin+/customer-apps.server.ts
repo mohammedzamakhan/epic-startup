@@ -13,9 +13,9 @@ import {
 	readAccountSnapshot,
 	readCustomerAppBinding,
 	readStoreUrls,
-	rebuildRequired,
+	rebuildRequiredForBuilds,
 	showsAccountChecks,
-	type summarizeRelease,
+	summarizeRelease,
 } from '@repo/common/customer-app'
 import {
 	and,
@@ -28,6 +28,7 @@ import {
 	eq,
 	inArray,
 	Organization,
+	sql,
 } from '@repo/database'
 import {
 	redirect,
@@ -56,6 +57,10 @@ export type CustomerAppAdminResult =
 			summary?: ReturnType<typeof summarizeRelease>
 			valid?: boolean
 			created?: string
+			/** The release a release or retry ran for. */
+			release?: string
+			/** A single-app build where some platforms did not start. */
+			failedPlatforms?: string[]
 	  }
 	| { ok: false; code: string; message: string }
 
@@ -66,6 +71,12 @@ const BUILD_RANK: Record<string, number> = {
 	cancelled: 3,
 	succeeded: 4,
 }
+
+/** Organizations offered in the Create picker, A to Z. */
+export const CANDIDATE_LIMIT = 500
+
+/** The App's command accepts at most this many apps per release or retry. */
+export const RELEASE_BATCH = 200
 
 /** D1 binds at most 100 values per statement: ask in chunks. */
 const CHUNK = 90
@@ -115,31 +126,30 @@ export async function listLoader({ request }: LoaderFunctionArgs) {
 		)
 	}
 	// Organizations that could get an app: site published, active, none yet.
-	const taken = new Set(apps.map((app) => app.organizationId))
-	const candidates = (
-		await db
-			.select({
-				id: Organization.id,
-				name: Organization.name,
-				slug: Organization.slug,
-			})
-			.from(Organization)
-			.where(
-				and(
-					eq(Organization.sitePublished, true),
-					eq(Organization.active, true),
-				),
-			)
-			.orderBy(asc(Organization.name))
-			.limit(500)
-	).filter((organization) => !taken.has(organization.id))
+	// The exclusion is in SQL, before the limit, so organizations that already
+	// have an app never crowd the eligible ones out of the list.
+	const candidates = await db
+		.select({
+			id: Organization.id,
+			name: Organization.name,
+			slug: Organization.slug,
+		})
+		.from(Organization)
+		.where(
+			and(
+				eq(Organization.sitePublished, true),
+				eq(Organization.active, true),
+				sql`NOT EXISTS (SELECT 1 FROM "CustomerApp" WHERE "CustomerApp"."organizationId" = ${Organization.id})`,
+			),
+		)
+		.orderBy(asc(Organization.name))
+		.limit(CANDIDATE_LIMIT)
 	const now = Date.now()
 	return {
 		candidates,
 		apps: apps.map((app) => {
 			const own = builds.filter((build) => build.appId === app.id)
 			const latestRelease = own[0]?.release ?? null
-			const lastGood = own.find((build) => build.status === 'succeeded')
 			const binding = readCustomerAppBinding(app.binding)
 			const snapshot = readAccountSnapshot(app.accountSnapshot)
 			return {
@@ -159,10 +169,7 @@ export async function listLoader({ request }: LoaderFunctionArgs) {
 					.sort(
 						(a, b) => (BUILD_RANK[a.status] ?? 9) - (BUILD_RANK[b.status] ?? 9),
 					),
-				rebuildRequired: rebuildRequired({
-					organizationRegion: app.organizationRegion,
-					lastBuiltRegion: lastGood?.dataRegion ?? null,
-				}),
+				rebuildRequired: rebuildRequiredForBuilds(app.organizationRegion, own),
 				accountProblems: snapshot
 					? evaluateAccountChecks(snapshot, now).filter(
 							(check) => check.status !== 'pass',
@@ -234,7 +241,6 @@ export async function detailLoader({ request, params }: LoaderFunctionArgs) {
 	])
 	const binding = readCustomerAppBinding(organization?.binding)
 	const snapshot = readAccountSnapshot(app.accountSnapshot)
-	const lastGood = builds.find((build) => build.status === 'succeeded')
 	const checks: AccountCheckResult[] = snapshot
 		? evaluateAccountChecks(snapshot, Date.now())
 		: []
@@ -277,6 +283,9 @@ export async function detailLoader({ request, params }: LoaderFunctionArgs) {
 			storeUrls: readStoreUrls(app.storeUrls),
 			listing,
 			locked: identifiersLocked(app),
+			// Frozen only once there are ids to freeze: a published app without a
+			// readable identity can still be given one.
+			idsFrozen: identifiersLocked(app) && binding !== null,
 			publishedAt: app.publishedAt?.toISOString() ?? null,
 		},
 		credentials: credentialStatuses(credentialRows),
@@ -285,10 +294,10 @@ export async function detailLoader({ request, params }: LoaderFunctionArgs) {
 			createdAt: build.createdAt.toISOString(),
 			finishedAt: build.finishedAt?.toISOString() ?? null,
 		})),
-		rebuildRequired: rebuildRequired({
-			organizationRegion: organization?.dataRegion ?? 'us',
-			lastBuiltRegion: lastGood?.dataRegion ?? null,
-		}),
+		rebuildRequired: rebuildRequiredForBuilds(
+			organization?.dataRegion ?? 'us',
+			builds,
+		),
 		snapshot,
 		checks,
 		accountChecksVisibleToOrganization: showsAccountChecks(app.publisher),
@@ -369,6 +378,18 @@ const ActionSchema = z.discriminatedUnion('_action', [
 		_action: z.literal('retry'),
 		release: z.string().trim().max(40),
 		appId: appId.optional(),
+		/** Comma-separated: the apps a release reported as failed. */
+		appIds: z
+			.string()
+			.max(20_000)
+			.optional()
+			.transform((value) =>
+				value
+					? [...new Set(value.split(',').map((id) => id.trim()))].filter(
+							(id) => appId.safeParse(id).success,
+						)
+					: undefined,
+			),
 	}),
 	z.object({
 		_action: z.literal('account'),
@@ -595,21 +616,30 @@ export async function action({
 			if (!result.ok) return result
 			return { ok: true, valid: result.body.valid === true }
 		}
-		case 'build':
-			return run(
-				{
-					intent: 'build',
-					appId: input.appId,
-					release: input.release,
-					platforms: input.platform === 'both' ? undefined : [input.platform],
-					actorId: adminId,
-				},
+		case 'build': {
+			const organizationId = await organizationOf(input.appId)
+			const result = await command({
+				intent: 'build',
+				appId: input.appId,
+				release: input.release,
+				platforms: input.platform === 'both' ? undefined : [input.platform],
+				actorId: adminId,
+			})
+			if (!result.ok) return result
+			await audit(
 				`Customer app build ${input.release} started by a platform admin.`,
-				{ appId: input.appId },
+				{ appId: input.appId, organizationId },
 			)
+			const failedPlatforms = Array.isArray(result.body.failedPlatforms)
+				? result.body.failedPlatforms.map(String)
+				: []
+			return failedPlatforms.length > 0
+				? { ok: true, failedPlatforms }
+				: { ok: true }
+		}
 		case 'release':
 		case 'retry': {
-			let body: Record<string, unknown>
+			let appIds: string[] | undefined
 			if (input._action === 'release') {
 				const apps = await db
 					.select({ id: CustomerApp.id })
@@ -622,22 +652,44 @@ export async function action({
 						message: 'There are no apps to build.',
 					}
 				}
-				body = {
-					intent: 'release',
-					appIds: apps.map((row) => row.id),
-					release: input.release,
-					actorId: adminId,
-				}
-			} else {
-				body = {
-					intent: 'retry',
-					release: input.release,
-					appIds: input.appId ? [input.appId] : undefined,
-					actorId: adminId,
-				}
+				appIds = apps.map((row) => row.id)
+			} else if (input.appId) {
+				appIds = [input.appId]
+			} else if (input.appIds?.length) {
+				appIds = input.appIds
 			}
-			const result = await command(body)
-			if (!result.ok) return result
+			// The App takes at most RELEASE_BATCH apps per command: send them in
+			// batches and report every app. A batch the App refuses reports its
+			// apps as failed, so they can be retried.
+			const batches: Array<string[] | undefined> = appIds
+				? Array.from(
+						{ length: Math.ceil(appIds.length / RELEASE_BATCH) },
+						(_, index) =>
+							appIds.slice(index * RELEASE_BATCH, (index + 1) * RELEASE_BATCH),
+					)
+				: [undefined]
+			const outcomes: BuildOutcome[] = []
+			for (const [index, batch] of batches.entries()) {
+				const result = await command({
+					intent: input._action,
+					release: input.release,
+					...(batch ? { appIds: batch } : {}),
+					actorId: adminId,
+				})
+				if (!result.ok) {
+					if (index === 0 && batches.length === 1) return result
+					for (const id of batch ?? []) {
+						outcomes.push({
+							appId: id,
+							ok: false,
+							code: result.code,
+							message: result.message,
+						})
+					}
+					continue
+				}
+				outcomes.push(...((result.body.outcomes as BuildOutcome[]) ?? []))
+			}
 			await audit(
 				input._action === 'release'
 					? `Customer app release ${input.release} started by a platform admin.`
@@ -646,8 +698,11 @@ export async function action({
 			)
 			return {
 				ok: true,
-				outcomes: result.body.outcomes as BuildOutcome[],
-				summary: result.body.summary as ReturnType<typeof summarizeRelease>,
+				// The retry button retries this release, not whatever the release
+				// field says by then.
+				release: input.release,
+				outcomes,
+				summary: summarizeRelease(outcomes),
 			}
 		}
 		case 'account': {

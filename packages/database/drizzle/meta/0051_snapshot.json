@@ -1,7 +1,7 @@
 {
 	"version": "6",
 	"dialect": "sqlite",
-	"id": "3531819c-ca24-4972-b48d-2f6c36bae9d0",
+	"id": "ebf00f61-658b-4e47-a827-751ef0027787",
 	"prevId": "289f9f68-438a-442b-9eef-95301b05e7aa",
 	"tables": {
 		"ApiKey": {
@@ -978,6 +978,13 @@
 				"logUrl": {
 					"name": "logUrl",
 					"type": "text",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"dispatchedAt": {
+					"name": "dispatchedAt",
+					"type": "integer",
 					"primaryKey": false,
 					"notNull": false,
 					"autoincrement": false

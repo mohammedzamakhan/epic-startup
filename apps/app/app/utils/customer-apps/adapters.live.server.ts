@@ -35,7 +35,9 @@ export class WorkflowBuildAdapter implements BuildAdapter {
 	}
 
 	async start(request: BuildRequest): Promise<BuildStart> {
-		if (!this.options) return { externalBuildId: null, logUrl: null }
+		if (!this.options) {
+			return { dispatched: false, externalBuildId: null, logUrl: null }
+		}
 		const { repo, workflow, ref, token } = this.options
 		let response: Response
 		try {
@@ -75,6 +77,7 @@ export class WorkflowBuildAdapter implements BuildAdapter {
 			throw new Error(`dispatch_${response.status}`)
 		}
 		return {
+			dispatched: true,
 			externalBuildId: null,
 			logUrl: `https://github.com/${repo}/actions/workflows/${encodeURIComponent(workflow)}`,
 		}

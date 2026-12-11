@@ -32,7 +32,11 @@ import {
 	action,
 	detailLoader as loader,
 } from './customer-apps.server.ts'
-import { BuildStatusBadge, resultMessage } from './customer-apps.tsx'
+import {
+	BuildStatusBadge,
+	platformsNotStarted,
+	resultMessage,
+} from './customer-apps.tsx'
 
 export { action, loader }
 
@@ -79,6 +83,27 @@ function Result({ result }: { result: CustomerAppAdminResult | undefined }) {
 			</p>
 		)
 	}
+	// A retry answers 200 with per-app outcomes: a refused one is a failure.
+	const failedOutcome = result.outcomes?.find(
+		(outcome) => !outcome.ok || (outcome.failedPlatforms?.length ?? 0) > 0,
+	)
+	if (failedOutcome) {
+		return (
+			<p className="text-destructive text-sm" role="alert">
+				{failedOutcome.ok
+					? platformsNotStarted(failedOutcome.failedPlatforms ?? [], _)
+					: resultMessage(failedOutcome, _)}
+			</p>
+		)
+	}
+	if (result.failedPlatforms?.length) {
+		return (
+			<p className="text-destructive text-sm" role="alert">
+				{platformsNotStarted(result.failedPlatforms, _)}{' '}
+				<Trans>Retry it from the list below.</Trans>
+			</p>
+		)
+	}
 	return (
 		<p className="text-muted-foreground text-sm" role="status">
 			<Trans>Saved.</Trans>
@@ -102,7 +127,7 @@ function DetailsCard({
 					<Trans>Details</Trans>
 				</CardTitle>
 				<CardDescription>
-					{app.locked ? (
+					{app.idsFrozen ? (
 						<Trans>
 							This app was published, so its bundle ids can no longer change.
 						</Trans>
@@ -157,7 +182,7 @@ function DetailsCard({
 								id={id}
 								name="iosBundleId"
 								defaultValue={app.iosBundleId}
-								readOnly={app.locked}
+								readOnly={app.idsFrozen}
 								required
 							/>
 						)}
@@ -168,7 +193,7 @@ function DetailsCard({
 								id={id}
 								name="androidPackage"
 								defaultValue={app.androidPackage}
-								readOnly={app.locked}
+								readOnly={app.idsFrozen}
 								required
 							/>
 						)}

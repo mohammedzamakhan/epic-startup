@@ -674,11 +674,12 @@ git commit --no-verify -m "fix: resolve ESLint warnings (verified manually)"
   `INTERNAL_COMMAND_TOKEN` and `CUSTOMER_APP_BUILD_TOKEN`). The branded customer
   app build pipeline's secret: Bearer for `/resources/customer-app/config`, and
   the HMAC key of each build's callback token. A short, shared or placeholder
-  value makes both routes answer 401. `CUSTOMER_APP_BUILD_REPO` /
-  `CUSTOMER_APP_BUILD_WORKFLOW` / `CUSTOMER_APP_BUILD_REF` /
-  `CUSTOMER_APP_BUILD_TOKEN` (optional) dispatch a GitHub Actions build;
-  `CUSTOMER_APP_MOCK` is a local emulator, ignored unless `BASE_URL` is local.
-  See `docs/customer-app.md`.
+  value makes both routes answer 401. Rotate with
+  `CUSTOMER_APP_PIPELINE_TOKEN_PREVIOUS` (also accepted until removed).
+  `CUSTOMER_APP_BUILD_REPO` / `CUSTOMER_APP_BUILD_WORKFLOW` /
+  `CUSTOMER_APP_BUILD_REF` / `CUSTOMER_APP_BUILD_TOKEN` (optional) dispatch a
+  GitHub Actions build; `CUSTOMER_APP_MOCK` is a local emulator, ignored unless
+  `BASE_URL` is local. See `docs/customer-app.md`.
 - `STAFFING_TICK_INTERVAL_SECONDS` - Tenant-api Node (OCI) runtime only,
   optional. Seconds between in-process staff ticks (default 300, minimum 60, `0`
   off). The hourly cron fan-out always runs; the Workers runtime uses Durable

@@ -5903,6 +5903,11 @@ export const CustomerAppBuild = sqliteTable(
 		attempts: integer().default(1).notNull(),
 		externalBuildId: text(),
 		logUrl: text(),
+		/**
+		 * When the job was handed to the pipeline. Null for a job only recorded
+		 * (no pipeline configured): a later start dispatches it.
+		 */
+		dispatchedAt: integer({ mode: 'timestamp_ms' }),
 		/** The organization's data region when the build started. */
 		dataRegion: text().default('us').notNull(),
 		/** A short machine reason on failure; never a log. */

@@ -8,8 +8,11 @@ import {
 export type TenantConfiguration = {
 	/** US control-plane App origin, for the published Sites payload. */
 	appBaseUrl: string
-	/** Regional tenant-api nodes that own customer PII. */
-	tenantApiBaseUrlUs: string
+	/**
+	 * Regional tenant-api nodes that own customer PII. `null`: this build has
+	 * no US node (a KSA-only white-label build).
+	 */
+	tenantApiBaseUrlUs: string | null
 	/** `null`: this deployment has no KSA node. */
 	tenantApiBaseUrlKsa: string | null
 	/** Which organization this build is bound to (unbound: ask the customer). */
@@ -155,7 +158,7 @@ export function rewriteLoopbackEndpoints(
 	return {
 		...configuration,
 		appBaseUrl: rewrite(configuration.appBaseUrl)!,
-		tenantApiBaseUrlUs: rewrite(configuration.tenantApiBaseUrlUs)!,
+		tenantApiBaseUrlUs: rewrite(configuration.tenantApiBaseUrlUs),
 		tenantApiBaseUrlKsa: rewrite(configuration.tenantApiBaseUrlKsa),
 	}
 }
@@ -263,15 +266,19 @@ export function configurationFromBuild(
 			devHost,
 		)
 
-	const ksaSetting = fields.tenantApiKsa
-	// A blank KSA node means a US-only deployment; a missing one is the
-	// development default.
-	const tenantApiBaseUrlKsa =
-		ksaSetting === undefined
-			? fallback.tenantApiBaseUrlKsa
-			: readText(ksaSetting)
-				? endpoint(ksaSetting, fallback.tenantApiBaseUrlKsa ?? '')
+	// A blank regional node means this build has none (a registry build fills
+	// only the organization's own region); a missing one is the development
+	// default. A blank node must never fall back to a development endpoint.
+	const regionalNode = (setting: unknown, fallbackUrl: string | null) =>
+		setting === undefined
+			? fallbackUrl
+			: readText(setting)
+				? endpoint(setting, fallbackUrl ?? '')
 				: null
+	const tenantApiBaseUrlKsa = regionalNode(
+		fields.tenantApiKsa,
+		fallback.tenantApiBaseUrlKsa,
+	)
 
 	const site =
 		fields.site && typeof fields.site === 'object'
@@ -280,7 +287,7 @@ export function configurationFromBuild(
 
 	return {
 		appBaseUrl: endpoint(fields.appBaseUrl, fallback.appBaseUrl),
-		tenantApiBaseUrlUs: endpoint(
+		tenantApiBaseUrlUs: regionalNode(
 			fields.tenantApiUs,
 			fallback.tenantApiBaseUrlUs,
 		),
@@ -306,8 +313,8 @@ export function isBoundToTenant(configuration: TenantConfiguration): boolean {
 
 /**
  * The regional node that owns this organization's customer data. `null` when
- * the organization is in KSA and this build has no KSA node: customer data
- * must never be sent to another region's node instead.
+ * this build has no node for the organization's region: customer data must
+ * never be sent to another region's node instead.
  */
 export function tenantApiBaseUrl(
 	configuration: TenantConfiguration,

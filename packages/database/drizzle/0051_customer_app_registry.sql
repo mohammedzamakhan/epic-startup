@@ -31,6 +31,7 @@ CREATE TABLE `CustomerAppBuild` (
 	`attempts` integer DEFAULT 1 NOT NULL,
 	`externalBuildId` text,
 	`logUrl` text,
+	`dispatchedAt` integer,
 	`dataRegion` text DEFAULT 'us' NOT NULL,
 	`error` text,
 	`startedById` text,

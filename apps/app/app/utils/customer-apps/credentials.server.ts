@@ -17,7 +17,24 @@ import { decryptAsync, encryptAsync, getEncryptionKey } from '@repo/security'
  * "what is set" goes through `listCredentialStatuses`, which never selects it.
  */
 
-const key = () => getEncryptionKey('INTEGRATION_ENCRYPTION_KEY')
+/**
+ * INTEGRATION_ENCRYPTION_KEY is missing or malformed: a configuration problem,
+ * not a missing or damaged credential. The message names no secret.
+ */
+export class CredentialKeyUnavailableError extends Error {
+	constructor() {
+		super('encryption_unavailable')
+		this.name = 'CredentialKeyUnavailableError'
+	}
+}
+
+function key() {
+	try {
+		return getEncryptionKey('INTEGRATION_ENCRYPTION_KEY')
+	} catch {
+		throw new CredentialKeyUnavailableError()
+	}
+}
 
 export type UploadResult =
 	| { ok: true; status: CredentialStatus }
@@ -109,8 +126,11 @@ export async function checkStoredCredential(
 		)
 		.limit(1)
 	if (!row) return false
+	// Outside the try: an unusable key throws CredentialKeyUnavailableError,
+	// so the caller does not tell the operator to upload a good credential again.
+	const encryptionKey = key()
 	try {
-		const plain = await decryptAsync(row.ciphertext, key())
+		const plain = await decryptAsync(row.ciphertext, encryptionKey)
 		return parseCredentialUpload(kind, JSON.parse(plain)).ok
 	} catch {
 		return false

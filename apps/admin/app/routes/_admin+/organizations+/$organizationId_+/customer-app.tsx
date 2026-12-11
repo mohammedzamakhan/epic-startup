@@ -95,7 +95,9 @@ export default function CustomerAppPage() {
 							The site serves apple-app-site-association and assetlinks.json
 							from these values. Use the identity of the white-label build the
 							platform publishes for this organization. Leave every field empty
-							to stop serving the files.
+							to stop serving the files; once the app is published in Customer
+							apps its bundle ID and package stay, so the files keep being
+							served.
 						</Trans>
 					</CardDescription>
 				</CardHeader>

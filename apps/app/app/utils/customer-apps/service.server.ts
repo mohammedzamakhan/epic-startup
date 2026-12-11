@@ -1,3 +1,4 @@
+import { createId } from '@paralleldrive/cuid2'
 import {
 	type AccountSnapshot,
 	androidPackageSchema,
@@ -26,7 +27,10 @@ import {
 	suggestAppIdentifiers,
 	summarizeRelease,
 } from '@repo/common/customer-app'
-import { findIdentityConflict } from '@repo/common/customer-app-server'
+import {
+	findIdentityConflict,
+	guardedBindingUpdate,
+} from '@repo/common/customer-app-server'
 import { resolveEmailTheme } from '@repo/common/email-theme'
 import { getBrandDomain, getLocalDomain } from '@repo/config/brand'
 import {
@@ -36,7 +40,9 @@ import {
 	db,
 	eq,
 	inArray,
+	isNull,
 	Organization,
+	sql,
 } from '@repo/database'
 import { readLiveEnv } from '#app/utils/env.server.ts'
 import { purgeOrganizationSiteCache } from '#app/utils/sites/kv-cache.server.ts'
@@ -181,18 +187,44 @@ async function checkedBinding(
 	return { ok: true, binding: parsed.data }
 }
 
-async function writeBinding(
-	organization: Pick<OrganizationRow, 'id' | 'slug'>,
-	binding: CustomerAppBinding,
-) {
-	await db
-		.update(Organization)
-		.set({ customerApp: JSON.stringify(binding), updatedAt: new Date() })
-		.where(eq(Organization.id, organization.id))
-	// Sites serves the association files from the cached site payload.
+/** A refused guarded write, as a service failure. */
+async function refusedBinding(
+	guarded: ReturnType<typeof guardedBindingUpdate>,
+): Promise<ServiceFailure> {
+	const reason = await guarded.explain()
+	if (reason === 'bundle_id_taken') {
+		return fail(
+			'bundle_id_taken',
+			'This iOS bundle id is already used by another app.',
+		)
+	}
+	if (reason === 'package_taken') {
+		return fail(
+			'package_taken',
+			'This Android package is already used by another app.',
+		)
+	}
+	if (reason === 'not_found') return fail('not_found', 'App not found.')
+	return fail(
+		'identifiers_locked',
+		'Bundle ids cannot change after the app was published.',
+	)
+}
+
+/**
+ * Sites serves the association files from the cached site payload. Called on
+ * every identity save, changed or not, so saving again retries a purge that
+ * failed.
+ */
+async function purgeSite(organization: Pick<OrganizationRow, 'id' | 'slug'>) {
 	await purgeOrganizationSiteCache(organization.id, organization.slug).catch(
 		() => false,
 	)
+}
+
+/** The registry row may only change in the same batch as the binding it saw. */
+function bindingIs(organizationId: string, binding: CustomerAppBinding) {
+	return sql`EXISTS (SELECT 1 FROM "Organization" WHERE "Organization"."id" = ${organizationId} AND "Organization"."customerApp" = ${JSON.stringify(binding)})`
 }
 
 export type CreateAppInput = {
@@ -260,30 +292,33 @@ export async function createCustomerApp(
 		return fail('slug_taken', 'This app slug is already used by another app.')
 	}
 
-	let appId: string
+	// The app and its identity commit together: the row is inserted only when
+	// the guarded binding write went through (same batch, one transaction), and
+	// a concurrent create that hits the unique indexes rolls both back.
+	const appId = createId()
+	const now = Date.now()
+	const bindingChanged =
+		JSON.stringify(current) !== JSON.stringify(identity.binding)
+	const guarded = guardedBindingUpdate({
+		organizationId: organization.id,
+		binding: identity.binding,
+	})
+	// With a new identity, the row is inserted only if the guarded write in the
+	// same batch went through; an adopted identity is already stored as it is.
+	const insert =
+		db.run(sql`INSERT INTO "CustomerApp" ("id", "organizationId", "slug", "displayName", "iconBackground", "publisher", "listingText", "createdById", "createdAt", "updatedAt")
+		SELECT ${appId}, ${organization.id}, ${slug.data}, ${displayName.data}, ${iconBackground.data}, ${input.publisher ?? 'platform'}, ${input.listingText ? JSON.stringify(listingText(input.listingText)) : null}, ${input.actorId}, ${now}, ${now}
+		WHERE ${bindingChanged ? bindingIs(organization.id, identity.binding) : sql`1 = 1`}`)
 	try {
-		const [created] = await db
-			.insert(CustomerApp)
-			.values({
-				organizationId: organization.id,
-				slug: slug.data,
-				displayName: displayName.data,
-				iconBackground: iconBackground.data,
-				publisher: input.publisher ?? 'platform',
-				listingText: input.listingText
-					? JSON.stringify(listingText(input.listingText))
-					: null,
-				createdById: input.actorId,
-			})
-			.returning({ id: CustomerApp.id })
-		appId = created!.id
+		if (bindingChanged) await db.batch([guarded.statement, insert])
+		else await insert
 	} catch {
 		// A concurrent create hit the unique indexes (organization or slug).
 		return fail('app_exists', 'This organization already has an app.')
 	}
-	if (JSON.stringify(current) !== JSON.stringify(identity.binding)) {
-		await writeBinding(organization, identity.binding)
-	}
+	const created = await loadApp(appId)
+	if (!created) return refusedBinding(guarded)
+	if (bindingChanged) await purgeSite(organization)
 	return { ok: true, appId }
 }
 
@@ -398,10 +433,35 @@ export async function updateCustomerApp(
 		set.storeUrls = JSON.stringify(parsed.data)
 	}
 
-	if (Object.keys(set).length > 0) {
+	if (nextBinding) {
+		// The identity and the registry fields commit together. The binding
+		// write re-checks the publication lock and uniqueness at commit time;
+		// the registry update applies only if that write went through.
+		const binding = nextBinding
+		const guarded = guardedBindingUpdate({
+			organizationId: organization.id,
+			binding,
+		})
+		const results =
+			Object.keys(set).length > 0
+				? await db.batch([
+						guarded.statement,
+						db
+							.update(CustomerApp)
+							.set(set)
+							.where(
+								and(
+									eq(CustomerApp.id, app.id),
+									bindingIs(organization.id, binding),
+								),
+							),
+					])
+				: [await guarded.statement]
+		if (results[0].length === 0) return refusedBinding(guarded)
+	} else if (Object.keys(set).length > 0) {
 		await db.update(CustomerApp).set(set).where(eq(CustomerApp.id, app.id))
 	}
-	if (nextBinding) await writeBinding(organization, nextBinding)
+	if (identityTouched) await purgeSite(organization)
 	return { ok: true, appId: app.id }
 }
 
@@ -415,16 +475,34 @@ export async function markCustomerAppPublished(
 ): Promise<ServiceResult<{ appId: string }>> {
 	const app = await loadApp(appId)
 	if (!app) return fail('not_found', 'App not found.')
-	if (app.status === 'archived') {
+	if (app.publishedAt) return { ok: true, appId }
+	// One conditional write: not archived, not yet published, and the
+	// organization has a readable identity at commit time. Publishing freezes
+	// the ids, so they must exist first (a published app without them could
+	// never be given one on the Details form).
+	const [published] = await db
+		.update(CustomerApp)
+		.set({ status: 'published', publishedAt: new Date(now) })
+		.where(
+			and(
+				eq(CustomerApp.id, appId),
+				isNull(CustomerApp.publishedAt),
+				sql`${CustomerApp.status} <> 'archived'`,
+				sql`EXISTS (SELECT 1 FROM "Organization" WHERE "Organization"."id" = ${CustomerApp.organizationId} AND "Organization"."customerApp" IS NOT NULL AND json_valid("Organization"."customerApp") AND json_extract("Organization"."customerApp", '$.iosBundleId') IS NOT NULL AND json_extract("Organization"."customerApp", '$.androidPackage') IS NOT NULL)`,
+			),
+		)
+		.returning({ id: CustomerApp.id })
+	if (published) return { ok: true, appId }
+	const latest = await loadApp(appId)
+	if (!latest) return fail('not_found', 'App not found.')
+	if (latest.publishedAt) return { ok: true, appId }
+	if (latest.status === 'archived') {
 		return fail('archived', 'Restore the app before publishing it.')
 	}
-	if (!app.publishedAt) {
-		await db
-			.update(CustomerApp)
-			.set({ status: 'published', publishedAt: new Date(now) })
-			.where(eq(CustomerApp.id, appId))
-	}
-	return { ok: true, appId }
+	return fail(
+		'identity_missing',
+		'Enter the iOS bundle id and the Android package first.',
+	)
 }
 
 /**
@@ -443,7 +521,20 @@ export async function deleteCustomerApp(
 			'This app was published, so it cannot be deleted. Archive it instead.',
 		)
 	}
-	await db.delete(CustomerApp).where(eq(CustomerApp.id, appId))
+	// Conditional on still being unpublished at commit time: a publish that
+	// lands between the check and the delete keeps the app (and its builds).
+	const [deleted] = await db
+		.delete(CustomerApp)
+		.where(and(eq(CustomerApp.id, appId), isNull(CustomerApp.publishedAt)))
+		.returning({ id: CustomerApp.id })
+	if (!deleted) {
+		return (await loadApp(appId))
+			? fail(
+					'already_published',
+					'This app was published, so it cannot be deleted. Archive it instead.',
+				)
+			: fail('not_found', 'App not found.')
+	}
 	return { ok: true, appId }
 }
 
@@ -460,7 +551,8 @@ export async function archiveCustomerApp(
 			archived
 				? { status: 'archived', archivedAt: new Date() }
 				: {
-						status: app.publishedAt ? 'published' : 'draft',
+						// Read at commit time, not from the row loaded above.
+						status: sql`CASE WHEN ${CustomerApp.publishedAt} IS NOT NULL THEN 'published' ELSE 'draft' END`,
 						archivedAt: null,
 					},
 		)
@@ -497,9 +589,12 @@ async function dispatchBuild(
 	app: AppRow,
 	build: typeof CustomerAppBuild.$inferSelect,
 ): Promise<{ ok: true } | ServiceFailure> {
+	let started: Awaited<
+		ReturnType<ReturnType<typeof getCustomerAppAdapters>['build']['start']>
+	>
 	try {
 		const pipelineToken = getUsableCustomerAppPipelineToken()
-		const started = await getCustomerAppAdapters().build.start({
+		started = await getCustomerAppAdapters().build.start({
 			appId: app.id,
 			buildId: build.id,
 			slug: app.slug,
@@ -511,27 +606,151 @@ async function dispatchBuild(
 				? `Bearer ${customerAppBuildCallbackToken(build.id, pipelineToken)}`
 				: null,
 		})
-		await db
-			.update(CustomerAppBuild)
-			.set({
-				externalBuildId: started.externalBuildId,
-				logUrl: started.logUrl,
-				status: 'queued',
-				error: null,
-			})
-			.where(eq(CustomerAppBuild.id, build.id))
-		return { ok: true }
 	} catch (error) {
+		// The pipeline refused or could not be reached: the job never started,
+		// so it is a failed build that Retry may start again.
 		const reason =
 			error instanceof Error && /^[a-z0-9_]{1,60}$/.test(error.message)
 				? error.message
 				: 'pipeline_unreachable'
 		await db
 			.update(CustomerAppBuild)
-			.set({ status: 'failed', error: reason, finishedAt: new Date() })
+			.set({
+				status: 'failed',
+				error: reason,
+				finishedAt: new Date(),
+				dispatchedAt: null,
+			})
 			.where(eq(CustomerAppBuild.id, build.id))
 		return fail(reason, 'The build pipeline did not accept this build.')
 	}
+	// Accepted (or only recorded). Writing the metadata is best effort and
+	// separate: a failure here must not turn an accepted job into a refusal,
+	// and it never moves the status (a callback may already have done that).
+	try {
+		await db
+			.update(CustomerAppBuild)
+			.set({
+				externalBuildId: started.externalBuildId,
+				logUrl: started.logUrl,
+				// A recorded job stays startable: the next start dispatches it.
+				...(started.dispatched ? {} : { dispatchedAt: null }),
+			})
+			.where(
+				and(
+					eq(CustomerAppBuild.id, build.id),
+					eq(CustomerAppBuild.status, 'queued'),
+				),
+			)
+	} catch (error) {
+		console.error(
+			'customer-app: build accepted but its metadata was not saved',
+			{
+				buildId: build.id,
+				error: error instanceof Error ? error.name : 'unknown',
+			},
+		)
+	}
+	return { ok: true }
+}
+
+/**
+ * Claims one platform's build row for a dispatch, atomically, so two starts
+ * never dispatch the same job:
+ *
+ * - none yet: insert it (a concurrent insert loses on the unique index);
+ * - queued but only recorded (`dispatchedAt` null): claim it;
+ * - failed or cancelled: requeue it (`attempts` counts);
+ * - queued and dispatched, running or succeeded: leave it.
+ *
+ * Returns the row to dispatch, or the id of a build left alone.
+ */
+async function claimBuild(
+	input: {
+		appId: string
+		release: string
+		platform: CustomerAppPlatform
+		dataRegion: string
+		actorId: string | null
+	},
+	retried = false,
+): Promise<
+	{ dispatch: typeof CustomerAppBuild.$inferSelect } | { existingId: string }
+> {
+	const [existing] = await db
+		.select()
+		.from(CustomerAppBuild)
+		.where(
+			and(
+				eq(CustomerAppBuild.appId, input.appId),
+				eq(CustomerAppBuild.release, input.release),
+				eq(CustomerAppBuild.platform, input.platform),
+			),
+		)
+		.limit(1)
+	const now = new Date()
+	if (!existing) {
+		try {
+			const [created] = await db
+				.insert(CustomerAppBuild)
+				.values({
+					appId: input.appId,
+					release: input.release,
+					platform: input.platform,
+					status: 'queued',
+					dispatchedAt: now,
+					dataRegion: input.dataRegion,
+					startedById: input.actorId,
+				})
+				.returning()
+			return { dispatch: created! }
+		} catch (error) {
+			// Another start inserted it first: look again (once).
+			if (retried) throw error
+			return claimBuild(input, true)
+		}
+	}
+	if (existing.status === 'queued' && existing.dispatchedAt === null) {
+		const [claimed] = await db
+			.update(CustomerAppBuild)
+			.set({
+				dispatchedAt: now,
+				dataRegion: input.dataRegion,
+				startedById: input.actorId,
+			})
+			.where(
+				and(
+					eq(CustomerAppBuild.id, existing.id),
+					eq(CustomerAppBuild.status, 'queued'),
+					isNull(CustomerAppBuild.dispatchedAt),
+				),
+			)
+			.returning()
+		return claimed ? { dispatch: claimed } : { existingId: existing.id }
+	}
+	if (existing.status === 'failed' || existing.status === 'cancelled') {
+		const [requeued] = await db
+			.update(CustomerAppBuild)
+			.set({
+				status: 'queued',
+				attempts: sql`${CustomerAppBuild.attempts} + 1`,
+				error: null,
+				finishedAt: null,
+				externalBuildId: null,
+				dispatchedAt: now,
+				dataRegion: input.dataRegion,
+				startedById: input.actorId,
+			})
+			.where(
+				and(
+					eq(CustomerAppBuild.id, existing.id),
+					inArray(CustomerAppBuild.status, ['failed', 'cancelled']),
+				),
+			)
+			.returning()
+		return requeued ? { dispatch: requeued } : { existingId: existing.id }
+	}
+	return { existingId: existing.id }
 }
 
 /**
@@ -544,7 +763,13 @@ export async function startAppBuild(input: {
 	release: string
 	platforms?: CustomerAppPlatform[]
 	actorId: string | null
-}): Promise<ServiceResult<{ buildIds: string[] }>> {
+}): Promise<
+	ServiceResult<{
+		buildIds: string[]
+		/** Platforms that did not start while another one did. */
+		failedPlatforms: CustomerAppPlatform[]
+	}>
+> {
 	const release = releaseSchema.safeParse(input.release)
 	if (!release.success) {
 		return fail('invalid_release', 'Use a release name such as 1.2.0-1.')
@@ -566,63 +791,31 @@ export async function startAppBuild(input: {
 		: [...CUSTOMER_APP_PLATFORMS]
 
 	const buildIds: string[] = []
+	const failedPlatforms: CustomerAppPlatform[] = []
 	let failure: ServiceFailure | null = null
 	for (const platform of platforms) {
-		const [existing] = await db
-			.select()
-			.from(CustomerAppBuild)
-			.where(
-				and(
-					eq(CustomerAppBuild.appId, app.id),
-					eq(CustomerAppBuild.release, release.data),
-					eq(CustomerAppBuild.platform, platform),
-				),
-			)
-			.limit(1)
-		if (
-			existing &&
-			(existing.status === 'queued' ||
-				existing.status === 'running' ||
-				existing.status === 'succeeded')
-		) {
-			buildIds.push(existing.id)
+		const claim = await claimBuild({
+			appId: app.id,
+			release: release.data,
+			platform,
+			dataRegion: organization.dataRegion,
+			actorId: input.actorId,
+		})
+		if ('existingId' in claim) {
+			buildIds.push(claim.existingId)
 			continue
 		}
-		let build: typeof CustomerAppBuild.$inferSelect
-		if (existing) {
-			const [updated] = await db
-				.update(CustomerAppBuild)
-				.set({
-					status: 'queued',
-					attempts: existing.attempts + 1,
-					error: null,
-					finishedAt: null,
-					dataRegion: organization.dataRegion,
-					startedById: input.actorId,
-				})
-				.where(eq(CustomerAppBuild.id, existing.id))
-				.returning()
-			build = updated!
-		} else {
-			const [created] = await db
-				.insert(CustomerAppBuild)
-				.values({
-					appId: app.id,
-					release: release.data,
-					platform,
-					status: 'queued',
-					dataRegion: organization.dataRegion,
-					startedById: input.actorId,
-				})
-				.returning()
-			build = created!
+		buildIds.push(claim.dispatch.id)
+		const dispatched = await dispatchBuild(app, claim.dispatch)
+		if (!dispatched.ok) {
+			failure = dispatched
+			failedPlatforms.push(platform)
 		}
-		buildIds.push(build.id)
-		const dispatched = await dispatchBuild(app, build)
-		if (!dispatched.ok) failure = dispatched
 	}
-	if (failure) return failure
-	return { ok: true, buildIds }
+	// A failure is the answer only when nothing started: otherwise one platform
+	// is already building and the failed one is retried by itself.
+	if (failure && failedPlatforms.length === platforms.length) return failure
+	return { ok: true, buildIds, failedPlatforms }
 }
 
 async function buildEach(
@@ -641,7 +834,14 @@ async function buildEach(
 			})
 			outcomes.push(
 				result.ok
-					? { appId: job.appId, ok: true, buildIds: result.buildIds }
+					? {
+							appId: job.appId,
+							ok: true,
+							buildIds: result.buildIds,
+							...(result.failedPlatforms.length > 0
+								? { failedPlatforms: result.failedPlatforms }
+								: {}),
+						}
 					: {
 							appId: job.appId,
 							ok: false,
@@ -678,12 +878,22 @@ export async function startRelease(input: {
 	)
 }
 
-/** Retry only the failed builds of a release, each app on its own. */
+/**
+ * Retry the failed builds of a release, each app on its own. Apps named in
+ * `appIds` are retried even when they failed before any build row existed
+ * (no identity yet, say): starting them again skips what is already queued,
+ * running or done.
+ */
 export async function retryFailedBuilds(input: {
 	release: string
 	appIds?: string[]
 	actorId: string | null
 }) {
+	const parsed = releaseSchema.safeParse(input.release)
+	if (!parsed.success) {
+		return buildEach([], input.release, input.actorId)
+	}
+	const release = parsed.data
 	const failed = await db
 		.select({
 			appId: CustomerAppBuild.appId,
@@ -692,18 +902,21 @@ export async function retryFailedBuilds(input: {
 		.from(CustomerAppBuild)
 		.where(
 			and(
-				eq(CustomerAppBuild.release, input.release),
+				eq(CustomerAppBuild.release, release),
 				inArray(CustomerAppBuild.status, ['failed', 'cancelled']),
 			),
 		)
-	const byApp = new Map<string, CustomerAppPlatform[]>()
+	const byApp = new Map<string, CustomerAppPlatform[] | undefined>()
 	for (const row of failed) {
 		if (input.appIds && !input.appIds.includes(row.appId)) continue
 		byApp.set(row.appId, [...(byApp.get(row.appId) ?? []), row.platform])
 	}
+	for (const appId of new Set(input.appIds ?? [])) {
+		if (!byApp.has(appId)) byApp.set(appId, undefined)
+	}
 	return buildEach(
 		[...byApp].map(([appId, platforms]) => ({ appId, platforms })),
-		input.release,
+		release,
 		input.actorId,
 	)
 }

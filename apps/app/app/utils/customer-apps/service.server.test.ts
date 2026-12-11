@@ -1,3 +1,4 @@
+import { generateKeyPairSync } from 'node:crypto'
 import { readCustomerAppBinding } from '@repo/common/customer-app'
 import {
 	and,
@@ -10,6 +11,7 @@ import {
 } from '@repo/database'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { insertTestUser } from '#tests/dashboard-utils.ts'
+import { consoleError } from '#tests/setup/setup-test-env.ts'
 import { createTestOrganization } from '#tests/test-utils.ts'
 import { WorkflowBuildAdapter } from './adapters.live.server.ts'
 import {
@@ -35,6 +37,11 @@ import {
 	updateCustomerApp,
 } from './service.server.ts'
 import { loadCustomerAppSummary } from './summary.server.ts'
+
+/** A real PKCS#8 P-256 key (APNs-style), generated per run. */
+const P8_KEY = generateKeyPairSync('ec', { namedCurve: 'P-256' })
+	.privateKey.export({ type: 'pkcs8', format: 'pem' })
+	.toString()
 
 vi.mock('#app/utils/sites/kv-cache.server.ts', () => ({
 	purgeOrganizationSiteCache: vi.fn(async () => true),
@@ -231,7 +238,7 @@ describe('lifecycle', () => {
 
 describe('credentials are write-only', () => {
 	const apns = {
-		key: '-----BEGIN PRIVATE KEY-----\nMIGTAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBHkwdwIBAQQg\n-----END PRIVATE KEY-----',
+		key: P8_KEY,
 		keyId: 'ABC123DEFG',
 		teamId: 'TEAM123456',
 	}
@@ -475,6 +482,7 @@ describe('the live build adapter', () => {
 			throw new Error('no network expected')
 		})
 		expect(await adapter.start(request)).toEqual({
+			dispatched: false,
 			externalBuildId: null,
 			logUrl: null,
 		})
@@ -507,7 +515,7 @@ describe('summary', () => {
 			appId,
 			kind: 'apns',
 			payload: {
-				key: '-----BEGIN PRIVATE KEY-----\nSUMMARYSECRETKEYMATERIAL0123456789ABCDEF\n-----END PRIVATE KEY-----',
+				key: P8_KEY,
 				keyId: 'ABC123DEFG',
 				teamId: 'TEAM123456',
 			},
@@ -522,8 +530,285 @@ describe('summary', () => {
 				push: { ios: true, android: false },
 			},
 		})
-		expect(JSON.stringify(summary)).not.toMatch(/SUMMARYSECRET|ciphertext/)
+		expect(JSON.stringify(summary)).not.toMatch(/PRIVATE KEY|ciphertext/)
 		await archiveCustomerApp(appId, true)
 		expect((await loadCustomerAppSummary(organization.id)).app).toBeNull()
+	})
+})
+
+/**
+ * The drizzle instance behind the `db` proxy, so a test can wrap one of its
+ * methods to land a competing write between a check and a commit.
+ */
+function drizzleInstance(): typeof db {
+	void db.select
+	const store = (globalThis as { __remember_epic_web?: Map<string, unknown> })
+		.__remember_epic_web
+	const instance = store?.get('drizzle')
+	if (!instance) throw new Error('no drizzle instance')
+	return instance as typeof db
+}
+
+describe('review fixes', () => {
+	const buildsOf = (appId: string) =>
+		db.select().from(CustomerAppBuild).where(eq(CustomerAppBuild.appId, appId))
+
+	it('adopts an identity the organization page accepts (one rule set)', async () => {
+		const { user, organization } = await publishedOrg()
+		const existing = {
+			appleTeamId: null,
+			iosBundleId: `com.acme_${organization.id.slice(-6)}.app`,
+			androidPackage: `com.Acme${organization.id.slice(-6)}.App`,
+			androidSha256: [],
+		}
+		await db
+			.update(Organization)
+			.set({ customerApp: JSON.stringify(existing) })
+			.where(eq(Organization.id, organization.id))
+		expect(
+			await createCustomerApp({
+				organizationId: organization.id,
+				actorId: user.id,
+			}),
+		).toMatchObject({ ok: true })
+		expect(await bindingOf(organization.id)).toEqual(existing)
+	})
+
+	it('refuses to publish an app without a readable identity', async () => {
+		const { appId, organization } = await newApp()
+		await db
+			.update(Organization)
+			.set({ customerApp: null })
+			.where(eq(Organization.id, organization.id))
+		expect(await markCustomerAppPublished(appId)).toMatchObject({
+			ok: false,
+			code: 'identity_missing',
+		})
+		const [app] = await db
+			.select({ publishedAt: CustomerApp.publishedAt })
+			.from(CustomerApp)
+			.where(eq(CustomerApp.id, appId))
+		expect(app!.publishedAt).toBeNull()
+	})
+
+	it('reports a one-platform refusal as partial, and retry starts only that platform', async () => {
+		const { appId } = await newApp()
+		const mock = adapters.build as MockBuildAdapter
+		mock.failPlatforms.add('android')
+		const started = await startAppBuild({
+			appId,
+			release: '5.0.0-1',
+			actorId: null,
+		})
+		expect(started).toMatchObject({ ok: true, failedPlatforms: ['android'] })
+		if (!started.ok) throw new Error('start')
+		expect(started.buildIds).toHaveLength(2)
+		const rows = await buildsOf(appId)
+		expect(
+			Object.fromEntries(rows.map((row) => [row.platform, row.status])),
+		).toEqual({ ios: 'queued', android: 'failed' })
+
+		mock.failPlatforms.clear()
+		const before = mock.started.length
+		const retry = await retryFailedBuilds({
+			release: '5.0.0-1',
+			actorId: null,
+		})
+		expect(retry.summary).toMatchObject({ total: 1, failed: 0 })
+		expect(mock.started.slice(before).map((r) => r.platform)).toEqual([
+			'android',
+		])
+	})
+
+	it('dispatches a recorded job once a pipeline is set up, and never twice', async () => {
+		const { appId } = await newApp()
+		const mock = adapters.build as MockBuildAdapter
+		mock.recordOnly = true
+		await startAppBuild({ appId, release: '6.0.0-1', actorId: null })
+		expect(mock.started).toHaveLength(0)
+		expect((await buildsOf(appId)).every((r) => r.dispatchedAt === null)).toBe(
+			true,
+		)
+		mock.recordOnly = false
+		await startAppBuild({ appId, release: '6.0.0-1', actorId: null })
+		expect(mock.started).toHaveLength(2)
+		await startAppBuild({ appId, release: '6.0.0-1', actorId: null })
+		expect(mock.started).toHaveLength(2)
+		expect((await buildsOf(appId)).every((r) => r.attempts === 1)).toBe(true)
+	})
+
+	it('keeps a callback’s status when the dispatch metadata is written late', async () => {
+		const { appId } = await newApp()
+		const mock = adapters.build as MockBuildAdapter
+		const original = mock.start.bind(mock)
+		// The workflow reports `running` before the dispatch call returns.
+		vi.spyOn(mock, 'start').mockImplementation(async (request) => {
+			const answer = await original(request)
+			await applyBuildCallback({ buildId: request.buildId, status: 'running' })
+			return answer
+		})
+		await startAppBuild({ appId, release: '7.0.0-1', actorId: null })
+		expect((await buildsOf(appId)).map((r) => r.status)).toEqual([
+			'running',
+			'running',
+		])
+	})
+
+	it('does not turn an accepted dispatch into a refusal when its metadata write fails', async () => {
+		const { appId } = await newApp()
+		consoleError.mockImplementation(() => {})
+		const realUpdate = drizzleInstance().update.bind(drizzleInstance())
+		const spy = vi.spyOn(drizzleInstance(), 'update').mockImplementation(((
+			table: unknown,
+		) => {
+			const builder = realUpdate(table as typeof CustomerAppBuild)
+			if (table !== CustomerAppBuild) return builder
+			const set = builder.set.bind(builder)
+			return Object.assign(builder, {
+				set: (values: Record<string, unknown>) =>
+					'logUrl' in values
+						? {
+								where: () => Promise.reject(new Error('db down')),
+							}
+						: set(values as never),
+			})
+		}) as typeof db.update)
+		const result = await startAppBuild({
+			appId,
+			release: '8.0.0-1',
+			actorId: null,
+		})
+		spy.mockRestore()
+		expect(result).toMatchObject({ ok: true, failedPlatforms: [] })
+		expect(consoleError).toHaveBeenCalledWith(
+			'customer-app: build accepted but its metadata was not saved',
+			expect.objectContaining({ error: 'Error' }),
+		)
+		expect(
+			(await buildsOf(appId)).every((r) => r.status === 'queued' && !r.error),
+		).toBe(true)
+	})
+
+	it('retries an app that failed before any build row existed', async () => {
+		const { appId, organization } = await newApp()
+		const binding = await bindingOf(organization.id)
+		await db
+			.update(Organization)
+			.set({ customerApp: null })
+			.where(eq(Organization.id, organization.id))
+		const run = await startRelease({
+			appIds: [appId],
+			release: '9.0.0-1',
+			actorId: null,
+		})
+		expect(run.summary.failedAppIds).toEqual([appId])
+		await db
+			.update(Organization)
+			.set({ customerApp: JSON.stringify(binding) })
+			.where(eq(Organization.id, organization.id))
+		const retry = await retryFailedBuilds({
+			release: ' 9.0.0-1 ',
+			appIds: [appId],
+			actorId: null,
+		})
+		expect(retry.summary).toMatchObject({ total: 1, succeeded: 1 })
+		expect(await buildsOf(appId)).toHaveLength(2)
+	})
+
+	it('does not delete an app that was published after the check', async () => {
+		const { appId } = await newApp()
+		const realDelete = drizzleInstance().delete.bind(drizzleInstance())
+		const spy = vi.spyOn(drizzleInstance(), 'delete').mockImplementation(((
+			table: never,
+		) => {
+			spy.mockRestore()
+			// A publish lands between the check and the delete.
+			return {
+				where: (condition: never) => ({
+					returning: async (fields: never) => {
+						await db
+							.update(CustomerApp)
+							.set({ status: 'published', publishedAt: new Date() })
+							.where(eq(CustomerApp.id, appId))
+						return realDelete(table).where(condition).returning(fields)
+					},
+				}),
+			}
+		}) as unknown as typeof db.delete)
+		expect(await deleteCustomerApp(appId)).toMatchObject({
+			ok: false,
+			code: 'already_published',
+		})
+		expect(
+			await db.select().from(CustomerApp).where(eq(CustomerApp.id, appId)),
+		).toHaveLength(1)
+	})
+
+	it('keeps published ids when the publish lands between the check and the save', async () => {
+		const { appId, organization } = await newApp({
+			iosBundleId: 'com.race.one',
+			androidPackage: 'com.race.one',
+		})
+		const realBatch = drizzleInstance().batch.bind(drizzleInstance())
+		const spy = vi.spyOn(drizzleInstance(), 'batch').mockImplementation((async (
+			statements: never,
+		) => {
+			spy.mockRestore()
+			await markCustomerAppPublished(appId)
+			return realBatch(statements)
+		}) as unknown as typeof db.batch)
+		expect(
+			await updateCustomerApp({
+				appId,
+				iosBundleId: 'com.race.two',
+				displayName: 'Renamed',
+			}),
+		).toMatchObject({ ok: false, code: 'identifiers_locked' })
+		expect((await bindingOf(organization.id))?.iosBundleId).toBe('com.race.one')
+		const [app] = await db
+			.select({ displayName: CustomerApp.displayName })
+			.from(CustomerApp)
+			.where(eq(CustomerApp.id, appId))
+		// The registry fields are saved with the identity or not at all.
+		expect(app!.displayName).not.toBe('Renamed')
+	})
+
+	it('refuses ids another organization claimed after the check, and creates nothing', async () => {
+		const { user, organization } = await publishedOrg()
+		const other = await publishedOrg()
+		const realBatch = drizzleInstance().batch.bind(drizzleInstance())
+		const spy = vi.spyOn(drizzleInstance(), 'batch').mockImplementation((async (
+			statements: never,
+		) => {
+			spy.mockRestore()
+			// The other organization saves the same ids first.
+			await db
+				.update(Organization)
+				.set({
+					customerApp: JSON.stringify({
+						appleTeamId: null,
+						iosBundleId: 'com.claimed.app',
+						androidPackage: 'com.claimed.other',
+						androidSha256: [],
+					}),
+				})
+				.where(eq(Organization.id, other.organization.id))
+			return realBatch(statements)
+		}) as unknown as typeof db.batch)
+		expect(
+			await createCustomerApp({
+				organizationId: organization.id,
+				actorId: user.id,
+				iosBundleId: 'com.claimed.app',
+				androidPackage: 'com.claimed.mine',
+			}),
+		).toMatchObject({ ok: false, code: 'bundle_id_taken' })
+		expect(
+			await db
+				.select()
+				.from(CustomerApp)
+				.where(eq(CustomerApp.organizationId, organization.id)),
+		).toHaveLength(0)
+		expect(await bindingOf(organization.id)).toBeNull()
 	})
 })

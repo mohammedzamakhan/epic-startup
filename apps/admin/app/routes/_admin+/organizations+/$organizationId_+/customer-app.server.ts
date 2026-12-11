@@ -10,6 +10,7 @@ import {
 	changesIdentifiers,
 	customerAppIdentifiersLocked,
 	findIdentityConflict,
+	guardedBindingUpdate,
 } from '@repo/common/customer-app-server'
 import { redirectWithToast } from '@repo/common/toast'
 import { db, eq, Organization } from '@repo/database'
@@ -140,16 +141,31 @@ export async function action({ request, params }: ActionFunctionArgs) {
 			)
 		}
 	}
-	const [updated] = await db
-		.update(Organization)
-		.set({
-			customerApp: result.binding ? JSON.stringify(result.binding) : null,
-			updatedAt: new Date(),
-		})
-		.where(eq(Organization.id, params.organizationId))
-		.returning({ id: Organization.id })
+	// The checks above give early answers; this write re-checks both rules at
+	// commit time, so a publish or another organization's save that lands in
+	// between cannot slip past them.
+	const guarded = guardedBindingUpdate({
+		organizationId: params.organizationId,
+		binding: result.binding,
+	})
+	const [updated] = await guarded.statement
 	if (!updated) {
-		throw new Response('Organization not found', { status: 404 })
+		const reason = await guarded.explain()
+		if (reason === 'not_found') {
+			throw new Response('Organization not found', { status: 404 })
+		}
+		return data(
+			{
+				field: (reason === 'package_taken'
+					? 'androidPackage'
+					: 'iosBundleId') as CustomerAppField,
+				reason:
+					reason === 'identifiers_locked'
+						? ('locked' as const)
+						: ('taken' as const),
+			},
+			{ status: 400 },
+		)
 	}
 	// The site reads the binding from App's cached public payload: drop it so
 	// the next association request is built from the new values.

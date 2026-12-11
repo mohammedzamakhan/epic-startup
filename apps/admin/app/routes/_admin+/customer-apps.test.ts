@@ -347,3 +347,128 @@ describe('Admin customer apps', () => {
 		)
 	})
 })
+
+describe('Admin customer apps: review fixes', () => {
+	/** Answers each release or retry command with one success per app. */
+	function echoOutcomes() {
+		postToApp.mockImplementation(async (_path: string, body: unknown) => {
+			const appIds = (body as { appIds?: string[] }).appIds ?? []
+			const outcomes = appIds.map((appId) => ({
+				appId,
+				ok: true,
+				buildIds: [],
+			}))
+			return answered({
+				ok: true,
+				outcomes,
+				summary: {
+					total: outcomes.length,
+					succeeded: outcomes.length,
+					failed: 0,
+					failedAppIds: [],
+				},
+			})
+		})
+	}
+
+	it('names the release that ran, so Retry retries that one', async () => {
+		const { cookie } = await signedIn({ permitted: true })
+		await appWithCredential()
+		echoOutcomes()
+		const result = await action(
+			args(cookie, '/customer-apps', {
+				form: { _action: 'release', release: ' 4.1.0-1 ' },
+			}),
+		)
+		expect(result).toMatchObject({ ok: true, release: '4.1.0-1' })
+	})
+
+	it('sends a release over 200 apps in batches and reports every app', async () => {
+		const { cookie } = await signedIn({ permitted: true })
+		const suffix = randomUUID().replace(/-/g, '').slice(0, 8)
+		const organizations = await db
+			.insert(Organization)
+			.values(
+				Array.from({ length: 205 }, (_, index) => ({
+					name: `Batch ${suffix} ${index}`,
+					slug: `batch-${suffix}-${index}`,
+				})),
+			)
+			.returning({ id: Organization.id })
+		await db.insert(CustomerApp).values(
+			organizations.map((organization, index) => ({
+				organizationId: organization.id,
+				slug: `batch-${suffix}-${index}`,
+				displayName: 'Batch',
+			})),
+		)
+		echoOutcomes()
+		const result = await action(
+			args(cookie, '/customer-apps', {
+				form: { _action: 'release', release: '4.2.0-1' },
+			}),
+		)
+		const sizes = postToApp.mock.calls.map(
+			(call) => (call[1] as { appIds: string[] }).appIds.length,
+		)
+		expect(sizes.length).toBeGreaterThan(1)
+		expect(Math.max(...sizes)).toBeLessThanOrEqual(200)
+		const total = (await db.select({ id: CustomerApp.id }).from(CustomerApp))
+			.length
+		expect(sizes.reduce((sum, size) => sum + size, 0)).toBe(total)
+		expect(result).toMatchObject({
+			ok: true,
+			summary: { total, succeeded: total, failed: 0 },
+		})
+	})
+
+	it('retries the apps a release named, even with no failed build row', async () => {
+		const { cookie } = await signedIn({ permitted: true })
+		echoOutcomes()
+		await action(
+			args(cookie, '/customer-apps', {
+				form: { _action: 'retry', release: '4.3.0-1', appIds: 'a1,a2,a1' },
+			}),
+		)
+		expect(postToApp.mock.calls[0]![1]).toMatchObject({
+			intent: 'retry',
+			release: '4.3.0-1',
+			appIds: ['a1', 'a2'],
+		})
+	})
+
+	it('lists eligible organizations even when many before them have apps', async () => {
+		const { cookie } = await signedIn({ permitted: true })
+		const suffix = randomUUID().replace(/-/g, '').slice(0, 8)
+		const crowd = await db
+			.insert(Organization)
+			.values(
+				Array.from({ length: 500 }, (_, index) => ({
+					// Sorts before every other name.
+					name: `!${suffix} ${String(index).padStart(3, '0')}`,
+					slug: `crowd-${suffix}-${index}`,
+					sitePublished: true,
+				})),
+			)
+			.returning({ id: Organization.id })
+		await db.insert(CustomerApp).values(
+			crowd.map((organization, index) => ({
+				organizationId: organization.id,
+				slug: `crowd-${suffix}-${index}`,
+				displayName: 'Crowd',
+			})),
+		)
+		const [eligible] = await db
+			.insert(Organization)
+			.values({
+				name: `~${suffix} eligible`,
+				slug: `eligible-${suffix}`,
+				sitePublished: true,
+			})
+			.returning({ id: Organization.id })
+		const data = await listLoader(args(cookie, '/customer-apps'))
+		expect(data.candidates.map((candidate) => candidate.id)).toContain(
+			eligible!.id,
+		)
+	})
+})

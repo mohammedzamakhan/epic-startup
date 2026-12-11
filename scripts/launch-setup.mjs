@@ -463,7 +463,12 @@ function generateSharedSecrets() {
 	}
 }
 
-function patchEnvFile(envPath, replacements) {
+/**
+ * Replaces existing `KEY=` lines. Keys listed in `appendIfMissing` are also
+ * added when absent (only secrets whose schema default would otherwise win;
+ * never URLs such as BASE_URL).
+ */
+function patchEnvFile(envPath, replacements, appendIfMissing = []) {
 	if (!existsSync(envPath)) return false
 	let content = readFileSync(envPath, 'utf8')
 	let changed = false
@@ -471,6 +476,9 @@ function patchEnvFile(envPath, replacements) {
 		const pattern = new RegExp(`^${key}=.*$`, 'm')
 		if (pattern.test(content)) {
 			content = content.replace(pattern, `${key}="${value}"`)
+			changed = true
+		} else if (appendIfMissing.includes(key)) {
+			content = `${content.replace(/\n*$/, '\n')}${key}="${value}"\n`
 			changed = true
 		}
 	}
@@ -1462,6 +1470,9 @@ async function main() {
 		OPERATOR_ANALYTICS_TOKEN: secrets.app.OPERATOR_ANALYTICS_TOKEN,
 		JWT_SECRET: secrets.app.JWT_SECRET,
 		TENANT_CUSTOMER_JWT_SECRET: secrets.app.TENANT_CUSTOMER_JWT_SECRET,
+		...(secrets.app.CUSTOMER_APP_PIPELINE_TOKEN
+			? { CUSTOMER_APP_PIPELINE_TOKEN: secrets.app.CUSTOMER_APP_PIPELINE_TOKEN }
+			: {}),
 		...(secrets.app.INTEGRATION_ENCRYPTION_KEY
 			? { INTEGRATION_ENCRYPTION_KEY: secrets.app.INTEGRATION_ENCRYPTION_KEY }
 			: {}),
@@ -1482,7 +1493,12 @@ async function main() {
 	if (secrets.discord) {
 		Object.assign(envPatches, secrets.discord)
 	}
-	const appEnvPatched = patchEnvFile(join(rootDir, 'apps/app/.env'), envPatches)
+	const appEnvPatched = patchEnvFile(
+		join(rootDir, 'apps/app/.env'),
+		envPatches,
+		// The schema has a development default, so the line is often absent.
+		['CUSTOMER_APP_PIPELINE_TOKEN'],
+	)
 	const adminEnvPatched = patchEnvFile(join(rootDir, 'apps/admin/.env'), {
 		SESSION_SECRET: secrets.shared.SESSION_SECRET,
 		HONEYPOT_SECRET: secrets.shared.HONEYPOT_SECRET,

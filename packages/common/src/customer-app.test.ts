@@ -1,3 +1,4 @@
+import { generateKeyPairSync } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import {
 	buildCustomerAppConfig,
@@ -9,6 +10,7 @@ import {
 	customerAppBindingSchema,
 	customerAppLinkPaths,
 	evaluateAccountChecks,
+	rebuildRequiredForBuilds,
 	identifiersLocked,
 	parseCredentialUpload,
 	parseStoreUrl,
@@ -24,6 +26,14 @@ import {
 	androidPackageSchema,
 	iosBundleIdSchema,
 } from './customer-app.ts'
+
+/** Real PKCS#8 keys, generated per run: an APNs-style P-256 key and an RSA one. */
+const P8_KEY = generateKeyPairSync('ec', { namedCurve: 'P-256' })
+	.privateKey.export({ type: 'pkcs8', format: 'pem' })
+	.toString()
+const RSA_KEY = generateKeyPairSync('rsa', { modulusLength: 2048 })
+	.privateKey.export({ type: 'pkcs8', format: 'pem' })
+	.toString()
 
 const FP = Array.from({ length: 32 }, () => 'AB').join(':')
 const BINDING = {
@@ -107,6 +117,20 @@ const DAY = 86_400_000
 const NOW = Date.UTC(2026, 10, 20)
 
 describe('registry identifiers', () => {
+	it('keeps inner hyphens, so different slugs get different iOS ids', () => {
+		const one = suggestAppIdentifiers({
+			brandDomain: 'epic-startup.com',
+			slug: 'acme-corp',
+		})
+		const two = suggestAppIdentifiers({
+			brandDomain: 'epic-startup.com',
+			slug: 'acmecorp',
+		})
+		expect(one.iosBundleId).toBe('com.epicstartup.acme-corp')
+		expect(one.iosBundleId).not.toBe(two.iosBundleId)
+		expect(one.androidPackage).not.toBe(two.androidPackage)
+	})
+
 	it('suggests ids that pass the registry and binding rules for any slug', () => {
 		for (const slug of ['acme', 'joe-s-cafe', '123-bakery', '-', 'café']) {
 			const ids = suggestAppIdentifiers({
@@ -133,13 +157,25 @@ describe('registry identifiers', () => {
 		})
 	})
 
-	it('refuses ids the stores would refuse', () => {
+	it('uses the binding rules, so both Admin pages accept the same ids', () => {
 		expect(iosBundleIdSchema.safeParse('acme').success).toBe(false)
-		expect(iosBundleIdSchema.safeParse('com.acme_app').success).toBe(false)
 		expect(androidPackageSchema.safeParse('com.acme.my-app').success).toBe(
 			false,
 		)
 		expect(androidPackageSchema.safeParse('com.1acme').success).toBe(false)
+		// Valid on the organization's Customer app page: valid here too.
+		for (const binding of [
+			{ ...BINDING, iosBundleId: 'com.acme_app.ios' },
+			{ ...BINDING, androidPackage: 'com.Acme.App' },
+		]) {
+			expect(customerAppBindingSchema.safeParse(binding).success).toBe(true)
+			expect(iosBundleIdSchema.safeParse(binding.iosBundleId).success).toBe(
+				true,
+			)
+			expect(
+				androidPackageSchema.safeParse(binding.androidPackage).success,
+			).toBe(true)
+		}
 	})
 })
 
@@ -189,6 +225,61 @@ describe('lifecycle', () => {
 		)
 		expect(canBuildApp({ status: 'archived', publishedAt: null })).toBe(false)
 		expect(canBuildApp({ status: 'published', publishedAt: NOW })).toBe(true)
+	})
+})
+
+describe('account checks: thresholds', () => {
+	const empty = {
+		termsAccepted: null,
+		paymentTermsAccepted: null,
+		accessOk: null,
+	}
+	it('compares the exact time left, not the rounded day count', () => {
+		const at = (offset: number) =>
+			evaluateAccountChecks(
+				{ developerAccountExpiresAt: NOW + offset, ...empty },
+				NOW,
+			)[0]!.status
+		// 30 days and an hour away: outside the 30-day window.
+		expect(at(30 * DAY + 3_600_000)).toBe('pass')
+		expect(at(30 * DAY)).toBe('warn')
+		// The expiry instant itself has expired.
+		expect(at(0)).toBe('fail')
+		expect(at(1)).toBe('warn')
+	})
+})
+
+describe('rebuild needed', () => {
+	const build = (
+		platform: string,
+		dataRegion: string,
+		day: number,
+		status = 'succeeded',
+	) => ({ platform, status, dataRegion, createdAt: new Date(NOW + day * DAY) })
+
+	it('stays until every built platform has a build for the current region', () => {
+		const before = [build('ios', 'us', 1), build('android', 'us', 1)]
+		expect(rebuildRequiredForBuilds('ksa', before)).toBe(true)
+		// iOS rebuilt for KSA; Android still points at the US node.
+		expect(
+			rebuildRequiredForBuilds('ksa', [...before, build('ios', 'ksa', 2)]),
+		).toBe(true)
+		expect(
+			rebuildRequiredForBuilds('ksa', [
+				...before,
+				build('ios', 'ksa', 2),
+				build('android', 'ksa', 3),
+			]),
+		).toBe(false)
+		// Failed builds do not count, and nothing built means nothing to redo.
+		expect(
+			rebuildRequiredForBuilds('ksa', [
+				...before,
+				build('ios', 'ksa', 2),
+				build('android', 'ksa', 3, 'failed'),
+			]),
+		).toBe(true)
+		expect(rebuildRequiredForBuilds('ksa', [])).toBe(false)
 	})
 })
 
@@ -278,13 +369,13 @@ describe('credential uploads', () => {
 		type: ACCOUNT_TYPE,
 		project_id: 'p',
 		client_email: 'a@b.iam.gserviceaccount.com',
-		private_key: `-----BEGIN PRIVATE ${'KEY'}-----\nABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789ABCDEF`,
+		private_key: RSA_KEY,
 	}
 
 	it('validates the shape and never echoes the secret in a message', () => {
 		expect(
 			parseCredentialUpload('apns', {
-				key: '-----BEGIN PRIVATE KEY-----\nABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789ABCDEF\n-----END PRIVATE KEY-----',
+				key: P8_KEY,
 				keyId: 'ABC123DEFG',
 				teamId: 'TEAM123456',
 			}),
@@ -298,6 +389,35 @@ describe('credential uploads', () => {
 		expect(JSON.stringify(bad)).not.toContain('secret-text')
 		expect(parseCredentialUpload('fcm', JSON.stringify(fcm)).ok).toBe(true)
 		expect(parseCredentialUpload('fcm', 'not json').ok).toBe(false)
+	})
+
+	it('refuses text between the PEM markers that is not a private key', () => {
+		const junk =
+			'-----BEGIN PRIVATE KEY-----\nABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789ABCDEF\n-----END PRIVATE KEY-----'
+		expect(
+			parseCredentialUpload('apns', {
+				key: junk,
+				keyId: 'ABC123DEFG',
+				teamId: 'TEAM123456',
+			}).ok,
+		).toBe(false)
+		// An RSA key is not an APNs key, and the other way round.
+		expect(
+			parseCredentialUpload('apns', {
+				key: RSA_KEY,
+				keyId: 'ABC123DEFG',
+				teamId: 'TEAM123456',
+			}).ok,
+		).toBe(false)
+		expect(
+			parseCredentialUpload('fcm', { ...fcm, private_key: 'A'.repeat(40) }).ok,
+		).toBe(false)
+		expect(parseCredentialUpload('fcm', { ...fcm, private_key: junk }).ok).toBe(
+			false,
+		)
+		expect(
+			parseCredentialUpload('fcm', { ...fcm, private_key: P8_KEY }).ok,
+		).toBe(false)
 	})
 
 	it('stores only the validated FCM fields', () => {
@@ -392,5 +512,18 @@ describe('release summary', () => {
 				{ appId: 'b', ok: false, code: 'x', message: 'y' },
 			]),
 		).toEqual({ total: 2, succeeded: 1, failed: 1, failedAppIds: ['b'] })
+	})
+
+	it('counts an app with a platform that did not start as failed', () => {
+		expect(
+			summarizeRelease([
+				{
+					appId: 'a',
+					ok: true,
+					buildIds: ['b1', 'b2'],
+					failedPlatforms: ['android'],
+				},
+			]),
+		).toEqual({ total: 1, succeeded: 0, failed: 1, failedAppIds: ['a'] })
 	})
 })

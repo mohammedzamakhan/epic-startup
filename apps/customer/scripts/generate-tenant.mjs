@@ -109,6 +109,18 @@ function loadTenant(slug) {
 	return { config, file }
 }
 
+function isLocalHost(url) {
+	if (url.protocol !== 'http:') return false
+	const host = url.hostname.replace(/^\[|\]$/g, '')
+	return (
+		host === 'localhost' ||
+		host === '127.0.0.1' ||
+		host === '::1' ||
+		host.endsWith('.localhost') ||
+		host.endsWith('.test')
+	)
+}
+
 /** The config from the App's registry, read with the pipeline token. */
 async function loadRegistryTenant(slug, registryUrl) {
 	if (!TENANT_SLUG.test(slug)) fail(`Not a tenant slug: ${slug}`)
@@ -121,6 +133,19 @@ async function loadRegistryTenant(slug, registryUrl) {
 		fail('--registry needs CUSTOMER_APP_PIPELINE_TOKEN in the environment')
 	}
 	const url = `${base.replace(/\/+$/, '')}/resources/customer-app/config?slug=${encodeURIComponent(slug)}`
+	// The bearer is the pipeline token: never send it in cleartext. Plain http
+	// only for a local development host.
+	let parsed
+	try {
+		parsed = new URL(url)
+	} catch {
+		fail(`Not a URL: ${base}`)
+	}
+	if (parsed.protocol !== 'https:' && !isLocalHost(parsed)) {
+		fail(
+			'--registry-url must use https (plain http only for localhost, 127.0.0.1, ::1, *.localhost or *.test)',
+		)
+	}
 	let response
 	try {
 		response = await fetch(url, {

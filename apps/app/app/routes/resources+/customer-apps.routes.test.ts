@@ -1,3 +1,4 @@
+import { generateKeyPairSync } from 'node:crypto'
 import {
 	CustomerApp,
 	CustomerAppBuild,
@@ -240,8 +241,9 @@ describe('internal routes', () => {
 describe('credentials are never readable through any API', () => {
 	it('answers an upload with set and date only, and a check with a yes or no', async () => {
 		const { app, user } = await appForNewOrg()
-		const secretKey =
-			'-----BEGIN PRIVATE KEY-----\nTOPSECRETKEYMATERIAL0123456789ABCDEFGHIJKLMNOP\n-----END PRIVATE KEY-----'
+		const secretKey = generateKeyPairSync('ec', { namedCurve: 'P-256' })
+			.privateKey.export({ type: 'pkcs8', format: 'pem' })
+			.toString()
 		const upload = await asCommand({
 			intent: 'credential',
 			appId: app.id,
@@ -251,7 +253,7 @@ describe('credentials are never readable through any API', () => {
 		})
 		const text = await upload.text()
 		expect(upload.status).toBe(200)
-		expect(text).not.toContain('TOPSECRET')
+		expect(text).not.toContain(secretKey.split('\n')[1]!.slice(0, 40))
 		expect(JSON.parse(text)).toMatchObject({
 			ok: true,
 			status: { kind: 'apns', set: true },
@@ -301,6 +303,123 @@ describe('release over the command route', () => {
 			succeeded: 1,
 			failed: 1,
 			failedAppIds: ['does-not-exist'],
+		})
+	})
+})
+
+describe('review fixes', () => {
+	afterEach(() => {
+		vi.unstubAllEnvs()
+	})
+
+	it('accepts the previous pipeline token during a rotation, and nothing else', async () => {
+		const { app } = await appForNewOrg()
+		await asCommand({
+			intent: 'build',
+			appId: app.id,
+			release: '1.0.0-1',
+			platforms: ['ios'],
+			actorId: null,
+		})
+		const [build] = await db
+			.select()
+			.from(CustomerAppBuild)
+			.where(eq(CustomerAppBuild.appId, app.id))
+		const old = pipelineToken()
+		const issued = customerAppBuildCallbackToken(build!.id, old)
+		vi.stubEnv(
+			'CUSTOMER_APP_PIPELINE_TOKEN',
+			'n'.repeat(20) + 'ew-rotated-token-value',
+		)
+		// Without the previous value, the old callback token is refused.
+		await expect(
+			callback(build!.id, { buildId: build!.id, status: 'running' }, issued),
+		).rejects.toMatchObject({ status: 401 })
+		vi.stubEnv('CUSTOMER_APP_PIPELINE_TOKEN_PREVIOUS', old)
+		const ok = await callback(
+			build!.id,
+			{ buildId: build!.id, status: 'running' },
+			issued,
+		)
+		expect(await ok.json()).toEqual({ ok: true, status: 'running' })
+		const config = await configLoader(
+			args(`/resources/customer-app/config?slug=${app.slug}`, {
+				method: 'GET',
+				authorization: `Bearer ${old}`,
+			}),
+		)
+		expect(config.status).toBe(200)
+		// A previous value equal to the command token is never accepted.
+		vi.stubEnv('CUSTOMER_APP_PIPELINE_TOKEN_PREVIOUS', commandToken())
+		await expect(
+			configLoader(
+				args(`/resources/customer-app/config?slug=${app.slug}`, {
+					method: 'GET',
+					authorization: `Bearer ${commandToken()}`,
+				}),
+			),
+		).rejects.toMatchObject({ status: 401 })
+	})
+
+	it('reports an unusable encryption key as configuration, not a bad credential', async () => {
+		const { app, user } = await appForNewOrg()
+		const key = generateKeyPairSync('ec', { namedCurve: 'P-256' })
+			.privateKey.export({ type: 'pkcs8', format: 'pem' })
+			.toString()
+		await asCommand({
+			intent: 'credential',
+			appId: app.id,
+			kind: 'apns',
+			actorId: user.id,
+			payload: { key, keyId: 'ABC123DEFG', teamId: 'TEAM123456' },
+		})
+		vi.stubEnv('INTEGRATION_ENCRYPTION_KEY', 'not-a-key')
+		const check = await asCommand({
+			intent: 'credential-check',
+			appId: app.id,
+			kind: 'apns',
+		})
+		expect(check.status).toBe(503)
+		expect(await check.json()).toMatchObject({
+			ok: false,
+			code: 'encryption_unavailable',
+		})
+	})
+
+	it('measures the upload limit in UTF-8 bytes', async () => {
+		const { app, user } = await appForNewOrg()
+		const response = await asCommand({
+			intent: 'credential',
+			appId: app.id,
+			kind: 'fcm',
+			actorId: user.id,
+			// 2,700 characters, more than 8,000 bytes.
+			payload: { type: ACCOUNT_TYPE, private_key: '界'.repeat(2_700) },
+		})
+		expect(response.status).toBe(422)
+		expect(await response.json()).toMatchObject({ code: 'too_large' })
+	})
+
+	it('normalizes the release name of a retry like a build', async () => {
+		const { app } = await appForNewOrg()
+		const adapters = createMockCustomerAppAdapters()
+		adapters.build.failFor.add(app.id)
+		setCustomerAppAdapters(adapters)
+		await asCommand({
+			intent: 'build',
+			appId: app.id,
+			release: ' 3.0.0-1 ',
+			actorId: null,
+		})
+		adapters.build.failFor.clear()
+		const retry = await asCommand({
+			intent: 'retry',
+			release: ' 3.0.0-1 ',
+			actorId: null,
+		})
+		expect(await retry.json()).toMatchObject({
+			ok: true,
+			summary: { total: 1, succeeded: 1 },
 		})
 	})
 })

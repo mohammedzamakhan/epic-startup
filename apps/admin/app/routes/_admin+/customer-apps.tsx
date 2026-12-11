@@ -33,6 +33,18 @@ import {
 export { action, loader }
 
 /** A translated message for an App or form error code; unknown codes show the App's text. */
+/** "Android did not start." for a build where another platform did. */
+export function platformsNotStarted(
+	platforms: readonly string[],
+	_: (descriptor: MessageDescriptor) => string,
+): string {
+	const ios = platforms.includes('ios')
+	const android = platforms.includes('android')
+	if (ios && android) return _(msg`iOS and Android did not start.`)
+	if (ios) return _(msg`iOS did not start; Android started.`)
+	return _(msg`Android did not start; iOS started.`)
+}
+
 export function resultMessage(
 	result: CustomerAppAdminResult | undefined,
 	_: (descriptor: MessageDescriptor) => string,
@@ -61,6 +73,10 @@ export function resultMessage(
 			return _(msg`Archived apps cannot be built or published.`)
 		case 'invalid_store_url':
 			return _(msg`That is not a valid store link.`)
+		case 'encryption_unavailable':
+			return _(
+				msg`The App cannot read or write credentials: INTEGRATION_ENCRYPTION_KEY is missing or not valid.`,
+			)
 		case 'invalid_release':
 			return _(msg`Use a release name such as 1.2.0-1.`)
 		case 'no_apps':
@@ -181,12 +197,11 @@ function ReleaseCard({ names }: { names: Map<string, string> }) {
 	const retry = useFetcher<CustomerAppAdminResult>()
 	const id = useId()
 	const [releaseName, setReleaseName] = useState('')
-	const result = retry.data?.ok
-		? retry.data
-		: fetcher.data?.ok
-			? fetcher.data
-			: null
-	const error = retry.data && !retry.data.ok ? retry.data : fetcher.data
+	// Show the answer of whichever form was submitted last, never an older one.
+	const [latest, setLatest] = useState<'release' | 'retry'>('release')
+	const shown = latest === 'retry' ? retry.data : fetcher.data
+	const result = shown?.ok ? shown : null
+	const error = shown && !shown.ok ? shown : null
 	return (
 		<Card>
 			<CardHeader>
@@ -202,7 +217,11 @@ function ReleaseCard({ names }: { names: Map<string, string> }) {
 				</CardDescription>
 			</CardHeader>
 			<CardContent className="flex flex-col gap-3">
-				<fetcher.Form method="post" className="flex flex-wrap items-end gap-3">
+				<fetcher.Form
+					method="post"
+					className="flex flex-wrap items-end gap-3"
+					onSubmit={() => setLatest('release')}
+				>
 					<input type="hidden" name="_action" value="release" />
 					<div className="flex flex-col gap-1">
 						<Label htmlFor={id}>
@@ -222,7 +241,7 @@ function ReleaseCard({ names }: { names: Map<string, string> }) {
 						<Trans>Build all apps</Trans>
 					</Button>
 				</fetcher.Form>
-				{error && !error.ok ? (
+				{error ? (
 					<p className="text-destructive text-sm" role="alert">
 						{resultMessage(error, _)}
 					</p>
@@ -240,7 +259,14 @@ function ReleaseCard({ names }: { names: Map<string, string> }) {
 								<div className="flex flex-col gap-2">
 									<ul className="list-disc ps-5">
 										{(result.outcomes ?? []).map((outcome) =>
-											outcome.ok ? null : (
+											outcome.ok ? (
+												outcome.failedPlatforms?.length ? (
+													<li key={outcome.appId}>
+														{names.get(outcome.appId) ?? outcome.appId}:{' '}
+														{platformsNotStarted(outcome.failedPlatforms, _)}
+													</li>
+												) : null
+											) : (
 												<li key={outcome.appId}>
 													{names.get(outcome.appId) ?? outcome.appId}:{' '}
 													{resultMessage(outcome, _)}
@@ -248,9 +274,19 @@ function ReleaseCard({ names }: { names: Map<string, string> }) {
 											),
 										)}
 									</ul>
-									<retry.Form method="post">
+									<retry.Form method="post" onSubmit={() => setLatest('retry')}>
 										<input type="hidden" name="_action" value="retry" />
-										<input type="hidden" name="release" value={releaseName} />
+										<input
+											type="hidden"
+											name="release"
+											value={result.release ?? releaseName}
+										/>
+										{/* Includes apps that failed before any build row existed. */}
+										<input
+											type="hidden"
+											name="appIds"
+											value={result.summary.failedAppIds.join(',')}
+										/>
 										<Button
 											type="submit"
 											size="sm"

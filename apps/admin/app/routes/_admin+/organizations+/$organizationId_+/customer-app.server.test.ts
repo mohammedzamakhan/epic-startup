@@ -5,6 +5,7 @@ import {
 	getSessionExpirationDate,
 	sessionKey,
 } from '@repo/auth'
+import type * as CustomerAppServer from '@repo/common/customer-app-server'
 import {
 	CustomerApp,
 	db,
@@ -19,6 +20,25 @@ import {
 import { RouterContextProvider } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import { action, loader, readCustomerAppForm } from './customer-app.server.ts'
+
+/**
+ * Simulates a check that ran before a competing write committed: the early
+ * lock and uniqueness checks answer "free" while the database says otherwise.
+ */
+const staleChecks = vi.hoisted(() => ({ on: false }))
+vi.mock('@repo/common/customer-app-server', async (importOriginal) => {
+	const actual = await importOriginal<typeof CustomerAppServer>()
+	return {
+		...actual,
+		customerAppIdentifiersLocked: async (organizationId: string) =>
+			staleChecks.on
+				? false
+				: actual.customerAppIdentifiersLocked(organizationId),
+		findIdentityConflict: async (
+			input: Parameters<typeof actual.findIdentityConflict>[0],
+		) => (staleChecks.on ? null : actual.findIdentityConflict(input)),
+	}
+})
 
 const purge = vi.hoisted(() => vi.fn())
 vi.mock('#app/utils/sites-cache-purge.server.ts', () => ({
@@ -248,6 +268,43 @@ describe('platform admin customer app', () => {
 			where: eq(Organization.id, other.organization.id),
 		})
 		expect(untouched?.customerApp).toBeNull()
+	})
+
+	it('re-checks the lock and uniqueness when it writes, not only before', async () => {
+		const { organization, args } = await setup()
+		const ids = {
+			iosBundleId: `com.race.a${randomUUID().replace(/-/g, '').slice(0, 10)}`,
+		}
+		expect(((await action(args(ids))) as Response).status).toBe(302)
+		await db.insert(CustomerApp).values({
+			organizationId: organization.id,
+			slug: `app-${randomUUID()}`,
+			displayName: 'Raced',
+			status: 'published',
+			publishedAt: new Date(),
+		})
+		const other = await setup()
+		staleChecks.on = true
+		try {
+			// The publish landed after the early check.
+			expect(
+				await action(args({ iosBundleId: 'com.race.renamed' })),
+			).toMatchObject({ data: { reason: 'locked' }, init: { status: 400 } })
+			// Another organization's save landed after the early check.
+			expect(await action(other.args(ids))).toMatchObject({
+				data: { field: 'iosBundleId', reason: 'taken' },
+				init: { status: 400 },
+			})
+		} finally {
+			staleChecks.on = false
+		}
+		const [mine, theirs] = await Promise.all(
+			[organization.id, other.organization.id].map((id) =>
+				db.query.Organization.findFirst({ where: eq(Organization.id, id) }),
+			),
+		)
+		expect(mine?.customerApp).toContain(ids.iosBundleId)
+		expect(theirs?.customerApp).toBeNull()
 	})
 
 	it('denies tenant admins without the platform admin role', async () => {

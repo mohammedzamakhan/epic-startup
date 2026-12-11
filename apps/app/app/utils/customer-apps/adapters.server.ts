@@ -24,6 +24,11 @@ export type BuildRequest = {
 }
 
 export type BuildStart = {
+	/**
+	 * False when the job was only recorded (no pipeline configured): it stays
+	 * startable, so the next start after setup dispatches it.
+	 */
+	dispatched: boolean
 	externalBuildId: string | null
 	logUrl: string | null
 }
