@@ -634,6 +634,19 @@ describe('fixes from review', () => {
 		expect(ranks.filter((rank) => rank === 3)).toHaveLength(24)
 	})
 
+	it('refuses an unknown intent or a missing field with 400', async () => {
+		const ctx = await setup()
+		for (const fields of <Array<Record<string, string>>>[
+			{ intent: 'drop-everything' },
+			{ intent: 'set-primary' },
+			{ intent: 'save-center', latitude: '1' },
+		]) {
+			const response = await post(ctx, fields)
+			expect(response.status).toBe(400)
+			expect(await response.json()).toMatchObject({ error: 'invalid_request' })
+		}
+	})
+
 	it('answers a signed-out action with 401, not a login redirect', async () => {
 		const ctx = await setup()
 		const response = await callAction(action, {

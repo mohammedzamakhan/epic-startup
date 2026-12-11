@@ -55,6 +55,7 @@ import {
 	useFetcher,
 	useLoaderData,
 } from 'react-router'
+import { z } from 'zod'
 import { requireUserOrganization } from '#app/utils/organization/loader.server.ts'
 import {
 	ORG_PERMISSIONS,
@@ -157,44 +158,79 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 	}
 }
 
+/**
+ * One schema per intent. Field rules beyond shape (lengths, ranges, page
+ * ownership) live in the rank-tracking service, which the job and tests share.
+ */
+const keywordId = z.string().min(1).max(64)
+const keywordIntentSchema = z.discriminatedUnion('intent', [
+	z.object({
+		intent: z.literal('add-keyword'),
+		phrase: z.string().max(400),
+		pageRef: z.string().max(200).optional(),
+	}),
+	z.object({ intent: z.literal('remove-keyword'), keywordId }),
+	z.object({ intent: z.literal('set-primary'), keywordId }),
+	z.object({
+		intent: z.literal('set-page'),
+		keywordId,
+		pageRef: z.string().max(200).optional(),
+	}),
+	z.object({
+		intent: z.literal('save-center'),
+		latitude: z.string().max(40),
+		longitude: z.string().max(40),
+		businessName: z.string().max(400).optional(),
+	}),
+])
+
 export async function action({ request, params }: ActionFunctionArgs) {
 	const organization = await requireKeywordsAccess(
 		request,
 		params.orgSlug,
 		'update',
 	)
-	const formData = await request.formData()
-	const intent = String(formData.get('intent') ?? '')
-	const keywordId = String(formData.get('keywordId') ?? '')
-	let result: { ok: boolean; error?: string }
-	if (intent === 'add-keyword') {
-		result = await addKeyword({
-			organizationId: organization.id,
-			phrase: String(formData.get('phrase') ?? ''),
-			pageRef: String(formData.get('pageRef') ?? '') || null,
-		})
-	} else if (intent === 'remove-keyword') {
-		result = await removeKeyword(organization.id, keywordId)
-	} else if (intent === 'set-primary') {
-		result = await setPrimaryKeyword(organization.id, keywordId)
-	} else if (intent === 'set-page') {
-		result = await setKeywordPage(
-			organization.id,
-			keywordId,
-			String(formData.get('pageRef') ?? '') || null,
-		)
-	} else if (intent === 'save-center') {
-		result = await saveSearchCenter({
-			organizationId: organization.id,
-			latitude: String(formData.get('latitude') ?? ''),
-			longitude: String(formData.get('longitude') ?? ''),
-			businessName: String(formData.get('businessName') ?? ''),
-		})
-	} else {
+	const submission = keywordIntentSchema.safeParse(
+		Object.fromEntries(await request.formData()),
+	)
+	if (!submission.success) {
 		return Response.json(
-			{ ok: false, error: 'invalid_intent' },
+			{ ok: false, error: 'invalid_request' },
 			{ status: 400 },
 		)
+	}
+	const input = submission.data
+	const intent = input.intent
+	let result: { ok: boolean; error?: string }
+	switch (input.intent) {
+		case 'add-keyword':
+			result = await addKeyword({
+				organizationId: organization.id,
+				phrase: input.phrase,
+				pageRef: input.pageRef || null,
+			})
+			break
+		case 'remove-keyword':
+			result = await removeKeyword(organization.id, input.keywordId)
+			break
+		case 'set-primary':
+			result = await setPrimaryKeyword(organization.id, input.keywordId)
+			break
+		case 'set-page':
+			result = await setKeywordPage(
+				organization.id,
+				input.keywordId,
+				input.pageRef || null,
+			)
+			break
+		case 'save-center':
+			result = await saveSearchCenter({
+				organizationId: organization.id,
+				latitude: input.latitude,
+				longitude: input.longitude,
+				businessName: input.businessName ?? '',
+			})
+			break
 	}
 	const status = result.ok
 		? 200
@@ -211,6 +247,7 @@ const ERRORS = {
 	too_many_keywords: msg`You can track at most ${MAX_KEYWORDS_PER_ORGANIZATION} keywords.`,
 	keyword_not_found: msg`This keyword is no longer on the list. Reload the page.`,
 	invalid_page: msg`Choose a page from the list.`,
+	invalid_request: msg`Something in the form was not right. Reload the page and try again.`,
 	invalid_center: msg`Enter a latitude from -90 to 90 and a longitude from -180 to 180.`,
 	business_name_too_long: msg`Use at most ${BUSINESS_NAME_MAX_LENGTH} characters for the business name.`,
 } as const
