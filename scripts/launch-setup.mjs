@@ -478,7 +478,9 @@ function patchEnvFile(envPath, replacements, appendIfMissing = []) {
 			content = content.replace(pattern, `${key}="${value}"`)
 			changed = true
 		} else if (appendIfMissing.includes(key)) {
-			content = `${content.replace(/\n*$/, '\n')}${key}="${value}"\n`
+			let end = content.length
+			while (end > 0 && content[end - 1] === '\n') end--
+			content = `${content.slice(0, end)}\n${key}="${value}"\n`
 			changed = true
 		}
 	}

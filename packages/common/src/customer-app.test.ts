@@ -14,6 +14,7 @@ import {
 	identifiersLocked,
 	parseCredentialUpload,
 	parseStoreUrl,
+	pkcs8PrivateKeySize,
 	pushCredentialsReady,
 	readAccountSnapshot,
 	readCustomerAppBinding,
@@ -438,6 +439,84 @@ describe('credential uploads', () => {
 			ios: false,
 			android: true,
 		})
+	})
+})
+
+describe('linear-time parsing of untrusted text', () => {
+	/** The regex versions these replaced, kept to show the results match. */
+	const oldTrim = (value: string) => value.replace(/^-+|-+$/g, '')
+	function oldKeySize(text: string): number | null {
+		const match =
+			/^\s*-----BEGIN PRIVATE KEY-----\s*([A-Za-z0-9+/=\s]+?)\s*-----END PRIVATE KEY-----\s*$/.exec(
+				text,
+			)
+		if (!match) return null
+		const body = match[1]!.replace(/\s+/g, '')
+		if (!/^[A-Za-z0-9+/]+={0,2}$/.test(body) || body.length % 4 !== 0) {
+			return null
+		}
+		try {
+			const bytes = atob(body)
+			return bytes.charCodeAt(0) === 0x30 ? bytes.length : null
+		} catch {
+			return null
+		}
+	}
+	const iosSuffix = (slug: string) =>
+		suggestAppIdentifiers({
+			brandDomain: 'epic-startup.com',
+			slug,
+		}).iosBundleId.slice('com.epicstartup.'.length)
+
+	it('trims hyphens from the slug as before', () => {
+		for (const slug of ['acme', '-acme-', '--a-b--', '-', '---', 'a-', '-a']) {
+			expect(iosSuffix(slug)).toBe(oldTrim(slug) || 'app')
+		}
+	})
+
+	it('trims a long run of hyphens quickly', () => {
+		const inner = `a${'-'.repeat(50_000)}b`
+		const started = performance.now()
+		expect(iosSuffix(`-${inner}-`)).toBe(inner)
+		expect(iosSuffix('-'.repeat(50_000))).toBe('app')
+		expect(performance.now() - started).toBeLessThan(200)
+	})
+
+	it('reads PEM keys as before', () => {
+		const body = P8_KEY.trim()
+			.replace('-----BEGIN PRIVATE KEY-----', '')
+			.replace('-----END PRIVATE KEY-----', '')
+		const samples = [
+			P8_KEY,
+			RSA_KEY,
+			`  \n${P8_KEY}\n\n  `,
+			P8_KEY.replace(/\n/g, '\r\n'),
+			`-----BEGIN PRIVATE KEY-----${body.replace(/\s/g, '')}-----END PRIVATE KEY-----`,
+			'-----BEGIN PRIVATE KEY-----\n-----END PRIVATE KEY-----',
+			'-----BEGIN PRIVATE KEY----------END PRIVATE KEY-----',
+			'-----BEGIN PRIVATE KEY-----',
+			`${P8_KEY}x`,
+			P8_KEY.replace('-----END', '!-----END'),
+			'-----BEGIN PRIVATE KEY-----\nAAAA=\n-----END PRIVATE KEY-----',
+			'-----BEGIN PRIVATE KEY-----\nABCDEFGH\n-----END PRIVATE KEY-----',
+			'',
+		]
+		for (const sample of samples) {
+			expect(pkcs8PrivateKeySize(sample)).toBe(oldKeySize(sample))
+		}
+		expect(pkcs8PrivateKeySize(P8_KEY)).toBeGreaterThan(100)
+	})
+
+	it('refuses crafted keys quickly', () => {
+		const begin = '-----BEGIN PRIVATE KEY-----'
+		const crafted = [
+			`${begin}${' \n'.repeat(25_000)}x`,
+			`${begin}${'A \n'.repeat(25_000)}`,
+			`${begin}${'A\n'.repeat(25_000)}-----END PRIVATE KEY`,
+		]
+		const started = performance.now()
+		for (const text of crafted) expect(pkcs8PrivateKeySize(text)).toBeNull()
+		expect(performance.now() - started).toBeLessThan(200)
 	})
 })
 

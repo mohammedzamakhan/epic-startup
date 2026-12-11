@@ -187,6 +187,12 @@ async function checkedBinding(
 	return { ok: true, binding: parsed.data }
 }
 
+/** SQLite (libSQL and D1) unique index violation, also when wrapped in a cause. */
+function isUniqueConstraintError(error: unknown): boolean {
+	const text = `${(error as Error)?.message ?? ''} ${(error as { cause?: Error })?.cause?.message ?? ''}`
+	return /UNIQUE constraint failed/i.test(text)
+}
+
 /** A refused guarded write, as a service failure. */
 async function refusedBinding(
 	guarded: ReturnType<typeof guardedBindingUpdate>,
@@ -305,15 +311,44 @@ export async function createCustomerApp(
 	})
 	// With a new identity, the row is inserted only if the guarded write in the
 	// same batch went through; an adopted identity is already stored as it is.
-	const insert =
-		db.run(sql`INSERT INTO "CustomerApp" ("id", "organizationId", "slug", "displayName", "iconBackground", "publisher", "listingText", "createdById", "createdAt", "updatedAt")
-		SELECT ${appId}, ${organization.id}, ${slug.data}, ${displayName.data}, ${iconBackground.data}, ${input.publisher ?? 'platform'}, ${input.listingText ? JSON.stringify(listingText(input.listingText)) : null}, ${input.actorId}, ${now}, ${now}
-		WHERE ${bindingChanged ? bindingIs(organization.id, identity.binding) : sql`1 = 1`}`)
+	// A drizzle insert-select (not a raw `db.run`): D1's batch prepares each
+	// statement itself, and a raw statement with parameters has nothing to
+	// prepare. Values in the table's column order.
+	const listing = input.listingText
+		? JSON.stringify(listingText(input.listingText))
+		: null
+	const values = [
+		appId, // id
+		organization.id, // organizationId
+		slug.data, // slug
+		displayName.data, // displayName
+		'1.0.0', // marketingVersion
+		'draft', // status
+		input.publisher ?? 'platform', // publisher
+		iconBackground.data, // iconBackground
+		listing, // listingText
+		null, // storeUrls
+		null, // accountSnapshot
+		null, // accountCheckedAt
+		null, // publishedAt
+		null, // archivedAt
+		input.actorId, // createdById
+		now, // createdAt
+		now, // updatedAt
+	]
+	const insert = db.insert(CustomerApp).select(
+		sql`select ${sql.join(
+			values.map((value) => sql`${value}`),
+			sql`, `,
+		)} where ${bindingChanged ? bindingIs(organization.id, identity.binding) : sql`1 = 1`}`,
+	)
 	try {
 		if (bindingChanged) await db.batch([guarded.statement, insert])
 		else await insert
-	} catch {
-		// A concurrent create hit the unique indexes (organization or slug).
+	} catch (error) {
+		// Only a concurrent create that hit the unique indexes (organization
+		// or slug) is an answer; anything else is a real failure.
+		if (!isUniqueConstraintError(error)) throw error
 		return fail('app_exists', 'This organization already has an app.')
 	}
 	const created = await loadApp(appId)
@@ -706,7 +741,7 @@ async function claimBuild(
 			return { dispatch: created! }
 		} catch (error) {
 			// Another start inserted it first: look again (once).
-			if (retried) throw error
+			if (retried || !isUniqueConstraintError(error)) throw error
 			return claimBuild(input, true)
 		}
 	}

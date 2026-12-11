@@ -10,6 +10,7 @@ import {
 	CustomerAppBuild,
 	CustomerAppCredential,
 	db,
+	eq,
 	Organization,
 	Permission,
 	Role,
@@ -518,5 +519,123 @@ describe('Admin customer apps: cancel a stuck build', () => {
 			),
 		).toEqual({ ok: false, code: 'build_finished', message: 'finished' })
 		expect(auditService.log).not.toHaveBeenCalled()
+	})
+})
+
+describe('Admin customer apps: batches and the rebuild warning', () => {
+	async function manyApps(count: number) {
+		const suffix = randomUUID().replace(/-/g, '').slice(0, 8)
+		const organizations = await db
+			.insert(Organization)
+			.values(
+				Array.from({ length: count }, (_, index) => ({
+					name: `Many ${suffix} ${index}`,
+					slug: `many-${suffix}-${index}`,
+				})),
+			)
+			.returning({ id: Organization.id })
+		await db.insert(CustomerApp).values(
+			organizations.map((organization, index) => ({
+				organizationId: organization.id,
+				slug: `many-${suffix}-${index}`,
+				displayName: 'Many',
+			})),
+		)
+	}
+
+	it('stops at a command-level failure, answers it, and audits only what started', async () => {
+		const { cookie } = await signedIn({ permitted: true })
+		await manyApps(205)
+		let calls = 0
+		postToApp.mockImplementation(async (_path: string, body: unknown) => {
+			calls += 1
+			if (calls === 2) return { status: 'unreachable' }
+			const appIds = (body as { appIds: string[] }).appIds
+			const outcomes = appIds.map((appId) => ({
+				appId,
+				ok: true,
+				buildIds: [],
+			}))
+			return answered({
+				ok: true,
+				outcomes,
+				summary: {
+					total: outcomes.length,
+					succeeded: outcomes.length,
+					failed: 0,
+					failedAppIds: [],
+				},
+			})
+		})
+		const result = await action(
+			args(cookie, '/customer-apps', {
+				form: { _action: 'release', release: '5.1.0-1' },
+			}),
+		)
+		expect(result).toMatchObject({ ok: false, code: 'app_unreachable' })
+		const total = (await db.select({ id: CustomerApp.id }).from(CustomerApp))
+			.length
+		// Batch 2 failed: no batch after it was sent.
+		expect(total).toBeGreaterThan(200)
+		expect(postToApp).toHaveBeenCalledTimes(2)
+		expect(auditService.log).toHaveBeenCalledTimes(1)
+		expect(JSON.stringify(vi.mocked(auditService.log).mock.calls[0])).toMatch(
+			/for 200 of \d+ apps; the App refused the rest \(app_unreachable\)/,
+		)
+	})
+
+	it('answers a failure of the first batch and audits nothing', async () => {
+		const { cookie } = await signedIn({ permitted: true })
+		await manyApps(205)
+		postToApp.mockResolvedValue(
+			answered(
+				{ ok: false, code: 'invalid', message: 'Invalid command.' },
+				400,
+			),
+		)
+		expect(
+			await action(
+				args(cookie, '/customer-apps', {
+					form: { _action: 'release', release: '5.2.0-1' },
+				}),
+			),
+		).toMatchObject({ ok: false, code: 'invalid' })
+		expect(postToApp).toHaveBeenCalledTimes(1)
+		expect(auditService.log).not.toHaveBeenCalled()
+	})
+
+	it('keeps the rebuild warning for an old build hidden behind 60 newer ones', async () => {
+		const { cookie } = await signedIn({ permitted: true })
+		const { appId, organizationId } = await appWithCredential()
+		const day = 86_400_000
+		const start = Date.UTC(2026, 0, 1)
+		// Android last built for the US...
+		await db.insert(CustomerAppBuild).values({
+			appId,
+			release: 'old-android',
+			platform: 'android',
+			status: 'succeeded',
+			dataRegion: 'us',
+			createdAt: new Date(start),
+		})
+		// ...then 60 iOS builds for KSA after the move.
+		await db.insert(CustomerAppBuild).values(
+			Array.from({ length: 60 }, (_, index) => ({
+				appId,
+				release: `ios-${index}`,
+				platform: 'ios' as const,
+				status: 'succeeded' as const,
+				dataRegion: 'ksa',
+				createdAt: new Date(start + (index + 1) * day),
+			})),
+		)
+		await db
+			.update(Organization)
+			.set({ dataRegion: 'ksa' })
+			.where(eq(Organization.id, organizationId))
+		const data = await detailLoader(
+			args(cookie, `/customer-apps/${appId}`, { params: { appId } }),
+		)
+		expect(data.rebuildRequired).toBe(true)
 	})
 })

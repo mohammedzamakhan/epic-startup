@@ -1,0 +1,279 @@
+/**
+ * The customer app registry on the D1 driver. Vitest runs on LibSQL, whose
+ * batch code differs from D1's: drizzle's D1 `batch` prepares every statement
+ * itself (`preparedQuery.stmt`), which a raw `db.run` with parameters does not
+ * have (#717). This file binds a fake D1 over the same SQLite file, with
+ * atomic batches like the real one, and runs every write path of the registry
+ * through drizzle's D1 driver, as on Cloudflare.
+ */
+import { createClient } from '@libsql/client'
+import {
+	bindCloudflareD1,
+	CustomerApp,
+	CustomerAppBuild,
+	db,
+	eq,
+	Organization,
+	resolveSqliteFileUrl,
+	unbindCloudflareD1,
+} from '@repo/database'
+import {
+	afterAll,
+	afterEach,
+	beforeAll,
+	beforeEach,
+	describe,
+	expect,
+	it,
+	vi,
+} from 'vitest'
+import { insertTestUser } from '#tests/dashboard-utils.ts'
+import { createTestOrganization } from '#tests/test-utils.ts'
+import { createMockCustomerAppAdapters } from './adapters.mock.server.ts'
+import { setCustomerAppAdapters } from './adapters.select.server.ts'
+import {
+	applyBuildCallback,
+	archiveCustomerApp,
+	cancelBuild,
+	createCustomerApp,
+	deleteCustomerApp,
+	markCustomerAppPublished,
+	retryFailedBuilds,
+	startAppBuild,
+	updateCustomerApp,
+} from './service.server.ts'
+
+vi.mock('#app/utils/sites/kv-cache.server.ts', () => ({
+	purgeOrganizationSiteCache: vi.fn(async () => true),
+}))
+
+type Args = unknown[]
+
+/** The slice of Cloudflare's `D1Database` that drizzle's D1 driver uses. */
+function fakeD1(url: string) {
+	const client = createClient({ url, timeout: 5000 })
+	const toObjects = (result: Awaited<ReturnType<typeof client.execute>>) =>
+		result.rows.map((row) =>
+			Object.fromEntries(result.columns.map((name, i) => [name, row[i]])),
+		)
+	const toArrays = (result: Awaited<ReturnType<typeof client.execute>>) =>
+		result.rows.map((row) => result.columns.map((_name, i) => row[i]))
+	const outcome = (result: Awaited<ReturnType<typeof client.execute>>) => ({
+		success: true,
+		results: toObjects(result),
+		meta: {
+			changes: result.rowsAffected,
+			last_row_id: Number(result.lastInsertRowid ?? 0),
+		},
+	})
+	const statement = (query: string, args: Args = []) => ({
+		query,
+		args,
+		bind: (...bound: Args) => statement(query, bound),
+		run: async () =>
+			outcome(await client.execute({ sql: query, args } as never)),
+		all: async () =>
+			outcome(await client.execute({ sql: query, args } as never)),
+		first: async () =>
+			toObjects(await client.execute({ sql: query, args } as never))[0] ?? null,
+		raw: async () =>
+			toArrays(await client.execute({ sql: query, args } as never)),
+	})
+	return {
+		prepare: (query: string) => statement(query),
+		// One transaction: a failing statement rolls every statement back.
+		batch: async (statements: Array<ReturnType<typeof statement>>) => {
+			const results = await client.batch(
+				statements.map((s) => ({ sql: s.query, args: s.args })) as never,
+				'write',
+			)
+			return results.map(outcome)
+		},
+		exec: async (query: string) => {
+			await client.execute(query)
+			return { count: 1, duration: 0 }
+		},
+	}
+}
+
+beforeAll(() => {
+	bindCloudflareD1(fakeD1(resolveSqliteFileUrl()) as never)
+})
+
+afterAll(() => {
+	unbindCloudflareD1()
+})
+
+beforeEach(() => setCustomerAppAdapters(createMockCustomerAppAdapters()))
+afterEach(() => setCustomerAppAdapters(null))
+
+async function publishedOrg() {
+	const user = await insertTestUser()
+	const organization = await createTestOrganization(user.id)
+	await db
+		.update(Organization)
+		.set({ sitePublished: true })
+		.where(eq(Organization.id, organization.id))
+	return { user, organization }
+}
+
+async function bindingOf(organizationId: string) {
+	const [row] = await db
+		.select({ customerApp: Organization.customerApp })
+		.from(Organization)
+		.where(eq(Organization.id, organizationId))
+	return row?.customerApp
+		? (JSON.parse(row.customerApp) as Record<string, unknown>)
+		: null
+}
+
+const suffix = () => Math.random().toString(36).slice(2, 10)
+
+describe('customer app registry on the D1 driver', () => {
+	it('creates an app with a new identity in one batch', async () => {
+		const { user, organization } = await publishedOrg()
+		const id = suffix()
+		const created = await createCustomerApp({
+			organizationId: organization.id,
+			actorId: user.id,
+			iosBundleId: `com.d1.a${id}`,
+			androidPackage: `com.d1.a${id}`,
+			listingText: { subtitle: 'Sub' },
+		})
+		expect(created).toMatchObject({ ok: true })
+		if (!created.ok) return
+		const [app] = await db
+			.select()
+			.from(CustomerApp)
+			.where(eq(CustomerApp.id, created.appId))
+		expect(app).toMatchObject({
+			organizationId: organization.id,
+			status: 'draft',
+			marketingVersion: '1.0.0',
+			publisher: 'platform',
+			createdById: user.id,
+		})
+		expect(app!.createdAt).toBeInstanceOf(Date)
+		expect(JSON.parse(app!.listingText!)).toMatchObject({ subtitle: 'Sub' })
+		expect(await bindingOf(organization.id)).toMatchObject({
+			iosBundleId: `com.d1.a${id}`,
+		})
+	})
+
+	it('creates an app that adopts the stored identity', async () => {
+		const { user, organization } = await publishedOrg()
+		const id = suffix()
+		const stored = {
+			appleTeamId: null,
+			iosBundleId: `com.d1.adopt${id}`,
+			androidPackage: `com.d1.adopt${id}`,
+			androidSha256: [],
+		}
+		await db
+			.update(Organization)
+			.set({ customerApp: JSON.stringify(stored) })
+			.where(eq(Organization.id, organization.id))
+		expect(
+			await createCustomerApp({
+				organizationId: organization.id,
+				actorId: user.id,
+			}),
+		).toMatchObject({ ok: true })
+		expect(await bindingOf(organization.id)).toEqual(stored)
+	})
+
+	it('answers app_exists for a second create, and nothing else is swallowed', async () => {
+		const { user, organization } = await publishedOrg()
+		await createCustomerApp({
+			organizationId: organization.id,
+			actorId: user.id,
+		})
+		expect(
+			await createCustomerApp({
+				organizationId: organization.id,
+				actorId: user.id,
+			}),
+		).toMatchObject({ ok: false, code: 'app_exists' })
+	})
+
+	it('updates identity and registry fields together, publishes, archives and deletes', async () => {
+		const { user, organization } = await publishedOrg()
+		const id = suffix()
+		const created = await createCustomerApp({
+			organizationId: organization.id,
+			actorId: user.id,
+		})
+		if (!created.ok) throw new Error(created.message)
+		const appId = created.appId
+		// Identity and a registry field: the batched path.
+		expect(
+			await updateCustomerApp({
+				appId,
+				iosBundleId: `com.d1.u${id}`,
+				androidPackage: `com.d1.u${id}`,
+				displayName: 'Renamed',
+			}),
+		).toMatchObject({ ok: true })
+		// Identity only: the single guarded statement.
+		expect(
+			await updateCustomerApp({ appId, appleTeamId: 'ABCDE12345' }),
+		).toMatchObject({ ok: true })
+		expect(await bindingOf(organization.id)).toMatchObject({
+			iosBundleId: `com.d1.u${id}`,
+			appleTeamId: 'ABCDE12345',
+		})
+		const [renamed] = await db
+			.select({ displayName: CustomerApp.displayName })
+			.from(CustomerApp)
+			.where(eq(CustomerApp.id, appId))
+		expect(renamed!.displayName).toBe('Renamed')
+
+		expect(await markCustomerAppPublished(appId)).toMatchObject({ ok: true })
+		expect(
+			await updateCustomerApp({ appId, iosBundleId: `com.d1.x${id}` }),
+		).toMatchObject({ ok: false, code: 'identifiers_locked' })
+		expect(await deleteCustomerApp(appId)).toMatchObject({
+			ok: false,
+			code: 'already_published',
+		})
+		expect(await archiveCustomerApp(appId, true)).toMatchObject({ ok: true })
+		expect(await archiveCustomerApp(appId, false)).toMatchObject({ ok: true })
+		const [restored] = await db
+			.select({ status: CustomerApp.status })
+			.from(CustomerApp)
+			.where(eq(CustomerApp.id, appId))
+		expect(restored!.status).toBe('published')
+
+		const draft = await publishedOrg()
+		const other = await createCustomerApp({
+			organizationId: draft.organization.id,
+			actorId: draft.user.id,
+		})
+		if (!other.ok) throw new Error(other.message)
+		expect(await deleteCustomerApp(other.appId)).toMatchObject({ ok: true })
+	})
+
+	it('starts, calls back, cancels and retries builds', async () => {
+		const { user, organization } = await publishedOrg()
+		const created = await createCustomerApp({
+			organizationId: organization.id,
+			actorId: user.id,
+		})
+		if (!created.ok) throw new Error(created.message)
+		const appId = created.appId
+		expect(
+			await startAppBuild({ appId, release: '1.0.0-1', actorId: user.id }),
+		).toMatchObject({ ok: true, failedPlatforms: [] })
+		const builds = await db
+			.select()
+			.from(CustomerAppBuild)
+			.where(eq(CustomerAppBuild.appId, appId))
+		expect(builds).toHaveLength(2)
+		await applyBuildCallback({ buildId: builds[0]!.id, status: 'running' })
+		expect(await cancelBuild({ appId, buildId: builds[0]!.id })).toMatchObject({
+			ok: true,
+		})
+		const retry = await retryFailedBuilds({ release: '1.0.0-1', actorId: null })
+		expect(retry.summary).toMatchObject({ total: 1, succeeded: 1 })
+	})
+})

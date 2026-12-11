@@ -132,7 +132,9 @@ async function loadRegistryTenant(slug, registryUrl) {
 	if (!token) {
 		fail('--registry needs CUSTOMER_APP_PIPELINE_TOKEN in the environment')
 	}
-	const url = `${base.replace(/\/+$/, '')}/resources/customer-app/config?slug=${encodeURIComponent(slug)}`
+	let end = base.length
+	while (end > 0 && base[end - 1] === '/') end--
+	const url = `${base.slice(0, end)}/resources/customer-app/config?slug=${encodeURIComponent(slug)}`
 	// The bearer is the pipeline token: never send it in cleartext. Plain http
 	// only for a local development host.
 	let parsed

@@ -239,6 +239,31 @@ export async function detailLoader({ request, params }: LoaderFunctionArgs) {
 			.orderBy(desc(CustomerAppBuild.createdAt))
 			.limit(60),
 	])
+	// The rebuild warning needs each platform's latest successful build,
+	// however old: the history above is only the most recent 60.
+	const lastGoodPerPlatform = (
+		await Promise.all(
+			CUSTOMER_APP_PLATFORMS.map((platform) =>
+				db
+					.select({
+						platform: CustomerAppBuild.platform,
+						status: CustomerAppBuild.status,
+						dataRegion: CustomerAppBuild.dataRegion,
+						createdAt: CustomerAppBuild.createdAt,
+					})
+					.from(CustomerAppBuild)
+					.where(
+						and(
+							eq(CustomerAppBuild.appId, app.id),
+							eq(CustomerAppBuild.platform, platform),
+							eq(CustomerAppBuild.status, 'succeeded'),
+						),
+					)
+					.orderBy(desc(CustomerAppBuild.createdAt))
+					.limit(1),
+			),
+		)
+	).flat()
 	const binding = readCustomerAppBinding(organization?.binding)
 	const snapshot = readAccountSnapshot(app.accountSnapshot)
 	const checks: AccountCheckResult[] = snapshot
@@ -296,7 +321,7 @@ export async function detailLoader({ request, params }: LoaderFunctionArgs) {
 		})),
 		rebuildRequired: rebuildRequiredForBuilds(
 			organization?.dataRegion ?? 'us',
-			builds,
+			lastGoodPerPlatform,
 		),
 		snapshot,
 		checks,
@@ -670,8 +695,10 @@ export async function action({
 				appIds = input.appIds
 			}
 			// The App takes at most RELEASE_BATCH apps per command: send them in
-			// batches and report every app. A batch the App refuses reports its
-			// apps as failed, so they can be retried.
+			// batches and report every app. A command-level failure (the App is
+			// unreachable, the release name is refused, ...) stops the remaining
+			// batches and is the action's answer; the audit records only the
+			// batches that the App accepted.
 			const batches: Array<string[] | undefined> = appIds
 				? Array.from(
 						{ length: Math.ceil(appIds.length / RELEASE_BATCH) },
@@ -680,7 +707,8 @@ export async function action({
 					)
 				: [undefined]
 			const outcomes: BuildOutcome[] = []
-			for (const [index, batch] of batches.entries()) {
+			let failure: Extract<CustomerAppAdminResult, { ok: false }> | null = null
+			for (const batch of batches) {
 				const result = await command({
 					intent: input._action,
 					release: input.release,
@@ -688,25 +716,24 @@ export async function action({
 					actorId: adminId,
 				})
 				if (!result.ok) {
-					if (index === 0 && batches.length === 1) return result
-					for (const id of batch ?? []) {
-						outcomes.push({
-							appId: id,
-							ok: false,
-							code: result.code,
-							message: result.message,
-						})
-					}
-					continue
+					failure = result
+					break
 				}
 				outcomes.push(...((result.body.outcomes as BuildOutcome[]) ?? []))
 			}
-			await audit(
-				input._action === 'release'
-					? `Customer app release ${input.release} started by a platform admin.`
-					: `Failed customer app builds of ${input.release} retried by a platform admin.`,
-				{ appId: input._action === 'retry' ? input.appId : undefined },
-			)
+			if (outcomes.length > 0 || !failure) {
+				const what =
+					input._action === 'release'
+						? `Customer app release ${input.release} started by a platform admin`
+						: `Failed customer app builds of ${input.release} retried by a platform admin`
+				await audit(
+					failure
+						? `${what} for ${outcomes.length} of ${appIds?.length ?? outcomes.length} apps; the App refused the rest (${failure.code}).`
+						: `${what}.`,
+					{ appId: input._action === 'retry' ? input.appId : undefined },
+				)
+			}
+			if (failure) return failure
 			return {
 				ok: true,
 				// The retry button retries this release, not whatever the release

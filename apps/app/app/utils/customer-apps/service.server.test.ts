@@ -828,6 +828,29 @@ describe('review fixes', () => {
 	})
 })
 
+describe('create failures', () => {
+	it('answers app_exists only for a unique conflict and rethrows anything else', async () => {
+		const { user, organization } = await publishedOrg()
+		const instance = drizzleInstance()
+		const spy = vi
+			.spyOn(instance, 'batch')
+			.mockRejectedValueOnce(new Error('D1_ERROR: disk I/O error'))
+		await expect(
+			createCustomerApp({
+				organizationId: organization.id,
+				actorId: user.id,
+			}),
+		).rejects.toThrow('disk I/O error')
+		spy.mockRestore()
+		expect(
+			await db
+				.select()
+				.from(CustomerApp)
+				.where(eq(CustomerApp.organizationId, organization.id)),
+		).toHaveLength(0)
+	})
+})
+
 describe('cancelling a build that will never report back', () => {
 	const rows = (appId: string) =>
 		db.select().from(CustomerAppBuild).where(eq(CustomerAppBuild.appId, appId))

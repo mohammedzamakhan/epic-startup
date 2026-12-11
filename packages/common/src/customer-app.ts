@@ -214,6 +214,18 @@ export const iconBackgroundSchema = z
 	.regex(/^#[0-9a-fA-F]{6}$/, { error: 'Use a hex colour such as #0F172A' })
 
 /**
+ * `value` without leading or trailing hyphens. A loop, not `/^-+|-+$/`: that
+ * regex backtracks quadratically on a long run of hyphens.
+ */
+function trimHyphens(value: string): string {
+	let start = 0
+	let end = value.length
+	while (start < end && value[start] === '-') start++
+	while (end > start && value[end - 1] === '-') end--
+	return value.slice(start, end)
+}
+
+/**
  * Suggested ids for a new app: the platform's reverse domain plus the
  * organization slug (`com.example.acme`). Both pass the registry and binding
  * rules for any slug.
@@ -233,10 +245,7 @@ export function suggestAppIdentifiers(input: {
 	// Keep inner hyphens (valid in a bundle id): `acme-corp` and `acmecorp`
 	// are different organizations and must not get the same id.
 	const ios =
-		input.slug
-			.toLowerCase()
-			.replace(/[^a-z0-9-]/g, '')
-			.replace(/^-+|-+$/g, '') || 'app'
+		trimHyphens(input.slug.toLowerCase().replace(/[^a-z0-9-]/g, '')) || 'app'
 	const android =
 		input.slug
 			.toLowerCase()
@@ -623,12 +632,21 @@ export function showsAccountChecks(publisher: CustomerAppPublisher): boolean {
  * a different question.
  */
 export function pkcs8PrivateKeySize(text: string): number | null {
-	const match =
-		/^\s*-----BEGIN PRIVATE KEY-----\s*([A-Za-z0-9+/=\s]+?)\s*-----END PRIVATE KEY-----\s*$/.exec(
-			text,
-		)
-	if (!match) return null
-	const body = match[1]!.replace(/\s+/g, '')
+	// Markers by position, not one regex: a lazy body between `\s*` runs
+	// backtracks polynomially on crafted input.
+	const begin = '-----BEGIN PRIVATE KEY-----'
+	const end = '-----END PRIVATE KEY-----'
+	const trimmed = text.trim()
+	if (
+		trimmed.length < begin.length + end.length ||
+		!trimmed.startsWith(begin) ||
+		!trimmed.endsWith(end)
+	) {
+		return null
+	}
+	const inner = trimmed.slice(begin.length, trimmed.length - end.length)
+	if (/[^A-Za-z0-9+/=\s]/.test(inner)) return null
+	const body = inner.replace(/\s+/g, '')
 	if (!/^[A-Za-z0-9+/]+={0,2}$/.test(body) || body.length % 4 !== 0) {
 		return null
 	}
