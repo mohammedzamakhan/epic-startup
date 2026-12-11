@@ -2,7 +2,13 @@
  * The Events screen connects a Google Calendar and edits imported events:
  * only what the operator adds can be changed, and a sync leaves it alone.
  */
-import { db, eq, SiteEvent, SiteEventCalendarSource } from '@repo/database'
+import {
+	db,
+	eq,
+	Organization,
+	SiteEvent,
+	SiteEventCalendarSource,
+} from '@repo/database'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type * as fetchModule from '#app/utils/events/calendar-fetch.server.ts'
@@ -332,6 +338,42 @@ describe('Editing an imported event', () => {
 			linkUrl: 'https://tickets.example/quiz',
 		})
 		expect(JSON.parse(after.linkLabel!)).toEqual({ en: 'Tickets' })
+	})
+
+	it('a save without the link label keeps the stored one, in every language', async () => {
+		const ctx = await setup()
+		const { row } = await imported(ctx)
+		await editor(ctx, row.id, {
+			intent: 'save-imported',
+			linkUrl: 'https://tickets.example/quiz',
+			linkLabel: 'Tickets',
+			visible: 'true',
+		})
+		// The site's default language changes after the label was written.
+		await db
+			.update(Organization)
+			.set({ siteDefaultLocale: 'de' })
+			.where(eq(Organization.id, ctx.organization.id))
+		expect(
+			(await editor(ctx, row.id, { intent: 'save-imported', visible: 'false' }))
+				.status,
+		).toBe(200)
+		const [after] = await db
+			.select()
+			.from(SiteEvent)
+			.where(eq(SiteEvent.id, row.id))
+		expect(JSON.parse(after!.linkLabel!)).toEqual({ en: 'Tickets' })
+		// Removing the link removes its label too.
+		await editor(ctx, row.id, {
+			intent: 'save-imported',
+			linkUrl: '',
+			visible: 'false',
+		})
+		const [cleared] = await db
+			.select()
+			.from(SiteEvent)
+			.where(eq(SiteEvent.id, row.id))
+		expect(cleared!.linkLabel).toBeNull()
 	})
 
 	it('a sync after the operator hid it and added a photo leaves both alone', async () => {

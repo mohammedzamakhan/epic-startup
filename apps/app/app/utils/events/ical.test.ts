@@ -916,3 +916,119 @@ describe('review follow-ups', () => {
 		)
 	})
 })
+
+describe('second review follow-ups', () => {
+	it('a date-time UNTIL keeps an instance that falls on the next local date', () => {
+		// 01:00 on 10 March in Kiritimati is 11:00 UTC on 9 March: before UNTIL.
+		const { occurrences } = parse(
+			calendar(
+				event([
+					'UID:kiri@x',
+					'SUMMARY:Sunrise',
+					'DTSTART;TZID=Pacific/Kiritimati:20260309T010000',
+					'DTEND;TZID=Pacific/Kiritimati:20260309T020000',
+					'RRULE:FREQ=DAILY;UNTIL=20260309T120000Z',
+				]),
+			),
+		)
+		expect(occurrences.map((o) => o.startLocal)).toEqual([
+			'2026-03-09T01:00',
+			'2026-03-10T01:00',
+		])
+	})
+
+	it('an instance from before the window moved into it is still found', () => {
+		const { occurrences } = parse(
+			calendar(
+				event([
+					'UID:daily-move@x',
+					'SUMMARY:Daily',
+					'DTSTART;TZID=Europe/London:20260201T090000',
+					'DTEND;TZID=Europe/London:20260201T100000',
+					'RRULE:FREQ=DAILY',
+				]),
+				event([
+					'UID:daily-move@x',
+					'SUMMARY:Daily (moved)',
+					'RECURRENCE-ID;TZID=Europe/London:20260220T090000',
+					'DTSTART;TZID=Europe/London:20260310T150000',
+					'DTEND;TZID=Europe/London:20260310T160000',
+				]),
+			),
+		)
+		expect(
+			occurrences.find((o) => o.key === 'daily-move@x|2026-02-20'),
+		).toMatchObject({ title: 'Daily (moved)', startLocal: '2026-03-10T15:00' })
+	})
+
+	it('refuses a component left open or closed outside an event', () => {
+		const one = event(['UID:one@x', 'SUMMARY:One', 'DTSTART:20260312T170000Z'])
+		const zone =
+			'BEGIN:VTIMEZONE\r\nTZID:Europe/London\r\nBEGIN:STANDARD\r\nDTSTART:19701025T020000\r\nEND:STANDARD\r\nEND:VTIMEZONE'
+		expect(parse(calendar(zone, one)).occurrences).toHaveLength(1)
+		for (const broken of [
+			calendar(one, 'BEGIN:VTIMEZONE'),
+			calendar(one, 'END:VTIMEZONE'),
+			calendar('BEGIN:VTIMEZONE\r\nEND:STANDARD', one),
+		]) {
+			expect(
+				parseCalendar(broken, { defaultTimezone: 'UTC', now: NOW }),
+			).toEqual({ ok: false, error: 'invalid_calendar' })
+		}
+	})
+
+	it('cuts occurrences past the cap by instant, not by wall clock', () => {
+		// 20:00 on 9 March in New York is 00:00 UTC on 10 March; 01:00 on
+		// 10 March in Kiritimati is 11:00 UTC on 9 March, so it comes first.
+		const evenings = Array.from({ length: ICAL_MAX_OCCURRENCES }, (_, i) =>
+			event([
+				`UID:ny${i}@x`,
+				'SUMMARY:Evening',
+				'DTSTART;TZID=America/New_York:20260309T200000',
+			]),
+		)
+		const early = event([
+			'UID:kiri-early@x',
+			'SUMMARY:Early',
+			'DTSTART;TZID=Pacific/Kiritimati:20260310T010000',
+		])
+		const result = parse(calendar(...evenings, early), 'UTC')
+		expect(result.occurrences.map((o) => o.key)).toContain('kiri-early@x')
+		expect(result.trimmedKeys).toHaveLength(1)
+		expect(result.trimmedKeys[0]).toMatch(/^ny\d+@x$/)
+	})
+
+	it('breaks a tie between keys exactly, whatever the feed order', () => {
+		const earlier = Array.from({ length: ICAL_MAX_OCCURRENCES - 1 }, (_, i) =>
+			event([`UID:early${i}@x`, 'SUMMARY:Early', 'DTSTART:20260305T170000Z']),
+		)
+		// Two distinct ids that `localeCompare` calls equal.
+		const a = event(['UID:é@x', 'SUMMARY:A', 'DTSTART:20260312T170000Z'])
+		const b = event(['UID:é@x', 'SUMMARY:B', 'DTSTART:20260312T170000Z'])
+		const ab = parse(calendar(...earlier, a, b), 'UTC')
+		const ba = parse(calendar(...earlier, b, a), 'UTC')
+		expect(ab.occurrences.map((o) => o.key)).toEqual(
+			ba.occurrences.map((o) => o.key),
+		)
+	})
+
+	it('an RDATE at the same instant as a rule date is one occurrence under the rule key', () => {
+		const { occurrences } = parse(
+			calendar(
+				event([
+					'UID:utc-weekly@x',
+					'SUMMARY:Weekly',
+					'DTSTART:20260303T180000Z',
+					'RRULE:FREQ=WEEKLY;COUNT=3',
+					'RDATE:20260310T180000Z',
+				]),
+			),
+			'America/New_York',
+		)
+		expect(occurrences.map((o) => [o.key, o.startLocal])).toEqual([
+			['utc-weekly@x|2026-03-03', '2026-03-03T13:00'],
+			['utc-weekly@x|2026-03-10', '2026-03-10T14:00'],
+			['utc-weekly@x|2026-03-17', '2026-03-17T14:00'],
+		])
+	})
+})

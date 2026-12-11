@@ -26,7 +26,7 @@ describe('CalendarSyncWorkflow', () => {
 	const run = async (runAt: string) => {
 		const fetchMock = vi
 			.fn()
-			.mockResolvedValue(new Response('{}', { status: 200 }))
+			.mockResolvedValue(Response.json({ success: true }))
 		vi.stubGlobal('fetch', fetchMock)
 		const sleepUntil = vi.fn().mockResolvedValue(undefined)
 		const stepDo = vi.fn(
@@ -116,5 +116,31 @@ describe('CalendarSyncWorkflow', () => {
 				{ sleepUntil: vi.fn(), do: stepDo } as never,
 			),
 		).rejects.toThrow(/calendar-sync failed: 503/)
+	})
+
+	it('fails the step when the answer cannot be read or names no outcome', async () => {
+		for (const body of ['{', '{}', '{"success":"yes"}']) {
+			vi.stubGlobal(
+				'fetch',
+				vi.fn().mockResolvedValue(new Response(body, { status: 200 })),
+			)
+			const stepDo = vi.fn(
+				async (_n: string, _o: unknown, fn: () => Promise<unknown>) => fn(),
+			)
+			await expect(
+				new CalendarSyncWorkflow({} as never, env).run(
+					{
+						payload: {
+							sourceId: 'source123456',
+							runAt: new Date(0).toISOString(),
+						},
+						timestamp: new Date(),
+						instanceId: 'i',
+						workflowName: 'calendar-sync',
+					},
+					{ sleepUntil: vi.fn(), do: stepDo } as never,
+				),
+			).rejects.toThrow()
+		}
 	})
 })

@@ -3,9 +3,9 @@ import { createSiteI18n } from '~/lib/i18n'
 import {
 	type PublicOrganization,
 	fetchPublishedCareers,
-	fetchPublishedEvents,
+	fetchPublishedEventsResult,
 	fetchPublishedShopProduct,
-	fetchPublishedSitePage,
+	fetchPublishedSitePageResult,
 	fetchPublishedSitePages,
 } from '~/lib/org'
 import {
@@ -24,8 +24,9 @@ export type SiteSeoData = {
 /**
  * Everything public that `sitemap.xml` and `llms.txt` list for one site. Each
  * source is optional: a module that is off (or a call that fails) just leaves
- * its pages out. `null` means the page list itself could not be loaded, so the
- * caller answers 503 instead of publishing a near-empty file.
+ * its pages out. `null` means the page list itself, or the events (dated
+ * pages that come and go), could not be loaded, so the caller answers 503
+ * instead of publishing a file without them.
  */
 export async function loadSiteSeoData(
 	organization: PublicOrganization,
@@ -36,14 +37,16 @@ export async function loadSiteSeoData(
 		defaultLocale: organization.defaultLocale ?? 'en',
 	}
 
-	const [pageList, careers, shop, events] = await Promise.all([
+	const [pageList, careers, shop, eventsResult] = await Promise.all([
 		fetchPublishedSitePages(where),
 		fetchPublishedCareers({ ...where, locale: locales.defaultLocale }),
 		fetchPublishedShopProduct(where),
-		fetchPublishedEvents({ ...where, lng: locales.defaultLocale }),
+		fetchPublishedEventsResult({ ...where, lng: locales.defaultLocale }),
 	])
 
 	if (!pageList) return null
+	if (eventsResult.status === 'unavailable') return null
+	const events = eventsResult.status === 'ok' ? eventsResult.data : null
 	const { pages, homePage } = pageList
 
 	const sitemap: SitemapEntry[] = []
@@ -87,12 +90,18 @@ export async function loadSiteSeoData(
 	if (upcoming.length) {
 		// The built-in list, unless a CMS page at `/events` stands in for it: a
 		// listed one is already above, and one hidden from search engines (left
-		// out of the page list) keeps `/events` out too.
-		if (
-			!sitemap.some((entry) => entry.path === '/events') &&
-			!(await fetchPublishedSitePage({ ...where, pageSlug: 'events' }))?.seo
-				?.noIndex
-		) {
+		// out of the page list) keeps `/events` out too. A lookup that fails
+		// says nothing either way, so the file is not published.
+		let listEvents = !sitemap.some((entry) => entry.path === '/events')
+		if (listEvents) {
+			const cmsPage = await fetchPublishedSitePageResult({
+				...where,
+				pageSlug: 'events',
+			})
+			if (cmsPage.status === 'unavailable') return null
+			listEvents = !(cmsPage.status === 'ok' && cmsPage.data.seo?.noIndex)
+		}
+		if (listEvents) {
 			sitemap.push({ path: '/events' })
 			const eventsTitle = createSiteI18n(locales.defaultLocale)._(msg`Events`)
 			links.push({ title: eventsTitle, path: '/events' })

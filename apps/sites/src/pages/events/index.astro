@@ -5,7 +5,7 @@ import EventCard from '~/components/events/EventCard.astro'
 import SiteNotFound from '~/components/SiteNotFound.astro'
 import SitePage from '~/components/SitePage.astro'
 import { siteContainer } from '~/lib/media'
-import { fetchPublishedEventsResult, fetchPublishedSitePage } from '~/lib/org'
+import { fetchPublishedEventsResult, fetchPublishedSitePageResult } from '~/lib/org'
 import { applyVerifiedPreview, resolveSeoImageUrl } from '~/lib/page-preview'
 import { serviceUnavailable } from '~/lib/seo-response'
 import { translate } from '~/lib/translate'
@@ -25,8 +25,8 @@ const defaultLocale = organization.defaultLocale || Astro.locals.defaultLocale |
 const locale = Astro.locals.requestedLocale || organization.locale || defaultLocale
 // A page the operator built at `/events` wins, its draft preview included: the
 // middleware's lookup carries the signed preview token.
-const cmsPage = await (Astro.locals.publishedPagePromise ??
-	fetchPublishedSitePage({
+const cmsResult = await (Astro.locals.publishedPageResultPromise ??
+	fetchPublishedSitePageResult({
 		slug: orgSlug,
 		host: customHost,
 		pageSlug: 'events',
@@ -34,6 +34,9 @@ const cmsPage = await (Astro.locals.publishedPagePromise ??
 		previewToken: Astro.url.searchParams.get('pt'),
 		lng: Astro.locals.requestedLocale,
 	}))
+// A failed lookup is not "no page": the operator's page may be there.
+if (cmsResult.status === 'unavailable') return serviceUnavailable()
+const cmsPage = cmsResult.status === 'ok' ? cmsResult.data : null
 await applyVerifiedPreview(cmsPage, organization, {
 	url: Astro.url,
 	request: Astro.request,

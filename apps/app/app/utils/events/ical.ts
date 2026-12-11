@@ -358,9 +358,14 @@ function* ruleDates(
 	// Whole intervals to skip before the window (0 for a counted rule).
 	const seekFrom = addDays(fromDate, -2)
 	const canSeek = rule.count === null && seekFrom > first
+	// A date-time UNTIL is an instant: in a zone ahead of it the last instance
+	// can fall on the next local date, so the walk goes a day further and the
+	// exact instant check of the caller decides.
+	const untilDate =
+		rule.until && rule.untilWhen ? addDays(rule.until, 1) : rule.until
 	const emit = (date: string) => {
 		if (date < first) return false
-		if (rule.until && date > rule.until) return null
+		if (untilDate && date > untilDate) return null
 		if (date > lastDate) return null
 		produced++
 		return rule.count !== null && produced > rule.count ? null : true
@@ -548,8 +553,8 @@ function readEvents(
 	timezone: string | null
 	tooMany: boolean
 	/**
-	 * A VEVENT (or the calendar) that never closed, or components that close
-	 * out of order: the file was cut off or is malformed.
+	 * A component (an event, a time zone, the calendar) that never closed, or
+	 * components that close out of order: the file was cut off or is malformed.
 	 */
 	incomplete: boolean
 } {
@@ -557,6 +562,11 @@ function readEvents(
 	let current: RawEvent | null = null
 	/** Components open inside the current VEVENT (a VALARM, say), innermost last. */
 	const nested: string[] = []
+	/**
+	 * Components open outside any VEVENT being read (the calendar, a VTIMEZONE,
+	 * an event left out past the cap), innermost last.
+	 */
+	const outer: string[] = []
 	/** An END that does not match the component it would close. */
 	let mismatched = false
 	let name: string | null = null
@@ -568,6 +578,7 @@ function readEvents(
 			if (kind === 'VEVENT' && !current) {
 				if (events.length >= ICAL_MAX_EVENTS) {
 					tooMany = true
+					outer.push(kind)
 					continue
 				}
 				current = {
@@ -587,6 +598,8 @@ function readEvents(
 				nested.length = 0
 			} else if (current) {
 				nested.push(kind) // a nested VALARM
+			} else {
+				outer.push(kind)
 			}
 			continue
 		}
@@ -603,6 +616,8 @@ function readEvents(
 				// calendar with years of past events still reads its upcoming ones.
 				if (!isLongOver(current, now)) events.push(current)
 				current = null
+			} else if (!current && outer.pop() !== kind) {
+				mismatched = true
 			}
 			continue
 		}
@@ -668,7 +683,7 @@ function readEvents(
 		name,
 		timezone,
 		tooMany,
-		incomplete: current !== null || mismatched,
+		incomplete: current !== null || mismatched || outer.length > 0,
 	}
 }
 
@@ -740,13 +755,19 @@ export function parseCalendar(
 
 	// Moved instances replace the one they point at; cancelled ones are dropped.
 	const overrides = new Map<string, RawEvent>()
+	const movesOf = new Map<string, RawEvent[]>()
 	const masters: RawEvent[] = []
 	for (const event of events) {
 		if (event.recurrenceId && event.uid) {
 			// By instant, not by wall clock: the id may name the instance in UTC or
 			// another zone than the master's.
 			const at = whenKey(event.recurrenceId, defaultZone)
-			if (at) overrides.set(`${event.uid}|${at}`, event)
+			if (at) {
+				overrides.set(`${event.uid}|${at}`, event)
+				const list = movesOf.get(event.uid) ?? []
+				list.push(event)
+				movesOf.set(event.uid, list)
+			}
 		} else {
 			masters.push(event)
 		}
@@ -756,8 +777,13 @@ export function parseCalendar(
 	const seen = new Set<string>()
 	let skipped = 0
 	let partial = false
+	// By instant, across zones (01:00 in Kiritimati is before 20:00 the evening
+	// before in New York), then by key compared exactly: `localeCompare` calls
+	// some distinct strings equal, and feed order must never decide.
+	const startOf = new Map<string, number>()
 	const byStart = (a: CalendarOccurrence, b: CalendarOccurrence) =>
-		a.startLocal.localeCompare(b.startLocal) || a.key.localeCompare(b.key)
+		startOf.get(a.key)! - startOf.get(b.key)! ||
+		(a.key < b.key ? -1 : a.key > b.key ? 1 : 0)
 	// Only the earliest occurrences are kept, whatever order the feed lists its
 	// events in: when the list grows past a few times the cap it is cut back to
 	// the earliest. What is cut is still in the calendar (`trimmedKeys`).
@@ -795,6 +821,7 @@ export function parseCalendar(
 		const key = instance ? `${uid}|${instance}` : uid
 		if (seen.has(key)) return
 		seen.add(key)
+		startOf.set(key, startMs)
 		out.push({
 			key,
 			title,
@@ -805,6 +832,21 @@ export function parseCalendar(
 		compact()
 	}
 	const fromDate = new Date(window.fromMs).toISOString().slice(0, 10)
+	// The walk of an endless rule starts just before the window, unless an
+	// instance from before it was moved into the window: the walk must reach
+	// that instance's own date, where its replacement is found.
+	const seekDateFor = (uid: string, zone: string) => {
+		let date = fromDate
+		for (const move of movesOf.get(uid) ?? []) {
+			const movedTo = move.start ? toWallIn(move.start, zone) : null
+			if (!movedTo || movedTo.date < addDays(fromDate, -2)) continue
+			const original = move.recurrenceId
+				? toWallIn(move.recurrenceId, zone)
+				: null
+			if (original && original.date < date) date = original.date
+		}
+		return date
+	}
 
 	for (const raw of masters) {
 		if (!raw.uid || !raw.start) {
@@ -858,7 +900,13 @@ export function parseCalendar(
 			const startIso = new Date(raw.start.ms).toISOString()
 			const utcDate = startIso.slice(0, 10)
 			const utcTime = startIso.slice(11, 16)
-			for (const date of ruleDates(utcDate, raw.rule, walkTo, fromDate, walk)) {
+			for (const date of ruleDates(
+				utcDate,
+				raw.rule,
+				walkTo,
+				seekDateFor(raw.uid, 'UTC'),
+				walk,
+			)) {
 				const ms = Date.parse(`${date}T${utcTime}:00Z`)
 				const at = toWall({ kind: 'utc', ms }, defaultZone)
 				if (at) instances.push({ date: at.date, time: at.time })
@@ -868,7 +916,7 @@ export function parseCalendar(
 				wall.date,
 				raw.rule,
 				walkTo,
-				fromDate,
+				seekDateFor(raw.uid, wall.timezone),
 				walk,
 			)) {
 				instances.push({ date, time: wall.time })
@@ -893,6 +941,7 @@ export function parseCalendar(
 			}
 		}
 		const usedDates = new Set<string>()
+		const usedIds = new Set<string>()
 		for (const instance of instances) {
 			const id = instanceKey(
 				instance.date,
@@ -910,6 +959,16 @@ export function parseCalendar(
 			) {
 				continue
 			}
+			// An all-day rule with a date-time UNTIL ends on that date.
+			if (
+				allDay &&
+				!instance.extra &&
+				raw.rule?.untilWhen &&
+				raw.rule.until &&
+				instance.date > raw.rule.until
+			) {
+				continue
+			}
 			// Instances are told apart by their date. An extra date at another time
 			// than the rule's also carries its time. The key depends only on the
 			// instance itself, so removing another one never renames it.
@@ -918,10 +977,12 @@ export function parseCalendar(
 				: instance.extra && instance.time !== wall.time
 					? `${instance.date}T${instance.time}`
 					: instance.date
-			// The same instance twice (an RDATE repeating a rule date) is one.
+			// The same instance twice (an RDATE repeating a rule date or instant)
+			// is one, and keeps the rule's key: rule dates come first.
 			if (repeating) {
-				if (usedDates.has(instanceId)) continue
+				if (usedDates.has(instanceId) || usedIds.has(id)) continue
 				usedDates.add(instanceId)
+				usedIds.add(id)
 			}
 			const override = overrides.get(`${raw.uid}|${id}`)
 			if (override?.start) {

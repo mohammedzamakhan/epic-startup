@@ -9,7 +9,9 @@ import {
 	Organization,
 	SiteEvent,
 	SiteEventCalendarSource,
+	sql,
 } from '@repo/database'
+import { encryptAsync, getEncryptionKey } from '@repo/security'
 import { describe, expect, it, vi } from 'vitest'
 import { setOrgFlag, setupSeoOrganization } from '#tests/seo-utils.ts'
 import { fetchCalendarFeed } from './calendar-fetch.server.ts'
@@ -260,6 +262,49 @@ describe('a connection is all or nothing', () => {
 		expect(await eventsOf(result.sourceId)).toHaveLength(2)
 	})
 
+	it('when the import and its cleanup both fail, the reconnect reuses what was left', async () => {
+		const ctx = await setup()
+		const failing = {
+			...deps(serve(feed(quiz(), band))),
+			purge: vi.fn(async () => {
+				// The cleanup that follows cannot delete either.
+				await db.run(
+					sql.raw(
+						`CREATE TRIGGER test_no_event_delete BEFORE DELETE ON "SiteEvent" BEGIN SELECT RAISE(ABORT, 'database down'); END`,
+					),
+				)
+				throw new Error('cache down')
+			}),
+		}
+		try {
+			await expect(
+				connectCalendar(
+					{
+						organizationId: ctx.organization.id,
+						userId: ctx.userId,
+						address: SECRET_URL,
+					},
+					failing,
+				),
+			).rejects.toThrow('cache down')
+		} finally {
+			await db.run(sql.raw('DROP TRIGGER IF EXISTS test_no_event_delete'))
+		}
+		const sourcesOf = () =>
+			db
+				.select()
+				.from(SiteEventCalendarSource)
+				.where(eq(SiteEventCalendarSource.organizationId, ctx.organization.id))
+		// The source and its events stayed behind.
+		const [left] = await sourcesOf()
+		expect(left).toBeDefined()
+		const { result } = await connect(ctx, feed(quiz(), band))
+		if (!result.ok) throw new Error(result.error)
+		expect(result.sourceId).toBe(left!.id)
+		expect(await sourcesOf()).toHaveLength(1)
+		expect(await eventsOf(left!.id)).toHaveLength(2)
+	})
+
 	it('a half-made source a failed cleanup left behind is reused, never duplicated, on reconnect', async () => {
 		const ctx = await setup()
 		// What a first import leaves when it fails and its cleanup fails too:
@@ -318,6 +363,94 @@ describe('a connection is all or nothing', () => {
 				.from(SiteEventCalendarSource)
 				.where(eq(SiteEventCalendarSource.organizationId, ctx.organization.id)),
 		).toHaveLength(1)
+	})
+
+	/**
+	 * A source another request inserts while this one reads its feed: the
+	 * moment two connections race. Its `createdAt` is later than this request's
+	 * own row, as a millisecond tie or a clock step can make it.
+	 */
+	function racingInsert(
+		ctx: Awaited<ReturnType<typeof setup>>,
+		body: string,
+		url: string,
+	) {
+		return vi.fn(async () => {
+			await db.insert(SiteEventCalendarSource).values({
+				id: `race-${url.length}-${Math.random().toString(36).slice(2)}`,
+				organizationId: ctx.organization.id,
+				label: 'Racing',
+				urlEncrypted: await encryptAsync(
+					url,
+					getEncryptionKey('INTEGRATION_ENCRYPTION_KEY'),
+				),
+				urlHint: 'calendar.google.com',
+				timezone: 'America/New_York',
+				createdById: ctx.userId,
+				status: 'syncing',
+				nextSyncAt: new Date(NOW + CALENDAR_SYNC_LEASE_MS),
+				createdAt: new Date(Date.UTC(2100, 0, 1)),
+			})
+			return new Response(body, {
+				headers: { 'content-type': 'text/calendar; charset=utf-8' },
+			})
+		})
+	}
+
+	it('a connection that loses a race for the last place steps aside, whatever the timestamps say', async () => {
+		const ctx = await setup()
+		for (let i = 0; i < MAX_CALENDARS_PER_ORGANIZATION - 1; i++) {
+			expect((await connect(ctx, feed(quiz()), calendarUrl(i))).result.ok).toBe(
+				true,
+			)
+		}
+		const result = await connectCalendar(
+			{
+				organizationId: ctx.organization.id,
+				userId: ctx.userId,
+				address: calendarUrl(70),
+			},
+			deps(racingInsert(ctx, feed(quiz()), calendarUrl(71)) as never),
+		)
+		expect(result).toEqual({ ok: false, error: 'too_many_calendars' })
+		const sources = await db
+			.select()
+			.from(SiteEventCalendarSource)
+			.where(eq(SiteEventCalendarSource.organizationId, ctx.organization.id))
+		expect(sources).toHaveLength(MAX_CALENDARS_PER_ORGANIZATION)
+	})
+
+	it('the same calendar connected twice at once is added once', async () => {
+		const ctx = await setup()
+		const result = await connectCalendar(
+			{
+				organizationId: ctx.organization.id,
+				userId: ctx.userId,
+				address: calendarUrl(80),
+			},
+			deps(racingInsert(ctx, feed(quiz()), calendarUrl(80)) as never),
+		)
+		expect(result).toEqual({ ok: false, error: 'busy' })
+		const sources = await db
+			.select()
+			.from(SiteEventCalendarSource)
+			.where(eq(SiteEventCalendarSource.organizationId, ctx.organization.id))
+		expect(sources.map((row) => row.label)).toEqual(['Racing'])
+		const both = await Promise.all([
+			connect(ctx, feed(band), calendarUrl(81)),
+			connect(ctx, feed(band), calendarUrl(81)),
+		])
+		expect(both.map((r) => r.result.ok).sort()).toEqual([false, true])
+		expect(both.find((r) => !r.result.ok)!.result).toEqual({
+			ok: false,
+			error: 'busy',
+		})
+		expect(
+			await db
+				.select()
+				.from(SiteEventCalendarSource)
+				.where(eq(SiteEventCalendarSource.organizationId, ctx.organization.id)),
+		).toHaveLength(2)
 	})
 
 	it('two connections at once never pass the five-calendar limit', async () => {
@@ -740,10 +873,13 @@ describe('events appear and stay in step with the calendar', () => {
 describe('the hourly sweep', () => {
 	it('syncs only the sources that are due and lets one failure pass', async () => {
 		const ctx = await setup()
-		const a = await connect(ctx, feed(quiz()))
-		const b = await connect(ctx, feed(band))
-		const c = await connect(ctx, feed(quiz()))
+		const a = await connect(ctx, feed(quiz()), calendarUrl(1))
+		const b = await connect(ctx, feed(band), calendarUrl(2))
+		const c = await connect(ctx, feed(quiz()), calendarUrl(3))
 		if (!a.result.ok || !b.result.ok || !c.result.ok) throw new Error('connect')
+		expect(
+			new Set([a, b, c].map((x) => x.result.ok && x.result.sourceId)).size,
+		).toBe(3)
 		const later = NOW + CALENDAR_SYNC_INTERVAL_MS + 1
 		// `c` is not due yet.
 		await db

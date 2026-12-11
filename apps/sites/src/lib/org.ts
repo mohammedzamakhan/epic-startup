@@ -291,7 +291,7 @@ export type PublicWebsitePage = {
 	previewVerified?: boolean
 }
 
-export async function fetchPublishedSitePage(options: {
+type SitePageOptions = {
 	slug?: string | null
 	host?: string | null
 	pageSlug?: string
@@ -299,7 +299,9 @@ export async function fetchPublishedSitePage(options: {
 	preview?: boolean
 	previewToken?: string | null
 	lng?: string | null
-}): Promise<PublicWebsitePage | null> {
+}
+
+function sitePageUrl(options: SitePageOptions) {
 	const params = new URLSearchParams()
 	if (options.slug) params.set('slug', options.slug)
 	if (options.host) params.set('host', options.host)
@@ -310,9 +312,24 @@ export async function fetchPublishedSitePage(options: {
 		if (options.previewToken) params.set('pt', options.previewToken)
 	}
 	if (options.lng) params.set('lng', options.lng)
+	return `${getAppUrl()}/resources/sites/page?${params.toString()}`
+}
 
-	return fetchAppJson<PublicWebsitePage>(
-		`${getAppUrl()}/resources/sites/page?${params.toString()}`,
+export async function fetchPublishedSitePage(
+	options: SitePageOptions,
+): Promise<PublicWebsitePage | null> {
+	return fetchAppJson<PublicWebsitePage>(sitePageUrl(options), !options.preview)
+}
+
+/**
+ * The page, `missing` when the site has none at that address, or
+ * `unavailable` when the App could not answer (a page that may well exist).
+ */
+export async function fetchPublishedSitePageResult(
+	options: SitePageOptions,
+): Promise<AppJsonResult<PublicWebsitePage>> {
+	return fetchAppJsonResult<PublicWebsitePage>(
+		sitePageUrl(options),
 		!options.preview,
 	)
 }

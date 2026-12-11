@@ -3,7 +3,7 @@
  * `/resources/sites/events` (next occurrences in local time across DST,
  * skipped dates, finished events, 410 after 30 days).
  */
-import { db, eq, Organization, SiteEvent } from '@repo/database'
+import { db, eq, Organization, Session, SiteEvent } from '@repo/database'
 import { describe, expect, it, vi } from 'vitest'
 import { loader as publicEvents } from '#app/routes/resources+/sites.events.ts'
 import { buildPublicEventsPayload } from '#app/utils/events/site-events.server.ts'
@@ -80,6 +80,13 @@ describe('website events', () => {
 					moved: [{ date: '2026-02-31', start: '19:00', end: '21:00' }],
 				},
 			},
+			// In New York's spring-forward gap 02:30-03:00 reads as 03:30-03:00.
+			{
+				exceptions: {
+					skipped: [],
+					moved: [{ date: '2027-03-14', start: '02:30', end: '03:00' }],
+				},
+			},
 			{ recurrence: { frequency: 'dates', dates: ['2027-02-31'] } },
 			{ exceptions: { skipped: ['2026-13-01'], moved: [] } },
 			{
@@ -124,6 +131,24 @@ describe('website events', () => {
 			fields: { intent: 'create-event' },
 		})
 		expect(response.status).toBe(401)
+	})
+
+	it('answers 401 to an expired session too, and still clears its cookie', async () => {
+		const ctx = await setup()
+		await db
+			.update(Session)
+			.set({ expirationDate: new Date(Date.now() - 60_000) })
+			.where(eq(Session.userId, ctx.userId))
+		const response = await callAction(listAction, {
+			url: `http://localhost:3000/${ctx.organization.slug}/website/events?index`,
+			cookie: ctx.cookie,
+			params: { orgSlug: ctx.organization.slug },
+			fields: { intent: 'create-event' },
+		})
+		expect(response.status).toBe(401)
+		expect(response.headers.get('set-cookie')).toMatch(
+			/Expires=Thu, 01 Jan 1970/iu,
+		)
 	})
 
 	it('refuses an unknown intent or a field of the wrong kind', async () => {

@@ -4,8 +4,8 @@ const org = vi.hoisted(() => ({
 	fetchPublishedSitePages: vi.fn(),
 	fetchPublishedCareers: vi.fn(),
 	fetchPublishedShopProduct: vi.fn(),
-	fetchPublishedEvents: vi.fn(),
-	fetchPublishedSitePage: vi.fn(),
+	fetchPublishedEventsResult: vi.fn(),
+	fetchPublishedSitePageResult: vi.fn(),
 }))
 
 vi.mock('~/lib/org', () => org)
@@ -19,6 +19,8 @@ vi.mock('~/lib/i18n', () => ({
 }))
 
 const { loadSiteSeoData } = await import('./seo-data')
+
+const ok = (data: unknown) => ({ status: 'ok', data })
 
 const where = { slug: 'studio', host: null }
 const organization = {
@@ -40,8 +42,8 @@ const home = {
 function noOptionalModules() {
 	org.fetchPublishedCareers.mockResolvedValue(null)
 	org.fetchPublishedShopProduct.mockResolvedValue(null)
-	org.fetchPublishedEvents.mockResolvedValue(null)
-	org.fetchPublishedSitePage.mockResolvedValue(null)
+	org.fetchPublishedEventsResult.mockResolvedValue({ status: 'missing' })
+	org.fetchPublishedSitePageResult.mockResolvedValue({ status: 'missing' })
 }
 
 describe('loadSiteSeoData', () => {
@@ -89,7 +91,7 @@ describe('loadSiteSeoData', () => {
 	})
 
 	it('adds careers in the default language, and the shop', async () => {
-		org.fetchPublishedEvents.mockResolvedValue(null)
+		org.fetchPublishedEventsResult.mockResolvedValue({ status: 'missing' })
 		org.fetchPublishedSitePages.mockResolvedValue({
 			pages: [home],
 			homePage: 'indexable',
@@ -127,17 +129,19 @@ describe('loadSiteSeoData', () => {
 			startMs: 0,
 			endMs: 0,
 		}
-		org.fetchPublishedEvents.mockResolvedValue({
-			events: [
-				{
-					slug: 'open-night',
-					phase: 'upcoming',
-					occurrences: [occurrence],
-					updatedAt: '2026-11-02T00:00:00.000Z',
-				},
-				{ slug: 'past-talk', phase: 'ended', occurrences: [] },
-			],
-		})
+		org.fetchPublishedEventsResult.mockResolvedValue(
+			ok({
+				events: [
+					{
+						slug: 'open-night',
+						phase: 'upcoming',
+						occurrences: [occurrence],
+						updatedAt: '2026-11-02T00:00:00.000Z',
+					},
+					{ slug: 'past-talk', phase: 'ended', occurrences: [] },
+				],
+			}),
+		)
 		const data = await loadSiteSeoData(organization as never, where)
 		expect(data?.sitemap.map((entry) => entry.path)).toEqual([
 			'/',
@@ -154,7 +158,31 @@ describe('loadSiteSeoData', () => {
 			pages: [home],
 			homePage: 'indexable',
 		})
-		org.fetchPublishedEvents.mockResolvedValue({
+		org.fetchPublishedEventsResult.mockResolvedValue(
+			ok({
+				events: [
+					{
+						slug: 'open-night',
+						phase: 'upcoming',
+						occurrences: [{ startMs: 0, endMs: 0 }],
+						updatedAt: '2026-11-02T00:00:00.000Z',
+					},
+				],
+			}),
+		)
+		org.fetchPublishedSitePageResult.mockResolvedValue(
+			ok({ slug: 'events', seo: { noIndex: true } }),
+		)
+		const data = await loadSiteSeoData(organization as never, where)
+		expect(data?.sitemap.map((entry) => entry.path)).toEqual([
+			'/',
+			'/events/open-night',
+		])
+		expect(data?.llms.links.some((link) => link.path === '/events')).toBe(false)
+	})
+
+	it('publishes nothing when the events or the CMS page at /events cannot be read', async () => {
+		const upcoming = ok({
 			events: [
 				{
 					slug: 'open-night',
@@ -164,15 +192,21 @@ describe('loadSiteSeoData', () => {
 				},
 			],
 		})
-		org.fetchPublishedSitePage.mockResolvedValue({
-			slug: 'events',
-			seo: { noIndex: true },
+		noOptionalModules()
+		org.fetchPublishedSitePages.mockResolvedValue({
+			pages: [home],
+			homePage: 'indexable',
 		})
-		const data = await loadSiteSeoData(organization as never, where)
-		expect(data?.sitemap.map((entry) => entry.path)).toEqual([
-			'/',
-			'/events/open-night',
-		])
-		expect(data?.llms.links.some((link) => link.path === '/events')).toBe(false)
+		org.fetchPublishedEventsResult.mockResolvedValue({ status: 'unavailable' })
+		await expect(
+			loadSiteSeoData(organization as never, where),
+		).resolves.toBeNull()
+		org.fetchPublishedEventsResult.mockResolvedValue(upcoming)
+		org.fetchPublishedSitePageResult.mockResolvedValue({
+			status: 'unavailable',
+		})
+		await expect(
+			loadSiteSeoData(organization as never, where),
+		).resolves.toBeNull()
 	})
 })

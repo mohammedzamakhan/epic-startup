@@ -16,7 +16,22 @@ export async function requireEventsAccess(
 	permission: 'read' | 'update',
 ) {
 	// Signed out: 401, never the login redirect (fetchers read the status).
-	const userId = await getUserId(request)
+	const userId = await getUserId(request).catch((thrown: unknown) => {
+		// An expired session answers with a login redirect that clears the
+		// cookie: keep the clearing, answer 401.
+		if (
+			thrown instanceof Response &&
+			thrown.status >= 300 &&
+			thrown.status < 400
+		) {
+			const cookie = thrown.headers.get('set-cookie')
+			throw new Response('Unauthorized', {
+				status: 401,
+				headers: cookie ? { 'set-cookie': cookie } : undefined,
+			})
+		}
+		throw thrown
+	})
 	if (!userId) throw new Response('Unauthorized', { status: 401 })
 	const organization = await requireUserOrganization(request, orgSlug, {
 		id: true,

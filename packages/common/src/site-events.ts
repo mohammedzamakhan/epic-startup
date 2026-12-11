@@ -298,7 +298,8 @@ function* ruleDates(
 		}
 		if (!weekdays.length) return
 		// Week of the first date, starting Sunday.
-		let weekStart = addDays(firstDate, -dayOfWeek(firstDate))
+		const firstWeek = addDays(firstDate, -dayOfWeek(firstDate))
+		let weekStart = firstWeek
 		if (jumpTo) {
 			const weeks = Math.floor(
 				(Date.parse(`${jumpTo}T00:00:00Z`) -
@@ -312,6 +313,10 @@ function* ruleDates(
 		}
 		for (;;) {
 			for (const weekday of weekdays) {
+				// Days of the first week before the first date are skipped by their
+				// place in the week: in year 1000 they are not supported dates, and
+				// reading them as the end of the walk would lose the whole rule.
+				if (weekStart === firstWeek && weekday < dayOfWeek(firstDate)) continue
 				const date = addDays(weekStart, weekday)
 				const ok = emit(date)
 				if (ok === null) return

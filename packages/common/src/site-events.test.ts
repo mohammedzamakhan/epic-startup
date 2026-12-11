@@ -420,6 +420,24 @@ describe('review follow-ups', () => {
 				{ fromMs: utc('2026-10-01T00:00:00Z') },
 			).map((o) => o.date),
 		).toEqual(['2026-10-20'])
+		// The first week of year 1000 starts in 999: those days are skipped,
+		// not read as the end of the walk.
+		expect(
+			expandOccurrences(
+				{
+					startLocal: '1000-01-01T10:00',
+					endLocal: '1000-01-01T11:00',
+					timezone: 'UTC',
+					recurrence: {
+						frequency: 'weekly',
+						weekdays: [0, 4],
+						interval: 1,
+						count: 2,
+					},
+				},
+				{ fromMs: utc('1000-01-01T00:00:00Z') },
+			).map((o) => o.date),
+		).toEqual(['1000-01-01', '1000-01-02'])
 		// A year Date.UTC would read as 19xx is refused.
 		expect(
 			validateEventTimes({

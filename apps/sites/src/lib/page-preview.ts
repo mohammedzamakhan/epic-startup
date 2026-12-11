@@ -24,6 +24,9 @@ export async function applyVerifiedPreview(
 		page?.previewVerified === true &&
 		context.url.searchParams.get('preview') === 'true'
 	) {
+		// As the published page: an untranslated text falls back to the site's
+		// default language, not to English.
+		const fallbackLocale = organization.defaultLocale || 'en'
 		let sectionsCookie = context.cookies.get('epic_preview_sections')?.value
 		let themeCookie = context.cookies.get('epic_preview_theme')?.value
 
@@ -91,15 +94,15 @@ export async function applyVerifiedPreview(
 							const parsed = JSON.parse(s.config)
 							s.config = deepLocalize(
 								parsed,
-								context.requestedLocale || 'en',
-								'en',
+								context.requestedLocale || fallbackLocale,
+								fallbackLocale,
 							)
 						} catch {}
 					} else {
 						s.config = deepLocalize(
 							s.config,
-							context.requestedLocale || 'en',
-							'en',
+							context.requestedLocale || fallbackLocale,
+							fallbackLocale,
 						)
 					}
 					return s
@@ -123,7 +126,8 @@ export function resolveSeoImageUrl(
 	raw: string | null | undefined,
 ): string | null {
 	if (!raw) return null
-	if (raw.startsWith('http')) return raw
+	// Any letter case: `HTTPS://` is as absolute as `https://`.
+	if (/^https?:\/\//iu.test(raw)) return raw
 	const appOrigin = (ENV.PUBLIC_APP_URL || 'http://localhost:3001').replace(
 		/\/$/,
 		'',

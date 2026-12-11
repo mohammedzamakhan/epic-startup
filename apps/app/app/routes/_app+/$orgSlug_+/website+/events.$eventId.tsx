@@ -42,6 +42,7 @@ import {
 } from 'react-router'
 import { z } from 'zod'
 import { requireEventsAccess } from '#app/utils/events/access.server.ts'
+import { parseDateList } from '#app/utils/events/date-list.ts'
 import {
 	isSlugConflict,
 	isValidImageAddress,
@@ -167,13 +168,9 @@ export async function action({ request, params }: ActionFunctionArgs) {
 			const defaultLocale = organization.siteDefaultLocale || 'en'
 			const imageUrl = (fields.data.imageUrl ?? event.imageUrl ?? '').trim()
 			const linkUrl = (fields.data.linkUrl ?? event.linkUrl ?? '').trim()
-			const linkLabel = (
-				fields.data.linkLabel ??
-				localizedRecord(event.linkLabel, defaultLocale)[defaultLocale] ??
-				''
-			)
-				.trim()
-				.slice(0, 80)
+			// Left out of the form, the stored label stays as it is (all its
+			// languages), and goes only with the link.
+			const submittedLabel = fields.data.linkLabel?.trim().slice(0, 80)
 			const visible = fields.data.visible === 'true'
 			if (imageUrl && !isValidImageAddress(imageUrl)) {
 				return Response.json(
@@ -192,10 +189,13 @@ export async function action({ request, params }: ActionFunctionArgs) {
 				.set({
 					imageUrl: imageUrl || null,
 					linkUrl: linkUrl || null,
-					linkLabel:
-						linkUrl && linkLabel
-							? JSON.stringify({ [defaultLocale]: linkLabel })
-							: null,
+					linkLabel: !linkUrl
+						? null
+						: submittedLabel === undefined
+							? event.linkLabel
+							: submittedLabel
+								? JSON.stringify({ [defaultLocale]: submittedLabel })
+								: null,
 					status: visible ? 'published' : 'draft',
 				})
 				.where(eq(SiteEvent.id, event.id))
@@ -507,6 +507,7 @@ function EventEditor() {
 		data.event.exceptions,
 	)
 	const [skipDate, setSkipDate] = useState('')
+	const [badDates, setBadDates] = useState('')
 	const [moved, setMoved] = useState({ date: '', start: '', end: '' })
 
 	const timezone = data.event.timezone
@@ -829,15 +830,23 @@ function EventEditor() {
 								id="event-dates"
 								dir="ltr"
 								defaultValue={recurrence.dates.join(', ')}
-								onBlur={(e) =>
-									setRecurrence({
-										frequency: 'dates',
-										dates: e.target.value
-											.split(/[,\s]+/)
-											.filter((value) => /^\d{4}-\d{2}-\d{2}$/.test(value)),
-									})
-								}
+								aria-invalid={badDates ? true : undefined}
+								aria-describedby={badDates ? 'event-dates-error' : undefined}
+								onBlur={(e) => {
+									const { dates, invalid } = parseDateList(e.target.value)
+									setBadDates(invalid.join(', '))
+									setRecurrence({ frequency: 'dates', dates })
+								}}
 							/>
+							{badDates ? (
+								<p
+									id="event-dates-error"
+									role="alert"
+									className="text-destructive text-sm"
+								>
+									<Trans>Not a date, so it will not be saved: {badDates}</Trans>
+								</p>
+							) : null}
 						</div>
 					) : null}
 					{recurrence.frequency !== 'none' ? (

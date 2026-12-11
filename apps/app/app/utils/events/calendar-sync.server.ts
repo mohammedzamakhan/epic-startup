@@ -12,6 +12,7 @@ import {
 	Organization,
 	SiteEvent,
 	SiteEventCalendarSource,
+	sql,
 } from '@repo/database'
 import { decryptAsync, encryptAsync, getEncryptionKey } from '@repo/security'
 import { ENV } from 'varlock/env'
@@ -192,20 +193,34 @@ export async function connectCalendar(
 		status: SYNCING,
 		nextSyncAt: new Date(now + CALENDAR_SYNC_LEASE_MS),
 	})
-	// Two connections at once can both pass the count above: the oldest ones
-	// keep their place (ties by id, so both requests agree) and the rest go.
-	const kept = await db
-		.select({ id: SiteEventCalendarSource.id })
+	// Two connections at once can both pass the checks above. SQLite gives
+	// each new row a rowid above every row that exists when it is inserted, so
+	// in rowid order a later insert always comes after an earlier one, and every
+	// request sees the same order: the first five keep their place, and a later
+	// copy of a calendar another request is already adding steps aside.
+	const sources = await db
+		.select({
+			id: SiteEventCalendarSource.id,
+			urlEncrypted: SiteEventCalendarSource.urlEncrypted,
+		})
 		.from(SiteEventCalendarSource)
+		// bounded: MAX_CALENDARS_PER_ORGANIZATION plus racing inserts
 		.where(eq(SiteEventCalendarSource.organizationId, input.organizationId))
-		.orderBy(
-			asc(SiteEventCalendarSource.createdAt),
-			asc(SiteEventCalendarSource.id),
-		)
-		.limit(MAX_CALENDARS_PER_ORGANIZATION)
-	if (!kept.some((row) => row.id === id)) {
+		.orderBy(sql`rowid`)
+	const place = sources.findIndex((row) => row.id === id)
+	if (place < 0 || place >= MAX_CALENDARS_PER_ORGANIZATION) {
 		await removeSource(id)
 		return { ok: false, error: 'too_many_calendars' }
+	}
+	for (const earlier of sources.slice(0, place)) {
+		const same = await decryptAsync(earlier.urlEncrypted, key()).then(
+			(url) => url === address.url,
+			() => false,
+		)
+		if (same) {
+			await removeSource(id)
+			return { ok: false, error: 'busy' }
+		}
 	}
 	try {
 		const report = await applyFeed(

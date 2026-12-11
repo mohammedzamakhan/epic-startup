@@ -18,7 +18,7 @@ import {
 	type SiteEventSchedule,
 } from '@repo/common/site-events'
 import { parseLocalizedString, pickLocalized } from '@repo/common/site-locales'
-import { isValidLocalDate } from '@repo/common/zoned-time'
+import { addDays, isValidLocalDate } from '@repo/common/zoned-time'
 import { and, db, eq, ne, SiteEvent } from '@repo/database'
 import { z } from 'zod'
 import { isValidRedirectDestination } from '#app/utils/website/redirect-destination.ts'
@@ -118,6 +118,14 @@ export async function prepareSiteEvent(
 			!isValidWallTime(moved.end)
 		)
 			return { ok: false, error: 'invalid_event_time' }
+		// The instants too, as the public page reads them: an end before the
+		// start is on the next day, and a time in a spring-forward gap moves.
+		const movedTimes = validateEventTimes({
+			startLocal: `${moved.date}T${moved.start}`,
+			endLocal: `${moved.end > moved.start ? moved.date : addDays(moved.date, 1)}T${moved.end}`,
+			timezone,
+		})
+		if (!movedTimes.ok) return { ok: false, error: 'invalid_event_time' }
 	}
 	const recurrence = input.recurrence
 	const namedDates = [
