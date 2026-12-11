@@ -472,3 +472,51 @@ describe('Admin customer apps: review fixes', () => {
 		)
 	})
 })
+
+describe('Admin customer apps: cancel a stuck build', () => {
+	it('needs the permission, goes through the App and is audited', async () => {
+		const denied = await signedIn({ permitted: false })
+		await expect(
+			action(
+				args(denied.cookie, '/customer-apps/a1', {
+					form: { _action: 'cancel', appId: 'a1', buildId: 'b1' },
+				}),
+			),
+		).rejects.toMatchObject({ status: 403 })
+		expect(postToApp).not.toHaveBeenCalled()
+
+		const { cookie } = await signedIn({ permitted: true })
+		const { appId, organizationId } = await appWithCredential()
+		postToApp.mockResolvedValue(answered({ ok: true, buildId: 'b1' }))
+		expect(
+			await action(
+				args(cookie, `/customer-apps/${appId}`, {
+					form: { _action: 'cancel', appId, buildId: 'b1' },
+				}),
+			),
+		).toEqual({ ok: true })
+		expect(postToApp).toHaveBeenCalledWith(
+			'/resources/customer-apps/command',
+			{ intent: 'cancel', appId, buildId: 'b1' },
+			expect.anything(),
+		)
+		expect(auditService.log).toHaveBeenCalledWith(
+			expect.objectContaining({ organizationId, resourceId: appId }),
+		)
+	})
+
+	it('shows a finished build plainly and audits nothing', async () => {
+		const { cookie } = await signedIn({ permitted: true })
+		postToApp.mockResolvedValue(
+			answered({ ok: false, code: 'build_finished', message: 'finished' }, 422),
+		)
+		expect(
+			await action(
+				args(cookie, '/customer-apps/a1', {
+					form: { _action: 'cancel', appId: 'a1', buildId: 'b1' },
+				}),
+			),
+		).toEqual({ ok: false, code: 'build_finished', message: 'finished' })
+		expect(auditService.log).not.toHaveBeenCalled()
+	})
+})

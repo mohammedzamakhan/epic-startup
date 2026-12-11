@@ -732,6 +732,9 @@ async function claimBuild(
 		const [requeued] = await db
 			.update(CustomerAppBuild)
 			.set({
+				// A new id per attempt: callbacks of the cancelled or failed run
+				// (signed for the old id) find nothing and cannot touch this one.
+				id: createId(),
 				status: 'queued',
 				attempts: sql`${CustomerAppBuild.attempts} + 1`,
 				error: null,
@@ -950,7 +953,7 @@ export async function applyBuildCallback(input: {
 		return { ok: true, status: build.status }
 	}
 	const finished = STATUS_RANK[input.status] === 2
-	await db
+	const [updated] = await db
 		.update(CustomerAppBuild)
 		.set({
 			status: input.status,
@@ -964,8 +967,67 @@ export async function applyBuildCallback(input: {
 					: null,
 			finishedAt: finished ? new Date() : null,
 		})
-		.where(eq(CustomerAppBuild.id, build.id))
+		// Only from the status read above: a cancel that lands in between wins.
+		.where(
+			and(
+				eq(CustomerAppBuild.id, build.id),
+				eq(CustomerAppBuild.status, build.status),
+			),
+		)
+		.returning({ status: CustomerAppBuild.status })
+	if (!updated) {
+		const [latest] = await db
+			.select({ status: CustomerAppBuild.status })
+			.from(CustomerAppBuild)
+			.where(eq(CustomerAppBuild.id, build.id))
+			.limit(1)
+		if (!latest) return fail('not_found', 'Build not found.')
+		return { ok: true, status: latest.status }
+	}
 	return { ok: true, status: input.status }
+}
+
+/**
+ * Recovery for a build that will never report back (its pipeline run died, or
+ * the pipeline token that signed its callbacks was revoked): a platform admin
+ * cancels it, and Retry then starts it again under a new build id. Only a
+ * queued or running build; a finished one is left alone. A late callback of
+ * the cancelled run cannot reopen it (finished states never move).
+ */
+export async function cancelBuild(input: {
+	appId: string
+	buildId: string
+	now?: number
+}): Promise<ServiceResult<{ buildId: string }>> {
+	const [cancelled] = await db
+		.update(CustomerAppBuild)
+		.set({
+			status: 'cancelled',
+			error: 'cancelled_by_admin',
+			finishedAt: new Date(input.now ?? Date.now()),
+		})
+		.where(
+			and(
+				eq(CustomerAppBuild.id, input.buildId),
+				eq(CustomerAppBuild.appId, input.appId),
+				inArray(CustomerAppBuild.status, ['queued', 'running']),
+			),
+		)
+		.returning({ id: CustomerAppBuild.id })
+	if (cancelled) return { ok: true, buildId: cancelled.id }
+	const [build] = await db
+		.select({ id: CustomerAppBuild.id })
+		.from(CustomerAppBuild)
+		.where(
+			and(
+				eq(CustomerAppBuild.id, input.buildId),
+				eq(CustomerAppBuild.appId, input.appId),
+			),
+		)
+		.limit(1)
+	return build
+		? fail('build_finished', 'Only a queued or running build can be cancelled.')
+		: fail('not_found', 'Build not found.')
 }
 
 /** A build log link Admin may show: https on Expo, or the configured GitHub repo's actions. */

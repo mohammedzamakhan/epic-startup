@@ -492,6 +492,7 @@ function BuildsCard({
 	const { _, i18n } = useLingui()
 	const start = useFetcher<CustomerAppAdminResult>()
 	const retry = useFetcher<CustomerAppAdminResult>()
+	const cancel = useFetcher<CustomerAppAdminResult>()
 	return (
 		<Card>
 			<CardHeader>
@@ -555,6 +556,7 @@ function BuildsCard({
 				</start.Form>
 				<Result result={start.data} />
 				<Result result={retry.data} />
+				<Result result={cancel.data} />
 				{builds.length === 0 ? (
 					<p className="text-muted-foreground text-sm">
 						<Trans>No builds yet.</Trans>
@@ -591,6 +593,23 @@ function BuildsCard({
 								>
 									<Trans>Build log</Trans>
 								</a>
+							) : null}
+							{build.status === 'queued' || build.status === 'running' ? (
+								<cancel.Form method="post">
+									<input type="hidden" name="_action" value="cancel" />
+									<input type="hidden" name="appId" value={app.id} />
+									<input type="hidden" name="buildId" value={build.id} />
+									<Button
+										type="submit"
+										size="sm"
+										variant="outline"
+										title={_(
+											msg`For a build that will never report back, for example after the pipeline token was revoked. Retry starts it again.`,
+										)}
+									>
+										<Trans>Cancel build</Trans>
+									</Button>
+								</cancel.Form>
 							) : null}
 							{build.status === 'failed' || build.status === 'cancelled' ? (
 								<retry.Form method="post">

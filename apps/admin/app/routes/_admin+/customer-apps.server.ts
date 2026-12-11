@@ -365,6 +365,11 @@ const ActionSchema = z.discriminatedUnion('_action', [
 		kind: z.enum(CUSTOMER_APP_CREDENTIAL_KINDS),
 	}),
 	z.object({
+		_action: z.literal('cancel'),
+		appId,
+		buildId: appId,
+	}),
+	z.object({
 		_action: z.literal('build'),
 		appId,
 		release: z.string().trim().max(40),
@@ -616,6 +621,12 @@ export async function action({
 			if (!result.ok) return result
 			return { ok: true, valid: result.body.valid === true }
 		}
+		case 'cancel':
+			return run(
+				{ intent: 'cancel', appId: input.appId, buildId: input.buildId },
+				`Customer app build ${input.buildId} cancelled by a platform admin.`,
+				{ appId: input.appId },
+			)
 		case 'build': {
 			const organizationId = await organizationOf(input.appId)
 			const result = await command({

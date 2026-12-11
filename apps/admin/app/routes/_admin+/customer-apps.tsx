@@ -73,6 +73,8 @@ export function resultMessage(
 			return _(msg`Archived apps cannot be built or published.`)
 		case 'invalid_store_url':
 			return _(msg`That is not a valid store link.`)
+		case 'build_finished':
+			return _(msg`This build already finished, so it cannot be cancelled.`)
 		case 'encryption_unavailable':
 			return _(
 				msg`The App cannot read or write credentials: INTEGRATION_ENCRYPTION_KEY is missing or not valid.`,

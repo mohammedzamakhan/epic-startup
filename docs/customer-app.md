@@ -46,7 +46,10 @@ action checks it first (`customer-apps-guards.test.ts`).
   service account JSON. See "Credentials" below.
 - **Builds**: start one release for one app (both platforms by default). A build
   already queued, running or succeeded for that release is left alone; a failed
-  or cancelled one is retried on the same row (`attempts` counts).
+  or cancelled one is retried on the same row under a new build id (`attempts`
+  counts), so callbacks of the earlier run cannot touch it. **Cancel build**
+  stops waiting for a queued or running build that will never report back; a
+  finished build never moves again, whatever a late callback says.
 - **Release**: build every draft or published app for one release name. Each app
   is built on its own; one failure does not stop the others, and the report
   lists the failed apps so they are retried alone.
@@ -124,9 +127,18 @@ the old one in `CUSTOMER_APP_PIPELINE_TOKEN_PREVIOUS` (same rules), then give
 the pipeline the new value. Both are accepted on both routes, so builds that
 were dispatched with the old value still report back; new builds get callback
 tokens from the new one. Remove the previous value once those builds finished.
-After a leak, do not keep the old value: builds still in flight then stay queued
-or running, and are started again from Admin after cancelling them in the
-pipeline (their callbacks answer 401).
+After a leak, do not keep the old value. Instead:
+
+1. Revoke: set the new `CUSTOMER_APP_PIPELINE_TOKEN`, leave
+   `CUSTOMER_APP_PIPELINE_TOKEN_PREVIOUS` empty, and give the pipeline the new
+   value. Callbacks signed with the old value now answer 401, so builds still in
+   flight stay queued or running.
+2. Cancel the stuck builds in Admin, Customer apps, the app, Builds: **Cancel
+   build** on each queued or running build (it becomes `cancelled`, error
+   `cancelled_by_admin`). Stop the matching pipeline runs too.
+3. Retry: **Retry** on the build (or the release). The retry runs under a new
+   build id with a callback token from the new value; a late callback of the
+   cancelled run finds nothing to change.
 
 ## Readiness for regional nodes
 

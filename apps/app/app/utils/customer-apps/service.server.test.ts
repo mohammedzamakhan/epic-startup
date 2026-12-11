@@ -28,6 +28,7 @@ import {
 import {
 	applyBuildCallback,
 	archiveCustomerApp,
+	cancelBuild,
 	createCustomerApp,
 	deleteCustomerApp,
 	loadBuildConfig,
@@ -824,5 +825,124 @@ describe('review fixes', () => {
 				.where(eq(CustomerApp.organizationId, organization.id)),
 		).toHaveLength(0)
 		expect(await bindingOf(organization.id)).toBeNull()
+	})
+})
+
+describe('cancelling a build that will never report back', () => {
+	const rows = (appId: string) =>
+		db.select().from(CustomerAppBuild).where(eq(CustomerAppBuild.appId, appId))
+
+	it('cancels only a queued or running build of that app', async () => {
+		const { appId } = await newApp()
+		await startAppBuild({ appId, release: '10.0.0-1', actorId: null })
+		const [ios, android] = (await rows(appId)).sort((a, b) =>
+			a.platform.localeCompare(b.platform),
+		)
+		await applyBuildCallback({ buildId: android!.id, status: 'running' })
+		expect(await cancelBuild({ appId, buildId: ios!.id })).toMatchObject({
+			ok: true,
+		})
+		expect(await cancelBuild({ appId, buildId: android!.id })).toMatchObject({
+			ok: true,
+		})
+		const cancelled = await rows(appId)
+		expect(
+			cancelled.every(
+				(row) =>
+					row.status === 'cancelled' &&
+					row.error === 'cancelled_by_admin' &&
+					row.finishedAt !== null,
+			),
+		).toBe(true)
+		// Finished: cancelled again, or succeeded, is refused.
+		expect(await cancelBuild({ appId, buildId: ios!.id })).toMatchObject({
+			ok: false,
+			code: 'build_finished',
+		})
+		const other = await newApp()
+		await startAppBuild({
+			appId: other.appId,
+			release: '10.0.0-1',
+			platforms: ['ios'],
+			actorId: null,
+		})
+		const [done] = await rows(other.appId)
+		await applyBuildCallback({ buildId: done!.id, status: 'succeeded' })
+		expect(
+			await cancelBuild({ appId: other.appId, buildId: done!.id }),
+		).toMatchObject({ ok: false, code: 'build_finished' })
+		// Another app's build is not found from this app.
+		expect(await cancelBuild({ appId, buildId: done!.id })).toMatchObject({
+			ok: false,
+			code: 'not_found',
+		})
+	})
+
+	it('a late callback cannot reopen it, and Retry starts it again under a new id', async () => {
+		const { appId } = await newApp()
+		await startAppBuild({
+			appId,
+			release: '11.0.0-1',
+			platforms: ['ios'],
+			actorId: null,
+		})
+		const [stuck] = await rows(appId)
+		await cancelBuild({ appId, buildId: stuck!.id })
+		for (const status of ['running', 'succeeded'] as const) {
+			expect(
+				await applyBuildCallback({ buildId: stuck!.id, status }),
+			).toMatchObject({ ok: true, status: 'cancelled' })
+		}
+		const retry = await retryFailedBuilds({
+			release: '11.0.0-1',
+			actorId: null,
+		})
+		expect(retry.summary).toMatchObject({ total: 1, succeeded: 1 })
+		const [again] = await rows(appId)
+		expect(again).toMatchObject({ status: 'queued', attempts: 2, error: null })
+		expect(again!.id).not.toBe(stuck!.id)
+		// The cancelled run reports late: nothing to change, the retry is untouched.
+		expect(
+			await applyBuildCallback({ buildId: stuck!.id, status: 'succeeded' }),
+		).toMatchObject({ ok: false, code: 'not_found' })
+		const [after] = await rows(appId)
+		expect(after!.status).toBe('queued')
+	})
+
+	it('a cancel that lands while a callback is being applied wins', async () => {
+		const { appId } = await newApp()
+		await startAppBuild({
+			appId,
+			release: '12.0.0-1',
+			platforms: ['ios'],
+			actorId: null,
+		})
+		const [build] = await rows(appId)
+		const instance = drizzleInstance()
+		const realUpdate = instance.update.bind(instance)
+		const spy = vi.spyOn(instance, 'update').mockImplementation(((
+			table: typeof CustomerAppBuild,
+		) => {
+			spy.mockRestore()
+			// The admin's cancel commits after the callback read the row.
+			return {
+				set: (values: never) => ({
+					where: (condition: never) => ({
+						returning: async (fields: never) => {
+							await cancelBuild({ appId, buildId: build!.id })
+							return realUpdate(table)
+								.set(values)
+								.where(condition)
+								.returning(fields)
+						},
+					}),
+				}),
+			}
+		}) as unknown as typeof db.update)
+		expect(
+			await applyBuildCallback({ buildId: build!.id, status: 'succeeded' }),
+		).toMatchObject({ ok: true, status: 'cancelled' })
+		const [after] = await rows(appId)
+		expect(after!.status).toBe('cancelled')
 	})
 })

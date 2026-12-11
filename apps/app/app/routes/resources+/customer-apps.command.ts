@@ -16,6 +16,7 @@ import {
 } from '#app/utils/customer-apps/credentials.server.ts'
 import {
 	archiveCustomerApp,
+	cancelBuild,
 	createCustomerApp,
 	deleteCustomerApp,
 	markCustomerAppPublished,
@@ -86,6 +87,11 @@ const CommandSchema = z.discriminatedUnion('intent', [
 		intent: z.literal('credential-check'),
 		appId: id,
 		kind: z.enum(CUSTOMER_APP_CREDENTIAL_KINDS),
+	}),
+	z.object({
+		intent: z.literal('cancel'),
+		appId: id,
+		buildId: id,
 	}),
 	z.object({
 		intent: z.literal('build'),
@@ -207,6 +213,10 @@ async function run(
 				ok: true,
 				valid: await checkStoredCredential(command.appId, command.kind),
 			})
+		case 'cancel':
+			return respond(
+				await cancelBuild({ appId: command.appId, buildId: command.buildId }),
+			)
 		case 'build':
 			return respond(
 				await startAppBuild({
