@@ -821,20 +821,20 @@ describe('review follow-ups', () => {
 	})
 
 	it('an old instance moved into the window does not cost a long series its upcoming dates', () => {
-		// A daily series started more than 4,000 days before the sync; its
-		// instance from 10 years ago was moved to 5 March 2026.
+		// A daily series from 2009; its instance of 1 January 2010, more than
+		// 4,000 steps before the sync, was moved to 5 March 2026.
 		const result = parseCalendar(
 			calendar(
 				event([
 					'UID:old@x',
 					'SUMMARY:Daily',
-					'DTSTART;TZID=UTC:20140101T100000',
-					'DTEND;TZID=UTC:20140101T110000',
+					'DTSTART;TZID=UTC:20090101T100000',
+					'DTEND;TZID=UTC:20090101T110000',
 					'RRULE:FREQ=DAILY',
 				]),
 				event([
 					'UID:old@x',
-					'RECURRENCE-ID;TZID=UTC:20160101T100000',
+					'RECURRENCE-ID;TZID=UTC:20100101T100000',
 					'DTSTART;TZID=UTC:20260305T150000',
 					'DTEND;TZID=UTC:20260305T160000',
 				]),
@@ -848,7 +848,7 @@ describe('review follow-ups', () => {
 		expect(starts).toContain('2026-03-05T15:00')
 		expect(
 			result.occurrences.find((o) => o.startLocal === '2026-03-05T15:00')?.key,
-		).toBe('old@x|2016-01-01')
+		).toBe('old@x|2010-01-01')
 	})
 
 	it('a moved instance uses its own DURATION', () => {
