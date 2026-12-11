@@ -39,10 +39,14 @@ export type KeywordError =
 
 /** Lower-cased, single spaces, trimmed. */
 export function normalizeKeyword(value: string): string {
-	return value.normalize('NFC').replace(/\s+/g, ' ').trim().toLowerCase()
+	// NFC after lower-casing: lower-casing can split a precomposed letter
+	// (`ǰ`) into a letter and a combining mark, and both spellings must store
+	// the same phrase.
+	return value.replace(/\s+/g, ' ').trim().toLowerCase().normalize('NFC')
 }
 
-const ARABIC = /[؀-ۿݐ-ݿ]/
+/** Arabic-script letters only: Arabic punctuation (`،`, `؟`) is not a language. */
+const ARABIC = /(?=\p{Script=Arabic})\p{L}/u
 
 /** The language a check runs in: Arabic when the phrase has Arabic letters. */
 export function keywordLocale(phrase: string): KeywordLocale {
@@ -74,8 +78,25 @@ export type RankedPoint = GridPoint & {
 const METERS_PER_DEGREE_LAT = 111_320
 
 /**
+ * A computed point back on the globe: past a pole the latitude reflects and
+ * the longitude moves half way round; longitude wraps into -180 to 180.
+ */
+function toGeographic(lat: number, lng: number): GridPoint {
+	if (lat > 90) {
+		lat = 180 - lat
+		lng += 180
+	} else if (lat < -90) {
+		lat = -180 - lat
+		lng += 180
+	}
+	lng = ((((lng + 180) % 360) + 360) % 360) - 180
+	return { lat: round6(lat), lng: round6(lng) }
+}
+
+/**
  * A square grid of points around the search center, `size` by `size`,
- * `spacingMeters` apart, row by row from the north-west corner.
+ * `spacingMeters` apart, row by row from the north-west corner,
+ * kept on the globe near the poles and the antimeridian.
  */
 export function buildRankGrid(
 	center: GridPoint,
@@ -91,10 +112,12 @@ export function buildRankGrid(
 	const points: GridPoint[] = []
 	for (let row = 0; row < size; row++) {
 		for (let col = 0; col < size; col++) {
-			points.push({
-				lat: round6(center.lat + (half - row) * dLat),
-				lng: round6(center.lng + (col - half) * dLng),
-			})
+			points.push(
+				toGeographic(
+					center.lat + (half - row) * dLat,
+					center.lng + (col - half) * dLng,
+				),
+			)
 		}
 	}
 	return points

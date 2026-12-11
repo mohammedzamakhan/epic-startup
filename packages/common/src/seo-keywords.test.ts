@@ -50,6 +50,23 @@ describe('keywords', () => {
 	it('detects the keyword language', () => {
 		expect(keywordLocale('سباك قريب مني')).toBe('ar')
 		expect(keywordLocale('plumber near me')).toBe('en')
+		// Arabic punctuation alone is not Arabic.
+		expect(keywordLocale('plumber، near me؟')).toBe('en')
+	})
+
+	it('stores one spelling for letters lower-casing decomposes', () => {
+		const precomposed = validateKeyword('ǰazz', [])
+		const decomposed = validateKeyword('J\u030Cazz', [])
+		expect(precomposed).toEqual({ ok: true, phrase: 'ǰazz' })
+		expect(decomposed).toEqual(precomposed)
+		expect(validateKeyword('J\u030Cazz', ['ǰazz'])).toEqual({
+			ok: false,
+			error: 'keyword_exists',
+		})
+		expect(validateKeyword('ǰazz', ['J\u030Cazz'])).toEqual({
+			ok: false,
+			error: 'keyword_exists',
+		})
 	})
 })
 
@@ -60,6 +77,28 @@ describe('rank grid', () => {
 		expect(grid[12]).toEqual({ lat: 24.7, lng: 46.7 })
 		// About 1 km per step north-south.
 		expect((grid[7]!.lat - grid[12]!.lat) * 111_320).toBeCloseTo(1000, -1)
+	})
+
+	it('keeps every point on the globe at the antimeridian and the poles', () => {
+		const east = buildRankGrid({ lat: 0, lng: 179.999 })
+		for (const point of east) {
+			expect(point.lng).toBeGreaterThanOrEqual(-180)
+			expect(point.lng).toBeLessThanOrEqual(180)
+		}
+		// The east columns wrap to just past -180.
+		expect(east[4]!.lng).toBeLessThan(-179.9)
+		const north = buildRankGrid({ lat: 89.99, lng: 10 })
+		for (const point of north) {
+			expect(point.lat).toBeLessThanOrEqual(90)
+			expect(point.lat).toBeGreaterThanOrEqual(-90)
+			expect(point.lng).toBeGreaterThanOrEqual(-180)
+			expect(point.lng).toBeLessThanOrEqual(180)
+		}
+		// An ordinary grid is unchanged.
+		expect(buildRankGrid({ lat: 24.7, lng: 46.7 })[12]).toEqual({
+			lat: 24.7,
+			lng: 46.7,
+		})
 	})
 
 	it('treats not found as 21 in the average, never 0', () => {

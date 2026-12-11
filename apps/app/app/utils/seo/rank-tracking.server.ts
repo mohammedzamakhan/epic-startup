@@ -230,6 +230,9 @@ export function dataForSeoProvider(
 						throw new RankProviderError(data.status_code ?? null)
 					}
 					const task = data.tasks?.[0]
+					// 40102 is "no search results": a real, billed answer in which
+					// the business is simply not listed, not a failure.
+					if (task?.status_code === NO_SEARCH_RESULTS) return null
 					if (task?.status_code !== 20000) {
 						throw new RankProviderError(task?.status_code ?? null)
 					}
@@ -240,6 +243,9 @@ export function dataForSeoProvider(
 		},
 	}
 }
+
+/** DataForSEO task status for an empty results page. */
+const NO_SEARCH_RESULTS = 40102
 
 /** NFKC, lower case, punctuation and symbols as spaces, single spaces. */
 export function normalizeBusinessName(value: string): string {

@@ -587,6 +587,65 @@ describe('fixes from review', () => {
 		expect(checks).toEqual([{ status: 'failed', reason: 'provider_error' }])
 	})
 
+	it('records an empty results page (40102) as not ranking at that point', async () => {
+		const ctx = await setup()
+		await add(ctx, 'plumber near me')
+		let call = 0
+		const fetchImpl = vi.fn(async () => {
+			const empty = call++ === 0
+			return new Response(
+				JSON.stringify({
+					status_code: 20000,
+					tasks: [
+						empty
+							? { status_code: 40102, result: null }
+							: {
+									status_code: 20000,
+									result: [
+										{
+											items: [
+												{
+													rank_group: 3,
+													title: 'Acme Plumbing',
+													domain: 'x.example',
+												},
+											],
+										},
+									],
+								},
+					],
+				}),
+			)
+		})
+		setRankProvider(dataForSeoProvider('login', 'password', fetchImpl))
+		const outcome = await runOrganizationRankChecks(
+			organizationOf(ctx),
+			new Date('2026-11-02T03:00:00Z'),
+		)
+		expect(outcome).toMatchObject({ checked: 1, failed: 0 })
+		const [check] = await db
+			.select()
+			.from(SeoRankCheck)
+			.where(eq(SeoRankCheck.organizationId, ctx.organization.id))
+		const ranks = (
+			JSON.parse(check!.points) as Array<{ rank: number | null }>
+		).map((point) => point.rank)
+		expect(ranks.filter((rank) => rank === null)).toHaveLength(1)
+		expect(ranks.filter((rank) => rank === 3)).toHaveLength(24)
+	})
+
+	it('answers a signed-out action with 401, not a login redirect', async () => {
+		const ctx = await setup()
+		const response = await callAction(action, {
+			url: url(ctx.organization.slug),
+			cookie: '',
+			params: { orgSlug: ctx.organization.slug },
+			fields: { intent: 'add-keyword', phrase: 'plumber near me' },
+		})
+		expect(response.status).toBe(401)
+		expect(await keywords(ctx.organization.id)).toHaveLength(0)
+	})
+
 	it('prefers the listing on the live domain over a title that contains the name', () => {
 		const items = [
 			{ rank_group: 1, title: 'Acme Plumbing Plus', domain: 'rival.example' },

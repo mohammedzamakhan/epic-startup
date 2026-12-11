@@ -7,7 +7,7 @@
  */
 import { Trans, msg } from '@lingui/macro'
 import { useLingui } from '@lingui/react'
-import { requireUserId } from '@repo/auth'
+import { getUserId, requireUserId } from '@repo/auth'
 import {
 	BUSINESS_NAME_MAX_LENGTH,
 	KEYWORD_MAX_LENGTH,
@@ -75,7 +75,28 @@ async function requireKeywordsAccess(
 	orgSlug: string | undefined,
 	permission: 'read' | 'update',
 ) {
-	await requireUserId(request)
+	if (permission === 'read') {
+		await requireUserId(request)
+	} else {
+		// Signed out: 401, never the login redirect (fetchers read the status).
+		const userId = await getUserId(request).catch((thrown: unknown) => {
+			// An expired session answers with a login redirect that clears the
+			// cookie: keep the clearing, answer 401.
+			if (
+				thrown instanceof Response &&
+				thrown.status >= 300 &&
+				thrown.status < 400
+			) {
+				const cookie = thrown.headers.get('set-cookie')
+				throw new Response('Unauthorized', {
+					status: 401,
+					headers: cookie ? { 'set-cookie': cookie } : undefined,
+				})
+			}
+			throw thrown
+		})
+		if (!userId) throw new Response('Unauthorized', { status: 401 })
+	}
 	const organization = await requireUserOrganization(request, orgSlug, {
 		id: true,
 		slug: true,
@@ -513,10 +534,23 @@ function KeywordRow({
 			{ keywordId: keyword.id, ...fields },
 			{ method: 'POST' },
 		)
+	const olderCount = keyword.history.length - 8
+	const historyLine = (check: (typeof keyword.history)[number]) => (
+		<>
+			{formatDate(check.checkedAt)}:{' '}
+			{check.status === 'ok' && check.averageRank !== null
+				? check.averageRank > RANK_DEPTH
+					? `${RANK_DEPTH}+`
+					: check.averageRank
+				: check.status === 'running'
+					? _(msg`Checking now.`)
+					: (reasonText(check.reason) ?? '—')}
+		</>
+	)
 	return (
 		<li className="space-y-3 py-3" data-testid="keyword-row">
 			<div className="flex flex-wrap items-center gap-2">
-				<span className="font-medium" dir="auto">
+				<span className="min-w-0 font-medium wrap-anywhere" dir="auto">
 					{phrase}
 				</span>
 				{keyword.isPrimary ? (
@@ -610,18 +644,24 @@ function KeywordRow({
 						data-testid="keyword-history"
 					>
 						{keyword.history.slice(0, 8).map((check) => (
-							<li key={check.id}>
-								{formatDate(check.checkedAt)}:{' '}
-								{check.status === 'ok' && check.averageRank !== null
-									? check.averageRank > RANK_DEPTH
-										? `${RANK_DEPTH}+`
-										: check.averageRank
-									: check.status === 'running'
-										? _(msg`Checking now.`)
-										: (reasonText(check.reason) ?? '—')}
-							</li>
+							<li key={check.id}>{historyLine(check)}</li>
 						))}
 					</ol>
+					{keyword.history.length > 8 ? (
+						<details className="text-muted-foreground text-xs">
+							<summary className="cursor-pointer">
+								<Trans>Show {olderCount} older checks</Trans>
+							</summary>
+							<ol
+								className="mt-1 space-y-1"
+								data-testid="keyword-history-older"
+							>
+								{keyword.history.slice(8).map((check) => (
+									<li key={check.id}>{historyLine(check)}</li>
+								))}
+							</ol>
+						</details>
+					) : null}
 				</div>
 			) : null}
 			<AlertDialog open={confirmRemove} onOpenChange={setConfirmRemove}>
