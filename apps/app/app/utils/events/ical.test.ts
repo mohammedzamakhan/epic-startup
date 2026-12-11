@@ -306,6 +306,49 @@ describe('recurring events', () => {
 		expect(days).toContain('2026-03-19')
 	})
 
+	it('keeps an extra same-day time under one key whether or not the rule date is there', () => {
+		const base = [
+			'UID:same@x',
+			'SUMMARY:Same day',
+			'DTSTART:20260303T180000Z',
+			'DTEND:20260303T190000Z',
+			'RRULE:FREQ=WEEKLY;COUNT=2',
+			'RDATE:20260310T220000Z',
+		]
+		const keysOf = (lines: string[]) =>
+			parse(calendar(event(lines)), 'UTC')
+				.occurrences.map((o) => o.key)
+				.sort()
+		const all = keysOf(base)
+		// Excluding the rule's 10 March leaves the extra time with its own key.
+		const without = keysOf([...base, 'EXDATE:20260310T180000Z'])
+		const extra = all.find((key) => key.includes('2026-03-10T'))
+		expect(extra).toBeDefined()
+		expect(without).toContain(extra)
+		expect(without).toHaveLength(all.length - 1)
+	})
+
+	it('UNTIL bounds the rule, not the extra dates', () => {
+		const { occurrences } = parse(
+			calendar(
+				event([
+					'UID:until@x',
+					'SUMMARY:Until',
+					'DTSTART:20260303T180000Z',
+					'DTEND:20260303T190000Z',
+					'RRULE:FREQ=WEEKLY;UNTIL=20260310T180000Z',
+					'RDATE:20260320T180000Z',
+				]),
+			),
+			'UTC',
+		)
+		expect(occurrences.map((o) => o.startLocal)).toEqual([
+			'2026-03-03T18:00',
+			'2026-03-10T18:00',
+			'2026-03-20T18:00',
+		])
+	})
+
 	it('reads COUNT, UNTIL, interval, monthly weekday and monthly date rules', () => {
 		const count = parse(
 			calendar(

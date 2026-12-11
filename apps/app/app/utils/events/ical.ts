@@ -844,7 +844,9 @@ export function parseCalendar(
 			}),
 		)
 		const repeating = Boolean(raw.rule) || raw.rdates.length > 0
-		const instances: Array<{ date: string; time: string }> = []
+		// `extra`: an RDATE. UNTIL bounds only the rule's dates, and an extra date
+		// at another time than the rule's is told apart by its time.
+		const instances: Array<{ date: string; time: string; extra?: boolean }> = []
 		const walk = { exhausted: false }
 		// Walk a day past the window's UTC end: a zone ahead of UTC is already on
 		// the next date. The exact instant check in `push` decides the edge.
@@ -882,7 +884,13 @@ export function parseCalendar(
 			: null
 		for (const when of raw.rdates) {
 			const w = toWallIn(when, wall.timezone)
-			if (w) instances.push({ date: w.date, time: allDay ? '00:00' : w.time })
+			if (w) {
+				instances.push({
+					date: w.date,
+					time: allDay ? '00:00' : w.time,
+					extra: true,
+				})
+			}
 		}
 		const usedDates = new Set<string>()
 		for (const instance of instances) {
@@ -895,20 +903,26 @@ export function parseCalendar(
 			if (excluded.has(id)) continue
 			if (
 				untilMs !== null &&
+				!instance.extra &&
 				!allDay &&
 				id.startsWith('t:') &&
 				Number(id.slice(2)) > untilMs
 			) {
 				continue
 			}
-			// Instances are told apart by their date; a second one on the same date
-			// (an RDATE at another time) also carries its time.
+			// Instances are told apart by their date. An extra date at another time
+			// than the rule's also carries its time. The key depends only on the
+			// instance itself, so removing another one never renames it.
 			const instanceId = !repeating
 				? ''
-				: usedDates.has(instance.date)
+				: instance.extra && instance.time !== wall.time
 					? `${instance.date}T${instance.time}`
 					: instance.date
-			if (repeating) usedDates.add(instance.date)
+			// The same instance twice (an RDATE repeating a rule date) is one.
+			if (repeating) {
+				if (usedDates.has(instanceId)) continue
+				usedDates.add(instanceId)
+			}
 			const override = overrides.get(`${raw.uid}|${id}`)
 			if (override?.start) {
 				const moved = toWall(override.start, wall.timezone)

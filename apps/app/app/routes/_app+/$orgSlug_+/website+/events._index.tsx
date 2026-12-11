@@ -32,7 +32,7 @@ import {
 	TableHeader,
 	TableRow,
 } from '@repo/ui/table'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
 	type ActionFunctionArgs,
 	Link,
@@ -358,8 +358,17 @@ function CalendarSources({
 	// and only if it was not changed in the meantime.
 	const [submitted, setSubmitted] = useState<string | null>(null)
 	const busy = fetcher.state !== 'idle'
+	// Only the answer to this submit counts: `fetcher.data` still holds the
+	// previous one until the new request has gone out and come back.
+	const sawRequest = useRef(false)
 	useEffect(() => {
-		if (submitted === null || fetcher.state !== 'idle' || !fetcher.data) return
+		if (submitted === null) return
+		if (fetcher.state !== 'idle') {
+			sawRequest.current = true
+			return
+		}
+		if (!sawRequest.current || !fetcher.data) return
+		sawRequest.current = false
 		if (fetcher.data.ok) {
 			setAddress((current) => (current === submitted ? '' : current))
 		}
@@ -393,6 +402,7 @@ function CalendarSources({
 				className="flex flex-col gap-2 sm:flex-row"
 				onSubmit={(event) => {
 					event.preventDefault()
+					sawRequest.current = false
 					setSubmitted(address)
 					void fetcher.submit(
 						{ intent: 'connect-calendar', address },
