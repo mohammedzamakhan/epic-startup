@@ -16,6 +16,7 @@ import { fetchCalendarFeed } from './calendar-fetch.server.ts'
 import {
 	CALENDAR_FAILURE_RETRY_MS,
 	CALENDAR_SYNC_INTERVAL_MS,
+	CALENDAR_SYNC_LEASE_MS,
 	MAX_CALENDARS_PER_ORGANIZATION,
 	connectCalendar,
 	disconnectCalendar,
@@ -217,6 +218,64 @@ describe('connecting a calendar', () => {
 	})
 })
 
+describe('a connection is all or nothing', () => {
+	it('a first import that fails leaves nothing behind, so connecting again makes one source', async () => {
+		const ctx = await setup()
+		const failing = {
+			...deps(serve(feed(quiz(), band))),
+			purge: vi.fn(async () => {
+				throw new Error('cache down')
+			}),
+		}
+		await expect(
+			connectCalendar(
+				{
+					organizationId: ctx.organization.id,
+					userId: ctx.userId,
+					address: SECRET_URL,
+				},
+				failing,
+			),
+		).rejects.toThrow('cache down')
+		const sourcesOf = () =>
+			db
+				.select()
+				.from(SiteEventCalendarSource)
+				.where(eq(SiteEventCalendarSource.organizationId, ctx.organization.id))
+		expect(await sourcesOf()).toHaveLength(0)
+		expect(
+			await db
+				.select()
+				.from(SiteEvent)
+				.where(eq(SiteEvent.organizationId, ctx.organization.id)),
+		).toHaveLength(0)
+		const { result } = await connect(ctx, feed(quiz(), band))
+		if (!result.ok) throw new Error(result.error)
+		expect(await sourcesOf()).toHaveLength(1)
+		expect(await eventsOf(result.sourceId)).toHaveLength(2)
+	})
+
+	it('two connections at once never pass the five-calendar limit', async () => {
+		const ctx = await setup()
+		for (let i = 0; i < MAX_CALENDARS_PER_ORGANIZATION - 1; i++) {
+			expect((await connect(ctx, feed(quiz()))).result.ok).toBe(true)
+		}
+		const results = await Promise.all([
+			connect(ctx, feed(quiz())),
+			connect(ctx, feed(band)),
+		])
+		const sources = await db
+			.select()
+			.from(SiteEventCalendarSource)
+			.where(eq(SiteEventCalendarSource.organizationId, ctx.organization.id))
+		expect(sources).toHaveLength(MAX_CALENDARS_PER_ORGANIZATION)
+		expect(results.filter((r) => r.result.ok)).toHaveLength(1)
+		expect(results.filter((r) => !r.result.ok).map((r) => r.result)).toEqual([
+			{ ok: false, error: 'too_many_calendars' },
+		])
+	})
+})
+
 describe('events appear and stay in step with the calendar', () => {
 	it('brings a new calendar event to the site at the next update, within the interval', async () => {
 		const ctx = await setup()
@@ -366,6 +425,44 @@ describe('events appear and stay in step with the calendar', () => {
 		expect(await eventsOf(result.sourceId)).toHaveLength(2)
 	})
 
+	it('"Update now" never joins a read that is in progress; a crashed read is taken over when its lease ends', async () => {
+		const ctx = await setup()
+		const { result } = await connect(ctx, feed(quiz(), band))
+		if (!result.ok) throw new Error(result.error)
+		// Other tests' sources share this database: run before any of them is due.
+		const at = NOW - 60 * 60_000
+		const leaseEnd = new Date(at + CALENDAR_SYNC_LEASE_MS)
+		// A wake-up holds the source (as its claim leaves it).
+		await db
+			.update(SiteEventCalendarSource)
+			.set({ status: 'syncing', nextSyncAt: leaseEnd })
+			.where(eq(SiteEventCalendarSource.id, result.sourceId))
+		const fetchMock = serve(feed(quiz(), band))
+		expect(
+			await syncCalendarSource(result.sourceId, deps(fetchMock, at)),
+		).toEqual({ ok: false, error: 'busy' })
+		await syncDueCalendars(deps(fetchMock, at))
+		expect(fetchMock).not.toHaveBeenCalled()
+		const read = async () =>
+			(
+				await db
+					.select()
+					.from(SiteEventCalendarSource)
+					.where(eq(SiteEventCalendarSource.id, result.sourceId))
+			)[0]!
+		expect(await read()).toMatchObject({
+			status: 'syncing',
+			nextSyncAt: leaseEnd,
+		})
+		// The holder never finished: once the lease is over the sweep reads it.
+		const after = leaseEnd.getTime() + 1
+		await syncDueCalendars(deps(fetchMock, after))
+		expect(await read()).toMatchObject({
+			status: 'active',
+			lastSyncedAt: new Date(after),
+		})
+	})
+
 	it('a feed with more upcoming events than the limit deletes nothing', async () => {
 		const ctx = await setup()
 		const { result } = await connect(ctx, feed(quiz(), band))
@@ -409,6 +506,51 @@ describe('events appear and stay in step with the calendar', () => {
 		)
 		expect(again).toMatchObject({ ok: true, report: { removed: 0 } })
 		expect(await eventsOf(result.sourceId)).toHaveLength(ICAL_MAX_OCCURRENCES)
+	})
+
+	it('an event pushed past the cap by earlier ones keeps its row and what the operator added', async () => {
+		const ctx = await setup()
+		const at = (i: number, day: number) =>
+			vevent([
+				`UID:push${i}@x`,
+				`SUMMARY:Push ${i}`,
+				`DTSTART:202603${String(day).padStart(2, '0')}T${String(10 + (i % 10)).padStart(2, '0')}${String(i % 60).padStart(2, '0')}00Z`,
+				`DTEND:202603${String(day).padStart(2, '0')}T${String(10 + (i % 10)).padStart(2, '0')}${String(i % 60).padStart(2, '0')}00Z`.replace(
+					/T(\d\d)/u,
+					(_, h: string) => `T${String(Number(h) + 1).padStart(2, '0')}`,
+				),
+			])
+		const later = Array.from({ length: ICAL_MAX_OCCURRENCES }, (_, i) =>
+			at(i, 20),
+		)
+		const { result } = await connect(ctx, feed(...later))
+		if (!result.ok) throw new Error(result.error)
+		const stored = await eventsOf(result.sourceId)
+		expect(stored).toHaveLength(ICAL_MAX_OCCURRENCES)
+		const last = [...stored].sort(
+			(a, b) =>
+				b.startLocal.localeCompare(a.startLocal) ||
+				(b.sourceKey ?? '').localeCompare(a.sourceKey ?? ''),
+		)[0]!
+		await db
+			.update(SiteEvent)
+			.set({ status: 'draft', linkUrl: 'https://tickets.example/x' })
+			.where(eq(SiteEvent.id, last.id))
+		// Ten earlier events push the latest stored ones past the cap.
+		const earlier = Array.from({ length: 10 }, (_, i) => at(1000 + i, 10))
+		const again = await syncCalendarSource(
+			result.sourceId,
+			deps(serve(feed(...earlier, ...later)), NOW + CALENDAR_SYNC_INTERVAL_MS),
+		)
+		expect(again).toMatchObject({ ok: true, report: { removed: 0 } })
+		const [kept] = await db
+			.select()
+			.from(SiteEvent)
+			.where(eq(SiteEvent.id, last.id))
+		expect(kept).toMatchObject({
+			status: 'draft',
+			linkUrl: 'https://tickets.example/x',
+		})
 	})
 
 	it('never touches events made in the App or imported by another calendar', async () => {
@@ -566,6 +708,30 @@ describe('the hourly sweep', () => {
 	})
 })
 
+describe('the sweep stays within one invocation', () => {
+	it('stops after its write budget and leaves the rest due', async () => {
+		const ctx = await setup()
+		const a = await connect(ctx, feed(quiz()))
+		const b = await connect(ctx, feed(quiz()))
+		if (!a.result.ok || !b.result.ok) throw new Error('connect')
+		// Other tests' sources share this database: make these two the only due ones.
+		const at = NOW - 60 * 60_000
+		await db
+			.update(SiteEventCalendarSource)
+			.set({ nextSyncAt: new Date(at - 1) })
+			.where(eq(SiteEventCalendarSource.organizationId, ctx.organization.id))
+		const renamed = deps(serve(feed(quiz('Trivia night'))), at)
+		const sweep = await syncDueCalendars(renamed, { writeBudget: 1 })
+		expect(sweep).toMatchObject({ due: 2, synced: 1, failed: 0 })
+		const sources = await db
+			.select()
+			.from(SiteEventCalendarSource)
+			.where(eq(SiteEventCalendarSource.organizationId, ctx.organization.id))
+		// One was read; the other is still due for the next run.
+		expect(sources.filter((s) => s.nextSyncAt!.getTime() <= at)).toHaveLength(1)
+	})
+})
+
 describe('disconnecting', () => {
 	it('removes the connection and its imported events, nothing else', async () => {
 		const ctx = await setup()
@@ -688,6 +854,25 @@ describe('the address is guarded against server-side request forgery', () => {
 			resolve: publicResolve,
 		})
 		expect(loop).toEqual({ ok: false, error: 'fetch_failed' })
+	})
+
+	it('a body that stalls after the headers is a failed read', async () => {
+		const stalled = new ReadableStream<Uint8Array>({
+			start(controller) {
+				controller.enqueue(new TextEncoder().encode('BEGIN:VCALENDAR\r\n'))
+			},
+		})
+		const result = await fetchCalendarFeed('https://calendar.example/a.ics', {
+			fetch: vi.fn(
+				async () =>
+					new Response(stalled, {
+						headers: { 'content-type': 'text/calendar' },
+					}),
+			) as never,
+			resolve: publicResolve,
+			timeoutMs: 50,
+		})
+		expect(result).toEqual({ ok: false, error: 'fetch_failed' })
 	})
 
 	it('refuses anything that is not a calendar, and anything too large', async () => {

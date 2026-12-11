@@ -46,7 +46,12 @@ App, Website, Events (`website+/events._index.tsx`, `events.$eventId.tsx`):
 - `/events/<slug>` shows the dates in the event's time zone, a share button and
   an `.ics` download. A finished event says so and is `noindex`. Thirty days
   after its last date the page answers **410 Gone**.
-- `/events/<slug>.ics` has one `VEVENT` per upcoming occurrence, in UTC.
+- `/events/<slug>.ics` has one `VEVENT` per upcoming occurrence, in UTC, at most
+  12 (the same dates the page lists). It is a snapshot: it carries no repeat
+  rule and is not refreshed, so a visitor who wants later dates of a long series
+  downloads it again.
+- Published pages are cached at the edge for up to a minute, so an unpublished
+  or changed event can show there for that long after the App saves it.
 - `sitemap.xml` and `llms.txt` list upcoming events only.
 
 ## Calendar sync
@@ -61,16 +66,31 @@ public or secret address). Up to five calendars per organization.
   refused when it points at a private, loopback or link-local address, a 15
   second deadline, a 2 MB cap on the body, and a calendar content type.
 - Parsing (`ical.ts`) treats every field as untrusted plain text, cut to a
-  length. Only the title, description and times are kept. Attendees, organizers
-  and the calendar's location text are never stored, so no personal data is
-  copied.
+  length. Only the title, description and times are kept; attendees, organizers
+  and the calendar's location text are never stored. The title and description
+  are published as they are, so whatever the calendar's owner typed there (a
+  name, an email address, a phone number) becomes public on the website: connect
+  a calendar whose event text is meant for the public, or hide the events that
+  are not.
 - Imported events are published as they arrive. The calendar owns the title,
   description and time; the operator can hide an event and add a photo and a
   link, which survive later syncs. An event removed or cancelled in the calendar
-  disappears at the next sync.
+  disappears at the next sync, with two exceptions: when the calendar becomes
+  empty, the first empty read keeps every event and tries again in an hour (a
+  calendar made private or emptied by mistake must not wipe the site), so the
+  last event goes one read later; and a read that a limit cut short removes
+  nothing. To take an event down at once, hide it.
+- An event that moves more than 90 days ahead leaves the window and is removed
+  like a deleted one; when it comes back it is a new event (published, without
+  the photo or link added before).
 - Each calendar is synced every 6 hours (1 hour after a failure). A
-  compare-and-set lease on `nextSyncAt` keeps two runs from syncing the same
-  calendar.
+  compare-and-set lease on `nextSyncAt` (with `status` `syncing` while it is
+  held) keeps two runs from syncing the same calendar: a wake-up or the sweep
+  skips a source that is not due, and **Update now** skips the schedule but not
+  a read in progress. A new calendar is held this way until its first import
+  ends; a first import that fails removes the connection again.
+- One hourly sweep stops after about 400 written rows (D1 caps the queries of
+  one invocation); the calendars it did not reach stay due.
 
 Scheduling: connecting a calendar starts a `CalendarSyncWorkflow` on
 `apps/jobs-cron` (`POST /workflows/calendar-sync/start`), which sleeps until the

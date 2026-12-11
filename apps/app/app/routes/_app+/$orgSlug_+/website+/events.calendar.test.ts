@@ -298,6 +298,42 @@ describe('Editing an imported event', () => {
 		}
 	})
 
+	it('a save must state the visibility, and a field it leaves out keeps its value', async () => {
+		const ctx = await setup()
+		const { row } = await imported(ctx)
+		await editor(ctx, row.id, {
+			intent: 'save-imported',
+			imageUrl: 'https://cdn.example/quiz.jpg',
+			linkUrl: 'https://tickets.example/quiz',
+			linkLabel: 'Tickets',
+			visible: 'true',
+		})
+		const read = async () =>
+			(await db.select().from(SiteEvent).where(eq(SiteEvent.id, row.id)))[0]!
+		// No visibility: refused, nothing changes (it is not taken as Hide).
+		const missing = await editor(ctx, row.id, {
+			intent: 'save-imported',
+			imageUrl: '',
+		})
+		expect(missing.status).toBe(400)
+		expect(await read()).toMatchObject({
+			status: 'published',
+			imageUrl: 'https://cdn.example/quiz.jpg',
+		})
+		// Only the visibility: the photo and the link stay.
+		expect(
+			(await editor(ctx, row.id, { intent: 'save-imported', visible: 'false' }))
+				.status,
+		).toBe(200)
+		const after = await read()
+		expect(after).toMatchObject({
+			status: 'draft',
+			imageUrl: 'https://cdn.example/quiz.jpg',
+			linkUrl: 'https://tickets.example/quiz',
+		})
+		expect(JSON.parse(after.linkLabel!)).toEqual({ en: 'Tickets' })
+	})
+
 	it('a sync after the operator hid it and added a photo leaves both alone', async () => {
 		const ctx = await setup()
 		const { source, row } = await imported(ctx)

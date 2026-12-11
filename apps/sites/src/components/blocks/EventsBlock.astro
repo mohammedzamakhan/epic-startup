@@ -2,7 +2,12 @@
 import { msg } from '@lingui/core/macro'
 import { getLocaleHref } from '@repo/common/site-locales'
 import EventCard from '~/components/events/EventCard.astro'
-import { siteContainer, siteSection, siteSectionBackground } from '~/lib/media'
+import {
+	siteContainer,
+	siteSection,
+	siteSectionBackground,
+	siteSectionHeadingClass,
+} from '~/lib/media'
 import { fetchPublishedEvents } from '~/lib/org'
 
 /**
@@ -41,7 +46,7 @@ const background = siteSectionBackground(config?.background)
 	<section class:list={[siteSection, background]} data-events-block>
 		<div class={siteContainer}>
 			<div class="flex flex-wrap items-end justify-between gap-3">
-				<h2 class="text-2xl font-bold tracking-tight text-foreground sm:text-3xl" dir="auto">{heading}</h2>
+				<h2 class:list={['text-2xl font-bold tracking-tight sm:text-3xl', siteSectionHeadingClass(config?.background)]} dir="auto">{heading}</h2>
 				<a href={getLocaleHref('/events', locale, locale, defaultLocale)} class="text-sm font-medium underline underline-offset-4">{seeAll}</a>
 			</div>
 			<ul class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

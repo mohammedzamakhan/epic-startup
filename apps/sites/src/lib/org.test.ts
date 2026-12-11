@@ -7,6 +7,7 @@ vi.mock('~/lib/worker-env', () => ({
 vi.mock('~/lib/site-headers', () => ({ edgeCache: () => null }))
 
 import {
+	fetchPublishedEventsResult,
 	fetchPublishedOrganizationForHost,
 	fetchPublishedOrganizationResultForHost,
 } from './org.ts'
@@ -88,5 +89,31 @@ describe('fetchPublishedOrganizationResultForHost', () => {
 			unavailable: false,
 		})
 		expect(fetchMock).not.toHaveBeenCalled()
+	})
+})
+
+describe('fetchPublishedEventsResult', () => {
+	afterEach(() => {
+		globalThis.fetch = originalFetch
+	})
+
+	it('tells a rate limit or an outage apart from "no events"', async () => {
+		appAnswers(async () => new Response('slow down', { status: 429 }))
+		expect(await fetchPublishedEventsResult({ slug: 'acme' })).toEqual({
+			status: 'unavailable',
+		})
+		appAnswers(async () => new Response('down', { status: 503 }))
+		expect(await fetchPublishedEventsResult({ slug: 'acme' })).toEqual({
+			status: 'unavailable',
+		})
+		appAnswers(async () => new Response('Not Found', { status: 404 }))
+		expect(await fetchPublishedEventsResult({ slug: 'acme' })).toEqual({
+			status: 'missing',
+		})
+		appAnswers(async () => Response.json({ events: [] }))
+		expect(await fetchPublishedEventsResult({ slug: 'acme' })).toEqual({
+			status: 'ok',
+			data: { events: [] },
+		})
 	})
 })

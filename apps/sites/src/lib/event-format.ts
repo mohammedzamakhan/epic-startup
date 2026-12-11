@@ -8,18 +8,25 @@ export function formatOccurrence(
 	locale: string,
 ): string {
 	try {
-		const day = new Intl.DateTimeFormat(locale, {
+		const dayFormat = new Intl.DateTimeFormat(locale, {
 			weekday: 'short',
 			month: 'short',
 			day: 'numeric',
 			timeZone,
-		}).format(new Date(occurrence.startMs))
+		})
 		const time = new Intl.DateTimeFormat(locale, {
 			hour: 'numeric',
 			minute: '2-digit',
 			timeZone,
 		})
-		return `${day} · ${time.format(new Date(occurrence.startMs))} – ${time.format(new Date(occurrence.endMs))}`
+		const start = new Date(occurrence.startMs)
+		const end = new Date(occurrence.endMs)
+		const day = dayFormat.format(start)
+		// An event that runs past midnight (in its own zone) names the end date.
+		const endDay = dayFormat.format(end)
+		return endDay === day
+			? `${day} · ${time.format(start)} – ${time.format(end)}`
+			: `${day} · ${time.format(start)} – ${endDay} · ${time.format(end)}`
 	} catch {
 		return new Date(occurrence.startMs).toISOString()
 	}

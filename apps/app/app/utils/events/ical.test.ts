@@ -473,7 +473,7 @@ describe('untrusted content stays inert', () => {
 	})
 
 	it('plainText unescapes iCalendar and trims', () => {
-		expect(plainText('a\\, b\; c\\\\ d\\nE', 50)).toBe('a, b; c\\ d\nE')
+		expect(plainText('a\\, b\\; c\\\\ d\\nE', 50)).toBe('a, b; c\\ d\nE')
 		expect(plainText('  spaced   out  ', 50)).toBe('spaced out')
 	})
 })
@@ -636,5 +636,197 @@ describe('zones and instants', () => {
 		)
 		expect(onThe12th).toHaveLength(1)
 		expect(onThe12th[0]!.title).toBe('Trivia (special)')
+	})
+})
+
+describe('review follow-ups', () => {
+	it('refuses a calendar whose boundaries are not exact or whose event never closes', () => {
+		const one = event([
+			'UID:a@x',
+			'SUMMARY:A',
+			'DTSTART:20260312T170000Z',
+			'DTEND:20260312T180000Z',
+		])
+		for (const text of [
+			calendar(one).replace(
+				/END:VCALENDAR\r\n$/u,
+				'END:VCALENDAR-INCOMPLETE\r\n',
+			),
+			`BEGIN:VCALENDAR\r\nVERSION:2.0\r\n${one}\r\nBEGIN:VEVENT\r\nUID:b@x\r\nEND:VCALENDAR\r\n`,
+		]) {
+			expect(parseCalendar(text, { defaultTimezone: 'UTC', now: NOW })).toEqual(
+				{ ok: false, error: 'invalid_calendar' },
+			)
+		}
+		// LF line endings stay fine.
+		expect(
+			parse(calendar(one).replace(/\r\n/gu, '\n')).occurrences,
+		).toHaveLength(1)
+	})
+
+	it('an endless daily series that started years ago still reaches the window', () => {
+		const result = parse(
+			calendar(
+				event([
+					'UID:old@x',
+					'SUMMARY:Old daily',
+					'DTSTART;TZID=UTC:20100101T090000',
+					'DTEND;TZID=UTC:20100101T100000',
+					'RRULE:FREQ=DAILY',
+				]),
+			),
+			'UTC',
+		)
+		expect(result.partial).toBe(false)
+		expect(result.occurrences[0]!.startLocal).toBe('2026-03-02T09:00')
+		expect(result.occurrences).toHaveLength(90)
+	})
+
+	it('applies the time of a date-time UNTIL', () => {
+		const { occurrences } = parse(
+			calendar(
+				event([
+					'UID:until@x',
+					'SUMMARY:Until noon',
+					'DTSTART:20260302T180000Z',
+					'DTEND:20260302T190000Z',
+					'RRULE:FREQ=DAILY;UNTIL=20260305T120000Z',
+				]),
+				event([
+					'UID:until-exact@x',
+					'SUMMARY:Until exact',
+					'DTSTART:20260302T180000Z',
+					'DTEND:20260302T190000Z',
+					'RRULE:FREQ=DAILY;UNTIL=20260305T180000Z',
+				]),
+			),
+			'UTC',
+		)
+		const dates = (uid: string) =>
+			occurrences
+				.filter((o) => o.key.startsWith(uid))
+				.map((o) => o.startLocal.slice(0, 10))
+		expect(dates('until@x')).toEqual(['2026-03-02', '2026-03-03', '2026-03-04'])
+		expect(dates('until-exact@x')).toEqual([
+			'2026-03-02',
+			'2026-03-03',
+			'2026-03-04',
+			'2026-03-05',
+		])
+	})
+
+	it('keeps two instances on the same date apart', () => {
+		const { occurrences } = parse(
+			calendar(
+				event([
+					'UID:twice@x',
+					'SUMMARY:Twice',
+					'DTSTART;TZID=UTC:20260310T100000',
+					'DTEND;TZID=UTC:20260310T110000',
+					'RDATE;TZID=UTC:20260310T160000',
+				]),
+			),
+			'UTC',
+		)
+		expect(occurrences.map((o) => [o.key, o.startLocal])).toEqual([
+			['twice@x|2026-03-10', '2026-03-10T10:00'],
+			['twice@x|2026-03-10T16:00', '2026-03-10T16:00'],
+		])
+	})
+
+	it('a moved instance uses its own DURATION', () => {
+		const { occurrences } = parse(
+			calendar(
+				event([
+					'UID:dur@x',
+					'SUMMARY:Weekly',
+					'DTSTART;TZID=UTC:20260303T100000',
+					'DTEND;TZID=UTC:20260303T110000',
+					'RRULE:FREQ=WEEKLY;COUNT=2',
+				]),
+				event([
+					'UID:dur@x',
+					'RECURRENCE-ID;TZID=UTC:20260310T100000',
+					'DTSTART;TZID=UTC:20260310T120000',
+					'DURATION:PT2H',
+				]),
+			),
+			'UTC',
+		)
+		expect(occurrences[1]).toMatchObject({
+			startLocal: '2026-03-10T12:00',
+			endLocal: '2026-03-10T14:00',
+		})
+	})
+
+	it('reads an end in another zone on the start zone clock', () => {
+		const { occurrences } = parse(
+			calendar(
+				event([
+					'UID:zones@x',
+					'SUMMARY:Zones',
+					'DTSTART;TZID=America/New_York:20260312T090000',
+					'DTEND;TZID=Europe/London:20260312T170000',
+				]),
+			),
+		)
+		// 17:00 London on 12 March 2026 is 13:00 in New York (EDT, London on GMT).
+		expect(occurrences[0]).toMatchObject({
+			startLocal: '2026-03-12T09:00',
+			endLocal: '2026-03-12T13:00',
+			timezone: 'America/New_York',
+		})
+	})
+
+	it('expands a local rule up to the window end in its own zone', () => {
+		const now = Date.UTC(2026, 2, 1, 12, 0, 0)
+		const result = parseCalendar(
+			calendar(
+				event([
+					'UID:kiri@x',
+					'SUMMARY:Kiritimati',
+					'DTSTART;TZID=Pacific/Kiritimati:20260302T010000',
+					'DTEND;TZID=Pacific/Kiritimati:20260302T020000',
+					'RRULE:FREQ=DAILY',
+				]),
+			),
+			{ defaultTimezone: 'UTC', now, windowDays: 3 },
+		)
+		if (!result.ok) throw new Error(result.error)
+		// The window ends 4 March 12:00 UTC: 5 March 02:00 in Kiritimati (UTC+14),
+		// so the 5 March 01:00 instance (4 March 11:00 UTC) is inside it. The
+		// 2 March one (1 March 11:00 UTC) is over.
+		expect(result.occurrences.map((o) => o.startLocal.slice(0, 10))).toEqual([
+			'2026-03-03',
+			'2026-03-04',
+			'2026-03-05',
+		])
+	})
+
+	it('keeps the earliest occurrences whatever order the feed lists them in', () => {
+		const filler = Array.from({ length: ICAL_MAX_OCCURRENCES * 4 }, (_, i) =>
+			event([
+				`UID:late${i}@x`,
+				`SUMMARY:Late ${i}`,
+				'DTSTART:20260520T170000Z',
+				'DTEND:20260520T180000Z',
+			]),
+		)
+		const daily = event([
+			'UID:daily@x',
+			'SUMMARY:Daily',
+			'DTSTART:20260302T090000Z',
+			'DTEND:20260302T100000Z',
+			'RRULE:FREQ=DAILY;COUNT=5',
+		])
+		const first = parse(calendar(daily, ...filler), 'UTC')
+		const last = parse(calendar(...filler, daily), 'UTC')
+		const dailyDates = (r: typeof first) =>
+			r.occurrences.filter((o) => o.key.startsWith('daily@x')).length
+		expect(dailyDates(first)).toBe(5)
+		expect(dailyDates(last)).toBe(5)
+		expect(last.occurrences.map((o) => o.key)).toEqual(
+			first.occurrences.map((o) => o.key),
+		)
 	})
 })

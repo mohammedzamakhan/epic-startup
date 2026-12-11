@@ -1,4 +1,4 @@
-import { requireUserId } from '@repo/auth'
+import { getUserId } from '@repo/auth'
 import { requireUserOrganization } from '#app/utils/organization/loader.server.ts'
 import {
 	ORG_PERMISSIONS,
@@ -15,7 +15,9 @@ export async function requireEventsAccess(
 	orgSlug: string | undefined,
 	permission: 'read' | 'update',
 ) {
-	await requireUserId(request)
+	// Signed out: 401, never the login redirect (fetchers read the status).
+	const userId = await getUserId(request)
+	if (!userId) throw new Response('Unauthorized', { status: 401 })
 	const organization = await requireUserOrganization(request, orgSlug, {
 		id: true,
 		slug: true,

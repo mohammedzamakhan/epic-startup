@@ -631,7 +631,7 @@ msgstr "تم تغيير {customized}"
 #~ msgid "{date} · Here's what's happening in {organizationName}"
 #~ msgstr "{date} · إليك ما يحدث في {organizationName}"
 
-#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:883
+#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:947
 msgid "{date}: {start}–{end}"
 msgstr "{date}: {start}–{end}"
 
@@ -786,7 +786,7 @@ msgstr "{hours} س {rest} د"
 msgid "{hours}h ago"
 msgstr "منذ {hours} ساعة"
 
-#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:953
+#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:961
 msgid "{imported, plural, one {Imported # page as a draft.} other {Imported # pages as drafts.}}"
 msgstr "{imported, plural, one {تم استيراد صفحة واحدة كمسودة.} two {تم استيراد صفحتين كمسودتين.} few {تم استيراد # صفحات كمسودات.} many {تم استيراد # صفحة كمسودات.} other {تم استيراد # صفحة كمسودات.}}"
 
@@ -1001,7 +1001,7 @@ msgstr "{overtimeText} من هذا الأسبوع تُدفع بأجر الساع
 msgid "{ownerName} · {access}"
 msgstr "{ownerName} · {access}"
 
-#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:1167
+#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:1175
 msgid "{pageCount} pages"
 msgstr "{pageCount} صفحات"
 
@@ -1164,7 +1164,7 @@ msgstr "{selectedCount, plural, zero {لم يتم تحديد أي شخص} one {�
 msgid "{selectedRoleCount} roles and {selectedMemberCount} people selected"
 msgstr "تم تحديد {selectedRoleCount} من الأدوار و{selectedMemberCount} من الأشخاص"
 
-#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:962
+#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:970
 msgid "{skipped, plural, one {# section was skipped.} other {# sections were skipped.}}"
 msgstr "{skipped, plural, one {تم تخطي قسم واحد.} two {تم تخطي قسمين.} few {تم تخطي # أقسام.} many {تم تخطي # قسمًا.} other {تم تخطي # قسم.}}"
 
@@ -1431,7 +1431,7 @@ msgstr "تم تسجيل عنوان URL مفقود واحد"
 msgid "1 onboarding task is still open"
 msgstr "مهمة تهيئة واحدة ما زالت مفتوحة"
 
-#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:1165
+#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:1173
 msgid "1 page"
 msgstr "صفحة واحدة"
 
@@ -1747,11 +1747,11 @@ msgstr "تم نشر نسخة أحدث للتو. أعد التحميل لقراء
 msgid "A note was added"
 msgstr "أُضيفت ملاحظة"
 
-#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:984
+#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:992
 msgid "A page address was taken while importing. Try again."
 msgstr "تم أخذ عنوان صفحة أثناء الاستيراد. حاول مرة أخرى."
 
-#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:980
+#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:988
 msgid "A page in that file has too many sections."
 msgstr "تحتوي صفحة في هذا الملف على أقسام كثيرة جدًا."
 
@@ -1768,7 +1768,7 @@ msgstr "صفحة على موقعك"
 msgid "A paused promotion pays nothing."
 msgstr "العرض الموقوف لا يمنح شيئاً."
 
-#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:376
+#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:426
 msgid "A photo and a link stay when the calendar updates."
 msgstr "تبقى الصورة والرابط عند تحديث التقويم."
 
@@ -1863,7 +1863,7 @@ msgid "A scheduled publish failed"
 msgstr "فشل نشر مجدول"
 
 #: app/components/website/publish-controls.tsx:386
-#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:721
+#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:729
 #: app/routes/_app+/$orgSlug_+/website+/pages.$pageId.tsx:6167
 msgid "A scheduled publish is running right now. Try again in a minute."
 msgstr "هناك نشر مجدول قيد التنفيذ الآن. حاول مرة أخرى بعد دقيقة."
@@ -1876,7 +1876,7 @@ msgstr "تم نشر محتوى مجدول"
 msgid "A second, higher rate after more hours in a day."
 msgstr "أجر ثانٍ أعلى بعد عدد أكبر من الساعات في اليوم."
 
-#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:982
+#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:990
 msgid "A section in that file holds too much data."
 msgstr "يحتوي قسم في هذا الملف على بيانات كثيرة جدًا."
 
@@ -2069,7 +2069,7 @@ msgstr "على مستوى مؤسستك"
 #: app/routes/_app+/$orgSlug_+/mcp.tsx:976
 #: app/routes/_app+/$orgSlug_+/website+/announcements.tsx:766
 #: app/routes/_app+/$orgSlug_+/website+/forms.tsx:227
-#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:1139
+#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:1147
 #: app/routes/_app+/$orgSlug_+/website+/redirects.tsx:962
 #: app/routes/_app+/$orgSlug_+/website+/redirects.tsx:1148
 msgid "Actions"
@@ -2339,7 +2339,7 @@ msgstr "أضف بريدًا إلكترونيًا لدعوتهم إلى التط�
 msgid "Add an emergency contact"
 msgstr "إضافة جهة اتصال للطوارئ"
 
-#: app/routes/_app+/$orgSlug_+/website+/events._index.tsx:212
+#: app/routes/_app+/$orgSlug_+/website+/events._index.tsx:244
 msgid "Add an event, then put the Upcoming events section on any page."
 msgstr "أضف فعالية، ثم ضع قسم الفعاليات القادمة في أي صفحة."
 
@@ -3053,8 +3053,8 @@ msgstr "طوال اليوم"
 msgid "All devices"
 msgstr "كل الأجهزة"
 
-#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:332
-#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:507
+#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:382
+#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:563
 msgid "All events"
 msgstr "كل الفعاليات"
 
@@ -3275,7 +3275,7 @@ msgstr "التحليلات"
 msgid "Analytics and tracking"
 msgstr "التحليلات والتتبع"
 
-#: app/routes/_app+/$orgSlug_+/website+/events._index.tsx:191
+#: app/routes/_app+/$orgSlug_+/website+/events._index.tsx:223
 msgid "Announce workshops, meetups or an open day. Each event gets its own page with an Add to calendar file."
 msgstr "أعلن عن ورش العمل أو اللقاءات أو يوم مفتوح. لكل فعالية صفحتها الخاصة مع ملف للإضافة إلى التقويم."
 
@@ -3315,7 +3315,7 @@ msgstr "الراتب السنوي"
 msgid "Another broadcast in the same window reaches many of the same people."
 msgstr "بثّ آخر في الفترة نفسها يصل إلى عدد كبير من الأشخاص أنفسهم."
 
-#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:256
+#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:299
 msgid "Another event already uses this web address."
 msgstr "فعالية أخرى تستخدم عنوان الويب هذا."
 
@@ -4561,11 +4561,11 @@ msgstr "بواسطة ساعة الدوام"
 msgid "Calendar"
 msgstr "التقويم"
 
-#: app/routes/_app+/$orgSlug_+/website+/events._index.tsx:364
+#: app/routes/_app+/$orgSlug_+/website+/events._index.tsx:407
 msgid "Calendar address"
 msgstr "عنوان التقويم"
 
-#: app/routes/_app+/$orgSlug_+/website+/events._index.tsx:363
+#: app/routes/_app+/$orgSlug_+/website+/events._index.tsx:406
 msgid "Calendar address (public or secret)"
 msgstr "عنوان التقويم (عام أو سري)"
 
@@ -4850,7 +4850,7 @@ msgstr "تعذّر إرسال رسالة نصية إلى هذا الرقم"
 #: app/routes/_app+/$orgSlug_+/staff+/team.import.tsx:270
 #: app/routes/_app+/$orgSlug_+/staff+/team.new.tsx:144
 #: app/routes/_app+/$orgSlug_+/website+/announcements.tsx:627
-#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:902
+#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:910
 #: app/routes/_app+/$orgSlug_+/website+/pages.$pageId.tsx:2140
 #: app/routes/_app+/$orgSlug_+/website+/redirects.tsx:1553
 #: app/routes/_app+/$orgSlug_+/website+/redirects.tsx:1591
@@ -5183,7 +5183,7 @@ msgstr "تغيير تاريخ الاستحقاق"
 msgid "Change the sales source"
 msgstr "تغيير مصدر المبيعات"
 
-#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:853
+#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:917
 msgid "Change this date's time"
 msgstr "تغيير وقت هذا التاريخ"
 
@@ -5316,7 +5316,7 @@ msgstr "اطّلع على قائمة الصيف الجديدة"
 #~ msgid "Check the earning rule: whole numbers only, a three-letter currency such as USD (needed for spend), and a real time zone."
 #~ msgstr "تحقق من قاعدة الكسب: أرقام صحيحة فقط، ورمز عملة من ثلاثة أحرف مثل USD (مطلوب للإنفاق)، ومنطقة زمنية صحيحة."
 
-#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:253
+#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:296
 msgid "Check the event details and try again."
 msgstr "راجع تفاصيل الفعالية وحاول مرة أخرى."
 
@@ -6422,7 +6422,7 @@ msgstr "ربط الحسابات"
 msgid "Connect automatically"
 msgstr "ربط تلقائي"
 
-#: app/routes/_app+/$orgSlug_+/website+/events._index.tsx:370
+#: app/routes/_app+/$orgSlug_+/website+/events._index.tsx:413
 msgid "Connect calendar"
 msgstr "ربط التقويم"
 
@@ -6814,7 +6814,7 @@ msgstr "التكلفة"
 msgid "Costs are estimates from pay rates and scheduled hours. They are not payroll."
 msgstr "التكاليف تقديرات مبنية على معدلات الأجر والساعات المجدولة، وليست كشف رواتب."
 
-#: app/routes/_app+/$orgSlug_+/website+/events._index.tsx:401
+#: app/routes/_app+/$orgSlug_+/website+/events._index.tsx:444
 msgid "Could not be read, trying again soon"
 msgstr "تعذّرت قراءته، سنحاول مجددًا قريبًا"
 
@@ -7118,7 +7118,7 @@ msgstr "إنشاء الصور وتحسينها بالذكاء الاصطناعي
 msgid "Create and manage API keys to authenticate your MCP clients"
 msgstr "إنشاء وإدارة مفاتيح API لمصادقة عملاء MCP"
 
-#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:1063
+#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:1071
 msgid "Create and manage pages for your organization's website."
 msgstr "إنشاء وإدارة صفحات موقع مؤسستك."
 
@@ -7254,7 +7254,7 @@ msgstr "أنشئ أول أتمتة تسويقية لك."
 msgid "Create your first one-time email or SMS campaign."
 msgstr "أنشئ أول حملة بريد إلكتروني أو رسالة نصية لمرة واحدة."
 
-#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:1090
+#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:1098
 msgid "Create your first page to start building your website."
 msgstr "أنشئ صفحتك الأولى لبدء بناء موقعك."
 
@@ -7291,7 +7291,7 @@ msgstr "أُنشئت {0}"
 msgid "Created {createdDate}"
 msgstr "تم الإنشاء {createdDate}"
 
-#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:1129
+#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:1137
 msgid "Created By"
 msgstr "أنشأه"
 
@@ -7611,11 +7611,11 @@ msgstr "تاريخ الميلاد"
 msgid "Date of birth, address and emergency contact. Each time you view these, it is recorded."
 msgstr "تاريخ الميلاد والعنوان وجهة اتصال الطوارئ. يتم تسجيل كل مرة تعرض فيها هذه البيانات."
 
-#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:815
+#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:876
 msgid "Date to move"
 msgstr "التاريخ المراد نقله"
 
-#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:790
+#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:851
 msgid "Date to skip"
 msgstr "التاريخ المراد تخطيه"
 
@@ -7834,8 +7834,8 @@ msgstr "وحدة التأخير مطلوبة."
 #: app/routes/_app+/$orgSlug_+/settings+/chat.tsx:167
 #: app/routes/_app+/$orgSlug_+/website+/announcements.tsx:604
 #: app/routes/_app+/$orgSlug_+/website+/announcements.tsx:641
-#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:839
-#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:917
+#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:847
+#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:925
 #: app/routes/_app+/$orgSlug_+/website+/popups.$popupId.tsx:849
 #: app/routes/_app+/$orgSlug_+/website+/redirects.tsx:1085
 #: app/routes/_app+/$orgSlug_+/website+/redirects.tsx:1607
@@ -7923,7 +7923,7 @@ msgstr "حذف لوحة التحكم"
 msgid "Delete data and switch"
 msgstr "حذف البيانات والتبديل"
 
-#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:932
+#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:996
 msgid "Delete event"
 msgstr "حذف الفعالية"
 
@@ -7981,7 +7981,7 @@ msgstr "حذف المؤسسة؟"
 msgid "Delete own notes"
 msgstr "حذف الملاحظات الخاصة"
 
-#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:853
+#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:861
 msgid "Delete page?"
 msgstr "حذف الصفحة؟"
 
@@ -8139,7 +8139,7 @@ msgstr "صف متى يجب على الوكيل التحويل إلى جهة ات
 msgid "Description"
 msgstr "الوصف"
 
-#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:571
+#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:627
 msgid "Description ({language})"
 msgstr "الوصف ({language})"
 
@@ -8191,7 +8191,7 @@ msgstr "إعدادات مدمرة لا يمكن التراجع عنها. سيت�
 #: app/components/staff/staff-profile-page.tsx:98
 #: app/components/workspace-breadcrumb.tsx:134
 #: app/routes/_app+/$orgSlug_+/marketing+/print.$designId.tsx:811
-#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:547
+#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:603
 #: app/routes/mock-payments+/stripe.connect.dashboard.$accountId.tsx:92
 msgid "Details"
 msgstr "التفاصيل"
@@ -8316,7 +8316,7 @@ msgstr "تجاهل تغييرات غير منشورة"
 #: app/components/settings/connections.tsx:89
 #: app/routes/_app+/$orgSlug_+/marketing+/social.accounts.tsx:346
 #: app/routes/_app+/$orgSlug_+/marketing+/social.accounts.tsx:377
-#: app/routes/_app+/$orgSlug_+/website+/events._index.tsx:444
+#: app/routes/_app+/$orgSlug_+/website+/events._index.tsx:487
 #: app/routes/_app+/$orgSlug_+/website+/seo._index.tsx:503
 msgid "Disconnect"
 msgstr "قطع الاتصال"
@@ -8345,7 +8345,7 @@ msgstr "إلغاء ربط Canva"
 msgid "Disconnect every domain?"
 msgstr "هل تريد فصل كل النطاقات؟"
 
-#: app/routes/_app+/$orgSlug_+/website+/events._index.tsx:430
+#: app/routes/_app+/$orgSlug_+/website+/events._index.tsx:473
 msgid "Disconnect this calendar? Its events are removed from your website."
 msgstr "فصل هذا التقويم؟ ستُزال فعالياته من موقعك."
 
@@ -8414,7 +8414,7 @@ msgstr "لا يساوي"
 msgid "Does not expire"
 msgstr "لا تنتهي صلاحيتها"
 
-#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:699
+#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:760
 msgid "Does not repeat"
 msgstr "لا تتكرر"
 
@@ -8564,11 +8564,11 @@ msgstr "مسودة"
 #: app/routes/_app+/$orgSlug_+/marketing+/print._index.tsx:142
 #: app/routes/_app+/$orgSlug_+/marketing+/print.$designId.tsx:903
 #: app/routes/_app+/$orgSlug_+/media.tsx:1586
-#: app/routes/_app+/$orgSlug_+/website+/events._index.tsx:268
+#: app/routes/_app+/$orgSlug_+/website+/events._index.tsx:300
 #: app/routes/_app+/$orgSlug_+/website+/forms.$formId.tsx:548
 #: app/routes/_app+/$orgSlug_+/website+/forms.tsx:270
 #: app/routes/_app+/$orgSlug_+/website+/legal.tsx:482
-#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:770
+#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:778
 #: app/routes/_app+/$orgSlug_+/website+/pages.$pageId.tsx:6506
 #: app/routes/_app+/$orgSlug_+/website+/popups._index.tsx:138
 #: app/routes/_app+/$orgSlug_+/website+/popups.$popupId.tsx:473
@@ -8868,7 +8868,7 @@ msgstr "قاعدة الكسب"
 #: app/routes/_app+/$orgSlug_+/staff+/positions.tsx:240
 #: app/routes/_app+/$orgSlug_+/website+/announcements.tsx:591
 #: app/routes/_app+/$orgSlug_+/website+/legal.tsx:509
-#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:796
+#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:804
 #: app/routes/_app+/$orgSlug_+/website+/redirects.tsx:1078
 msgid "Edit"
 msgstr "تعديل"
@@ -9278,15 +9278,15 @@ msgstr "إنهاء دون اختيار"
 #: app/components/loyalty/promotions-panel.tsx:192
 #: app/routes/_app+/$orgSlug_+/settings+/labs.tsx:125
 #: app/routes/_app+/$orgSlug_+/website+/announcements.tsx:456
-#: app/routes/_app+/$orgSlug_+/website+/events._index.tsx:183
-#: app/routes/_app+/$orgSlug_+/website+/events._index.tsx:184
+#: app/routes/_app+/$orgSlug_+/website+/events._index.tsx:215
+#: app/routes/_app+/$orgSlug_+/website+/events._index.tsx:216
 #: app/routes/_app+/$orgSlug_+/website+/experiments.tsx:414
 msgid "Ended"
 msgstr "انتهت"
 
 #: app/components/loyalty/promotions-panel.tsx:591
 #: app/components/staff/schedule/shift-editor-sheet.tsx:471
-#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:664
+#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:720
 msgid "Ends"
 msgstr "تنتهي"
 
@@ -9780,9 +9780,9 @@ msgstr "الأجور التقديرية حسب الوظيفة خلال آخر 30
 msgid "Evening line cook, three nights a week, must be comfortable on grill"
 msgstr "طاهٍ مسائي على الخط، ثلاث ليالٍ في الأسبوع، يجيد العمل على الشواية"
 
-#: app/routes/_app+/$orgSlug_+/website+/events._index.tsx:222
-#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:317
-#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:493
+#: app/routes/_app+/$orgSlug_+/website+/events._index.tsx:254
+#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:367
+#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:549
 msgid "Event"
 msgstr "فعالية"
 
@@ -9803,7 +9803,7 @@ msgid "Event-driven workflows with triggers, delays, and actions."
 msgstr "سير عمل قائم على الأحداث مع محفّزات وتأخيرات وإجراءات."
 
 #: app/routes/_app+/$orgSlug_+/website+/_layout.tsx:101
-#: app/routes/_app+/$orgSlug_+/website+/events._index.tsx:189
+#: app/routes/_app+/$orgSlug_+/website+/events._index.tsx:221
 msgid "Events"
 msgstr "الفعاليات"
 
@@ -9942,7 +9942,7 @@ msgstr "وردية نموذجية"
 #~ msgid "Excel dates were converted to year-first dates."
 #~ msgstr "تم تحويل تواريخ Excel إلى صيغة السنة أولاً."
 
-#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:785
+#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:846
 msgid "Exceptions"
 msgstr "الاستثناءات"
 
@@ -10040,7 +10040,7 @@ msgstr "تصدير CSV (هذه الوظيفة)"
 msgid "Export data"
 msgstr "تصدير البيانات"
 
-#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:1027
+#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:1035
 msgid "Export pages"
 msgstr "تصدير الصفحات"
 
@@ -10675,7 +10675,7 @@ msgstr "ملفات PDF مجانية من البروفة المعتمدة."
 msgid "Frequently asked questions"
 msgstr "الأسئلة الشائعة"
 
-#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:266
+#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:310
 msgid "Fri"
 msgstr "الجمعة"
 
@@ -10704,7 +10704,7 @@ msgstr "من {from}"
 msgid "From a file"
 msgstr "من ملف"
 
-#: app/routes/_app+/$orgSlug_+/website+/events._index.tsx:253
+#: app/routes/_app+/$orgSlug_+/website+/events._index.tsx:285
 msgid "From calendar"
 msgstr "من التقويم"
 
@@ -10725,11 +10725,11 @@ msgstr "من هنا يتولى الذكاء الاصطناعي بقية المك
 msgid "From Name (Optional)"
 msgstr "اسم المرسل (اختياري)"
 
-#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:350
+#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:400
 msgid "From the calendar"
 msgstr "من التقويم"
 
-#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:319
+#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:369
 msgid "From your calendar {sourceLabel}. Change its title and time in the calendar."
 msgstr "من تقويمك {sourceLabel}. غيّر عنوانها ووقتها في التقويم."
 
@@ -10900,7 +10900,7 @@ msgstr "إرسال ملاحظات"
 msgid "Give me examples"
 msgstr "أعطني أمثلة"
 
-#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:255
+#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:298
 msgid "Give the event a title."
 msgstr "أعطِ الفعالية عنوانًا."
 
@@ -11010,7 +11010,7 @@ msgstr "حسن نية"
 msgid "Google Analytics ID"
 msgstr "معرّف Google Analytics"
 
-#: app/routes/_app+/$orgSlug_+/website+/events._index.tsx:339
+#: app/routes/_app+/$orgSlug_+/website+/events._index.tsx:382
 msgid "Google Calendar"
 msgstr "تقويم جوجل"
 
@@ -11294,8 +11294,8 @@ msgstr "مرحبًا {personName}، أدخل رقمك السري"
 msgid "Hi, {userName}"
 msgstr "مرحباً، {userName}"
 
-#: app/routes/_app+/$orgSlug_+/website+/events._index.tsx:266
-#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:352
+#: app/routes/_app+/$orgSlug_+/website+/events._index.tsx:298
+#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:402
 msgid "Hidden"
 msgstr "مخفي"
 
@@ -11317,7 +11317,7 @@ msgstr "إخفاء التفاصيل"
 msgid "Hide from search engines"
 msgstr "إخفاء عن محركات البحث"
 
-#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:336
+#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:386
 msgid "Hide from site"
 msgstr "إخفاء من الموقع"
 
@@ -11462,13 +11462,13 @@ msgstr "العطل"
 #: app/components/workspace-breadcrumb.tsx:100
 #: app/components/workspace-breadcrumb.tsx:142
 #: app/components/workspace-breadcrumb.tsx:156
-#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:748
+#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:756
 #: app/routes/_app+/$orgSlug_+/website+/pages.$pageId.tsx:6541
 #: app/routes/_app+/$orgSlug_+/website+/pages.$pageId.tsx:6563
 msgid "Home"
 msgstr "الرئيسية"
 
-#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:1150
+#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:1158
 #: app/routes/_app+/$orgSlug_+/website+/popups.$popupId.tsx:380
 msgid "Home page"
 msgstr "الصفحة الرئيسية"
@@ -11846,7 +11846,7 @@ msgstr "اكتمل الاستيراد"
 msgid "Import from Canva"
 msgstr "الاستيراد من Canva"
 
-#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:1020
+#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:1028
 msgid "Import pages"
 msgstr "استيراد الصفحات"
 
@@ -11882,7 +11882,7 @@ msgstr "تم الاستيراد: أُضيف {created}، وتغيّر {updated}،
 msgid "Importing from Canva…"
 msgstr "جارٍ الاستيراد من Canva…"
 
-#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:1020
+#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:1028
 msgid "Importing..."
 msgstr "جارٍ الاستيراد..."
 
@@ -11929,7 +11929,7 @@ msgstr "قيد الاستخدام. انشر صفحتك ليظهر للجميع."
 msgid "In your manager account, open Staff, Time clock, then Tablets."
 msgstr "من حساب المدير، افتح «الموظفون» ثم «ساعة الدوام» ثم «الأجهزة اللوحية»."
 
-#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:646
+#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:702
 msgid "In your website's time zone ({timezone})."
 msgstr "حسب المنطقة الزمنية لموقعك ({timezone})."
 
@@ -13053,12 +13053,12 @@ msgstr "رابط"
 msgid "Link (optional)"
 msgstr "رابط (اختياري)"
 
-#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:610
+#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:666
 msgid "Link (tickets, sign-up, any page)"
 msgstr "رابط (تذاكر، تسجيل، أي صفحة)"
 
-#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:406
-#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:622
+#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:456
+#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:678
 msgid "Link button text"
 msgstr "نص زر الرابط"
 
@@ -13109,7 +13109,7 @@ msgstr "عنوان الرابط"
 msgid "Link URL is required when a link is enabled"
 msgstr "رابط URL مطلوب عند تفعيل الرابط"
 
-#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:257
+#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:300
 msgid "Links must be a page of your site (starting with /) or a full https:// address."
 msgstr "يجب أن يكون الرابط صفحة من موقعك (يبدأ بـ /) أو عنوانًا كاملًا يبدأ بـ https://."
 
@@ -14209,7 +14209,7 @@ msgstr "الوحدة"
 msgid "Modules included"
 msgstr "الوحدات المشمولة"
 
-#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:262
+#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:306
 msgid "Mon"
 msgstr "الاثنين"
 
@@ -14234,12 +14234,12 @@ msgid "monthly"
 msgstr "شهريًا"
 
 #: app/components/settings/cards/organization/billing-card.tsx:241
-#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:701
+#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:762
 #: app/routes/organizations+/create.tsx:933
 msgid "Monthly"
 msgstr "شهري"
 
-#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:726
+#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:787
 msgid "Monthly on"
 msgstr "شهريًا في"
 
@@ -14267,7 +14267,7 @@ msgstr "مزيد من الإجراءات لـ {name}"
 msgid "More actions for {title}"
 msgstr "المزيد من الإجراءات لـ {title}"
 
-#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:765
+#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:826
 msgid "More dates (YYYY-MM-DD, separated by commas)"
 msgstr "تواريخ إضافية (YYYY-MM-DD، مفصولة بفواصل)"
 
@@ -14637,11 +14637,11 @@ msgstr "الوجهة الجديدة"
 msgid "New Email"
 msgstr "البريد الإلكتروني الجديد"
 
-#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:831
+#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:892
 msgid "New end"
 msgstr "النهاية الجديدة"
 
-#: app/routes/_app+/$orgSlug_+/website+/events._index.tsx:202
+#: app/routes/_app+/$orgSlug_+/website+/events._index.tsx:234
 msgid "New event"
 msgstr "فعالية جديدة"
 
@@ -14696,7 +14696,7 @@ msgstr "ملاحظة جديدة"
 msgid "New page"
 msgstr "صفحة جديدة"
 
-#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:1078
+#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:1086
 msgid "New Page"
 msgstr "صفحة جديدة"
 
@@ -14751,7 +14751,7 @@ msgstr "جدول جديد"
 msgid "New scheduled report"
 msgstr "تقرير مجدول جديد"
 
-#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:822
+#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:883
 msgid "New start"
 msgstr "البداية الجديدة"
 
@@ -14789,11 +14789,11 @@ msgstr "يتوفر قالب أحدث"
 #: app/components/loyalty/loyalty-page.tsx:622
 #: app/components/website/create-page-dialog.tsx:131
 #: app/routes/_app+/$orgSlug_+/mailbox.tsx:518
-#: app/routes/_app+/$orgSlug_+/website+/events._index.tsx:228
+#: app/routes/_app+/$orgSlug_+/website+/events._index.tsx:260
 msgid "Next"
 msgstr "التالي"
 
-#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:909
+#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:973
 msgid "Next dates"
 msgstr "المواعيد القادمة"
 
@@ -15085,7 +15085,7 @@ msgstr "لم يتم العثور على رموز تعبيرية"
 msgid "No end"
 msgstr "بلا نهاية"
 
-#: app/routes/_app+/$orgSlug_+/website+/events._index.tsx:210
+#: app/routes/_app+/$orgSlug_+/website+/events._index.tsx:242
 msgid "No events yet"
 msgstr "لا توجد فعاليات بعد"
 
@@ -15355,12 +15355,12 @@ msgstr "لا توجد منظمة بالمعرف \"{orgSlug}\""
 msgid "No other members to share with"
 msgstr "لا يوجد أعضاء آخرون للمشاركة معهم"
 
-#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:1114
+#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:1122
 msgid "No pages match that search"
 msgstr "لا توجد صفحات تطابق هذا البحث"
 
 #: app/components/website/link-inspector.tsx:447
-#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:1088
+#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:1096
 msgid "No pages yet"
 msgstr "لا توجد صفحات بعد"
 
@@ -16354,7 +16354,7 @@ msgstr "تشغيل"
 msgid "On break"
 msgstr "في استراحة"
 
-#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:702
+#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:763
 msgid "On chosen dates"
 msgstr "في تواريخ محددة"
 
@@ -16399,11 +16399,11 @@ msgstr "في الأول من كل شهر الساعة {hour} ({zone})"
 msgid "On the 1st of the month"
 msgstr "في الأول من الشهر"
 
-#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:736
+#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:797
 msgid "On the same date"
 msgstr "في التاريخ نفسه"
 
-#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:738
+#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:799
 msgid "On the same weekday (for example the second Friday)"
 msgstr "في يوم الأسبوع نفسه (مثل الجمعة الثانية)"
 
@@ -17333,7 +17333,7 @@ msgstr "الملكية: {ownership}"
 #: app/routes/_app+/$orgSlug_+/marketing+/print.$designId.tsx:743
 #: app/routes/_app+/$orgSlug_+/website+/activity.tsx:99
 #: app/routes/_app+/$orgSlug_+/website+/experiments.tsx:280
-#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:1126
+#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:1134
 msgid "Page"
 msgstr "صفحة"
 
@@ -17341,7 +17341,7 @@ msgstr "صفحة"
 msgid "Page {page} of {lastPage}"
 msgstr "الصفحة {page} من {lastPage}"
 
-#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:785
+#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:793
 msgid "Page actions"
 msgstr "إجراءات الصفحة"
 
@@ -17364,12 +17364,12 @@ msgstr "رابط الصفحة"
 #: app/components/workspace-breadcrumb.tsx:56
 #: app/routes/_app+/$orgSlug_+/website+/_layout.tsx:55
 #: app/routes/_app+/$orgSlug_+/website+/legal.tsx:440
-#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:1061
+#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:1069
 #: app/routes/_app+/$orgSlug_+/website+/popups.$popupId.tsx:682
 msgid "Pages"
 msgstr "الصفحات"
 
-#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:996
+#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:1004
 msgid "Pages export file"
 msgstr "ملف تصدير الصفحات"
 
@@ -17523,7 +17523,7 @@ msgstr "الصق رابطًا أو كود التضمين من المزوّد"
 msgid "Paste a list or choose a CSV file. You review it next."
 msgstr "الصق قائمة أو اختر ملف CSV. ستراجعها في الخطوة التالية."
 
-#: app/routes/_app+/$orgSlug_+/website+/events._index.tsx:295
+#: app/routes/_app+/$orgSlug_+/website+/events._index.tsx:327
 msgid "Paste the calendar's public address, a webcal:// link or its calendar ID."
 msgstr "الصق العنوان العام للتقويم أو رابط webcal:// أو معرّف التقويم."
 
@@ -17981,8 +17981,8 @@ msgstr "صورة + بطاقة"
 msgid "Photo + text"
 msgstr "صورة + نص"
 
-#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:382
-#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:598
+#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:432
+#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:654
 msgid "Photo address"
 msgstr "رابط الصورة"
 
@@ -18918,10 +18918,10 @@ msgstr "الوصول العام"
 #: app/components/phone-agent/flow-editor/flow-canvas.tsx:699
 #: app/components/staff/schedule/publish-dialog.tsx:322
 #: app/routes/_app+/$orgSlug_+/marketing+/automations._index.tsx:430
-#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:527
+#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:583
 #: app/routes/_app+/$orgSlug_+/website+/forms.$formId.tsx:628
 #: app/routes/_app+/$orgSlug_+/website+/legal.tsx:552
-#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:814
+#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:822
 #: app/routes/_app+/$orgSlug_+/website+/pages.$pageId.tsx:6618
 #: app/routes/_app+/$orgSlug_+/website+/popups.$popupId.tsx:837
 msgid "Publish"
@@ -19001,11 +19001,11 @@ msgstr "انشر موقعك أولًا."
 #: app/components/staff/schedule/publish-dialog.tsx:374
 #: app/components/staff/schedule/shift-block.tsx:38
 #: app/components/website/form-builder-sidebar.tsx:1020
-#: app/routes/_app+/$orgSlug_+/website+/events._index.tsx:264
+#: app/routes/_app+/$orgSlug_+/website+/events._index.tsx:296
 #: app/routes/_app+/$orgSlug_+/website+/forms.$formId.tsx:546
 #: app/routes/_app+/$orgSlug_+/website+/forms.tsx:268
 #: app/routes/_app+/$orgSlug_+/website+/legal.tsx:480
-#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:768
+#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:776
 #: app/routes/_app+/$orgSlug_+/website+/pages.$pageId.tsx:6504
 #: app/routes/_app+/$orgSlug_+/website+/popups._index.tsx:136
 #: app/routes/_app+/$orgSlug_+/website+/popups.$popupId.tsx:471
@@ -19707,8 +19707,8 @@ msgstr "الإزالة غير منشورة"
 #: app/components/website/domain/forwarding-panel.tsx:194
 #: app/components/website/domain/records-panel.tsx:297
 #: app/components/website/domain/site-domains-card.tsx:274
-#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:863
-#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:888
+#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:927
+#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:952
 #: app/routes/_app+/$orgSlug_+/website+/pages.$pageId.tsx:3015
 msgid "Remove"
 msgstr "إزالة"
@@ -20025,8 +20025,8 @@ msgstr "التكرار في"
 msgid "Repeat on other days"
 msgstr "التكرار في أيام أخرى"
 
-#: app/routes/_app+/$orgSlug_+/website+/events._index.tsx:244
-#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:676
+#: app/routes/_app+/$orgSlug_+/website+/events._index.tsx:276
+#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:732
 msgid "Repeats"
 msgstr "تتكرر"
 
@@ -20781,7 +20781,7 @@ msgstr "نفس الهاتف أو البريد الإلكتروني لصف ساب
 msgid "Sans"
 msgstr "بدون زوائد"
 
-#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:267
+#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:311
 msgid "Sat"
 msgstr "السبت"
 
@@ -20830,8 +20830,8 @@ msgstr "المملكة العربية السعودية (KSA)"
 #: app/routes/_app+/$orgSlug_+/media.tsx:2650
 #: app/routes/_app+/$orgSlug_+/notes-kanban-board.tsx:863
 #: app/routes/_app+/$orgSlug_+/staff+/positions.tsx:458
-#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:342
-#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:510
+#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:392
+#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:566
 #: app/routes/_app+/$orgSlug_+/website+/popups.$popupId.tsx:820
 #: app/routes/_app+/$orgSlug_+/website+/seo._index.tsx:339
 msgid "Save"
@@ -20846,7 +20846,7 @@ msgstr "وفّر 20٪"
 #~ msgid "Save after-call settings"
 #~ msgstr "حفظ إعدادات ما بعد المكالمة"
 
-#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:525
+#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:581
 msgid "Save and publish"
 msgstr "حفظ ونشر"
 
@@ -21080,8 +21080,8 @@ msgid "Saved training rule \"{title}\""
 msgstr "تم حفظ قاعدة التدريب \"{title}\""
 
 #: app/components/hiring/job-editor.tsx:145
-#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:422
-#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:540
+#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:478
+#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:596
 msgid "Saved."
 msgstr "تم الحفظ."
 
@@ -21431,7 +21431,7 @@ msgstr "ابحث أو صفِّ لتضييق القائمة."
 msgid "Search or jump to…"
 msgstr "ابحث أو انتقل إلى…"
 
-#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:1104
+#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:1112
 msgid "Search pages..."
 msgstr "البحث في الصفحات..."
 
@@ -21867,7 +21867,7 @@ msgstr "إرسال دعوات للانضمام إلى مساحة عمل المن
 msgid "Send it again"
 msgstr "إرسالها مرة أخرى"
 
-#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:865
+#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:873
 msgid "Send its visitors to"
 msgstr "إرسال زوارها إلى"
 
@@ -22403,7 +22403,7 @@ msgstr "كان يجب تحويل المكالمة"
 msgid "Show"
 msgstr "إظهار"
 
-#: app/routes/_app+/$orgSlug_+/website+/events._index.tsx:342
+#: app/routes/_app+/$orgSlug_+/website+/events._index.tsx:385
 msgid "Show a calendar's upcoming events here too. We read it a few times a day and never change it. You can hide an event, add a photo and a ticket or sign-up link; those stay when the calendar updates."
 msgstr "اعرض هنا أيضًا الفعاليات القادمة من تقويم. نقرؤه بضع مرات يوميًا ولا نغيّره أبدًا. يمكنك إخفاء فعالية أو إضافة صورة ورابط للتذاكر أو التسجيل، وتبقى هذه التغييرات عند تحديث التقويم."
 
@@ -22477,7 +22477,7 @@ msgstr "عرض المزيد"
 msgid "Show more ({shownCount} of {heldTotal})"
 msgstr "عرض المزيد ({shownCount} من {heldTotal})"
 
-#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:338
+#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:388
 msgid "Show on site"
 msgstr "إظهار في الموقع"
 
@@ -22568,7 +22568,7 @@ msgstr "يتم عرض آخر 30 دفعة. رقم المبلغ في الطريق 
 msgid "Showing the newest {shown} of {total}. Search or filter to narrow the list."
 msgstr "عرض أحدث {shown} من {total}. ابحث أو صفِّ لتضييق القائمة."
 
-#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:352
+#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:402
 msgid "Shown"
 msgstr "ظاهرة"
 
@@ -22717,7 +22717,7 @@ msgstr "الحجم:"
 msgid "Skip for now"
 msgstr "تخطي الآن"
 
-#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:809
+#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:870
 msgid "Skip this date"
 msgstr "تخطي هذا التاريخ"
 
@@ -22729,7 +22729,7 @@ msgstr "تخطي هذه المهمة"
 msgid "Skipped"
 msgstr "تم تخطيها"
 
-#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:860
+#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:924
 msgid "Skipped {date}"
 msgstr "تم تخطي {date}"
 
@@ -23256,7 +23256,7 @@ msgstr "جارٍ البدء…"
 
 #: app/components/loyalty/promotions-panel.tsx:582
 #: app/components/staff/schedule/shift-editor-sheet.tsx:465
-#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:653
+#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:709
 msgid "Starts"
 msgstr "تبدأ"
 
@@ -23310,9 +23310,9 @@ msgstr "الإحصائيات"
 #: app/routes/_app+/$orgSlug_+/settings+/payouts.tsx:242
 #: app/routes/_app+/$orgSlug_+/staff+/team.tsx:236
 #: app/routes/_app+/$orgSlug_+/website+/announcements.tsx:753
-#: app/routes/_app+/$orgSlug_+/website+/events._index.tsx:225
+#: app/routes/_app+/$orgSlug_+/website+/events._index.tsx:257
 #: app/routes/_app+/$orgSlug_+/website+/forms.tsx:217
-#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:1132
+#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:1140
 #: app/routes/_app+/$orgSlug_+/website+/popups._index.tsx:100
 #: app/routes/mock-payments+/checkout-com.dashboard.tsx:122
 #: app/routes/mock-payments+/checkout-com.dashboard.tsx:222
@@ -23565,7 +23565,7 @@ msgstr "الملخص"
 msgid "Summer promo"
 msgstr "عرض الصيف"
 
-#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:261
+#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:305
 msgid "Sun"
 msgstr "الأحد"
 
@@ -24156,11 +24156,11 @@ msgstr "شكرًا لك. سنراسلك عندما يصبح جاهزًا. الط
 msgid "That address belongs to our own platform and cannot be connected."
 msgstr "هذا العنوان تابع لمنصتنا ولا يمكن ربطه."
 
-#: app/routes/_app+/$orgSlug_+/website+/events._index.tsx:296
+#: app/routes/_app+/$orgSlug_+/website+/events._index.tsx:328
 msgid "That address cannot be used. It must be a public https:// address."
 msgstr "لا يمكن استخدام هذا العنوان. يجب أن يكون عنوان https:// عامًا."
 
-#: app/routes/_app+/$orgSlug_+/website+/events._index.tsx:298
+#: app/routes/_app+/$orgSlug_+/website+/events._index.tsx:330
 msgid "That address does not lead to a calendar."
 msgstr "هذا العنوان لا يقود إلى تقويم."
 
@@ -24189,15 +24189,17 @@ msgstr "هذه الاستراحة لم تحدث بعد."
 msgid "That broadcast no longer exists."
 msgstr "هذه الرسالة الجماعية لم تعد موجودة."
 
-#: app/routes/_app+/$orgSlug_+/website+/events._index.tsx:300
-msgid "That calendar has too many upcoming events to import. Use a calendar with fewer, or remove old events."
-msgstr "يحتوي هذا التقويم على عدد كبير جدًا من الفعاليات القادمة للاستيراد. استخدم تقويمًا بعدد أقل، أو احذف الفعاليات القديمة."
+#: app/routes/_app+/$orgSlug_+/website+/events._index.tsx:332
+msgid "That calendar has too many events to import. Use a calendar with fewer, or remove repeating events that have ended (finished one-off events do not count)."
+msgstr "يحتوي هذا التقويم على عدد كبير جدًا من الفعاليات للاستيراد. استخدم تقويمًا بعدد أقل، أو احذف الفعاليات المتكررة التي انتهت (الفعاليات لمرة واحدة التي انتهت لا تُحتسب)."
 
-#: app/routes/_app+/$orgSlug_+/website+/events._index.tsx:302
+#: app/routes/_app+/$orgSlug_+/website+/events._index.tsx:300
+
+#: app/routes/_app+/$orgSlug_+/website+/events._index.tsx:335
 msgid "That calendar is no longer connected."
 msgstr "هذا التقويم لم يعد مرتبطًا."
 
-#: app/routes/_app+/$orgSlug_+/website+/events._index.tsx:299
+#: app/routes/_app+/$orgSlug_+/website+/events._index.tsx:331
 msgid "That calendar is too large to import."
 msgstr "هذا التقويم أكبر من أن يُستورد."
 
@@ -24299,11 +24301,11 @@ msgstr "ملف Excel هذا كبير جداً. الحد الأقصى 2 ميغا�
 msgid "That file could not be read. Try another file."
 msgstr "تعذّرت قراءة هذا الملف. جرّب ملفاً آخر."
 
-#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:978
+#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:986
 msgid "That file has more pages than can be imported at once."
 msgstr "يحتوي هذا الملف على صفحات أكثر مما يمكن استيراده دفعة واحدة."
 
-#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:976
+#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:984
 msgid "That file is too large."
 msgstr "هذا الملف كبير جدًا."
 
@@ -24319,7 +24321,7 @@ msgstr "هذا الملف كبير جدًا. استخدم ملفًا أقل من
 msgid "That is a subdomain"
 msgstr "هذا نطاق فرعي"
 
-#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:985
+#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:993
 msgid "That is not a valid pages export."
 msgstr "هذا ليس ملف تصدير صفحات صالحًا."
 
@@ -24856,7 +24858,7 @@ msgstr "يجب أن تكون النهاية بعد البداية."
 msgid "The end has to come after the start."
 msgstr "يجب أن يأتي الانتهاء بعد البدء."
 
-#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:254
+#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:297
 msgid "The end must be after the start, and an event lasts at most 24 hours."
 msgstr "يجب أن تكون النهاية بعد البداية، ولا تتجاوز الفعالية 24 ساعة."
 
@@ -24947,7 +24949,7 @@ msgstr "أرجع مزود الهوية خطأ أو تعذر الوصول إلي�
 msgid "The identity provider sent back a response that could not be read."
 msgstr "أرسل مزود الهوية استجابة تعذر قراءتها."
 
-#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:974
+#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:982
 msgid "The import did not finish. Check your connection and try again."
 msgstr "لم يكتمل الاستيراد. تحقق من اتصالك وحاول مرة أخرى."
 
@@ -25123,7 +25125,7 @@ msgstr "المنطقة الزمنية لتقارير المنظمة. اليوم 
 msgid "The original is ahead."
 msgstr "الأصل في المقدمة."
 
-#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:723
+#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:731
 #: app/routes/_app+/$orgSlug_+/website+/pages.$pageId.tsx:6169
 msgid "The page could not be updated. Try again."
 msgstr "تعذّر تحديث الصفحة. حاول مرة أخرى."
@@ -25727,7 +25729,7 @@ msgstr "يمكن لهذا الحساب الاطلاع على الوظائف دو
 msgid "This account is no longer connected. Connect it again, then retry."
 msgstr "لم يعد هذا الحساب مرتبطًا. أعد ربطه ثم حاول مرة أخرى."
 
-#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:856
+#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:864
 msgid "This action cannot be undone. Are you sure you want to delete \"{pageTitle}\"?"
 msgstr "لا يمكن التراجع عن هذا الإجراء. هل أنت متأكد من رغبتك في حذف \"{pageTitle}\"؟"
 
@@ -25801,6 +25803,10 @@ msgstr "لن يحتفظ هذا المتصفح بالربط. أوقف التصف�
 #: ../../packages/marketing/src/components/broadcast-check-dialog.tsx:27
 msgid "This button has no link."
 msgstr "هذا الزر بلا رابط."
+
+#: app/routes/_app+/$orgSlug_+/website+/events._index.tsx:334
+msgid "This calendar is being updated right now. Try again in a few minutes."
+msgstr "يجري تحديث هذا التقويم الآن. حاول مرة أخرى بعد بضع دقائق."
 
 #: app/components/phone-agent/flow-editor/flow-canvas.tsx:458
 msgid "This call flow can't be saved yet"
@@ -25970,6 +25976,10 @@ msgstr "هذا النطاق يستقبل البريد"
 #: app/components/staff/schedule/shift-editor-sheet.tsx:731
 msgid "This draft shift is deleted straight away."
 msgstr "تُحذف مسودة الوردية هذه فورًا."
+
+#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:301
+msgid "This event is no longer in the calendar."
+msgstr "لم تعد هذه الفعالية موجودة في التقويم."
 
 #: app/components/settings/cards/organization/site-theme-card.tsx:476
 msgid "This font has no licence confirmation yet."
@@ -26510,7 +26520,7 @@ msgstr "ثلاثة"
 msgid "Three letters, such as USD."
 msgstr "ثلاثة أحرف، مثل USD."
 
-#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:265
+#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:309
 msgid "Thu"
 msgstr "الخميس"
 
@@ -26518,7 +26528,7 @@ msgstr "الخميس"
 msgid "Thursday"
 msgstr "الخميس"
 
-#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:394
+#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:444
 msgid "Ticket or sign-up link"
 msgstr "رابط التذاكر أو التسجيل"
 
@@ -26758,7 +26768,7 @@ msgstr "البقشيش على الطلبات عبر الإنترنت المحت�
 msgid "Title"
 msgstr "العنوان"
 
-#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:560
+#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:616
 msgid "Title ({language})"
 msgstr "العنوان ({language})"
 
@@ -27158,7 +27168,7 @@ msgstr "جرّب اسمًا آخر أو امسح البحث."
 msgid "Try a different search or clear the filters."
 msgstr "جرّب بحثًا مختلفًا أو امسح عوامل التصفية."
 
-#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:1116
+#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:1124
 #: app/routes/_app+/$orgSlug_+/website+/redirects.tsx:936
 #: app/routes/_app+/$orgSlug_+/website+/redirects.tsx:1125
 msgid "Try a different search term or clear the search."
@@ -27266,7 +27276,7 @@ msgstr "TTL"
 msgid "TTL must be Auto or 60 to 86400 seconds."
 msgstr "يجب أن تكون TTL تلقائية أو من 60 إلى 86400 ثانية."
 
-#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:263
+#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:307
 msgid "Tue"
 msgstr "الثلاثاء"
 
@@ -27601,10 +27611,10 @@ msgstr "فاتورة غير مدفوعة"
 msgid "Unpaid time off"
 msgstr "إجازة غير مدفوعة"
 
-#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:517
+#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:573
 #: app/routes/_app+/$orgSlug_+/website+/forms.$formId.tsx:652
 #: app/routes/_app+/$orgSlug_+/website+/legal.tsx:550
-#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:829
+#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:837
 #: app/routes/_app+/$orgSlug_+/website+/pages.$pageId.tsx:6679
 #: app/routes/_app+/$orgSlug_+/website+/popups.$popupId.tsx:835
 msgid "Unpublish"
@@ -27666,7 +27676,7 @@ msgstr "ألغى الاشتراك"
 msgid "Until"
 msgstr "حتى"
 
-#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:746
+#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:807
 msgid "Until (optional)"
 msgstr "حتى (اختياري)"
 
@@ -27742,7 +27752,7 @@ msgid "Up to 64 characters. Leave it empty to use {organizationName}."
 msgstr "حتى 64 حرفًا. اتركه فارغًا لاستخدام {organizationName}."
 
 #: app/components/staff/schedule/time-off-page.tsx:211
-#: app/routes/_app+/$orgSlug_+/website+/events._index.tsx:182
+#: app/routes/_app+/$orgSlug_+/website+/events._index.tsx:214
 msgid "Upcoming"
 msgstr "القادمة"
 
@@ -27763,7 +27773,7 @@ msgstr "التحديث من Canva"
 msgid "Update my availability"
 msgstr "تحديث توفّري"
 
-#: app/routes/_app+/$orgSlug_+/website+/events._index.tsx:419
+#: app/routes/_app+/$orgSlug_+/website+/events._index.tsx:462
 msgid "Update now"
 msgstr "تحديث الآن"
 
@@ -27797,7 +27807,7 @@ msgstr "قم بتحديث صورتك وبياناتك الشخصية هنا."
 
 #: app/routes/_app+/$orgSlug_+/website+/announcements.tsx:762
 #: app/routes/_app+/$orgSlug_+/website+/forms.tsx:220
-#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:1135
+#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:1143
 msgid "Updated"
 msgstr "تم التحديث"
 
@@ -27809,7 +27819,7 @@ msgstr "تم التحديث منذ {timeAgo}"
 msgid "Updated {updated}"
 msgstr "تم التحديث {updated}"
 
-#: app/routes/_app+/$orgSlug_+/website+/events._index.tsx:461
+#: app/routes/_app+/$orgSlug_+/website+/events._index.tsx:504
 msgid "Updated {when}"
 msgstr "تم التحديث {when}"
 
@@ -28726,7 +28736,7 @@ msgstr "التحذيرات لا تمنعك من الحفظ أو النشر."
 msgid "Watch it, then accept it to use it on your site. Your current hero stays until you do."
 msgstr "شاهده ثم وافق عليه لاستخدامه في موقعك. تبقى واجهتك الحالية حتى تفعل ذلك."
 
-#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:893
+#: app/routes/_app+/$orgSlug_+/website+/pages._index.tsx:901
 msgid "We add a permanent redirect so links and search results keep working."
 msgstr "نضيف إعادة توجيه دائمة لتبقى الروابط ونتائج البحث صالحة."
 
@@ -28926,7 +28936,7 @@ msgstr "تعذّر الوصول إلى مزوّد الدفع. حاول مرة أ
 msgid "We could not reach the staff service. Check your connection."
 msgstr "تعذّر الوصول إلى خدمة الموظفين. تحقق من اتصالك."
 
-#: app/routes/_app+/$orgSlug_+/website+/events._index.tsx:297
+#: app/routes/_app+/$orgSlug_+/website+/events._index.tsx:329
 msgid "We could not read that calendar. Check that it is public, or paste its secret address."
 msgstr "تعذّرت قراءة هذا التقويم. تأكد من أنه عام، أو الصق عنوانه السري."
 
@@ -29123,7 +29133,7 @@ msgstr "لقد أرسلنا لك رمزاً للتحقق من عنوان بري�
 msgid "Web"
 msgstr "الويب"
 
-#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:587
+#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:643
 msgid "Web address"
 msgstr "عنوان الويب"
 
@@ -29164,7 +29174,7 @@ msgstr "تحسين محركات البحث للموقع"
 msgid "Website visitor"
 msgstr "زائر الموقع"
 
-#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:264
+#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:308
 msgid "Wed"
 msgstr "الأربعاء"
 
@@ -29192,7 +29202,7 @@ msgstr "يوم الأسبوع"
 msgid "weekly"
 msgstr "أسبوعيًا"
 
-#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:700
+#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:761
 msgid "Weekly"
 msgstr "أسبوعيًا"
 
@@ -29401,7 +29411,7 @@ msgstr "ما الذي ينقص؟"
 #: app/routes/_app+/$orgSlug_+/phone-agent+/handling.tsx:927
 #: app/routes/_app+/$orgSlug_+/settings+/legal.tsx:263
 #: app/routes/_app+/$orgSlug_+/website+/activity.tsx:105
-#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:643
+#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:699
 #: app/routes/_app+/$orgSlug_+/website+/popups._index.tsx:97
 msgid "When"
 msgstr "عندما"
@@ -30161,7 +30171,7 @@ msgstr "لديك {MAX_TRAINING_RULES} قاعدة، وهو الحد الأقصى 
 msgid "You have been invited to join the following organizations. Choose to accept or decline each invitation."
 msgstr "تمت دعوتك للانضمام إلى المنظمات التالية. اختر قبول أو رفض كل دعوة."
 
-#: app/routes/_app+/$orgSlug_+/website+/events._index.tsx:301
+#: app/routes/_app+/$orgSlug_+/website+/events._index.tsx:333
 msgid "You have connected the most calendars you can."
 msgstr "لقد ربطت أقصى عدد ممكن من التقويمات."
 
@@ -30309,7 +30319,7 @@ msgstr "حسابك مجدول للحذف في {deletionDateFormatted}."
 msgid "Your account is secured with two-factor authentication"
 msgstr "حسابك محمي بالمصادقة الثنائية"
 
-#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:373
+#: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:423
 msgid "Your additions"
 msgstr "إضافاتك"
 

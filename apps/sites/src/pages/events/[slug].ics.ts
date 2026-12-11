@@ -1,7 +1,8 @@
 import { buildEventIcs } from '@repo/common/site-events'
 import { getLocaleHref } from '@repo/common/site-locales'
 import { type APIRoute } from 'astro'
-import { fetchPublishedEvents } from '~/lib/org'
+import { fetchPublishedEventsResult } from '~/lib/org'
+import { serviceUnavailable } from '~/lib/seo-response'
 
 export const prerender = false
 
@@ -17,13 +18,18 @@ export const GET: APIRoute = async (context) => {
 	}
 	const locale =
 		context.locals.requestedLocale || organization.defaultLocale || 'en'
-	const payload = await fetchPublishedEvents({
+	const result = await fetchPublishedEventsResult({
 		slug: context.locals.orgSlug,
 		host: context.locals.customHost,
 		lng: locale,
 		event: slug,
 	})
-	const event = payload?.events.find((entry) => entry.slug === slug)
+	// The App could not answer: retry later, not "not found".
+	if (result.status === 'unavailable') return serviceUnavailable()
+	const event =
+		result.status === 'ok'
+			? result.data.events.find((entry) => entry.slug === slug)
+			: undefined
 	if (!event || event.phase !== 'upcoming' || !event.occurrences.length) {
 		return new Response('Not Found', { status: 404 })
 	}

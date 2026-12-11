@@ -15,8 +15,10 @@ import {
 	addDays,
 	dayOfWeek,
 	formatDate,
+	isValidLocalDate,
 	isValidTimeZone,
 	localParts,
+	MAX_YEAR,
 	parseDate,
 	parseLocalTimestamp,
 	tzOffsetMs,
@@ -29,8 +31,12 @@ export const MAX_LISTED_OCCURRENCES = 12
 export const MAX_EVENT_MINUTES = 24 * 60
 /** A finished event's page answers 410 this long after its last occurrence. */
 export const EVENT_GONE_AFTER_DAYS = 30
-/** Safety cap on how far ahead a rule is walked. */
-const MAX_WALK_DAYS = 3 * 366
+/**
+ * How far an endless rule is searched for its next date. Long enough for the
+ * widest gap a rule can have (February 29 every 12 months: 8 years across a
+ * century), so a search that finds nothing means the rule has no date there.
+ */
+const MAX_WALK_DAYS = 9 * 366
 const MS_PER_DAY = 86_400_000
 
 const localDateTime = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/
@@ -132,14 +138,18 @@ export function validateEventTimes(input: {
 	) {
 		return { ok: false, error: 'invalid_event_time' }
 	}
+	let startMs: number
+	let endMs: number
 	try {
-		parseLocalTimestamp(input.startLocal, input.timezone)
-		parseLocalTimestamp(input.endLocal, input.timezone)
+		startMs = parseLocalTimestamp(input.startLocal, input.timezone)
+		endMs = parseLocalTimestamp(input.endLocal, input.timezone)
 	} catch {
 		return { ok: false, error: 'invalid_event_time' }
 	}
 	const minutes = wallMinutes(input.startLocal, input.endLocal)
-	if (!(minutes > 0) || minutes > MAX_EVENT_MINUTES) {
+	// The instants too: in a spring-forward gap 02:30-03:00 reads as 03:30-03:00,
+	// which no page could show.
+	if (!(minutes > 0) || minutes > MAX_EVENT_MINUTES || !(endMs > startMs)) {
 		return { ok: false, error: 'invalid_event_time' }
 	}
 	return { ok: true, minutes }
@@ -213,7 +223,8 @@ function nthWeekdayOfMonth(
 
 /**
  * Every date the rule produces, in order, before exceptions. Bounded by the
- * rule's `until` / `count` and by `MAX_WALK_DAYS` from the first date.
+ * rule's `until` / `count`, by `MAX_WALK_DAYS` for an endless rule, and by the
+ * supported years: a date that leaves them ends the walk.
  */
 function* ruleDates(
 	firstDate: string,
@@ -240,27 +251,43 @@ function* ruleDates(
 		count === null && aroundDate && aroundDate > firstDate
 			? addDays(aroundDate, -2)
 			: null
-	// A counted rule has to walk from its first date (the count includes the
-	// dates already past), so it may run past MAX_WALK_DAYS: weekly every 8
-	// weeks for 500 times is 77 years. The count bounds it; this only stops a
-	// rule whose dates never land (a fifth weekday) from walking forever.
+	// A counted or `until` rule ends by itself (every rule lands at least once in
+	// each of its cycles), so only the supported years bound it: weekly every 8
+	// weeks for 500 times is 77 years, February 29 yearly twice is 4. An endless
+	// rule is searched `MAX_WALK_DAYS` ahead.
+	const horizon = addDays(jumpTo ?? firstDate, MAX_WALK_DAYS)
 	const limit =
-		count !== null
-			? addDays(firstDate, Math.max(MAX_WALK_DAYS, count * 366))
-			: addDays(jumpTo ?? firstDate, MAX_WALK_DAYS)
+		count !== null || until !== null
+			? null
+			: isValidLocalDate(horizon)
+				? horizon
+				: `${MAX_YEAR}-12-31`
 	let produced = 0
 	const emit = (date: string) => {
+		// Out of the supported years (or not a date at all): nothing more to walk.
+		if (!isValidLocalDate(date)) return null
 		if (date < firstDate) return false
 		if (until && date > until) return null
-		if (date > limit) return null
+		if (limit !== null && date > limit) return null
 		if (count !== null && produced >= count) return null
 		produced++
 		return true
 	}
 
+	if (!isValidLocalDate(firstDate)) return
 	if (recurrence.frequency === 'weekly') {
 		const interval = recurrence.interval ?? 1
-		const weekdays = [...new Set(recurrence.weekdays)].sort((a, b) => a - b)
+		const weekdays = [...new Set(recurrence.weekdays)]
+			.filter((day) => Number.isInteger(day) && day >= 0 && day <= 6)
+			.sort((a, b) => a - b)
+		// The first date is always the first occurrence, even on a weekday the
+		// rule does not list (as DTSTART in iCalendar).
+		if (!jumpTo && !weekdays.includes(dayOfWeek(firstDate))) {
+			const ok = emit(firstDate)
+			if (ok === null) return
+			if (ok) yield firstDate
+		}
+		if (!weekdays.length) return
 		// Week of the first date, starting Sunday.
 		let weekStart = addDays(firstDate, -dayOfWeek(firstDate))
 		if (jumpTo) {
@@ -310,12 +337,43 @@ function* ruleDates(
 			date = nthWeekdayOfMonth(year, month, weekday, nth)
 		}
 		if (date === null) {
-			if (formatDate(year, month, 1) > limit) return
+			const monthStart = formatDate(year, month, 1)
+			if (!isValidLocalDate(monthStart)) return
+			if (limit !== null && monthStart > limit) return
+			if (until !== null && monthStart > until) return
 			continue
 		}
 		const ok = emit(date)
 		if (ok === null) return
 		if (ok) yield date
+	}
+}
+
+/**
+ * Every occurrence of a valid schedule in order (skipped dates left out, a
+ * moved one at its own times), walking from just before `aroundDate` when the
+ * rule allows it.
+ */
+function* occurrencesOf(
+	schedule: SiteEventSchedule,
+	minutes: number,
+	aroundDate: string | undefined,
+): Generator<{ dayMs: number; occurrence: SiteEventOccurrence | null }> {
+	const firstDate = schedule.startLocal.slice(0, 10)
+	const startTime = timeOf(schedule.startLocal)
+	const skipped = new Set(schedule.exceptions?.skipped ?? [])
+	const moved = new Map(
+		(schedule.exceptions?.moved ?? []).map((entry) => [entry.date, entry]),
+	)
+	for (const date of ruleDates(firstDate, schedule.recurrence, aroundDate)) {
+		const dayMs = Date.parse(`${date}T00:00:00Z`)
+		if (skipped.has(date)) continue
+		const change = moved.get(date)
+		const occurrence = change
+			? occurrenceAt(date, change.start, change.end, 0, schedule.timezone, true)
+			: occurrenceAt(date, startTime, null, minutes, schedule.timezone, false)
+		// `dayMs` lets a caller stop on the date even when it has no occurrence.
+		yield { dayMs, occurrence }
 	}
 }
 
@@ -331,36 +389,19 @@ export function expandOccurrences(
 	const check = validateEventTimes(schedule)
 	if (!check.ok) return []
 	const limit = Math.min(options.limit ?? MAX_LISTED_OCCURRENCES, 500)
-	const firstDate = schedule.startLocal.slice(0, 10)
-	const startTime = timeOf(schedule.startLocal)
-	const skipped = new Set(schedule.exceptions?.skipped ?? [])
-	const moved = new Map(
-		(schedule.exceptions?.moved ?? []).map((entry) => [entry.date, entry]),
-	)
 	const out: SiteEventOccurrence[] = []
 	const aroundDate = Number.isFinite(options.fromMs)
 		? new Date(options.fromMs).toISOString().slice(0, 10)
 		: undefined
-	for (const date of ruleDates(firstDate, schedule.recurrence, aroundDate)) {
+	for (const { dayMs, occurrence } of occurrencesOf(
+		schedule,
+		check.minutes,
+		aroundDate,
+	)) {
 		if (out.length >= limit) break
-		if (
-			options.untilMs !== undefined &&
-			Date.parse(`${date}T00:00:00Z`) - MS_PER_DAY > options.untilMs
-		) {
+		if (options.untilMs !== undefined && dayMs - MS_PER_DAY > options.untilMs) {
 			break
 		}
-		if (skipped.has(date)) continue
-		const change = moved.get(date)
-		const occurrence = change
-			? occurrenceAt(date, change.start, change.end, 0, schedule.timezone, true)
-			: occurrenceAt(
-					date,
-					startTime,
-					null,
-					check.minutes,
-					schedule.timezone,
-					false,
-				)
 		if (!occurrence || occurrence.endMs <= options.fromMs) continue
 		if (options.untilMs !== undefined && occurrence.startMs > options.untilMs)
 			break
@@ -371,6 +412,8 @@ export function expandOccurrences(
 
 /**
  * When the last occurrence ends, or null when the event repeats without end.
+ * The latest end of all, not of the last date (a moved overnight occurrence
+ * can end after the next one), and without the listing's 500 cap.
  */
 export function lastOccurrenceEndMs(
 	schedule: SiteEventSchedule,
@@ -383,11 +426,25 @@ export function lastOccurrenceEndMs(
 	) {
 		return null
 	}
-	const all = expandOccurrences(schedule, {
-		fromMs: Number.NEGATIVE_INFINITY,
-		limit: 500,
-	})
-	return all.length ? all[all.length - 1]!.endMs : 0
+	const check = validateEventTimes(schedule)
+	if (!check.ok) return 0
+	// A rule that ends on a date (and has no count): its last occurrence lies in
+	// the last stretch before that date, so the walk starts there.
+	const aroundDate =
+		(recurrence.frequency === 'weekly' || recurrence.frequency === 'monthly') &&
+		recurrence.until &&
+		!recurrence.count
+			? addDays(recurrence.until, -MAX_WALK_DAYS)
+			: undefined
+	let last = 0
+	for (const { occurrence } of occurrencesOf(
+		schedule,
+		check.minutes,
+		aroundDate,
+	)) {
+		if (occurrence && occurrence.endMs > last) last = occurrence.endMs
+	}
+	return last
 }
 
 export type SiteEventPhase =
@@ -405,7 +462,10 @@ export function eventPhase(
 	if (expandOccurrences(schedule, { fromMs: nowMs, limit: 1 }).length) {
 		return 'upcoming'
 	}
-	const lastEnd = lastOccurrenceEndMs(schedule) ?? 0
+	const lastEnd = lastOccurrenceEndMs(schedule)
+	// An endless rule with no date in the search horizon has not ended: the
+	// search was only bounded, so its page keeps answering.
+	if (lastEnd === null) return 'ended'
 	return nowMs - lastEnd > EVENT_GONE_AFTER_DAYS * MS_PER_DAY ? 'gone' : 'ended'
 }
 
@@ -468,7 +528,7 @@ export function slugifyTitle(value: string, fallback = 'event'): string {
 function icsEscape(value: string): string {
 	return value
 		.replace(/\\/g, '\\\\')
-		.replace(/\r?\n/g, '\\n')
+		.replace(/\r\n|\r|\n/g, '\\n')
 		.replace(/([,;])/g, '\\$1')
 }
 

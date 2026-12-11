@@ -60,7 +60,14 @@ describe('jobs.calendar-sync', () => {
 	})
 
 	it('refuses a malformed source id or body', async () => {
+		sync.syncDueCalendars.mockClear()
 		expect((await call({ body: { sourceId: '../x' } })).status).toBe(400)
+		// A source id of the wrong kind, or empty, is refused, never a sweep.
+		for (const sourceId of [123, '', null]) {
+			expect((await call({ body: { sourceId } })).status).toBe(400)
+		}
+		expect((await call({ body: [] })).status).toBe(400)
+		expect(sync.syncDueCalendars).not.toHaveBeenCalled()
 		const url = new URL('http://localhost:3001/resources/jobs/calendar-sync')
 		const bad = (await action({
 			request: new Request(url, {

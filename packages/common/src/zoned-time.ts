@@ -95,6 +95,19 @@ export function zonedLocalToUtc(
 	return naive - before
 }
 
+/** Years the calendar helpers accept. */
+export const MIN_YEAR = 1000
+export const MAX_YEAR = 9999
+
+/** A real `YYYY-MM-DD` calendar date (no Feb 31) within the supported years. */
+export function isValidLocalDate(date: string): boolean {
+	if (!/^\d{4}-\d{2}-\d{2}$/u.test(date)) return false
+	const { year, month, day } = parseDate(date)
+	if (year < MIN_YEAR || year > MAX_YEAR) return false
+	const d = new Date(Date.UTC(year, month - 1, day))
+	return d.getUTCMonth() === month - 1 && d.getUTCDate() === day
+}
+
 export function formatDate(year: number, month: number, day: number): string {
 	return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
 }
@@ -143,9 +156,12 @@ export function parseLocalTimestamp(
 	const hour = Number(match[4])
 	const minute = Number(match[5])
 	const second = match[6] ? Number(match[6]) : 0
-	// Reject values the calendar would silently roll over (Feb 31, 25:99).
+	// Reject values the calendar would silently roll over (Feb 31, 25:99), and
+	// years outside 1000-9999 (`Date.UTC` reads 0-99 as 1900-1999).
 	const rolled = new Date(Date.UTC(year, month - 1, day))
 	if (
+		year < MIN_YEAR ||
+		year > MAX_YEAR ||
 		month < 1 ||
 		month > 12 ||
 		rolled.getUTCMonth() !== month - 1 ||

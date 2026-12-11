@@ -5,6 +5,7 @@ import {
 	fetchPublishedCareers,
 	fetchPublishedEvents,
 	fetchPublishedShopProduct,
+	fetchPublishedSitePage,
 	fetchPublishedSitePages,
 } from '~/lib/org'
 import {
@@ -84,7 +85,14 @@ export async function loadSiteSeoData(
 		(event) => event.phase === 'upcoming' && event.occurrences.length,
 	)
 	if (upcoming.length) {
-		if (!sitemap.some((entry) => entry.path === '/events')) {
+		// The built-in list, unless a CMS page at `/events` stands in for it: a
+		// listed one is already above, and one hidden from search engines (left
+		// out of the page list) keeps `/events` out too.
+		if (
+			!sitemap.some((entry) => entry.path === '/events') &&
+			!(await fetchPublishedSitePage({ ...where, pageSlug: 'events' }))?.seo
+				?.noIndex
+		) {
 			sitemap.push({ path: '/events' })
 			const eventsTitle = createSiteI18n(locales.defaultLocale)._(msg`Events`)
 			links.push({ title: eventsTitle, path: '/events' })

@@ -106,7 +106,7 @@ msgstr "رقم البطاقة"
 msgid "Cards used on past shop purchases on this account."
 msgstr "البطاقات المستخدمة في مشتريات المتجر السابقة على هذا الحساب."
 
-#: src/lib/seo-data.ts:75
+#: src/lib/seo-data.ts:76
 #: src/pages/careers/[slug].astro.ts:3
 #: src/pages/careers/index.astro.ts:3
 msgid "Careers"
@@ -240,7 +240,7 @@ msgstr "أدخل رقم هاتفك. سنرسل رمز تحقق."
 msgid "Essential storage (cart, sign-in, language) is always on."
 msgstr "التخزين الأساسي (السلة وتسجيل الدخول واللغة) يعمل دائمًا."
 
-#: src/lib/seo-data.ts:89
+#: src/lib/seo-data.ts:97
 #: src/pages/events/index.astro.ts:3
 msgid "Events"
 msgstr "الفعاليات"
@@ -382,6 +382,10 @@ msgstr "لا"
 msgid "No activity yet."
 msgstr "لا يوجد نشاط بعد."
 
+#: src/pages/events/index.astro.ts:3
+msgid "No events in the next 90 days. Check back soon."
+msgstr "لا توجد فعاليات خلال الأيام التسعين القادمة. عُد قريبًا."
+
 #: src/pages/careers/index.astro.ts:3
 msgid "No openings right now."
 msgstr "لا توجد وظائف شاغرة حاليًا."
@@ -398,10 +402,6 @@ msgstr "لا توجد مكافآت متاحة بعد."
 #: src/pages/profile.astro.ts:3
 msgid "No saved payment methods yet."
 msgstr "لا توجد بطاقات محفوظة بعد."
-
-#: src/pages/events/index.astro.ts:3
-msgid "No upcoming events right now. Check back soon."
-msgstr "لا توجد فعاليات قادمة حاليًا. عُد قريبًا."
 
 #: src/pages/profile/rewards.astro.ts:3
 msgid "Not enough points"

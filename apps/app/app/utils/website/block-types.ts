@@ -250,7 +250,8 @@ export const BLOCK_TYPES = {
 		icon: 'calendar' as IconName,
 		description: 'The next events from Website, Events',
 		defaultConfig: {
-			heading: 'Upcoming events',
+			// Empty: the site shows "Upcoming events" in the visitor's language.
+			heading: '',
 			count: 3,
 			background: 'none',
 		},

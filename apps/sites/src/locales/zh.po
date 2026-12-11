@@ -106,7 +106,7 @@ msgstr "卡号"
 msgid "Cards used on past shop purchases on this account."
 msgstr "此账户在商店过往购买中使用的银行卡。"
 
-#: src/lib/seo-data.ts:75
+#: src/lib/seo-data.ts:76
 #: src/pages/careers/[slug].astro.ts:3
 #: src/pages/careers/index.astro.ts:3
 msgid "Careers"
@@ -240,7 +240,7 @@ msgstr "请输入手机号，我们将发送验证码。"
 msgid "Essential storage (cart, sign-in, language) is always on."
 msgstr "必要存储（购物车、登录、语言）始终开启。"
 
-#: src/lib/seo-data.ts:89
+#: src/lib/seo-data.ts:97
 #: src/pages/events/index.astro.ts:3
 msgid "Events"
 msgstr "活动"
@@ -382,6 +382,10 @@ msgstr "否"
 msgid "No activity yet."
 msgstr "暂无活动。"
 
+#: src/pages/events/index.astro.ts:3
+msgid "No events in the next 90 days. Check back soon."
+msgstr "未来 90 天内没有活动，请稍后再来看看。"
+
 #: src/pages/careers/index.astro.ts:3
 msgid "No openings right now."
 msgstr "目前没有空缺职位。"
@@ -398,10 +402,6 @@ msgstr "暂无可用奖励。"
 #: src/pages/profile.astro.ts:3
 msgid "No saved payment methods yet."
 msgstr "暂无已保存的支付方式。"
-
-#: src/pages/events/index.astro.ts:3
-msgid "No upcoming events right now. Check back soon."
-msgstr "目前没有即将举行的活动，请稍后再来看看。"
 
 #: src/pages/profile/rewards.astro.ts:3
 msgid "Not enough points"

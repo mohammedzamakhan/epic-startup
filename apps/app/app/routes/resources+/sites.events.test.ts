@@ -1,9 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { buildPublicEventsPayload } from '#app/utils/events/site-events.server.ts'
-import {
-	checkRateLimit,
-	createRateLimitResponse,
-} from '#app/utils/rate-limit.server.ts'
+import { checkRateLimit } from '#app/utils/rate-limit.server.ts'
+import { requirePublishedSiteOrganization } from '#app/utils/sites/published-org.server.ts'
 import { loader } from './sites.events.ts'
 
 vi.mock('#app/utils/rate-limit.server.ts', () => ({
@@ -43,15 +41,16 @@ describe('sites.events resource route', () => {
 		vi.mocked(checkRateLimit).mockResolvedValue({ allowed: true } as never)
 	})
 
-	it('answers 429 once the visitor is over the public site limit', async () => {
-		vi.mocked(checkRateLimit).mockResolvedValue({
-			allowed: false,
-			resetAt: new Date(),
-		} as never)
-		const response = await call('slug=acme')
+	it('answers 429 from the shared public site limit, counted once per request', async () => {
+		vi.mocked(requirePublishedSiteOrganization).mockRejectedValueOnce(
+			new Response('Too Many Requests', { status: 429 }),
+		)
+		const response = await call('slug=acme').catch((thrown: Response) => thrown)
 		expect(response.status).toBe(429)
-		expect(createRateLimitResponse).toHaveBeenCalled()
 		expect(buildPublicEventsPayload).not.toHaveBeenCalled()
+		// The route adds no second check of its own.
+		await call('slug=acme')
+		expect(checkRateLimit).not.toHaveBeenCalled()
 	})
 
 	it('passes a known site language and drops any other value', async () => {

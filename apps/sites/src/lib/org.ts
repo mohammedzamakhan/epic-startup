@@ -92,7 +92,7 @@ function getAppUrl(): string {
  * page). `unavailable` is a timeout, a rate limit or a server error: the
  * caller knows nothing, and must not treat it as "does not exist".
  */
-type AppJsonResult<T> =
+export type AppJsonResult<T> =
 	{ status: 'ok'; data: T } | { status: 'missing' } | { status: 'unavailable' }
 
 async function fetchAppJsonResult<T>(
@@ -578,26 +578,35 @@ export type PublicSiteEvent = {
 }
 
 /**
- * Published website events, or `null` when the site has none (events off or
- * not published). `event` asks for one, ended ones included.
+ * Published website events: `missing` when the site has none (events off or
+ * not published), `unavailable` when the App could not answer (a timeout, a
+ * rate limit, a server error). `event` asks for one, ended ones included.
  */
-export async function fetchPublishedEvents(options: {
+export async function fetchPublishedEventsResult(options: {
 	slug?: string | null
 	host?: string | null
 	lng?: string | null
 	event?: string | null
-}): Promise<{ events: PublicSiteEvent[] } | null> {
+}): Promise<AppJsonResult<{ events: PublicSiteEvent[] }>> {
 	const params = new URLSearchParams()
 	if (options.slug) params.set('slug', options.slug)
 	if (options.host) params.set('host', options.host)
-	if (!params.size) return null
+	if (!params.size) return { status: 'missing' }
 	if (options.lng) params.set('lng', options.lng)
 	if (options.event) params.set('event', options.event)
 	// Occurrences move with the clock: never from the long-lived cache.
-	return fetchAppJson<{ events: PublicSiteEvent[] }>(
+	return fetchAppJsonResult<{ events: PublicSiteEvent[] }>(
 		`${getAppUrl()}/resources/sites/events?${params.toString()}`,
 		false,
 	)
+}
+
+/** Published website events, or `null` when there are none to show. */
+export async function fetchPublishedEvents(
+	options: Parameters<typeof fetchPublishedEventsResult>[0],
+): Promise<{ events: PublicSiteEvent[] } | null> {
+	const result = await fetchPublishedEventsResult(options)
+	return result.status === 'ok' ? result.data : null
 }
 
 /** `/events/<slug>`: a page, a 404, or 410 thirty days after the last date. */

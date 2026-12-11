@@ -40,8 +40,10 @@ import {
 	useFetcher,
 	useLoaderData,
 } from 'react-router'
+import { z } from 'zod'
 import { requireEventsAccess } from '#app/utils/events/access.server.ts'
 import {
+	isSlugConflict,
 	isValidImageAddress,
 	localizedRecord,
 	prepareSiteEvent,
@@ -50,6 +52,18 @@ import {
 import { purgeOrganizationSiteCache } from '#app/utils/sites/kv-cache.server.ts'
 import { resolveSitesOrigin } from '#app/utils/sites/sites-origin.server.ts'
 import { isValidRedirectDestination } from '#app/utils/website/redirect-destination.ts'
+
+/**
+ * `save-imported`: the operator's additions to an imported event. Visibility
+ * must be stated; a field that is left out keeps its stored value (an empty
+ * one clears it).
+ */
+const importedEditSchema = z.object({
+	visible: z.enum(['true', 'false']),
+	imageUrl: z.string().max(2000).optional(),
+	linkUrl: z.string().max(2000).optional(),
+	linkLabel: z.string().max(200).optional(),
+})
 
 async function loadEvent(organizationId: string, eventId: string | undefined) {
 	const [event] = await db
@@ -138,12 +152,29 @@ export async function action({ request, params }: ActionFunctionArgs) {
 		// the next update, and deleting would bring the event back. The operator's
 		// own additions go through `save-imported`.
 		if (intent === 'save-imported') {
-			const imageUrl = String(formData.get('imageUrl') ?? '').trim()
-			const linkUrl = String(formData.get('linkUrl') ?? '').trim()
-			const linkLabel = String(formData.get('linkLabel') ?? '')
+			const fields = importedEditSchema.safeParse({
+				visible: formData.get('visible') ?? undefined,
+				imageUrl: formData.get('imageUrl') ?? undefined,
+				linkUrl: formData.get('linkUrl') ?? undefined,
+				linkLabel: formData.get('linkLabel') ?? undefined,
+			})
+			if (!fields.success) {
+				return Response.json(
+					{ ok: false, error: 'invalid_event' },
+					{ status: 400 },
+				)
+			}
+			const defaultLocale = organization.siteDefaultLocale || 'en'
+			const imageUrl = (fields.data.imageUrl ?? event.imageUrl ?? '').trim()
+			const linkUrl = (fields.data.linkUrl ?? event.linkUrl ?? '').trim()
+			const linkLabel = (
+				fields.data.linkLabel ??
+				localizedRecord(event.linkLabel, defaultLocale)[defaultLocale] ??
+				''
+			)
 				.trim()
 				.slice(0, 80)
-			const visible = formData.get('visible') === 'true'
+			const visible = fields.data.visible === 'true'
 			if (imageUrl && !isValidImageAddress(imageUrl)) {
 				return Response.json(
 					{ ok: false, error: 'invalid_link' },
@@ -156,8 +187,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
 					{ status: 400 },
 				)
 			}
-			const defaultLocale = organization.siteDefaultLocale || 'en'
-			await db
+			const updated = await db
 				.update(SiteEvent)
 				.set({
 					imageUrl: imageUrl || null,
@@ -169,6 +199,14 @@ export async function action({ request, params }: ActionFunctionArgs) {
 					status: visible ? 'published' : 'draft',
 				})
 				.where(eq(SiteEvent.id, event.id))
+				.returning({ id: SiteEvent.id })
+			// A sync removed the event between loading and saving it.
+			if (updated.length === 0) {
+				return Response.json(
+					{ ok: false, error: 'event_gone' },
+					{ status: 404 },
+				)
+			}
 			await purge()
 			return Response.json({ ok: true })
 		}
@@ -213,13 +251,24 @@ export async function action({ request, params }: ActionFunctionArgs) {
 				{ status: 400 },
 			)
 		}
-		await db
-			.update(SiteEvent)
-			.set({
-				...prepared.values,
-				...(intent === 'publish-event' ? { status: 'published' } : {}),
-			})
-			.where(eq(SiteEvent.id, event.id))
+		try {
+			await db
+				.update(SiteEvent)
+				.set({
+					...prepared.values,
+					...(intent === 'publish-event' ? { status: 'published' } : {}),
+				})
+				.where(eq(SiteEvent.id, event.id))
+		} catch (error) {
+			// Another save took the same address after the check above.
+			if (isSlugConflict(error)) {
+				return Response.json(
+					{ ok: false, error: 'slug_taken' },
+					{ status: 400 },
+				)
+			}
+			throw error
+		}
 		await purge()
 		return Response.json({ ok: true })
 	}
@@ -249,6 +298,7 @@ const ERRORS = {
 	title_required: msg`Give the event a title.`,
 	slug_taken: msg`Another event already uses this web address.`,
 	invalid_link: msg`Links must be a page of your site (starting with /) or a full https:// address.`,
+	event_gone: msg`This event is no longer in the calendar.`,
 } as const
 
 const WEEKDAYS = [
@@ -287,12 +337,18 @@ function ImportedEventPanel({
 	const [linkLabel, setLinkLabel] = useState(
 		data.event.linkLabel[data.defaultLocale] ?? '',
 	)
-	const [visible, setVisible] = useState(data.event.status === 'published')
+	// Shown from what the server confirmed: a refused save leaves the event as
+	// it was, so the badge and the toggle must too. While a save is on its way
+	// they show the requested state.
+	const pending = fetcher.formData?.get('visible')
+	const visible =
+		typeof pending === 'string'
+			? pending === 'true'
+			: data.event.status === 'published'
 	const title = data.event.title[data.defaultLocale] ?? ''
 	const sourceLabel = data.source?.label ?? ''
 	const description = data.event.description[data.defaultLocale] ?? ''
 	const save = (nextVisible: boolean) => {
-		setVisible(nextVisible)
 		void fetcher.submit(
 			{
 				intent: 'save-imported',
@@ -408,7 +464,13 @@ function ImportedEventPanel({
 					</div>
 					{fetcher.data && !fetcher.data.ok ? (
 						<p role="alert" className="text-destructive text-sm">
-							{_(ERRORS.invalid_link)}
+							{_(
+								ERRORS[
+									(fetcher.data.error && fetcher.data.error in ERRORS
+										? fetcher.data.error
+										: 'invalid_event') as keyof typeof ERRORS
+								],
+							)}
 						</p>
 					) : null}
 					{fetcher.data?.ok ? (
@@ -681,7 +743,12 @@ function EventEditor() {
 								).getUTCDay()
 								setRecurrence(
 									frequency === 'weekly'
-										? { frequency, weekdays: [startDay], interval: 1 }
+										? {
+												frequency,
+												// No valid start yet: no day is picked for it.
+												weekdays: Number.isInteger(startDay) ? [startDay] : [],
+												interval: 1,
+											}
 										: frequency === 'monthly'
 											? { frequency, mode: 'date', interval: 1 }
 											: frequency === 'dates'
@@ -832,8 +899,11 @@ function EventEditor() {
 									size="sm"
 									onClick={() => {
 										if (!moved.date || !moved.start || !moved.end) return
+										// A moved date happens: it is no longer skipped.
 										setExceptions({
-											...exceptions,
+											skipped: exceptions.skipped.filter(
+												(date) => date !== moved.date,
+											),
 											moved: [
 												...exceptions.moved.filter(
 													(m) => m.date !== moved.date,

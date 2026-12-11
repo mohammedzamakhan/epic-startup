@@ -181,7 +181,15 @@ export async function fetchCalendarFeed(
 				await response.body?.cancel().catch(() => {})
 				return { ok: false, error: 'too_large' }
 			}
-			const body = await readCapped(response, ICAL_MAX_BYTES)
+			// A body that stalls past the deadline (or breaks off) is a failed read,
+			// so the caller marks the source and retries as for any other failure.
+			let body: Uint8Array | null
+			try {
+				body = await withinDeadline(readCapped(response, ICAL_MAX_BYTES))
+			} catch {
+				await response.body?.cancel().catch(() => {})
+				return { ok: false, error: 'fetch_failed' }
+			}
 			if (!body) return { ok: false, error: 'too_large' }
 			const text = new TextDecoder('utf-8', { fatal: false }).decode(body)
 			if (!/^﻿?\s*BEGIN:VCALENDAR/iu.test(text)) {

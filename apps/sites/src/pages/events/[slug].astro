@@ -7,7 +7,8 @@ import SitePage from '~/components/SitePage.astro'
 import { formatOccurrence } from '~/lib/event-format'
 import { eventStructuredData } from '~/lib/event-jsonld'
 import { resolveMediaUrl, siteContainer } from '~/lib/media'
-import { fetchPublishedEvents, resolveEventPage } from '~/lib/org'
+import { fetchPublishedEventsResult, resolveEventPage } from '~/lib/org'
+import { serviceUnavailable } from '~/lib/seo-response'
 
 /**
  * One website event: its next dates in the event's time zone,
@@ -27,9 +28,12 @@ const defaultLocale = organization.defaultLocale || Astro.locals.defaultLocale |
 const locale = Astro.locals.requestedLocale || organization.locale || defaultLocale
 const href = (path: string) => getLocaleHref(path, locale, locale, defaultLocale)
 
-const payload = /^[a-z0-9-]{1,80}$/.test(slug)
-	? await fetchPublishedEvents({ slug: orgSlug, host: customHost, lng: locale, event: slug })
+const result = /^[a-z0-9-]{1,80}$/.test(slug)
+	? await fetchPublishedEventsResult({ slug: orgSlug, host: customHost, lng: locale, event: slug })
 	: null
+// The App could not answer (down, rate limited): retry later, not "not found".
+if (result?.status === 'unavailable') return serviceUnavailable()
+const payload = result?.status === 'ok' ? result.data : null
 const outcome = resolveEventPage(payload, slug)
 if (outcome.kind === 'gone') {
 	Astro.response.status = 410

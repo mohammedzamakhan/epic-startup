@@ -63,6 +63,37 @@ describe('CalendarSyncWorkflow', () => {
 		expect(fetchMock).toHaveBeenCalledTimes(1)
 	})
 
+	it("records the App's outcome, a failed read included", async () => {
+		vi.stubGlobal(
+			'fetch',
+			vi
+				.fn()
+				.mockResolvedValue(
+					Response.json({ success: false, error: 'fetch_failed' }),
+				),
+		)
+		const results: unknown[] = []
+		const stepDo = vi.fn(
+			async (_n: string, _o: unknown, fn: () => Promise<unknown>) => {
+				const result = await fn()
+				results.push(result)
+				return result
+			},
+		)
+		await new CalendarSyncWorkflow({} as never, env).run(
+			{
+				payload: { sourceId: 'source123456', runAt: new Date(0).toISOString() },
+				timestamp: new Date(),
+				instanceId: 'i',
+				workflowName: 'calendar-sync',
+			},
+			{ sleepUntil: vi.fn(), do: stepDo } as never,
+		)
+		expect(results).toEqual([
+			{ status: 200, success: false, error: 'fetch_failed' },
+		])
+	})
+
 	it('fails the step (so it is retried) when the App refuses', async () => {
 		vi.stubGlobal(
 			'fetch',

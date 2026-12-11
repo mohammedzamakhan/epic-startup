@@ -1,15 +1,9 @@
 import { isSiteContentLocale } from '@repo/common/site-locales'
-import { getClientIp } from '@repo/security'
 import { type LoaderFunctionArgs } from 'react-router'
 import {
 	buildPublicEventsPayload,
 	eventsEnabled,
 } from '#app/utils/events/site-events.server.ts'
-import {
-	checkRateLimit,
-	createRateLimitResponse,
-	PUBLIC_SITE_RATE_LIMIT,
-} from '#app/utils/rate-limit.server.ts'
 import { requirePublishedSiteOrganization } from '#app/utils/sites/published-org.server.ts'
 
 /**
@@ -21,11 +15,7 @@ import { requirePublishedSiteOrganization } from '#app/utils/sites/published-org
  * cache: occurrences move with the clock. Public marketing text only.
  */
 export async function loader({ request }: LoaderFunctionArgs) {
-	const rateLimit = await checkRateLimit(
-		{ type: 'ip', value: getClientIp(request) },
-		PUBLIC_SITE_RATE_LIMIT,
-	)
-	if (!rateLimit.allowed) return createRateLimitResponse(rateLimit.resetAt)
+	// The per-IP public site limit is checked (once) by the shared helper.
 	const { organization, url } = await requirePublishedSiteOrganization(request)
 	if (!(await eventsEnabled(organization.id))) {
 		throw new Response('Not Found', { status: 404 })

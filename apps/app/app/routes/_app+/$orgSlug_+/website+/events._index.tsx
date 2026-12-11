@@ -5,6 +5,7 @@
  */
 import { Trans, msg } from '@lingui/macro'
 import { useLingui } from '@lingui/react'
+import { createId } from '@paralleldrive/cuid2'
 import { requireUserId } from '@repo/auth'
 import { eventPhase, nextOccurrence } from '@repo/common/site-events'
 import { pickLocalized } from '@repo/common/site-locales'
@@ -31,7 +32,7 @@ import {
 	TableHeader,
 	TableRow,
 } from '@repo/ui/table'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
 	type ActionFunctionArgs,
 	Link,
@@ -40,6 +41,7 @@ import {
 	useFetcher,
 	useLoaderData,
 } from 'react-router'
+import { z } from 'zod'
 import { EmptyState } from '#app/components/empty-state.tsx'
 import { requireEventsAccess } from '#app/utils/events/access.server.ts'
 import {
@@ -99,21 +101,46 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 	}
 }
 
+const sourceIdField = z.string().min(1).max(64)
+
+/** Each intent and only its own fields; a file in a text field is refused. */
+const listActionSchema = z.discriminatedUnion('intent', [
+	z.object({
+		intent: z.literal('connect-calendar'),
+		address: z.string().max(2000),
+		label: z.string().max(200).optional(),
+	}),
+	z.object({ intent: z.literal('sync-calendar'), sourceId: sourceIdField }),
+	z.object({
+		intent: z.literal('disconnect-calendar'),
+		sourceId: sourceIdField,
+	}),
+	z.object({ intent: z.literal('create-event') }),
+])
+
 export async function action({ request, params }: ActionFunctionArgs) {
-	const userId = await requireUserId(request)
 	const organization = await requireEventsAccess(
 		request,
 		params.orgSlug,
 		'update',
 	)
-	const formData = await request.formData()
-	const intent = formData.get('intent')
-	if (intent === 'connect-calendar') {
+	const userId = await requireUserId(request)
+	const parsed = listActionSchema.safeParse(
+		Object.fromEntries(await request.formData()),
+	)
+	if (!parsed.success) {
+		return Response.json(
+			{ ok: false, error: 'invalid_intent' },
+			{ status: 400 },
+		)
+	}
+	const input = parsed.data
+	if (input.intent === 'connect-calendar') {
 		const result = await connectCalendar({
 			organizationId: organization.id,
 			userId,
-			address: formData.get('address'),
-			label: String(formData.get('label') ?? ''),
+			address: input.address,
+			label: input.label ?? '',
 		})
 		if (!result.ok) {
 			return Response.json(
@@ -123,8 +150,8 @@ export async function action({ request, params }: ActionFunctionArgs) {
 		}
 		return Response.json({ ok: true, report: result.report })
 	}
-	if (intent === 'sync-calendar') {
-		const sourceId = String(formData.get('sourceId') ?? '')
+	if (input.intent === 'sync-calendar') {
+		const sourceId = input.sourceId
 		const [owned] = await db
 			.select({ id: SiteEventCalendarSource.id })
 			.from(SiteEventCalendarSource)
@@ -141,33 +168,34 @@ export async function action({ request, params }: ActionFunctionArgs) {
 		const outcome = await syncCalendarSource(owned.id)
 		return outcome.ok
 			? Response.json({ ok: true, report: outcome.report })
-			: Response.json({ ok: false, error: outcome.error }, { status: 502 })
+			: Response.json(
+					{ ok: false, error: outcome.error },
+					{ status: outcome.error === 'busy' ? 409 : 502 },
+				)
 	}
-	if (intent === 'disconnect-calendar') {
+	if (input.intent === 'disconnect-calendar') {
 		const result = await disconnectCalendar({
 			organizationId: organization.id,
-			sourceId: String(formData.get('sourceId') ?? ''),
+			sourceId: input.sourceId,
 		})
 		return result.ok
 			? Response.json({ ok: true })
 			: Response.json({ ok: false, error: 'not_found' }, { status: 404 })
-	}
-	if (intent !== 'create-event') {
-		return Response.json(
-			{ ok: false, error: 'invalid_intent' },
-			{ status: 400 },
-		)
 	}
 	// Tomorrow in the website's time zone, which the event's times use.
 	const timezone = await getSiteTimeZone(organization.id)
 	const today = localParts(Date.now(), timezone)
 	const tomorrow = addDays(formatDate(today.year, today.month, today.day), 1)
 	const defaultLocale = organization.siteDefaultLocale || 'en'
+	// The draft's address carries its own id, so two drafts made at the same
+	// moment never collide.
+	const id = createId()
 	const [created] = await db
 		.insert(SiteEvent)
 		.values({
+			id,
 			organizationId: organization.id,
-			slug: `event-${Date.now().toString(36)}`,
+			slug: `event-${id}`,
 			status: 'draft',
 			title: JSON.stringify({ [defaultLocale]: 'New event' }),
 			startLocal: `${tomorrow}T19:00`,
@@ -301,8 +329,9 @@ const CALENDAR_ERRORS = {
 	fetch_failed: msg`We could not read that calendar. Check that it is public, or paste its secret address.`,
 	invalid_calendar: msg`That address does not lead to a calendar.`,
 	too_large: msg`That calendar is too large to import.`,
-	too_many_events: msg`That calendar has too many upcoming events to import. Use a calendar with fewer, or remove old events.`,
+	too_many_events: msg`That calendar has too many events to import. Use a calendar with fewer, or remove repeating events that have ended (finished one-off events do not count).`,
 	too_many_calendars: msg`You have connected the most calendars you can.`,
+	busy: msg`This calendar is being updated right now. Try again in a few minutes.`,
 	not_found: msg`That calendar is no longer connected.`,
 } as const
 
@@ -325,7 +354,17 @@ function CalendarSources({
 	const { _ } = useLingui()
 	const fetcher = useFetcher<{ ok: boolean; error?: string }>()
 	const [address, setAddress] = useState('')
+	// The address waiting for the server: cleared only once it is connected,
+	// and only if it was not changed in the meantime.
+	const [submitted, setSubmitted] = useState<string | null>(null)
 	const busy = fetcher.state !== 'idle'
+	useEffect(() => {
+		if (submitted === null || fetcher.state !== 'idle' || !fetcher.data) return
+		if (fetcher.data.ok) {
+			setAddress((current) => (current === submitted ? '' : current))
+		}
+		setSubmitted(null)
+	}, [submitted, fetcher.state, fetcher.data])
 	const error =
 		fetcher.data && !fetcher.data.ok && fetcher.data.error
 			? _(
@@ -354,11 +393,11 @@ function CalendarSources({
 				className="flex flex-col gap-2 sm:flex-row"
 				onSubmit={(event) => {
 					event.preventDefault()
+					setSubmitted(address)
 					void fetcher.submit(
 						{ intent: 'connect-calendar', address },
 						{ method: 'POST' },
 					)
-					setAddress('')
 				}}
 			>
 				<Input

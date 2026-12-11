@@ -311,4 +311,27 @@ describe('page transfer', () => {
 		expect(slugFromTitle(title)).toBe('a'.repeat(79))
 		expect(slugFromTitle('!!!')).toBe('page')
 	})
+
+	it('skips a section type the organization cannot add, and keeps it when it can', () => {
+		const file = wrap([
+			{
+				title: 'T',
+				slug: 't',
+				sections: [
+					{ type: 'events', config: { heading: '', count: 3 } },
+					{ type: 'cta', config: { heading: 'Hi' } },
+				],
+			},
+		])
+		const off = parsePageTransfer(file, [], {
+			unavailableTypes: new Set(['events']),
+		})
+		expect(off.ok && off.pages[0]!.sections.map((s) => s.type)).toEqual(['cta'])
+		expect(off.ok && off.pages[0]!.skippedSections).toBe(1)
+		const on = parsePageTransfer(file, [])
+		expect(on.ok && on.pages[0]!.sections.map((s) => s.type)).toEqual([
+			'events',
+			'cta',
+		])
+	})
 })

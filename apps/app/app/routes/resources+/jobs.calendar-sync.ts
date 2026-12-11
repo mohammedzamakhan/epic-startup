@@ -1,9 +1,17 @@
 import { type ActionFunctionArgs } from 'react-router'
+import { z } from 'zod'
 import {
 	syncCalendarSource,
 	syncDueCalendars,
 } from '#app/utils/events/calendar-sync.server.ts'
 import { requireInternalCommandAuth } from '#app/utils/internal-command-auth.server.ts'
+
+const jobBodySchema = z.object({
+	sourceId: z
+		.string()
+		.regex(/^[a-z0-9]{8,64}$/iu)
+		.optional(),
+})
 
 /**
  * Reads connected calendars into the website's events.
@@ -19,20 +27,21 @@ export async function action({ request }: ActionFunctionArgs) {
 	}
 	await requireInternalCommandAuth(request)
 	const text = await request.text().catch(() => '')
-	let sourceId = ''
+	let json: unknown = {}
 	if (text.trim()) {
 		try {
-			const body = JSON.parse(text) as { sourceId?: unknown }
-			sourceId = typeof body.sourceId === 'string' ? body.sourceId.trim() : ''
+			json = JSON.parse(text)
 		} catch {
 			return Response.json({ success: false }, { status: 400 })
 		}
 	}
-	if (!sourceId) {
+	// `{}` (or no body) is the sweep; a `sourceId` that is there must be a real
+	// one, never read as "every due calendar".
+	const body = jobBodySchema.safeParse(json)
+	if (!body.success) return Response.json({ success: false }, { status: 400 })
+	const sourceId = body.data.sourceId
+	if (sourceId === undefined) {
 		return Response.json({ success: true, ...(await syncDueCalendars()) })
-	}
-	if (!/^[a-z0-9]{8,64}$/iu.test(sourceId)) {
-		return Response.json({ success: false }, { status: 400 })
 	}
 	const outcome = await syncCalendarSource(sourceId, {}, { onlyIfDue: true })
 	return Response.json({

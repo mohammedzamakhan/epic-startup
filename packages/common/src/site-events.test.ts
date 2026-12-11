@@ -263,3 +263,156 @@ describe('buildEventIcs', () => {
 		expect(slugifyTitle('إفطار رمضان')).toBe('event')
 	})
 })
+
+describe('review follow-ups', () => {
+	const utc = (iso: string) => Date.parse(iso)
+
+	it('refuses a time that the spring-forward gap turns around', () => {
+		const ny = { timezone: 'America/New_York' }
+		expect(
+			validateEventTimes({
+				...ny,
+				startLocal: '2027-03-14T02:30',
+				endLocal: '2027-03-14T03:00',
+			}).ok,
+		).toBe(false)
+		expect(
+			validateEventTimes({
+				...ny,
+				startLocal: '2027-03-14T03:30',
+				endLocal: '2027-03-14T04:00',
+			}).ok,
+		).toBe(true)
+	})
+
+	it('an endless February 29 series is still upcoming between its dates', () => {
+		const leap: SiteEventSchedule = {
+			startLocal: '2028-02-29T10:00',
+			endLocal: '2028-02-29T11:00',
+			timezone: 'UTC',
+			recurrence: { frequency: 'monthly', mode: 'date', interval: 12 },
+		}
+		const now = utc('2028-03-01T00:00:00Z')
+		expect(eventPhase(leap, now)).toBe('upcoming')
+		const next = nextOccurrence(leap, now)
+		expect(next.ok && next.occurrence.date).toBe('2032-02-29')
+		// Counted: both dates, four years apart.
+		expect(
+			expandOccurrences(
+				{ ...leap, recurrence: { ...leap.recurrence, count: 2 } },
+				{ fromMs: Number.NEGATIVE_INFINITY, limit: 10 },
+			).map((o) => o.date),
+		).toEqual(['2028-02-29', '2032-02-29'])
+	})
+
+	it('finds the last end of a long until series, past the listing cap and the walk horizon', () => {
+		const daily: SiteEventSchedule = {
+			startLocal: '2026-01-01T10:00',
+			endLocal: '2026-01-01T11:00',
+			timezone: 'UTC',
+			recurrence: {
+				frequency: 'weekly',
+				weekdays: [0, 1, 2, 3, 4, 5, 6],
+				interval: 1,
+				until: '2027-12-31',
+			},
+		}
+		expect(lastOccurrenceEndMs(daily)).toBe(utc('2027-12-31T11:00:00Z'))
+		const long: SiteEventSchedule = {
+			...daily,
+			recurrence: {
+				frequency: 'weekly',
+				weekdays: [4],
+				interval: 1,
+				until: '2031-12-31',
+			},
+		}
+		// Thursday 25 December 2031 is the last Thursday before the end.
+		expect(lastOccurrenceEndMs(long)).toBe(utc('2031-12-25T11:00:00Z'))
+	})
+
+	it('uses the latest end, even when a moved occurrence runs past the last date', () => {
+		const twoDays: SiteEventSchedule = {
+			startLocal: '2026-06-01T09:00',
+			endLocal: '2026-06-01T10:00',
+			timezone: 'UTC',
+			recurrence: { frequency: 'dates', dates: ['2026-06-02'] },
+			exceptions: {
+				skipped: [],
+				moved: [{ date: '2026-06-01', start: '23:00', end: '22:00' }],
+			},
+		}
+		expect(lastOccurrenceEndMs(twoDays)).toBe(utc('2026-06-02T22:00:00Z'))
+	})
+
+	it('keeps the start date when it is not one of the repeat days', () => {
+		const wednesday: SiteEventSchedule = {
+			// Wednesday 21 October 2026, rule on Tuesdays.
+			...trivia,
+			startLocal: '2026-10-21T20:00',
+			endLocal: '2026-10-21T22:30',
+		}
+		expect(
+			expandOccurrences(wednesday, {
+				fromMs: utc('2026-10-01T00:00:00Z'),
+				limit: 3,
+			}).map((o) => o.date),
+		).toEqual(['2026-10-21', '2026-10-27', '2026-11-03'])
+	})
+
+	it('a walk that leaves the supported years, or has no valid weekday, ends', () => {
+		expect(
+			expandOccurrences(
+				{
+					startLocal: '9999-12-30T10:00',
+					endLocal: '9999-12-30T11:00',
+					timezone: 'UTC',
+					recurrence: { frequency: 'weekly', weekdays: [6], interval: 1 },
+				},
+				{ fromMs: utc('2026-01-01T00:00:00Z') },
+			).map((o) => o.date),
+		).toEqual(['9999-12-30'])
+		expect(
+			expandOccurrences(
+				{
+					...trivia,
+					recurrence: {
+						frequency: 'weekly',
+						weekdays: [Number.NaN],
+						interval: 1,
+					},
+				},
+				{ fromMs: utc('2026-10-01T00:00:00Z') },
+			).map((o) => o.date),
+		).toEqual(['2026-10-20'])
+		// A year Date.UTC would read as 19xx is refused.
+		expect(
+			validateEventTimes({
+				startLocal: '0050-01-15T12:00',
+				endLocal: '0050-01-15T13:00',
+				timezone: 'UTC',
+			}).ok,
+		).toBe(false)
+	})
+
+	it('writes every line break of a description as an escaped newline', () => {
+		const ics = buildEventIcs({
+			uid: 'e1',
+			host: 'example.test',
+			title: 'T',
+			description: 'Room A\rRoom B\r\nRoom C\nRoom D',
+			occurrences: expandOccurrences(trivia, {
+				fromMs: utc('2026-10-01T00:00:00Z'),
+				limit: 1,
+			}),
+			nowMs: 0,
+		})
+		const unfolded = ics.replace(/\r\n /g, '')
+		expect(unfolded).toContain(
+			'DESCRIPTION:Room A\\nRoom B\\nRoom C\\nRoom D\r\n',
+		)
+		expect(unfolded.split('\r\n').some((line) => line.includes('\r'))).toBe(
+			false,
+		)
+	})
+})

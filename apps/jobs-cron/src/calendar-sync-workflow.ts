@@ -60,7 +60,20 @@ export class CalendarSyncWorkflow extends WorkflowEntrypoint<
 						`${CALENDAR_SYNC_JOB_PATH} failed: ${response.status} ${response.statusText}`,
 					)
 				}
-				return { status: response.status }
+				// What the App made of it, for the run's record: `not_due` is a normal
+				// no-op, and a failed read was already rescheduled by the App, so it
+				// is recorded here and not retried.
+				const outcome = (await response.json().catch(() => null)) as {
+					success?: unknown
+					error?: unknown
+				} | null
+				return {
+					status: response.status,
+					success: outcome?.success === true,
+					...(typeof outcome?.error === 'string'
+						? { error: outcome.error.slice(0, 64) }
+						: {}),
+				}
 			},
 		)
 	}

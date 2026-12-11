@@ -106,7 +106,7 @@ msgstr "Número de tarjeta"
 msgid "Cards used on past shop purchases on this account."
 msgstr "Tarjetas usadas en compras anteriores de la tienda en esta cuenta."
 
-#: src/lib/seo-data.ts:75
+#: src/lib/seo-data.ts:76
 #: src/pages/careers/[slug].astro.ts:3
 #: src/pages/careers/index.astro.ts:3
 msgid "Careers"
@@ -240,7 +240,7 @@ msgstr "Introduce tu número de teléfono. Te enviaremos un código."
 msgid "Essential storage (cart, sign-in, language) is always on."
 msgstr "El almacenamiento esencial (carrito, inicio de sesión, idioma) siempre está activo."
 
-#: src/lib/seo-data.ts:89
+#: src/lib/seo-data.ts:97
 #: src/pages/events/index.astro.ts:3
 msgid "Events"
 msgstr "Eventos"
@@ -382,6 +382,10 @@ msgstr "No"
 msgid "No activity yet."
 msgstr "Aún no hay actividad."
 
+#: src/pages/events/index.astro.ts:3
+msgid "No events in the next 90 days. Check back soon."
+msgstr "No hay eventos en los próximos 90 días. Vuelve pronto."
+
 #: src/pages/careers/index.astro.ts:3
 msgid "No openings right now."
 msgstr "No hay vacantes por ahora."
@@ -398,10 +402,6 @@ msgstr "Aún no hay recompensas disponibles."
 #: src/pages/profile.astro.ts:3
 msgid "No saved payment methods yet."
 msgstr "Aún no hay métodos de pago guardados."
-
-#: src/pages/events/index.astro.ts:3
-msgid "No upcoming events right now. Check back soon."
-msgstr "No hay eventos próximos por ahora. Vuelve pronto."
 
 #: src/pages/profile/rewards.astro.ts:3
 msgid "Not enough points"

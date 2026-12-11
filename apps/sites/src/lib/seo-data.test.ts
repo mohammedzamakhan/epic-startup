@@ -5,6 +5,7 @@ const org = vi.hoisted(() => ({
 	fetchPublishedCareers: vi.fn(),
 	fetchPublishedShopProduct: vi.fn(),
 	fetchPublishedEvents: vi.fn(),
+	fetchPublishedSitePage: vi.fn(),
 }))
 
 vi.mock('~/lib/org', () => org)
@@ -40,6 +41,7 @@ function noOptionalModules() {
 	org.fetchPublishedCareers.mockResolvedValue(null)
 	org.fetchPublishedShopProduct.mockResolvedValue(null)
 	org.fetchPublishedEvents.mockResolvedValue(null)
+	org.fetchPublishedSitePage.mockResolvedValue(null)
 }
 
 describe('loadSiteSeoData', () => {
@@ -144,5 +146,33 @@ describe('loadSiteSeoData', () => {
 		])
 		const events = data?.llms.links.find((link) => link.path === '/events')
 		expect(events?.title).toBe('ar:Events')
+	})
+
+	it('keeps /events out when the CMS page there is hidden from search engines', async () => {
+		noOptionalModules()
+		org.fetchPublishedSitePages.mockResolvedValue({
+			pages: [home],
+			homePage: 'indexable',
+		})
+		org.fetchPublishedEvents.mockResolvedValue({
+			events: [
+				{
+					slug: 'open-night',
+					phase: 'upcoming',
+					occurrences: [{ startMs: 0, endMs: 0 }],
+					updatedAt: '2026-11-02T00:00:00.000Z',
+				},
+			],
+		})
+		org.fetchPublishedSitePage.mockResolvedValue({
+			slug: 'events',
+			seo: { noIndex: true },
+		})
+		const data = await loadSiteSeoData(organization as never, where)
+		expect(data?.sitemap.map((entry) => entry.path)).toEqual([
+			'/',
+			'/events/open-night',
+		])
+		expect(data?.llms.links.some((link) => link.path === '/events')).toBe(false)
 	})
 })

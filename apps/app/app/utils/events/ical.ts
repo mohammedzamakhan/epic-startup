@@ -230,6 +230,8 @@ type Rule = {
 	interval: number
 	count: number | null
 	until: string | null
+	/** `UNTIL` as a date-time: the last instant an instance may start. */
+	untilWhen: When | null
 	byDay: Array<{ ordinal: number | null; day: number }>
 	byMonthDay: number[]
 	byMonth: number[]
@@ -269,10 +271,20 @@ function readRule(value: string): Rule | null {
 		? Math.max(1, Math.min(1000, Number(countRaw) || 1))
 		: null
 	let until: string | null = null
+	let untilWhen: When | null = null
 	const untilRaw = parts.get('UNTIL')
 	if (untilRaw) {
 		const m = /^(\d{4})(\d{2})(\d{2})/u.exec(untilRaw)
 		if (m) until = `${m[1]}-${m[2]}-${m[3]}`
+		// A date-time UNTIL bounds by the instant too (inclusive), not only the
+		// date: `UNTIL=...T120000Z` leaves out that day's 18:00 instance.
+		if (/T\d{4}/u.test(untilRaw)) {
+			untilWhen = readWhen({
+				name: 'UNTIL',
+				params: new Map(),
+				value: untilRaw,
+			})
+		}
 	}
 	const byDay: Rule['byDay'] = []
 	for (const token of (parts.get('BYDAY') ?? '').split(',')) {
@@ -295,6 +307,7 @@ function readRule(value: string): Rule | null {
 		interval,
 		count,
 		until,
+		untilWhen,
 		byDay,
 		byMonthDay: numbers('BYMONTHDAY', -31, 31),
 		byMonth: numbers('BYMONTH', 1, 12),
@@ -318,17 +331,33 @@ function nthWeekday(year: number, month: number, day: number, ordinal: number) {
 	return date >= 1 ? date : null
 }
 
+function daysBetween(from: string, to: string) {
+	return Math.round(
+		(Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) /
+			86_400_000,
+	)
+}
+
 /**
  * Local dates of a rule from its first date, in order. Walks calendar dates,
  * never adds 24 hours, and stops at the end of the window or a safety cap.
+ * A rule without COUNT starts walking just before `fromDate` (nothing before
+ * the window depends on earlier dates), so an old endless series still reaches
+ * the window. When the safety cap stops a walk early, `walk.exhausted` is set:
+ * the dates after it are unknown, not absent.
  */
 function* ruleDates(
 	first: string,
 	rule: Rule,
 	lastDate: string,
+	fromDate: string,
+	walk: { exhausted: boolean },
 ): Generator<string> {
 	let produced = 0
 	let steps = 0
+	// Whole intervals to skip before the window (0 for a counted rule).
+	const seekFrom = addDays(fromDate, -2)
+	const canSeek = rule.count === null && seekFrom > first
 	const emit = (date: string) => {
 		if (date < first) return false
 		if (rule.until && date > rule.until) return null
@@ -337,9 +366,15 @@ function* ruleDates(
 		return rule.count !== null && produced > rule.count ? null : true
 	}
 	const start = parseDate(first)
+	const exhausted = () => {
+		walk.exhausted = true
+	}
 	if (rule.freq === 'DAILY') {
+		const skip = canSeek
+			? Math.floor(daysBetween(first, seekFrom) / rule.interval) * rule.interval
+			: 0
 		for (
-			let d = first;
+			let d = addDays(first, skip);
 			steps < MAX_RULE_STEPS;
 			d = addDays(d, rule.interval), steps++
 		) {
@@ -347,14 +382,19 @@ function* ruleDates(
 			if (verdict === null) return
 			if (verdict) yield d
 		}
-		return
+		return exhausted()
 	}
 	if (rule.freq === 'WEEKLY') {
 		const days = rule.byDay.length
 			? rule.byDay.map((d) => d.day)
 			: [dayOfWeek(first)]
 		// Week starts on Monday: step whole weeks from the week of `first`.
-		const weekStart = addDays(first, -((dayOfWeek(first) + 6) % 7))
+		const firstWeek = addDays(first, -((dayOfWeek(first) + 6) % 7))
+		const skipWeeks = canSeek
+			? Math.floor(daysBetween(firstWeek, seekFrom) / 7 / rule.interval) *
+				rule.interval
+			: 0
+		const weekStart = addDays(firstWeek, skipWeeks * 7)
 		for (
 			let week = weekStart;
 			steps < MAX_RULE_STEPS;
@@ -368,11 +408,21 @@ function* ruleDates(
 				if (verdict) yield date
 			}
 		}
-		return
+		return exhausted()
 	}
 	if (rule.freq === 'MONTHLY') {
 		let year = start.year
 		let month = start.month
+		if (canSeek) {
+			const seek = parseDate(seekFrom)
+			const months =
+				(seek.year - start.year) * 12 + (seek.month - start.month) - 1
+			const skip =
+				Math.max(0, Math.floor(months / rule.interval)) * rule.interval
+			month += skip
+			year += Math.floor((month - 1) / 12)
+			month = ((month - 1) % 12) + 1
+		}
 		for (; steps < MAX_RULE_STEPS; steps++) {
 			if (formatDate(year, month, 1) > lastDate) return
 			const dates: string[] = []
@@ -410,11 +460,17 @@ function* ruleDates(
 				year++
 			}
 		}
-		return
+		return exhausted()
 	}
 	// YEARLY
+	const skipYears = canSeek
+		? Math.max(
+				0,
+				Math.floor((parseDate(seekFrom).year - start.year - 1) / rule.interval),
+			) * rule.interval
+		: 0
 	for (
-		let year = start.year;
+		let year = start.year + skipYears;
 		steps < MAX_RULE_STEPS;
 		year += rule.interval, steps++
 	) {
@@ -437,6 +493,7 @@ function* ruleDates(
 			if (verdict) yield date
 		}
 	}
+	exhausted()
 }
 
 type RawEvent = {
@@ -490,6 +547,8 @@ function readEvents(
 	name: string | null
 	timezone: string | null
 	tooMany: boolean
+	/** A VEVENT (or the calendar) that never closed: the file was cut off. */
+	incomplete: boolean
 } {
 	const events: RawEvent[] = []
 	let current: RawEvent | null = null
@@ -594,7 +653,7 @@ function readEvents(
 				break
 		}
 	}
-	return { events, name, timezone, tooMany }
+	return { events, name, timezone, tooMany, incomplete: current !== null }
 }
 
 type Window = { fromMs: number; untilMs: number }
@@ -637,18 +696,20 @@ export function parseCalendar(
 	if (text.length > ICAL_MAX_BYTES) return { ok: false, error: 'too_large' }
 	const trimmed = text.replace(/^﻿/u, '').trimStart()
 	// A feed cut off before its end is refused: it must never look like a calendar
-	// with fewer events.
+	// with fewer events. The first and the last line are the calendar's own
+	// boundaries, exactly, and every event in between is closed.
 	if (
-		!/^BEGIN:VCALENDAR/iu.test(trimmed) ||
-		!/^END:VCALENDAR/imu.test(trimmed)
+		!/^BEGIN:VCALENDAR[ \t]*\r?\n/iu.test(trimmed) ||
+		!/(?:^|\n)END:VCALENDAR\s*$/iu.test(trimmed)
 	) {
 		return { ok: false, error: 'invalid_calendar' }
 	}
 	const now = options.now ?? Date.now()
-	const { events, name, timezone, tooMany } = readEvents(
+	const { events, name, timezone, tooMany, incomplete } = readEvents(
 		readProperties(trimmed),
 		now,
 	)
+	if (incomplete) return { ok: false, error: 'invalid_calendar' }
 	// Past the limit even after leaving out finished events: what was read is
 	// only part of the calendar, and a part must never stand for the whole.
 	if (tooMany) return { ok: false, error: 'too_many_events' }
@@ -679,6 +740,16 @@ export function parseCalendar(
 	const seen = new Set<string>()
 	let skipped = 0
 	let partial = false
+	const byStart = (a: CalendarOccurrence, b: CalendarOccurrence) =>
+		a.startLocal.localeCompare(b.startLocal) || a.key.localeCompare(b.key)
+	// Only the earliest occurrences are kept, whatever order the feed lists its
+	// events in: when the list grows past a few times the cap it is cut back to
+	// the earliest. What is cut is still in the calendar (`trimmedKeys`).
+	const compact = () => {
+		if (out.length < ICAL_MAX_OCCURRENCES * 4) return
+		out.sort(byStart)
+		out.length = ICAL_MAX_OCCURRENCES
+	}
 	const push = (
 		raw: RawEvent,
 		uid: string,
@@ -715,7 +786,9 @@ export function parseCalendar(
 			location: raw.location,
 			...times,
 		})
+		compact()
 	}
+	const fromDate = new Date(window.fromMs).toISOString().slice(0, 10)
 
 	for (const raw of masters) {
 		if (!raw.uid || !raw.start) {
@@ -730,7 +803,9 @@ export function parseCalendar(
 		const allDay = raw.start.kind === 'date'
 		let minutes: number
 		if (raw.end) {
-			const endWall = toWall(raw.end, wall.timezone)
+			// On the start's clock: an end given in another zone is the same
+			// instant read there (09:00 New York to 17:00 London is four hours).
+			const endWall = toWallIn(raw.end, wall.timezone)
 			if (!endWall) {
 				skipped++
 				continue
@@ -754,6 +829,10 @@ export function parseCalendar(
 		)
 		const repeating = Boolean(raw.rule) || raw.rdates.length > 0
 		const instances: Array<{ date: string; time: string }> = []
+		const walk = { exhausted: false }
+		// Walk a day past the window's UTC end: a zone ahead of UTC is already on
+		// the next date. The exact instant check in `push` decides the edge.
+		const walkTo = addDays(lastDate, 1)
 		if (raw.rule && raw.start.kind === 'utc') {
 			// A UTC start repeats at the same UTC time: each instance is placed on
 			// the calendar's wall clock on its own, so after a daylight-saving
@@ -761,22 +840,35 @@ export function parseCalendar(
 			const startIso = new Date(raw.start.ms).toISOString()
 			const utcDate = startIso.slice(0, 10)
 			const utcTime = startIso.slice(11, 16)
-			for (const date of ruleDates(utcDate, raw.rule, addDays(lastDate, 1))) {
+			for (const date of ruleDates(utcDate, raw.rule, walkTo, fromDate, walk)) {
 				const ms = Date.parse(`${date}T${utcTime}:00Z`)
 				const at = toWall({ kind: 'utc', ms }, defaultZone)
 				if (at) instances.push({ date: at.date, time: at.time })
 			}
 		} else if (raw.rule) {
-			for (const date of ruleDates(wall.date, raw.rule, lastDate)) {
+			for (const date of ruleDates(
+				wall.date,
+				raw.rule,
+				walkTo,
+				fromDate,
+				walk,
+			)) {
 				instances.push({ date, time: wall.time })
 			}
 		} else {
 			instances.push({ date: wall.date, time: wall.time })
 		}
+		// The safety cap stopped this series before the window's end: what it did
+		// not reach may still be in the calendar, so nothing is removed.
+		if (walk.exhausted) partial = true
+		const untilMs = raw.rule?.untilWhen
+			? instantOf(raw.rule.untilWhen, wall.timezone)
+			: null
 		for (const when of raw.rdates) {
-			const w = toWall(when, wall.timezone)
+			const w = toWallIn(when, wall.timezone)
 			if (w) instances.push({ date: w.date, time: allDay ? '00:00' : w.time })
 		}
+		const usedDates = new Set<string>()
 		for (const instance of instances) {
 			const id = instanceKey(
 				instance.date,
@@ -785,14 +877,32 @@ export function parseCalendar(
 				allDay,
 			)
 			if (excluded.has(id)) continue
+			if (
+				untilMs !== null &&
+				!allDay &&
+				id.startsWith('t:') &&
+				Number(id.slice(2)) > untilMs
+			) {
+				continue
+			}
+			// Instances are told apart by their date; a second one on the same date
+			// (an RDATE at another time) also carries its time.
+			const instanceId = !repeating
+				? ''
+				: usedDates.has(instance.date)
+					? `${instance.date}T${instance.time}`
+					: instance.date
+			if (repeating) usedDates.add(instance.date)
 			const override = overrides.get(`${raw.uid}|${id}`)
 			if (override?.start) {
 				const moved = toWall(override.start, wall.timezone)
 				if (!moved) continue
 				const endWall = override.end
-					? toWall(override.end, moved.timezone)
+					? toWallIn(override.end, moved.timezone)
 					: null
-				const movedMinutes = endWall ? wallMinutes(moved, endWall) : minutes
+				const movedMinutes = endWall
+					? wallMinutes(moved, endWall)
+					: (override.durationMinutes ?? minutes)
 				push(
 					{
 						...override,
@@ -801,7 +911,7 @@ export function parseCalendar(
 						location: override.location || raw.location,
 					},
 					raw.uid,
-					repeating ? instance.date : '',
+					instanceId,
 					moved,
 					movedMinutes,
 					override.start.kind === 'date',
@@ -811,24 +921,18 @@ export function parseCalendar(
 			push(
 				raw,
 				raw.uid,
-				repeating ? instance.date : '',
+				instanceId,
 				{ date: instance.date, time: instance.time, timezone: wall.timezone },
 				minutes,
 				allDay,
 			)
-			if (out.length >= ICAL_MAX_OCCURRENCES * 4) {
-				partial = true
-				break
-			}
 		}
 	}
 
-	out.sort(
-		(a, b) =>
-			a.startLocal.localeCompare(b.startLocal) || a.key.localeCompare(b.key),
-	)
-	const trimmedKeys = out.slice(ICAL_MAX_OCCURRENCES).map((o) => o.key)
+	out.sort(byStart)
 	if (out.length > ICAL_MAX_OCCURRENCES) out.length = ICAL_MAX_OCCURRENCES
+	const kept = new Set(out.map((o) => o.key))
+	const trimmedKeys = [...seen].filter((key) => !kept.has(key))
 	return {
 		ok: true,
 		name,
@@ -838,6 +942,29 @@ export function parseCalendar(
 		trimmedKeys,
 		partial,
 	}
+}
+
+/** An instant for a moment; a floating one is read in `fallbackZone`. */
+function instantOf(when: When, fallbackZone: string): number | null {
+	if (when.kind === 'utc') return when.ms
+	if (when.kind === 'date') return null
+	try {
+		return parseLocalTimestamp(when.local, when.timezone ?? fallbackZone)
+	} catch {
+		return null
+	}
+}
+
+/**
+ * A moment on the wall clock of `zone`: a time given in another zone is
+ * converted through its instant (a floating one stays as written).
+ */
+function toWallIn(when: When, zone: string): Wall | null {
+	if (when.kind === 'local' && when.timezone && when.timezone !== zone) {
+		const ms = instantOf(when, zone)
+		return ms === null ? null : toWall({ kind: 'utc', ms }, zone)
+	}
+	return toWall(when, zone)
 }
 
 /** One moment, comparable across zones: a date for all-day, else the instant. */

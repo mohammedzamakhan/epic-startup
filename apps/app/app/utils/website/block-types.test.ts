@@ -133,7 +133,7 @@ describe('website block types', () => {
 			false,
 		)
 		expect(getDefaultConfig('events')).toEqual({
-			heading: 'Upcoming events',
+			heading: '',
 			count: 3,
 			background: 'none',
 		})

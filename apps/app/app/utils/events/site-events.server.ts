@@ -18,6 +18,7 @@ import {
 	type SiteEventSchedule,
 } from '@repo/common/site-events'
 import { parseLocalizedString, pickLocalized } from '@repo/common/site-locales'
+import { isValidLocalDate } from '@repo/common/zoned-time'
 import { and, db, eq, ne, SiteEvent } from '@repo/database'
 import { z } from 'zod'
 import { isValidRedirectDestination } from '#app/utils/website/redirect-destination.ts'
@@ -107,9 +108,29 @@ export async function prepareSiteEvent(
 		timezone,
 	})
 	if (!times.ok) return { ok: false, error: 'invalid_event_time' }
+	// Every date and time the schedule names must be a real one: expansion
+	// would drop a 25:00 move or a 31 February date without a word.
 	for (const moved of input.exceptions.moved) {
-		if (moved.end === moved.start)
+		if (
+			moved.end === moved.start ||
+			!isValidLocalDate(moved.date) ||
+			!isValidWallTime(moved.start) ||
+			!isValidWallTime(moved.end)
+		)
 			return { ok: false, error: 'invalid_event_time' }
+	}
+	const recurrence = input.recurrence
+	const namedDates = [
+		...input.exceptions.skipped,
+		...(recurrence.frequency === 'dates' ? recurrence.dates : []),
+		...((recurrence.frequency === 'weekly' ||
+			recurrence.frequency === 'monthly') &&
+		recurrence.until
+			? [recurrence.until]
+			: []),
+	]
+	if (namedDates.some((date) => !isValidLocalDate(date))) {
+		return { ok: false, error: 'invalid_event_time' }
 	}
 	const linkUrl = input.linkUrl?.trim() || null
 	if (linkUrl && !isValidRedirectDestination(linkUrl)) {
@@ -159,6 +180,20 @@ export async function prepareSiteEvent(
 			}),
 		},
 	}
+}
+
+/** `HH:mm` on a 24-hour clock. */
+function isValidWallTime(value: string) {
+	return /^([01]\d|2[0-3]):[0-5]\d$/u.test(value)
+}
+
+/**
+ * True for the unique-index failure on an event's address: two saves raced
+ * for the same slug and the database kept the first.
+ */
+export function isSlugConflict(error: unknown): boolean {
+	const text = `${(error as Error)?.message ?? ''} ${(error as { cause?: Error })?.cause?.message ?? ''}`
+	return /UNIQUE constraint failed:[^\n]*SiteEvent\.slug/u.test(text)
 }
 
 /** A photo is a full https address or a path on the App (`/resources/...`). */

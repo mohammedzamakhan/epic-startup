@@ -47,7 +47,18 @@ export const CALENDAR_SYNC_LEASE_MS = 10 * 60 * 1000
 export const CALENDAR_FAILURE_RETRY_MS = 60 * 60 * 1000
 export const MAX_CALENDARS_PER_ORGANIZATION = 5
 const SWEEP_LIMIT = 25
+/**
+ * Rows one sweep may write before it stops. D1 caps the queries of one Worker
+ * invocation, so a sweep that met several large, changed calendars leaves the
+ * rest due: their own wake-ups or the next hourly sweep read them.
+ */
+export const SWEEP_WRITE_BUDGET = 400
 const WRITE_CHUNK = 40
+/**
+ * `status` while a read holds the source. Every outcome replaces it; a read
+ * that crashed leaves it until the lease (`nextSyncAt`) runs out.
+ */
+const SYNCING = 'syncing'
 
 const key = () => getEncryptionKey('INTEGRATION_ENCRYPTION_KEY')
 
@@ -133,11 +144,10 @@ export async function connectCalendar(
 	const now = deps.now?.() ?? Date.now()
 	const address = normalizeCalendarAddress(input.address)
 	if (!address.ok) return { ok: false, error: address.error }
-	const [existing] = await db
-		.select({ total: count() })
-		.from(SiteEventCalendarSource)
-		.where(eq(SiteEventCalendarSource.organizationId, input.organizationId))
-	if ((existing?.total ?? 0) >= MAX_CALENDARS_PER_ORGANIZATION) {
+	if (
+		(await countCalendars(input.organizationId)) >=
+		MAX_CALENDARS_PER_ORGANIZATION
+	) {
 		return { ok: false, error: 'too_many_calendars' }
 	}
 	// Read it first: an address that is not a calendar is refused before anything
@@ -149,6 +159,8 @@ export async function connectCalendar(
 	if (!parsed.ok) return { ok: false, error: parsed.error }
 
 	const id = createId()
+	// The new source starts leased (`syncing`), so the sweep and a wake-up leave
+	// it alone until this first import has finished.
 	await db.insert(SiteEventCalendarSource).values({
 		id,
 		organizationId: input.organizationId,
@@ -160,18 +172,55 @@ export async function connectCalendar(
 		urlHint: address.hint,
 		timezone,
 		createdById: input.userId,
-		status: 'active',
-		nextSyncAt: new Date(now),
+		status: SYNCING,
+		nextSyncAt: new Date(now + CALENDAR_SYNC_LEASE_MS),
 	})
-	const report = await applyFeed(
-		id,
-		parsed.occurrences,
-		parsed.skipped,
-		deps,
-		now,
-		{ keep: new Set(parsed.trimmedKeys), noDelete: parsed.partial },
-	)
-	return { ok: true, sourceId: id, report }
+	// Two connections at once can both pass the count above: the oldest ones
+	// keep their place (ties by id, so both requests agree) and the rest go.
+	const kept = await db
+		.select({ id: SiteEventCalendarSource.id })
+		.from(SiteEventCalendarSource)
+		.where(eq(SiteEventCalendarSource.organizationId, input.organizationId))
+		.orderBy(
+			asc(SiteEventCalendarSource.createdAt),
+			asc(SiteEventCalendarSource.id),
+		)
+		.limit(MAX_CALENDARS_PER_ORGANIZATION)
+	if (!kept.some((row) => row.id === id)) {
+		await removeSource(id)
+		return { ok: false, error: 'too_many_calendars' }
+	}
+	try {
+		const report = await applyFeed(
+			id,
+			parsed.occurrences,
+			parsed.skipped,
+			deps,
+			now,
+			{ keep: new Set(parsed.trimmedKeys), noDelete: parsed.partial },
+		)
+		return { ok: true, sourceId: id, report }
+	} catch (error) {
+		// Nothing half-connected stays behind: connecting again starts clean
+		// instead of adding a second source for the same calendar.
+		await removeSource(id).catch(() => {})
+		throw error
+	}
+}
+
+async function countCalendars(organizationId: string) {
+	const [existing] = await db
+		.select({ total: count() })
+		.from(SiteEventCalendarSource)
+		.where(eq(SiteEventCalendarSource.organizationId, organizationId))
+	return existing?.total ?? 0
+}
+
+async function removeSource(sourceId: string) {
+	await db.delete(SiteEvent).where(eq(SiteEvent.sourceId, sourceId))
+	await db
+		.delete(SiteEventCalendarSource)
+		.where(eq(SiteEventCalendarSource.id, sourceId))
 }
 
 export async function disconnectCalendar(input: {
@@ -331,11 +380,17 @@ async function applyFeed(
 				.map((values) => db.insert(SiteEvent).values(values)) as never,
 		)
 	}
-	for (const update of updates) {
-		await db
-			.update(SiteEvent)
-			.set(update.values)
-			.where(eq(SiteEvent.id, update.id))
+	for (let i = 0; i < updates.length; i += WRITE_CHUNK) {
+		await db.batch(
+			updates
+				.slice(i, i + WRITE_CHUNK)
+				.map((update) =>
+					db
+						.update(SiteEvent)
+						.set(update.values)
+						.where(eq(SiteEvent.id, update.id)),
+				) as never,
+		)
 	}
 	for (let i = 0; i < removed.length; i += 80) {
 		await db.delete(SiteEvent).where(
@@ -373,6 +428,7 @@ export type SyncOutcome =
 				| 'not_found'
 				| 'paused'
 				| 'not_due'
+				| 'busy'
 				| 'events_disabled'
 				| 'decrypt_failed'
 				| 'too_many_events'
@@ -405,13 +461,25 @@ export async function syncCalendarSource(
 	) {
 		return { ok: false, error: 'not_due' }
 	}
+	// Another read holds the source right now. A manual "Update now" skips the
+	// schedule, never an active read.
+	if (
+		source.status === SYNCING &&
+		source.nextSyncAt &&
+		source.nextSyncAt.getTime() > now
+	) {
+		return { ok: false, error: 'busy' }
+	}
 	// One caller reads a source at a time (the sweep, a wake-up and a manual
 	// "Update now" can arrive together): the next time moves ahead by compare and
 	// set, and the caller that lost it does nothing. A crashed run is retried
 	// when the lease runs out; every outcome below sets the real next time.
 	const claimed = await db
 		.update(SiteEventCalendarSource)
-		.set({ nextSyncAt: new Date(now + CALENDAR_SYNC_LEASE_MS) })
+		.set({
+			status: SYNCING,
+			nextSyncAt: new Date(now + CALENDAR_SYNC_LEASE_MS),
+		})
 		.where(
 			and(
 				eq(SiteEventCalendarSource.id, sourceId),
@@ -440,7 +508,10 @@ export async function syncCalendarSource(
 	if (!(await eventsEnabled(source.organizationId))) {
 		await db
 			.update(SiteEventCalendarSource)
-			.set({ nextSyncAt: new Date(now + CALENDAR_SYNC_INTERVAL_MS) })
+			.set({
+				status: source.status === SYNCING ? 'active' : source.status,
+				nextSyncAt: new Date(now + CALENDAR_SYNC_INTERVAL_MS),
+			})
 			.where(eq(SiteEventCalendarSource.id, sourceId))
 		return { ok: false, error: 'events_disabled' }
 	}
@@ -496,7 +567,11 @@ export async function syncCalendarSource(
  * The hourly sweep (and the wake-up of a source that is due): syncs every
  * calendar whose time has come. One source failing never stops the others.
  */
-export async function syncDueCalendars(deps: CalendarDeps = {}) {
+export async function syncDueCalendars(
+	deps: CalendarDeps = {},
+	options: { writeBudget?: number } = {},
+) {
+	const writeBudget = options.writeBudget ?? SWEEP_WRITE_BUDGET
 	const now = deps.now?.() ?? Date.now()
 	const due = await db
 		.select({ id: SiteEventCalendarSource.id })
@@ -507,21 +582,30 @@ export async function syncDueCalendars(deps: CalendarDeps = {}) {
 					isNull(SiteEventCalendarSource.nextSyncAt),
 					lte(SiteEventCalendarSource.nextSyncAt, new Date(now)),
 				),
-				or(
-					eq(SiteEventCalendarSource.status, 'active'),
-					eq(SiteEventCalendarSource.status, 'error'),
-				),
+				// `syncing` here is a read that crashed: its lease has run out.
+				inArray(SiteEventCalendarSource.status, ['active', 'error', SYNCING]),
 			),
 		)
 		.orderBy(asc(SiteEventCalendarSource.nextSyncAt))
 		.limit(SWEEP_LIMIT)
 	let synced = 0
 	let failed = 0
+	let written = 0
 	for (const { id } of due) {
+		if (written >= writeBudget) break
 		try {
-			const outcome = await syncCalendarSource(id, deps)
-			if (outcome.ok) synced++
-			else failed++
+			// Due again at the time of the read: a wake-up that finished meanwhile
+			// moved the time on, and this source is not read twice.
+			const outcome = await syncCalendarSource(id, deps, { onlyIfDue: true })
+			if (outcome.ok) {
+				synced++
+				written +=
+					outcome.report.created +
+					outcome.report.updated +
+					outcome.report.removed
+			} else if (outcome.error !== 'not_due') {
+				failed++
+			}
 		} catch {
 			failed++
 		}

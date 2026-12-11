@@ -4,7 +4,7 @@
  * skipped dates, finished events, 410 after 30 days).
  */
 import { db, eq, Organization, SiteEvent } from '@repo/database'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { loader as publicEvents } from '#app/routes/resources+/sites.events.ts'
 import { buildPublicEventsPayload } from '#app/utils/events/site-events.server.ts'
 import {
@@ -64,6 +64,91 @@ const trivia = (extra: Record<string, unknown> = {}) => ({
 })
 
 describe('website events', () => {
+	it('refuses a moved time or a date that does not exist', async () => {
+		const ctx = await setup()
+		const id = await createEvent(ctx)
+		for (const extra of [
+			{
+				exceptions: {
+					skipped: [],
+					moved: [{ date: '2026-10-27', start: '25:00', end: '26:00' }],
+				},
+			},
+			{
+				exceptions: {
+					skipped: [],
+					moved: [{ date: '2026-02-31', start: '19:00', end: '21:00' }],
+				},
+			},
+			{ recurrence: { frequency: 'dates', dates: ['2027-02-31'] } },
+			{ exceptions: { skipped: ['2026-13-01'], moved: [] } },
+			{
+				recurrence: {
+					frequency: 'weekly',
+					weekdays: [2],
+					interval: 1,
+					until: '2026-11-31',
+				},
+			},
+		]) {
+			const response = await save(ctx, id, trivia(extra))
+			expect(response.status).toBe(400)
+			expect(await response.json()).toEqual({
+				ok: false,
+				error: 'invalid_event_time',
+			})
+		}
+		// An overnight move is fine.
+		expect(
+			(
+				await save(
+					ctx,
+					id,
+					trivia({
+						exceptions: {
+							skipped: [],
+							moved: [{ date: '2026-10-27', start: '23:00', end: '01:00' }],
+						},
+					}),
+				)
+			).status,
+		).toBe(200)
+	})
+
+	it('answers 401 to a signed-out request', async () => {
+		const ctx = await setup()
+		const response = await callAction(listAction, {
+			url: `http://localhost:3000/${ctx.organization.slug}/website/events?index`,
+			cookie: '',
+			params: { orgSlug: ctx.organization.slug },
+			fields: { intent: 'create-event' },
+		})
+		expect(response.status).toBe(401)
+	})
+
+	it('refuses an unknown intent or a field of the wrong kind', async () => {
+		const ctx = await setup()
+		const response = await callAction(listAction, {
+			url: `http://localhost:3000/${ctx.organization.slug}/website/events?index`,
+			cookie: ctx.cookie,
+			params: { orgSlug: ctx.organization.slug },
+			fields: { intent: 'sync-calendar' },
+		})
+		expect(response.status).toBe(400)
+	})
+
+	it('two new events made at the same moment get their own addresses', async () => {
+		const ctx = await setup()
+		const now = Date.now()
+		const spy = vi.spyOn(Date, 'now').mockReturnValue(now)
+		try {
+			const [a, b] = await Promise.all([createEvent(ctx), createEvent(ctx)])
+			expect(a).not.toBe(b)
+		} finally {
+			spy.mockRestore()
+		}
+	})
+
 	it('a weekly event shows its next occurrences at 20:00 local across the DST change', async () => {
 		const ctx = await setup()
 		const id = await createEvent(ctx)

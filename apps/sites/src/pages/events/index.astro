@@ -5,7 +5,9 @@ import EventCard from '~/components/events/EventCard.astro'
 import SiteNotFound from '~/components/SiteNotFound.astro'
 import SitePage from '~/components/SitePage.astro'
 import { siteContainer } from '~/lib/media'
-import { fetchPublishedEvents, fetchPublishedSitePage } from '~/lib/org'
+import { fetchPublishedEventsResult, fetchPublishedSitePage } from '~/lib/org'
+import { applyVerifiedPreview, resolveSeoImageUrl } from '~/lib/page-preview'
+import { serviceUnavailable } from '~/lib/seo-response'
 import { translate } from '~/lib/translate'
 
 /**
@@ -21,15 +23,29 @@ if (!organization) {
 }
 const defaultLocale = organization.defaultLocale || Astro.locals.defaultLocale || 'en'
 const locale = Astro.locals.requestedLocale || organization.locale || defaultLocale
-const cmsPage = await fetchPublishedSitePage({
-	slug: orgSlug,
-	host: customHost,
-	pageSlug: 'events',
-	lng: Astro.locals.requestedLocale,
+// A page the operator built at `/events` wins, its draft preview included: the
+// middleware's lookup carries the signed preview token.
+const cmsPage = await (Astro.locals.publishedPagePromise ??
+	fetchPublishedSitePage({
+		slug: orgSlug,
+		host: customHost,
+		pageSlug: 'events',
+		preview: Astro.url.searchParams.get('preview') === 'true',
+		previewToken: Astro.url.searchParams.get('pt'),
+		lng: Astro.locals.requestedLocale,
+	}))
+await applyVerifiedPreview(cmsPage, organization, {
+	url: Astro.url,
+	request: Astro.request,
+	cookies: Astro.cookies,
+	requestedLocale: Astro.locals.requestedLocale,
 })
-const payload = cmsPage
+const result = cmsPage
 	? null
-	: await fetchPublishedEvents({ slug: orgSlug, host: customHost, lng: locale })
+	: await fetchPublishedEventsResult({ slug: orgSlug, host: customHost, lng: locale })
+// The App could not answer (down, rate limited): retry later, not "not found".
+if (result?.status === 'unavailable') return serviceUnavailable()
+const payload = result?.status === 'ok' ? result.data : null
 if (!cmsPage && !payload) {
 	Astro.response.status = 404
 	Astro.response.statusText = 'Not Found'
@@ -39,7 +55,7 @@ const events = (payload?.events ?? []).filter(
 )
 const heading = i18n._(msg`Events`)
 const subtitle = translate(i18n, msg`What's coming up at {name}`, { name: organization.name })
-const empty = i18n._(msg`No upcoming events right now. Check back soon.`)
+const empty = i18n._(msg`No events in the next 90 days. Check back soon.`)
 ---
 
 {cmsPage ? (
@@ -48,9 +64,10 @@ const empty = i18n._(msg`No upcoming events right now. Check back soon.`)
 		page={cmsPage}
 		title={`${cmsPage.seo?.title || cmsPage.title} - ${organization.name}`}
 		description={cmsPage.seo?.description || undefined}
+		imageUrl={resolveSeoImageUrl(cmsPage.seo?.imageUrl)}
 		noIndex={cmsPage.seo?.noIndex ?? false}
 	>
-		<RenderBlocks sections={cmsPage.sections} />
+		<RenderBlocks sections={cmsPage.sections} experiment={cmsPage.experiment} />
 	</SitePage>
 ) : !payload ? (
 	<SiteNotFound organization={organization} />
