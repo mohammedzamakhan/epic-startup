@@ -835,26 +835,14 @@ export async function runOrganizationRankChecks(
 		}
 		allowance.remaining--
 		const grid = buildRankGrid(center)
+		let ranks: Array<number | null>
 		try {
-			const ranks = await provider.checkGrid({
+			ranks = await provider.checkGrid({
 				keyword: keyword.phrase,
 				locale: keyword.locale === 'ar' ? 'ar' : 'en',
 				points: grid,
 				business,
 			})
-			const points: RankedPoint[] = grid.map((point, index) => ({
-				...point,
-				rank: cleanRank(ranks[index]),
-			}))
-			await db
-				.update(SeoRankCheck)
-				.set({
-					status: 'ok',
-					averageRank: averageRank(points),
-					points: JSON.stringify(points),
-				})
-				.where(eq(SeoRankCheck.id, claimId))
-			outcome.checked++
 		} catch (error) {
 			const reason = providerFailureReason(error)
 			// Ids, the error class and the status only: never the request,
@@ -872,7 +860,24 @@ export async function runOrganizationRankChecks(
 				.set({ status: 'failed', reason })
 				.where(eq(SeoRankCheck.id, claimId))
 			outcome.failed++
+			continue
 		}
+		// Outside the provider's error handling: a failure to store a completed
+		// grid is a database error (the job answers 500 and the claim expires),
+		// never a provider failure.
+		const points: RankedPoint[] = grid.map((point, index) => ({
+			...point,
+			rank: cleanRank(ranks[index]),
+		}))
+		await db
+			.update(SeoRankCheck)
+			.set({
+				status: 'ok',
+				averageRank: averageRank(points),
+				points: JSON.stringify(points),
+			})
+			.where(eq(SeoRankCheck.id, claimId))
+		outcome.checked++
 	}
 	return outcome
 }

@@ -673,9 +673,11 @@ function KeywordRow({
 					{notice}
 				</p>
 			) : null}
-			{latest ? (
+			{latest || keyword.history.length ? (
 				<div className="flex flex-wrap items-start gap-6">
-					<RankGrid points={latest.points} averageRank={average} />
+					{latest ? (
+						<RankGrid points={latest.points} averageRank={average} />
+					) : null}
 					<ol
 						className="text-muted-foreground space-y-1 text-xs"
 						data-testid="keyword-history"
