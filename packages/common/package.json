@@ -204,6 +204,11 @@
       "import": "./src/vitest-env.ts",
       "default": "./src/vitest-env.ts"
     },
+    "./seo-keywords": {
+      "types": "./src/seo-keywords.ts",
+      "import": "./src/seo-keywords.ts",
+      "default": "./src/seo-keywords.ts"
+    },
     "./site-seo": {
       "types": "./src/site-seo.ts",
       "import": "./src/site-seo.ts",

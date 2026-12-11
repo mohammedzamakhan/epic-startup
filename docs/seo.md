@@ -106,3 +106,10 @@ engines show the site's name and logo.
 Validate a live site with Google's
 [Rich Results Test](https://search.google.com/test/rich-results) or the
 [Schema Markup Validator](https://validator.schema.org/).
+
+## Keyword rank tracking
+
+Operators can track up to ten search keywords and see, each week, where the
+business shows up in Google's map results around a point they choose (flag
+`seo.rank_tracking`, default off). See
+[Keyword rank tracking](./seo-rank-tracking.md).
