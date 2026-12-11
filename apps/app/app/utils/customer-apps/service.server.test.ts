@@ -10,6 +10,7 @@ import {
 	Organization,
 } from '@repo/database'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { purgeOrganizationSiteCache } from '#app/utils/sites/kv-cache.server.ts'
 import { insertTestUser } from '#tests/dashboard-utils.ts'
 import { consoleError } from '#tests/setup/setup-test-env.ts'
 import { createTestOrganization } from '#tests/test-utils.ts'
@@ -572,6 +573,19 @@ describe('review fixes', () => {
 			}),
 		).toMatchObject({ ok: true })
 		expect(await bindingOf(organization.id)).toEqual(existing)
+	})
+
+	it('purges the site cache on every identity save, so saving again retries a failed purge', async () => {
+		const { appId, organization } = await newApp()
+		const binding = await bindingOf(organization.id)
+		vi.mocked(purgeOrganizationSiteCache).mockClear()
+		expect(
+			await updateCustomerApp({ appId, iosBundleId: binding!.iosBundleId }),
+		).toMatchObject({ ok: true })
+		expect(purgeOrganizationSiteCache).toHaveBeenCalledWith(
+			organization.id,
+			organization.slug,
+		)
 	})
 
 	it('refuses to publish an app without a readable identity', async () => {
