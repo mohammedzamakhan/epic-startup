@@ -162,7 +162,9 @@ export async function action({ request, params }: ActionFunctionArgs) {
 				reason:
 					reason === 'identifiers_locked'
 						? ('locked' as const)
-						: ('taken' as const),
+						: reason === 'conflict'
+							? ('changed' as const)
+							: ('taken' as const),
 			},
 			{ status: 400 },
 		)

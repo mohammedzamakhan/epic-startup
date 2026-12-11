@@ -88,14 +88,19 @@ const androidOf = (column: string) =>
  *   and package stay (a stored identity that cannot be read may be replaced,
  *   so a published app is never left without one).
  *
+ * With `appId`, the write also requires that registry app to still exist (a
+ * save of a draft deleted meanwhile must not commit its identity).
+ *
  * Returns the statement, for `db.batch`, and `explain()` for a refused write
- * (no row returned): the conflict or the lock, re-read after the fact.
+ * (no row returned): the conflict or the lock, re-read after the fact, or
+ * `conflict` when neither blocks it any more (the race is over: try again).
  */
 export function guardedBindingUpdate(input: {
 	organizationId: string
 	binding: CustomerAppBinding | null
+	appId?: string
 }) {
-	const { organizationId, binding } = input
+	const { organizationId, binding, appId } = input
 	const self = '"Organization"."customerApp"'
 	const published = sql`EXISTS (SELECT 1 FROM "CustomerApp" WHERE "CustomerApp"."organizationId" = ${organizationId} AND "CustomerApp"."publishedAt" IS NOT NULL)`
 	const unreadable = sql.raw(
@@ -114,13 +119,22 @@ export function guardedBindingUpdate(input: {
 			customerApp: binding ? JSON.stringify(binding) : null,
 			updatedAt: new Date(),
 		})
-		.where(and(eq(Organization.id, organizationId), lock, unique))
+		.where(
+			and(
+				eq(Organization.id, organizationId),
+				lock,
+				unique,
+				appId
+					? sql`EXISTS (SELECT 1 FROM "CustomerApp" WHERE "CustomerApp"."id" = ${appId})`
+					: undefined,
+			),
+		)
 		.returning({ id: Organization.id })
 	return {
 		statement,
 		/** Why the write was refused, read after it was. */
 		async explain(): Promise<
-			IdentityConflict | 'identifiers_locked' | 'not_found'
+			IdentityConflict | 'identifiers_locked' | 'not_found' | 'conflict'
 		> {
 			const [row] = await db
 				.select({ customerApp: Organization.customerApp })
@@ -136,7 +150,27 @@ export function guardedBindingUpdate(input: {
 				})
 				if (conflict) return conflict
 			}
-			return 'identifiers_locked'
+			const [app] = await db
+				.select({
+					id: CustomerApp.id,
+					status: CustomerApp.status,
+					publishedAt: CustomerApp.publishedAt,
+				})
+				.from(CustomerApp)
+				.where(
+					appId
+						? eq(CustomerApp.id, appId)
+						: eq(CustomerApp.organizationId, organizationId),
+				)
+				.limit(1)
+			if (appId && !app) return 'not_found'
+			// The lock only when it blocks this change now: published, a
+			// readable stored identity, and different ids.
+			const stored = readCustomerAppBinding(row.customerApp)
+			if (app?.publishedAt && stored && changesIdentifiers(stored, binding)) {
+				return 'identifiers_locked'
+			}
+			return 'conflict'
 		},
 	}
 }

@@ -1,5 +1,6 @@
 import { generateKeyPairSync } from 'node:crypto'
 import { readCustomerAppBinding } from '@repo/common/customer-app'
+import { guardedBindingUpdate } from '@repo/common/customer-app-server'
 import {
 	and,
 	CustomerApp,
@@ -9,6 +10,7 @@ import {
 	eq,
 	Organization,
 } from '@repo/database'
+import { encryptAsync, getEncryptionKey } from '@repo/security'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { purgeOrganizationSiteCache } from '#app/utils/sites/kv-cache.server.ts'
 import { insertTestUser } from '#tests/dashboard-utils.ts'
@@ -861,7 +863,12 @@ describe('cancelling a build that will never report back', () => {
 		const [ios, android] = (await rows(appId)).sort((a, b) =>
 			a.platform.localeCompare(b.platform),
 		)
-		await applyBuildCallback({ buildId: android!.id, status: 'running' })
+		expect(
+			await applyBuildCallback({ buildId: android!.id, status: 'running' }),
+		).toEqual({ ok: true, status: 'running' })
+		expect(
+			(await rows(appId)).find((row) => row.id === android!.id),
+		).toMatchObject({ status: 'running' })
 		expect(await cancelBuild({ appId, buildId: ios!.id })).toMatchObject({
 			ok: true,
 		})
@@ -894,11 +901,29 @@ describe('cancelling a build that will never report back', () => {
 		expect(
 			await cancelBuild({ appId: other.appId, buildId: done!.id }),
 		).toMatchObject({ ok: false, code: 'build_finished' })
-		// Another app's build is not found from this app.
+		// Another app's build is not found from this app, and an active one
+		// stays as it is (an update without the app filter would cancel it).
 		expect(await cancelBuild({ appId, buildId: done!.id })).toMatchObject({
 			ok: false,
 			code: 'not_found',
 		})
+		await startAppBuild({
+			appId: other.appId,
+			release: '10.0.0-2',
+			platforms: ['ios'],
+			actorId: null,
+		})
+		const foreign = (await rows(other.appId)).find(
+			(row) => row.release === '10.0.0-2',
+		)
+		expect(foreign!.status).toBe('queued')
+		expect(await cancelBuild({ appId, buildId: foreign!.id })).toMatchObject({
+			ok: false,
+			code: 'not_found',
+		})
+		expect(
+			(await rows(other.appId)).find((row) => row.id === foreign!.id)!.status,
+		).toBe('queued')
 	})
 
 	it('a late callback cannot reopen it, and Retry starts it again under a new id', async () => {
@@ -967,5 +992,387 @@ describe('cancelling a build that will never report back', () => {
 		).toMatchObject({ ok: true, status: 'cancelled' })
 		const [after] = await rows(appId)
 		expect(after!.status).toBe('cancelled')
+	})
+})
+
+/**
+ * Intercepts the next `db.insert(table)` or `db.update(table)` and runs
+ * `before` just before that statement executes: a concurrent request that
+ * commits between this request's read and its write.
+ */
+function beforeNextWrite(
+	method: 'insert' | 'update',
+	table: unknown,
+	before: () => Promise<unknown>,
+) {
+	const instance = drizzleInstance()
+	const real = (instance[method] as (table: never) => unknown).bind(instance)
+	const spy = vi.spyOn(instance, method).mockImplementation(((
+		target: never,
+	) => {
+		if (target !== table) return real(target)
+		spy.mockRestore()
+		const calls: Array<[string | symbol, unknown[]]> = []
+		const chain: unknown = new Proxy(
+			{},
+			{
+				get(_target, prop) {
+					if (prop === 'then') {
+						return (
+							resolve: (value: unknown) => void,
+							reject: (error: unknown) => void,
+						) =>
+							before()
+								.then(() => {
+									let builder = real(target) as Record<
+										string | symbol,
+										(...args: unknown[]) => unknown
+									>
+									for (const [name, args] of calls) {
+										builder = builder[name]!(...args) as typeof builder
+									}
+									return builder
+								})
+								.then(resolve, reject)
+					}
+					return (...args: unknown[]) => {
+						calls.push([prop, args])
+						return chain
+					}
+				},
+			},
+		)
+		return chain
+	}) as never)
+	return spy
+}
+
+describe('second full review', () => {
+	const rows = (appId: string) =>
+		db.select().from(CustomerAppBuild).where(eq(CustomerAppBuild.appId, appId))
+
+	it('create does not adopt an identity cleared after it was read', async () => {
+		const { user, organization } = await publishedOrg()
+		const existing = {
+			appleTeamId: null,
+			iosBundleId: `com.acme.r${organization.id.slice(-8)}`,
+			androidPackage: `com.acme.r${organization.id.slice(-8)}`,
+			androidSha256: [],
+		}
+		await db
+			.update(Organization)
+			.set({ customerApp: JSON.stringify(existing) })
+			.where(eq(Organization.id, organization.id))
+		beforeNextWrite('insert', CustomerApp, () =>
+			db
+				.update(Organization)
+				.set({ customerApp: null })
+				.where(eq(Organization.id, organization.id)),
+		)
+		expect(
+			await createCustomerApp({
+				organizationId: organization.id,
+				actorId: user.id,
+			}),
+		).toMatchObject({ ok: false, code: 'identity_changed' })
+		expect(
+			await db
+				.select()
+				.from(CustomerApp)
+				.where(eq(CustomerApp.organizationId, organization.id)),
+		).toHaveLength(0)
+		// Reading again works: the next create adopts nothing and suggests ids.
+		expect(
+			await createCustomerApp({
+				organizationId: organization.id,
+				actorId: user.id,
+			}),
+		).toMatchObject({ ok: true })
+	})
+
+	it('does not write the identity of a draft deleted after the save read it', async () => {
+		const { appId, organization } = await newApp()
+		const before = await bindingOf(organization.id)
+		vi.mocked(purgeOrganizationSiteCache).mockClear()
+		beforeNextWrite('update', Organization, () => deleteCustomerApp(appId))
+		expect(
+			await updateCustomerApp({
+				appId,
+				iosBundleId: `${before!.iosBundleId}.next`,
+			}),
+		).toMatchObject({ ok: false, code: 'not_found' })
+		expect(await bindingOf(organization.id)).toEqual(before)
+		expect(purgeOrganizationSiteCache).not.toHaveBeenCalled()
+	})
+
+	it('reports a refused identity write as locked only when the lock blocks it now', async () => {
+		const { appId, organization } = await newApp()
+		const stored = await bindingOf(organization.id)
+		const other = { ...stored!, iosBundleId: `${stored!.iosBundleId}.x` }
+		// Nothing blocks this write any more (the race that refused it is over).
+		expect(
+			await guardedBindingUpdate({
+				organizationId: organization.id,
+				binding: other,
+				appId,
+			}).explain(),
+		).toBe('conflict')
+		await markCustomerAppPublished(appId)
+		expect(
+			await guardedBindingUpdate({
+				organizationId: organization.id,
+				binding: other,
+				appId,
+			}).explain(),
+		).toBe('identifiers_locked')
+		// Same ids, published: not the lock either.
+		expect(
+			await guardedBindingUpdate({
+				organizationId: organization.id,
+				binding: { ...stored!, appleTeamId: 'ABCDE12345' },
+				appId,
+			}).explain(),
+		).toBe('conflict')
+	})
+
+	it('keeps a cancel that lands while the dispatch is failing', async () => {
+		const { appId } = await newApp()
+		const mock = adapters.build as MockBuildAdapter
+		vi.spyOn(mock, 'start').mockImplementation(async (request) => {
+			await cancelBuild({ appId, buildId: request.buildId })
+			throw new Error('pipeline_refused')
+		})
+		await startAppBuild({
+			appId,
+			release: '20.0.0-1',
+			platforms: ['ios'],
+			actorId: null,
+		})
+		const [build] = await rows(appId)
+		expect(build).toMatchObject({
+			status: 'cancelled',
+			error: 'cancelled_by_admin',
+		})
+	})
+
+	it('reports a recorded job whose claim could not be released as failed', async () => {
+		const { appId } = await newApp()
+		const mock = adapters.build as MockBuildAdapter
+		mock.recordOnly = true
+		const realUpdate = drizzleInstance().update.bind(drizzleInstance())
+		const spy = vi.spyOn(drizzleInstance(), 'update').mockImplementation(((
+			table: unknown,
+		) => {
+			const builder = realUpdate(table as typeof CustomerAppBuild)
+			if (table !== CustomerAppBuild) return builder
+			const set = builder.set.bind(builder)
+			return Object.assign(builder, {
+				set: (values: Record<string, unknown>) =>
+					'dispatchedAt' in values && values.dispatchedAt === null
+						? { where: () => Promise.reject(new Error('db down')) }
+						: set(values as never),
+			})
+		}) as typeof db.update)
+		const result = await startAppBuild({
+			appId,
+			release: '21.0.0-1',
+			actorId: null,
+		})
+		spy.mockRestore()
+		expect(result).toMatchObject({ ok: false, code: 'claim_not_released' })
+	})
+
+	it('fills the log link a running callback did not send, and keeps one it did', async () => {
+		const { appId } = await newApp()
+		const mock = adapters.build as MockBuildAdapter
+		const original = mock.start.bind(mock)
+		vi.spyOn(mock, 'start').mockImplementation(async (request) => {
+			const answer = await original(request)
+			await applyBuildCallback({
+				buildId: request.buildId,
+				status: 'running',
+				logUrl:
+					request.platform === 'android'
+						? 'https://expo.dev/builds/from-callback'
+						: null,
+			})
+			return answer
+		})
+		await startAppBuild({ appId, release: '22.0.0-1', actorId: null })
+		const byPlatform = Object.fromEntries(
+			(await rows(appId)).map((row) => [row.platform, row]),
+		)
+		expect(byPlatform.ios).toMatchObject({
+			status: 'running',
+			logUrl: `https://builds.mock.test/log/${byPlatform.ios!.id}`,
+			externalBuildId: `mock-${byPlatform.ios!.id}`,
+		})
+		expect(byPlatform.android).toMatchObject({
+			status: 'running',
+			logUrl: 'https://expo.dev/builds/from-callback',
+		})
+	})
+
+	it('does not build an app archived after Start read it', async () => {
+		const { appId } = await newApp()
+		const mock = adapters.build as MockBuildAdapter
+		beforeNextWrite('insert', CustomerAppBuild, () =>
+			archiveCustomerApp(appId, true),
+		)
+		expect(
+			await startAppBuild({ appId, release: '23.0.0-1', actorId: null }),
+		).toMatchObject({ ok: false, code: 'archived' })
+		expect(await rows(appId)).toHaveLength(0)
+		expect(mock.started).toHaveLength(0)
+	})
+
+	it('a retry that loses the claim names the build that won, and dispatches once', async () => {
+		const { appId } = await newApp()
+		const mock = adapters.build as MockBuildAdapter
+		mock.failFor.add(appId)
+		await startAppBuild({
+			appId,
+			release: '24.0.0-1',
+			platforms: ['ios'],
+			actorId: null,
+		})
+		mock.failFor.delete(appId)
+		const [failed] = await rows(appId)
+		let winner: Awaited<ReturnType<typeof startAppBuild>> | null = null
+		beforeNextWrite('update', CustomerAppBuild, async () => {
+			winner = await startAppBuild({
+				appId,
+				release: '24.0.0-1',
+				platforms: ['ios'],
+				actorId: null,
+			})
+		})
+		const loser = await startAppBuild({
+			appId,
+			release: '24.0.0-1',
+			platforms: ['ios'],
+			actorId: null,
+		})
+		const [current] = await rows(appId)
+		expect(current!.id).not.toBe(failed!.id)
+		expect(winner).toMatchObject({ ok: true, buildIds: [current!.id] })
+		expect(loser).toMatchObject({ ok: true, buildIds: [current!.id] })
+		expect(mock.started).toHaveLength(1)
+	})
+
+	it('retries a platform that failed before it had a build row', async () => {
+		const { appId } = await newApp()
+		const mock = adapters.build as MockBuildAdapter
+		mock.failFor.add(appId)
+		// iOS failed at dispatch; Android has no row (its claim never ran).
+		await startAppBuild({
+			appId,
+			release: '25.0.0-1',
+			platforms: ['ios'],
+			actorId: null,
+		})
+		mock.failFor.delete(appId)
+		const retry = await retryFailedBuilds({
+			release: '25.0.0-1',
+			appIds: [appId],
+			actorId: null,
+		})
+		expect(retry.summary).toMatchObject({ total: 1, succeeded: 1 })
+		expect((await rows(appId)).map((row) => row.platform).sort()).toEqual([
+			'android',
+			'ios',
+		])
+		expect(mock.started.map((request) => request.platform).sort()).toEqual([
+			'android',
+			'ios',
+		])
+	})
+
+	it('applies a success callback that lost the write to a running callback', async () => {
+		const { appId } = await newApp()
+		await startAppBuild({
+			appId,
+			release: '26.0.0-1',
+			platforms: ['ios'],
+			actorId: null,
+		})
+		const [build] = await rows(appId)
+		beforeNextWrite('update', CustomerAppBuild, () =>
+			applyBuildCallback({ buildId: build!.id, status: 'running' }),
+		)
+		expect(
+			await applyBuildCallback({ buildId: build!.id, status: 'succeeded' }),
+		).toEqual({ ok: true, status: 'succeeded' })
+		const [after] = await rows(appId)
+		expect(after).toMatchObject({ status: 'succeeded' })
+		expect(after!.finishedAt).not.toBeNull()
+	})
+
+	it('dates a retried build by its new attempt', async () => {
+		const { appId } = await newApp()
+		const mock = adapters.build as MockBuildAdapter
+		mock.failFor.add(appId)
+		await startAppBuild({
+			appId,
+			release: '27.0.0-1',
+			platforms: ['ios'],
+			actorId: null,
+		})
+		mock.failFor.delete(appId)
+		const old = new Date('2026-01-01T00:00:00Z')
+		await db
+			.update(CustomerAppBuild)
+			.set({ createdAt: old })
+			.where(eq(CustomerAppBuild.appId, appId))
+		await retryFailedBuilds({ release: '27.0.0-1', actorId: null })
+		const [retried] = await rows(appId)
+		expect(retried!.status).toBe('queued')
+		expect(retried!.createdAt.getTime()).toBeGreaterThan(old.getTime())
+	})
+
+	it('refuses key blobs that only look like keys, on upload and when checked', async () => {
+		const { appId } = await newApp()
+		const pem = (der: Buffer) =>
+			`-----BEGIN PRIVATE KEY-----\n${der.toString('base64')}\n-----END PRIVATE KEY-----`
+		const forged = pem(Buffer.concat([Buffer.from([0x30]), Buffer.alloc(137)]))
+		const p384 = generateKeyPairSync('ec', { namedCurve: 'P-384' })
+			.privateKey.export({ type: 'pkcs8', format: 'pem' })
+			.toString()
+		for (const key of [forged, p384]) {
+			expect(
+				await storeCredential({
+					appId,
+					kind: 'apns',
+					payload: { key, keyId: 'ABC123DEFG', teamId: 'TEAM123456' },
+					uploadedById: null,
+				}),
+			).toMatchObject({ ok: false, code: 'invalid' })
+		}
+		// A blob stored before this check is reported as not working.
+		await db.insert(CustomerAppCredential).values({
+			appId,
+			kind: 'apns',
+			ciphertext: await encryptAsync(
+				JSON.stringify({
+					key: forged,
+					keyId: 'ABC123DEFG',
+					teamId: 'TEAM123456',
+				}),
+				getEncryptionKey('INTEGRATION_ENCRYPTION_KEY'),
+			),
+		})
+		expect(await checkStoredCredential(appId, 'apns')).toBe(false)
+		await db
+			.delete(CustomerAppCredential)
+			.where(eq(CustomerAppCredential.appId, appId))
+		expect(
+			await storeCredential({
+				appId,
+				kind: 'apns',
+				payload: { key: P8_KEY, keyId: 'ABC123DEFG', teamId: 'TEAM123456' },
+				uploadedById: null,
+			}),
+		).toMatchObject({ ok: true })
+		expect(await checkStoredCredential(appId, 'apns')).toBe(true)
 	})
 })

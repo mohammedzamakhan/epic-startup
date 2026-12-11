@@ -63,6 +63,14 @@ export function resultMessage(
 			return _(msg`This organization already has an app.`)
 		case 'identifiers_locked':
 			return _(msg`Bundle ids cannot change after the app was published.`)
+		case 'identity_changed':
+			return _(
+				msg`The app identity changed while saving. Reload and try again.`,
+			)
+		case 'claim_not_released':
+			return _(
+				msg`The build was recorded but not released for the next start. Cancel it, then retry.`,
+			)
 		case 'identity_missing':
 			return _(msg`Enter the iOS bundle id and the Android package first.`)
 		case 'already_published':
@@ -202,7 +210,9 @@ function ReleaseCard({ names }: { names: Map<string, string> }) {
 	// Show the answer of whichever form was submitted last, never an older one.
 	const [latest, setLatest] = useState<'release' | 'retry'>('release')
 	const shown = latest === 'retry' ? retry.data : fetcher.data
-	const result = shown?.ok ? shown : null
+	// A batched release that stopped part way answers an error and what the
+	// batches before it started: both are shown.
+	const result = shown?.summary ? shown : null
 	const error = shown && !shown.ok ? shown : null
 	return (
 		<Card>

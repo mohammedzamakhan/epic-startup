@@ -627,11 +627,14 @@ export function showsAccountChecks(publisher: CustomerAppPublisher): boolean {
 /**
  * The DER bytes of one PKCS#8 PEM private key, or null when the text is not
  * one: a single BEGIN/END PRIVATE KEY block whose body is base64 and decodes
- * to an ASN.1 SEQUENCE of a plausible size. No crypto here (Sites imports
- * this file), and no network: whether Apple or Google still accept the key is
- * a different question.
+ * to an ASN.1 SEQUENCE. No crypto here (Sites imports this file): the App's
+ * credential handler also imports the key (`assertImportableKey`) before it
+ * stores it. No network: whether Apple or Google still accept the key is a
+ * different question.
  */
-export function pkcs8PrivateKeySize(text: string): number | null {
+export function pkcs8PrivateKeyBytes(
+	text: string,
+): Uint8Array<ArrayBuffer> | null {
 	// Markers by position, not one regex: a lazy body between `\s*` runs
 	// backtracks polynomially on crafted input.
 	const begin = '-----BEGIN PRIVATE KEY-----'
@@ -657,7 +660,13 @@ export function pkcs8PrivateKeySize(text: string): number | null {
 		return null
 	}
 	// PKCS#8 is an ASN.1 SEQUENCE.
-	return bytes.charCodeAt(0) === 0x30 ? bytes.length : null
+	if (bytes.charCodeAt(0) !== 0x30) return null
+	return Uint8Array.from(bytes, (char) => char.charCodeAt(0))
+}
+
+/** The DER size of one PKCS#8 PEM private key, or null (see `pkcs8PrivateKeyBytes`). */
+export function pkcs8PrivateKeySize(text: string): number | null {
+	return pkcs8PrivateKeyBytes(text)?.length ?? null
 }
 
 /** An APNs `.p8` key is a P-256 key: about 138 bytes of PKCS#8. */

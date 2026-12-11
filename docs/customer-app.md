@@ -52,7 +52,11 @@ action checks it first (`customer-apps-guards.test.ts`).
   finished build never moves again, whatever a late callback says.
 - **Release**: build every draft or published app for one release name. Each app
   is built on its own; one failure does not stop the others, and the report
-  lists the failed apps so they are retried alone.
+  lists the failed apps so they are retried alone. A retry starts every platform
+  of each app that is not already queued, running or succeeded, so a platform
+  that failed before it had a build row is retried too. Admin sends more than
+  200 apps in batches; if the App refuses a batch, the later batches are not
+  sent and the report shows what the earlier ones started.
 - **Store account checks**: record the developer account expiry date and whether
   the store terms, payment terms and our access are in order. The page shows
   pass, warning (expiry within 30 days) or fail with the steps to fix it.
@@ -70,7 +74,10 @@ secret in the details).
 
 - Encrypted with `INTEGRATION_ENCRYPTION_KEY` (AES-256-GCM) in
   `CustomerAppCredential.ciphertext`. Only the validated fields are stored
-  (`parseCredentialUpload`); error messages never echo the upload.
+  (`parseCredentialUpload`); error messages never echo the upload. The key is
+  also imported locally before it is stored and when it is checked (a P-256 key
+  for APNs, an RSA key for FCM), so a blob that only looks like a key is
+  refused. No provider request is made.
 - No loader, route or API returns a credential. Readers get `set` and
   `uploadedAt` (`listCredentialStatuses`). The only function that decrypts is
   `checkStoredCredential`, which answers yes or no ("Check it still works").

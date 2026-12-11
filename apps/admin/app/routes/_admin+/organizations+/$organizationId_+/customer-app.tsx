@@ -56,6 +56,8 @@ export default function CustomerAppPage() {
 					</Trans>
 				) : reason === 'taken' ? (
 					<Trans>Another organization’s app already uses this ID.</Trans>
+				) : reason === 'changed' ? (
+					<Trans>These values changed while you were saving. Try again.</Trans>
 				) : (
 					message
 				)}
@@ -95,9 +97,11 @@ export default function CustomerAppPage() {
 							The site serves apple-app-site-association and assetlinks.json
 							from these values. Use the identity of the white-label build the
 							platform publishes for this organization. Leave every field empty
-							to stop serving the files; once the app is published in Customer
-							apps its bundle ID and package stay, so the files keep being
-							served.
+							to stop serving the files. Once the app is published in Customer
+							apps, its bundle ID and package can no longer be changed or
+							cleared. Each file is still served only while its platform’s
+							signing details are set: the Apple team ID for iOS, the signing
+							fingerprints for Android.
 						</Trans>
 					</CardDescription>
 				</CardHeader>

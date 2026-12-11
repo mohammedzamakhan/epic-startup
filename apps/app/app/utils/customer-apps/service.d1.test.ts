@@ -93,15 +93,22 @@ function fakeD1(url: string) {
 			await client.execute(query)
 			return { count: 1, duration: 0 }
 		},
+		/** Not part of D1: the test closes its own client. */
+		close: () => client.close(),
 	}
 }
 
+let d1: ReturnType<typeof fakeD1> | null = null
+
 beforeAll(() => {
-	bindCloudflareD1(fakeD1(resolveSqliteFileUrl()) as never)
+	d1 = fakeD1(resolveSqliteFileUrl())
+	bindCloudflareD1(d1 as never)
 })
 
 afterAll(() => {
 	unbindCloudflareD1()
+	d1?.close()
+	d1 = null
 })
 
 beforeEach(() => setCustomerAppAdapters(createMockCustomerAppAdapters()))
@@ -269,7 +276,15 @@ describe('customer app registry on the D1 driver', () => {
 			.from(CustomerAppBuild)
 			.where(eq(CustomerAppBuild.appId, appId))
 		expect(builds).toHaveLength(2)
-		await applyBuildCallback({ buildId: builds[0]!.id, status: 'running' })
+		// The callback's own write, checked before the cancel can mask it.
+		expect(
+			await applyBuildCallback({ buildId: builds[0]!.id, status: 'running' }),
+		).toEqual({ ok: true, status: 'running' })
+		const [running] = await db
+			.select({ status: CustomerAppBuild.status })
+			.from(CustomerAppBuild)
+			.where(eq(CustomerAppBuild.id, builds[0]!.id))
+		expect(running!.status).toBe('running')
 		expect(await cancelBuild({ appId, buildId: builds[0]!.id })).toMatchObject({
 			ok: true,
 		})

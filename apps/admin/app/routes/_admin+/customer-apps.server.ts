@@ -62,7 +62,15 @@ export type CustomerAppAdminResult =
 			/** A single-app build where some platforms did not start. */
 			failedPlatforms?: string[]
 	  }
-	| { ok: false; code: string; message: string }
+	| {
+			ok: false
+			code: string
+			message: string
+			/** A batched release or retry that stopped: what the batches before it started. */
+			outcomes?: BuildOutcome[]
+			summary?: ReturnType<typeof summarizeRelease>
+			release?: string
+	  }
 
 const BUILD_RANK: Record<string, number> = {
 	failed: 0,
@@ -408,10 +416,13 @@ const ActionSchema = z.discriminatedUnion('_action', [
 		_action: z.literal('retry'),
 		release: z.string().trim().max(40),
 		appId: appId.optional(),
-		/** Comma-separated: the apps a release reported as failed. */
+		/**
+		 * Comma-separated: the apps a release reported as failed. Room for
+		 * every app of a large release (about 25 characters per id).
+		 */
 		appIds: z
 			.string()
-			.max(20_000)
+			.max(500_000)
 			.optional()
 			.transform((value) =>
 				value
@@ -733,7 +744,18 @@ export async function action({
 					{ appId: input._action === 'retry' ? input.appId : undefined },
 				)
 			}
-			if (failure) return failure
+			if (failure) {
+				// Keep what the batches before the failure started, so the list
+				// still shows it and offers Retry for its failed apps.
+				return outcomes.length > 0
+					? {
+							...failure,
+							release: input.release,
+							outcomes,
+							summary: summarizeRelease(outcomes),
+						}
+					: failure
+			}
 			return {
 				ok: true,
 				// The retry button retries this release, not whatever the release

@@ -573,6 +573,12 @@ describe('Admin customer apps: batches and the rebuild warning', () => {
 			}),
 		)
 		expect(result).toMatchObject({ ok: false, code: 'app_unreachable' })
+		// What batch 1 started is still reported, with the release to retry.
+		expect(result).toMatchObject({
+			release: '5.1.0-1',
+			summary: { total: 200, succeeded: 200 },
+		})
+		expect((result as { outcomes: unknown[] }).outcomes).toHaveLength(200)
 		const total = (await db.select({ id: CustomerApp.id }).from(CustomerApp))
 			.length
 		// Batch 2 failed: no batch after it was sent.
@@ -637,5 +643,44 @@ describe('Admin customer apps: batches and the rebuild warning', () => {
 			args(cookie, `/customer-apps/${appId}`, { params: { appId } }),
 		)
 		expect(data.rebuildRequired).toBe(true)
+	})
+})
+
+describe('Admin customer apps: retry of a large release', () => {
+	it('accepts the failed selection of an 801-app release and sends it in batches', async () => {
+		const { cookie } = await signedIn({ permitted: true })
+		const ids = Array.from(
+			{ length: 801 },
+			(_, index) => `c${String(index).padStart(23, '0')}`,
+		)
+		expect(ids.join(',').length).toBeGreaterThan(20_000)
+		postToApp.mockImplementation(async (_path: string, body: unknown) => {
+			const appIds = (body as { appIds: string[] }).appIds
+			const outcomes = appIds.map((id) => ({
+				appId: id,
+				ok: true,
+				buildIds: [],
+			}))
+			return answered({
+				ok: true,
+				outcomes,
+				summary: {
+					total: outcomes.length,
+					succeeded: outcomes.length,
+					failed: 0,
+					failedAppIds: [],
+				},
+			})
+		})
+		const result = await action(
+			args(cookie, '/customer-apps', {
+				form: { _action: 'retry', release: '6.0.0-1', appIds: ids.join(',') },
+			}),
+		)
+		expect(result).toMatchObject({
+			ok: true,
+			summary: { total: 801, succeeded: 801 },
+		})
+		expect(postToApp).toHaveBeenCalledTimes(5)
 	})
 })
