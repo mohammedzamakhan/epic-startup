@@ -573,14 +573,35 @@ describe('Admin customer apps: batches and the rebuild warning', () => {
 			}),
 		)
 		expect(result).toMatchObject({ ok: false, code: 'app_unreachable' })
-		// What batch 1 started is still reported, with the release to retry.
-		expect(result).toMatchObject({
-			release: '5.1.0-1',
-			summary: { total: 200, succeeded: 200 },
-		})
-		expect((result as { outcomes: unknown[] }).outcomes).toHaveLength(200)
 		const total = (await db.select({ id: CustomerApp.id }).from(CustomerApp))
 			.length
+		// What batch 1 started is still reported, with the release to retry;
+		// the apps never sent count as not started and are in the retry set.
+		const report = result as {
+			release: string
+			outcomes: Array<{ appId: string; ok: boolean; code?: string }>
+			summary: {
+				total: number
+				succeeded: number
+				failed: number
+				failedAppIds: string[]
+			}
+		}
+		expect(report.release).toBe('5.1.0-1')
+		expect(report.summary).toMatchObject({
+			total,
+			succeeded: 200,
+			failed: total - 200,
+		})
+		const sentInBatch2 = (postToApp.mock.calls[1]![1] as { appIds: string[] })
+			.appIds
+		expect(report.summary.failedAppIds).toEqual(
+			expect.arrayContaining(sentInBatch2),
+		)
+		expect(report.summary.failedAppIds).toHaveLength(total - 200)
+		expect(
+			report.outcomes.filter((outcome) => outcome.code === 'not_sent'),
+		).toHaveLength(total - 200)
 		// Batch 2 failed: no batch after it was sent.
 		expect(total).toBeGreaterThan(200)
 		expect(postToApp).toHaveBeenCalledTimes(2)

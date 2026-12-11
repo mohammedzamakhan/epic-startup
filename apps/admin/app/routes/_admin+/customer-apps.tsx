@@ -63,6 +63,8 @@ export function resultMessage(
 			return _(msg`This organization already has an app.`)
 		case 'identifiers_locked':
 			return _(msg`Bundle ids cannot change after the app was published.`)
+		case 'not_sent':
+			return _(msg`Not sent: the App refused this batch. Retry it.`)
 		case 'identity_changed':
 			return _(
 				msg`The app identity changed while saving. Reload and try again.`,

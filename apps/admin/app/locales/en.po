@@ -132,7 +132,7 @@ msgstr ""
 msgid "{status}"
 msgstr ""
 
-#: app/routes/_admin+/customer-apps.tsx:266
+#: app/routes/_admin+/customer-apps.tsx:268
 msgid "{succeeded} of {total} apps started"
 msgstr "{succeeded} of {total} apps started"
 
@@ -350,7 +350,7 @@ msgstr ""
 msgid "Access Level"
 msgstr ""
 
-#: app/routes/_admin+/customer-apps.tsx:377
+#: app/routes/_admin+/customer-apps.tsx:379
 msgid "Account needs attention"
 msgstr "Account needs attention"
 
@@ -709,7 +709,7 @@ msgstr "App Store link"
 msgid "App versions"
 msgstr "App versions"
 
-#: app/routes/_admin+/customer-apps.tsx:104
+#: app/routes/_admin+/customer-apps.tsx:106
 msgid "APP_URL or INTERNAL_COMMAND_TOKEN is not set."
 msgstr "APP_URL or INTERNAL_COMMAND_TOKEN is not set."
 
@@ -737,7 +737,7 @@ msgstr "Applications by source"
 msgid "Apply Preset"
 msgstr ""
 
-#: app/routes/_admin+/customer-apps.tsx:340
+#: app/routes/_admin+/customer-apps.tsx:342
 msgid "Apps"
 msgstr "Apps"
 
@@ -753,12 +753,12 @@ msgstr "Archive the app"
 msgid "archived"
 msgstr ""
 
-#: app/routes/_admin+/customer-apps.tsx:371
+#: app/routes/_admin+/customer-apps.tsx:373
 #: app/routes/_admin+/marketing+/automations._index.tsx:54
 msgid "Archived"
 msgstr ""
 
-#: app/routes/_admin+/customer-apps.tsx:81
+#: app/routes/_admin+/customer-apps.tsx:83
 msgid "Archived apps cannot be built or published."
 msgstr "Archived apps cannot be built or published."
 
@@ -1068,11 +1068,11 @@ msgstr ""
 msgid "Build a branded HTML email with blocks."
 msgstr "Build a branded HTML email with blocks."
 
-#: app/routes/_admin+/customer-apps.tsx:253
+#: app/routes/_admin+/customer-apps.tsx:255
 msgid "Build all apps"
 msgstr "Build all apps"
 
-#: app/routes/_admin+/customer-apps.tsx:224
+#: app/routes/_admin+/customer-apps.tsx:226
 msgid "Build every app for a release. Each app is built on its own: one failure does not stop the others, and a failed app is retried by itself."
 msgstr "Build every app for a release. Each app is built on its own: one failure does not stop the others, and a failed app is retried by itself."
 
@@ -1088,7 +1088,7 @@ msgstr "Builds"
 msgid "Bulk Actions ({selectedCount})"
 msgstr ""
 
-#: app/routes/_admin+/customer-apps.tsx:348
+#: app/routes/_admin+/customer-apps.tsx:350
 msgid "Bundle ids"
 msgstr "Bundle ids"
 
@@ -1167,7 +1167,7 @@ msgid "Canceled"
 msgstr ""
 
 #: ../../packages/marketing/src/i18n/campaign-labels.ts:11
-#: app/routes/_admin+/customer-apps.tsx:121
+#: app/routes/_admin+/customer-apps.tsx:123
 #: app/routes/_admin+/gdpr-requests.tsx:430
 #: app/routes/_admin+/print-shop.tsx:76
 msgid "Cancelled"
@@ -1219,7 +1219,7 @@ msgstr "Check the fields and try again."
 msgid "Check the form values."
 msgstr "Check the form values."
 
-#: app/routes/_admin+/customer-apps.tsx:98
+#: app/routes/_admin+/customer-apps.tsx:100
 msgid "Check the values and try again."
 msgstr "Check the values and try again."
 
@@ -1239,7 +1239,7 @@ msgstr "Choose a person"
 msgid "Choose a valid retention period."
 msgstr "Choose a valid retention period."
 
-#: app/routes/_admin+/customer-apps.tsx:172
+#: app/routes/_admin+/customer-apps.tsx:174
 msgid "Choose an organization"
 msgstr "Choose an organization"
 
@@ -1442,7 +1442,7 @@ msgstr ""
 msgid "Create a new role with custom permissions"
 msgstr ""
 
-#: app/routes/_admin+/customer-apps.tsx:149
+#: app/routes/_admin+/customer-apps.tsx:151
 msgid "Create an app"
 msgstr "Create an app"
 
@@ -1454,7 +1454,7 @@ msgstr ""
 msgid "Create an override at user level."
 msgstr ""
 
-#: app/routes/_admin+/customer-apps.tsx:181
+#: app/routes/_admin+/customer-apps.tsx:183
 msgid "Create app"
 msgstr "Create app"
 
@@ -1580,7 +1580,7 @@ msgid "Customer app saved"
 msgstr "Customer app saved"
 
 #: app/components/admin-sidebar.tsx:171
-#: app/routes/_admin+/customer-apps.tsx:330
+#: app/routes/_admin+/customer-apps.tsx:332
 msgid "Customer apps"
 msgstr "Customer apps"
 
@@ -2104,7 +2104,7 @@ msgstr "Enter the 10-character Apple team ID."
 msgid "Enter the iOS bundle id and the Android package below before starting a build."
 msgstr "Enter the iOS bundle id and the Android package below before starting a build."
 
-#: app/routes/_admin+/customer-apps.tsx:75
+#: app/routes/_admin+/customer-apps.tsx:77
 msgid "Enter the iOS bundle id and the Android package first."
 msgstr "Enter the iOS bundle id and the Android package first."
 
@@ -2164,7 +2164,7 @@ msgstr "Event"
 msgid "Event-driven workflows for tenant operator lifecycle."
 msgstr ""
 
-#: app/routes/_admin+/customer-apps.tsx:313
+#: app/routes/_admin+/customer-apps.tsx:315
 msgid "Every app was started."
 msgstr "Every app was started."
 
@@ -2221,7 +2221,7 @@ msgid "Fail"
 msgstr "Fail"
 
 #: ../../packages/marketing/src/i18n/campaign-labels.ts:10
-#: app/routes/_admin+/customer-apps.tsx:116
+#: app/routes/_admin+/customer-apps.tsx:118
 #: app/routes/_admin+/gdpr-requests.tsx:431
 #: app/routes/_admin+/marketing+/campaigns._index.tsx:33
 #: app/routes/_admin+/print-shop.tsx:75
@@ -2883,7 +2883,7 @@ msgstr ""
 msgid "Late arrivals by employee"
 msgstr "Late arrivals by employee"
 
-#: app/routes/_admin+/customer-apps.tsx:350
+#: app/routes/_admin+/customer-apps.tsx:352
 msgid "Latest build"
 msgstr "Latest build"
 
@@ -3259,7 +3259,7 @@ msgstr ""
 msgid "No app identity"
 msgstr "No app identity"
 
-#: app/routes/_admin+/customer-apps.tsx:358
+#: app/routes/_admin+/customer-apps.tsx:360
 msgid "No apps yet."
 msgstr "No apps yet."
 
@@ -3330,7 +3330,7 @@ msgstr ""
 msgid "No GDPR requests found"
 msgstr ""
 
-#: app/routes/_admin+/customer-apps.tsx:391
+#: app/routes/_admin+/customer-apps.tsx:393
 msgid "No identity"
 msgstr "No identity"
 
@@ -3499,6 +3499,10 @@ msgstr "Not in the region yet"
 msgid "Not on the plan"
 msgstr "Not on the plan"
 
+#: app/routes/_admin+/customer-apps.tsx:67
+msgid "Not sent: the App refused this batch. Retry it."
+msgstr "Not sent: the App refused this batch. Retry it."
+
 #: app/routes/_admin+/customer-apps_.$appId.tsx:352
 msgid "Not set"
 msgstr "Not set"
@@ -3656,7 +3660,7 @@ msgstr "Only an order held after a partial cancel can be refunded in part."
 msgid "Only the customer ID is sent. Regional tenant-api resolves PII locally."
 msgstr ""
 
-#: app/routes/_admin+/customer-apps.tsx:426
+#: app/routes/_admin+/customer-apps.tsx:428
 #: app/routes/_admin+/subscription-requests.tsx:33
 #: app/routes/_admin+/subscription-requests.tsx:154
 msgid "Open"
@@ -3671,7 +3675,7 @@ msgstr ""
 msgid "Open the app to see what's new."
 msgstr "Open the app to see what's new."
 
-#: app/routes/_admin+/customer-apps.tsx:195
+#: app/routes/_admin+/customer-apps.tsx:197
 msgid "Open the new app"
 msgstr "Open the new app"
 
@@ -3726,8 +3730,8 @@ msgstr ""
 #: app/components/admin-organizations-table.tsx:139
 #: app/components/admin-users-table.tsx:235
 #: app/components/admin/feature-flags.tsx:784
-#: app/routes/_admin+/customer-apps.tsx:164
-#: app/routes/_admin+/customer-apps.tsx:347
+#: app/routes/_admin+/customer-apps.tsx:166
+#: app/routes/_admin+/customer-apps.tsx:349
 #: app/routes/_admin+/font-licences.tsx:129
 #: app/routes/_admin+/legal-agreements.tsx:137
 #: app/routes/_admin+/phone-numbers.tsx:361
@@ -4199,7 +4203,7 @@ msgstr "Publish version"
 msgid "Publish, archive or delete"
 msgstr "Publish, archive or delete"
 
-#: app/routes/_admin+/customer-apps.tsx:373
+#: app/routes/_admin+/customer-apps.tsx:375
 msgid "Published"
 msgstr "Published"
 
@@ -4236,7 +4240,7 @@ msgstr "Push"
 msgid "Push credentials"
 msgstr "Push credentials"
 
-#: app/routes/_admin+/customer-apps.tsx:120
+#: app/routes/_admin+/customer-apps.tsx:122
 msgid "Queued"
 msgstr "Queued"
 
@@ -4301,7 +4305,7 @@ msgstr "Reassign anyway"
 msgid "Reassign in bulk"
 msgstr "Reassign in bulk"
 
-#: app/routes/_admin+/customer-apps.tsx:417
+#: app/routes/_admin+/customer-apps.tsx:419
 msgid "Rebuild needed"
 msgstr "Rebuild needed"
 
@@ -4458,12 +4462,12 @@ msgstr "Regions (none: everyone)"
 msgid "Reject"
 msgstr ""
 
-#: app/routes/_admin+/customer-apps.tsx:221
+#: app/routes/_admin+/customer-apps.tsx:223
 msgid "Release"
 msgstr "Release"
 
 #: app/routes/_admin+/customer-apps_.$appId.tsx:526
-#: app/routes/_admin+/customer-apps.tsx:240
+#: app/routes/_admin+/customer-apps.tsx:242
 msgid "Release name"
 msgstr "Release name"
 
@@ -4669,7 +4673,7 @@ msgstr "Retry"
 msgid "Retry it from the list below."
 msgstr "Retry it from the list below."
 
-#: app/routes/_admin+/customer-apps.tsx:308
+#: app/routes/_admin+/customer-apps.tsx:310
 msgid "Retry the failed apps"
 msgstr "Retry the failed apps"
 
@@ -4768,7 +4772,7 @@ msgstr ""
 msgid "Run maintenance tasks on audit logs"
 msgstr ""
 
-#: app/routes/_admin+/customer-apps.tsx:118
+#: app/routes/_admin+/customer-apps.tsx:120
 msgid "Running"
 msgstr "Running"
 
@@ -5549,7 +5553,7 @@ msgstr ""
 msgid "Subscription Status"
 msgstr ""
 
-#: app/routes/_admin+/customer-apps.tsx:114
+#: app/routes/_admin+/customer-apps.tsx:116
 msgid "Succeeded"
 msgstr "Succeeded"
 
@@ -5720,7 +5724,7 @@ msgstr "That is already their email address."
 msgid "That is not a valid email address."
 msgstr "That is not a valid email address."
 
-#: app/routes/_admin+/customer-apps.tsx:83
+#: app/routes/_admin+/customer-apps.tsx:85
 msgid "That is not a valid store link."
 msgstr "That is not a valid store link."
 
@@ -5752,7 +5756,7 @@ msgstr "the {amount} order of {organization} placed {placed}"
 msgid "The admin page you're looking for doesn't exist."
 msgstr ""
 
-#: app/routes/_admin+/customer-apps.tsx:88
+#: app/routes/_admin+/customer-apps.tsx:90
 msgid "The App cannot read or write credentials: INTEGRATION_ENCRYPTION_KEY is missing or not valid."
 msgstr "The App cannot read or write credentials: INTEGRATION_ENCRYPTION_KEY is missing or not valid."
 
@@ -5764,7 +5768,7 @@ msgstr "The App could not be reached. Nobody was told."
 msgid "The App could not do that. Try again."
 msgstr "The App could not do that. Try again."
 
-#: app/routes/_admin+/customer-apps.tsx:102
+#: app/routes/_admin+/customer-apps.tsx:104
 msgid "The App did not answer."
 msgstr "The App did not answer."
 
@@ -5772,7 +5776,7 @@ msgstr "The App did not answer."
 msgid "The App did not answer. Try again."
 msgstr "The App did not answer. Try again."
 
-#: app/routes/_admin+/customer-apps.tsx:68
+#: app/routes/_admin+/customer-apps.tsx:70
 msgid "The app identity changed while saving. Reload and try again."
 msgstr "The app identity changed while saving. Reload and try again."
 
@@ -5780,7 +5784,7 @@ msgstr "The app identity changed while saving. Reload and try again."
 msgid "The App link is not set up (APP_URL or INTERNAL_COMMAND_TOKEN)."
 msgstr "The App link is not set up (APP_URL or INTERNAL_COMMAND_TOKEN)."
 
-#: app/routes/_admin+/customer-apps.tsx:152
+#: app/routes/_admin+/customer-apps.tsx:154
 msgid "The app starts from the organization’s published website: its name, colors and site address. An app identity already entered on the organization is kept. You can adjust everything after."
 msgstr "The app starts from the organization’s published website: its name, colors and site address. An app identity already entered on the organization is kept. You can adjust everything after."
 
@@ -5792,11 +5796,11 @@ msgstr "The app was published, so its bundle ID and package can no longer change
 msgid "The ban will be automatically lifted on this date. Leave empty for permanent ban."
 msgstr ""
 
-#: app/routes/_admin+/customer-apps.tsx:332
+#: app/routes/_admin+/customer-apps.tsx:334
 msgid "The branded app of each organization: identity, builds and releases."
 msgstr "The branded app of each organization: identity, builds and releases."
 
-#: app/routes/_admin+/customer-apps.tsx:72
+#: app/routes/_admin+/customer-apps.tsx:74
 msgid "The build was recorded but not released for the next start. Cancel it, then retry."
 msgstr "The build was recorded but not released for the next start. Cancel it, then retry."
 
@@ -5954,7 +5958,7 @@ msgstr "The stored credential decrypts and has the right shape."
 msgid "The stored credential is missing or damaged. Upload it again."
 msgstr "The stored credential is missing or damaged. Upload it again."
 
-#: app/routes/_admin+/customer-apps.tsx:100
+#: app/routes/_admin+/customer-apps.tsx:102
 msgid "The upload is too large."
 msgstr "The upload is too large."
 
@@ -6002,7 +6006,7 @@ msgstr "The vendor refused the order"
 msgid "Theme"
 msgstr ""
 
-#: app/routes/_admin+/customer-apps.tsx:93
+#: app/routes/_admin+/customer-apps.tsx:95
 msgid "There are no apps to build."
 msgstr "There are no apps to build."
 
@@ -6026,7 +6030,7 @@ msgstr "These values changed while you were saving. Try again."
 msgid "This Android package is already used by another app."
 msgstr "This Android package is already used by another app."
 
-#: app/routes/_admin+/customer-apps.tsx:95
+#: app/routes/_admin+/customer-apps.tsx:97
 msgid "This app no longer exists."
 msgstr "This app no longer exists."
 
@@ -6034,7 +6038,7 @@ msgstr "This app no longer exists."
 msgid "This app slug is already used by another app."
 msgstr "This app slug is already used by another app."
 
-#: app/routes/_admin+/customer-apps.tsx:78
+#: app/routes/_admin+/customer-apps.tsx:80
 msgid "This app was published, so it cannot be deleted. Archive it instead."
 msgstr "This app was published, so it cannot be deleted. Archive it instead."
 
@@ -6050,7 +6054,7 @@ msgstr "This block has no item chosen."
 msgid "This block still has the text a new block starts with."
 msgstr "This block still has the text a new block starts with."
 
-#: app/routes/_admin+/customer-apps.tsx:85
+#: app/routes/_admin+/customer-apps.tsx:87
 msgid "This build already finished, so it cannot be cancelled."
 msgstr "This build already finished, so it cannot be cancelled."
 
@@ -6378,7 +6382,7 @@ msgstr "Upload the key"
 msgid "Usage Statistics"
 msgstr ""
 
-#: app/routes/_admin+/customer-apps.tsx:91
+#: app/routes/_admin+/customer-apps.tsx:93
 msgid "Use a release name such as 1.2.0-1."
 msgstr "Use a release name such as 1.2.0-1."
 
@@ -6525,7 +6529,7 @@ msgid "Verify the caller first."
 msgstr "Verify the caller first."
 
 #: app/routes/_admin+/customer-apps_.$appId.tsx:170
-#: app/routes/_admin+/customer-apps.tsx:349
+#: app/routes/_admin+/customer-apps.tsx:351
 #: app/routes/_admin+/feedback_.$requestId.tsx:179
 #: app/routes/_admin+/legal-agreements.tsx:61
 msgid "Version"

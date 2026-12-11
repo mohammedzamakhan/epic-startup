@@ -719,7 +719,8 @@ export async function action({
 				: [undefined]
 			const outcomes: BuildOutcome[] = []
 			let failure: Extract<CustomerAppAdminResult, { ok: false }> | null = null
-			for (const batch of batches) {
+			let unsent: string[] = []
+			for (const [index, batch] of batches.entries()) {
 				const result = await command({
 					intent: input._action,
 					release: input.release,
@@ -728,6 +729,8 @@ export async function action({
 				})
 				if (!result.ok) {
 					failure = result
+					// This batch and the ones after it never reached the App.
+					unsent = batches.slice(index).flatMap((ids) => ids ?? [])
 					break
 				}
 				outcomes.push(...((result.body.outcomes as BuildOutcome[]) ?? []))
@@ -739,22 +742,31 @@ export async function action({
 						: `Failed customer app builds of ${input.release} retried by a platform admin`
 				await audit(
 					failure
-						? `${what} for ${outcomes.length} of ${appIds?.length ?? outcomes.length} apps; the App refused the rest (${failure.code}).`
+						? `${what} for ${outcomes.length} of ${outcomes.length + unsent.length} apps; the App refused the rest (${failure.code}).`
 						: `${what}.`,
 					{ appId: input._action === 'retry' ? input.appId : undefined },
 				)
 			}
 			if (failure) {
-				// Keep what the batches before the failure started, so the list
-				// still shows it and offers Retry for its failed apps.
-				return outcomes.length > 0
-					? {
-							...failure,
-							release: input.release,
-							outcomes,
-							summary: summarizeRelease(outcomes),
-						}
-					: failure
+				// Keep what the batches before the failure started, and count the
+				// apps never sent as not started, so the report does not claim
+				// every app started and Retry includes them.
+				if (outcomes.length === 0) return failure
+				const reported: BuildOutcome[] = [
+					...outcomes,
+					...unsent.map((appId) => ({
+						appId,
+						ok: false as const,
+						code: 'not_sent',
+						message: `Not sent: the App refused the batch (${failure.code}).`,
+					})),
+				]
+				return {
+					...failure,
+					release: input.release,
+					outcomes: reported,
+					summary: summarizeRelease(reported),
+				}
 			}
 			return {
 				ok: true,
