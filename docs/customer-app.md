@@ -173,7 +173,13 @@ package name. No store account credentials are used.
   that store's health. The store is read again and shows on the website only
   once it is live. A Google Play link must name the app's own package
   (`store_url_mismatch` otherwise). Automatic publishing also re-reads the
-  identity and skips an app whose ids changed during the read.
+  identity and skips an app whose ids changed during the read. Every health and
+  review write is an `INSERT ... SELECT ... WHERE` that applies only while the
+  binding and the store links are what the read used, so a read that was in
+  flight during a change never writes stale health back.
+- A saved App Store link must be this app's listing: when its `id<digits>`
+  differs from the lookup's `trackId`, the read is `not_found` (last state
+  kept), never live.
 - Play counts as live only when the page's `<link rel="canonical">` href is the
   package's own details URL. Apple result rows that are not results are a
   `bad_response`; reviews without a date are skipped.

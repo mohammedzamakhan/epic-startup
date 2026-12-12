@@ -118,6 +118,41 @@ describe('PublicStoreAdapter, App Store', () => {
 		})
 	})
 
+	it('a saved App Store link for another app is not proof the app is live', async () => {
+		const routes = {
+			'https://itunes.apple.com/lookup': () =>
+				Response.json({
+					results: [{ trackId: 42, bundleId: 'com.acme.app', version: '1.0' }],
+				}),
+			'https://itunes.apple.com/us/rss/customerreviews/id=42/': () =>
+				Response.json({ feed: { entry: [] } }),
+		}
+		const other = new PublicStoreAdapter(routed(routes).fetchImpl)
+		await expect(
+			other.fetch(
+				{
+					...lookup,
+					storeUrls: { app_store: 'https://apps.apple.com/us/app/other/id999' },
+				},
+				'app_store',
+			),
+		).rejects.toMatchObject({ code: 'not_found' })
+		const same = new PublicStoreAdapter(routed(routes).fetchImpl)
+		for (const link of [
+			'https://apps.apple.com/us/app/acme/id42',
+			'https://apps.apple.com/app/id42?mt=8',
+		]) {
+			expect(
+				(
+					await same.fetch(
+						{ ...lookup, storeUrls: { app_store: link } },
+						'app_store',
+					)
+				).status,
+			).toBe('live')
+		}
+	})
+
 	it('a malformed result row is a bad response, not a miss', async () => {
 		for (const results of [[null], ['x'], [{ bundleId: 42 }]]) {
 			const adapter = new PublicStoreAdapter(async () =>

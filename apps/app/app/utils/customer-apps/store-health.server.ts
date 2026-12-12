@@ -1,3 +1,4 @@
+import { createId } from '@paralleldrive/cuid2'
 import {
 	CUSTOMER_APP_STORES,
 	type CustomerAppStore,
@@ -50,15 +51,98 @@ export const MAX_APPS_PER_RUN = 50
 /** D1 rejects a statement that binds more than 100 parameters. */
 const D1_MAX_BOUND_PARAMETERS = 100
 /**
- * A review row binds all 9 columns (id from `$defaultFn`; null title and app
- * version are bound too). The test builds a full chunk with `toSQL()` and
- * fails if this count goes stale. LibSQL in tests allows far more.
+ * A review row binds all 9 columns, and the identity guard binds 3 more per
+ * statement (app id, binding, store links). The test builds a full chunk with
+ * `toSQL()` and fails if this count goes stale. LibSQL in tests allows far
+ * more.
  */
 const REVIEW_INSERT_PARAMS_PER_ROW = 9
-/** 11 rows, 99 parameters. */
+const GUARD_PARAMS = 3
+/** 10 rows, 93 parameters. */
 export const REVIEW_INSERT_CHUNK = Math.floor(
-	D1_MAX_BOUND_PARAMETERS / REVIEW_INSERT_PARAMS_PER_ROW,
+	(D1_MAX_BOUND_PARAMETERS - GUARD_PARAMS) / REVIEW_INSERT_PARAMS_PER_ROW,
 )
+
+/**
+ * What a refresh read: the app, its identity (the organization's binding as
+ * stored) and its store links as stored. Every health and review write
+ * applies only while all three are unchanged, so a read for an identity or a
+ * link that changed meanwhile (which dropped that health) never writes it
+ * back.
+ */
+export type ReadIdentity = {
+	appId: string
+	binding: string | null
+	storeUrls: string | null
+}
+
+function identityUnchanged(read: ReadIdentity) {
+	return and(
+		eq(CustomerApp.id, read.appId),
+		sql`${CustomerApp.status} <> 'archived'`,
+		sql`${Organization.customerApp} IS ${read.binding}`,
+		sql`${CustomerApp.storeUrls} IS ${read.storeUrls}`,
+	)
+}
+
+function value<T>(input: T, name: string) {
+	return sql`${input}`.as(name)
+}
+
+/** Insert or update one store's health while the identity is unchanged. */
+function guardedHealthWrite(
+	read: ReadIdentity,
+	store: CustomerAppStore,
+	row: {
+		status: string
+		version: string | null
+		ratingX100: number | null
+		ratingCount: number
+		lastCheckedAt: Date
+		lastSuccessAt: Date | null
+		lastError: string | null
+	},
+	/** On a failed read only these change; the last known state stays. */
+	onlyCheck: boolean,
+) {
+	const insert = db.insert(CustomerAppStoreHealth).select(
+		db
+			.select({
+				appId: value(read.appId, 'appId'),
+				store: value(store, 'store'),
+				status: value(row.status, 'status'),
+				version: value(row.version, 'version'),
+				ratingX100: value(row.ratingX100, 'ratingX100'),
+				ratingCount: value(row.ratingCount, 'ratingCount'),
+				lastCheckedAt: value(row.lastCheckedAt.getTime(), 'lastCheckedAt'),
+				lastSuccessAt: value(
+					row.lastSuccessAt?.getTime() ?? null,
+					'lastSuccessAt',
+				),
+				lastError: value(row.lastError, 'lastError'),
+			})
+			.from(CustomerApp)
+			.innerJoin(Organization, eq(Organization.id, CustomerApp.organizationId))
+			.where(identityUnchanged(read)),
+	)
+	return insert.onConflictDoUpdate({
+		target: [CustomerAppStoreHealth.appId, CustomerAppStoreHealth.store],
+		set: onlyCheck
+			? {
+					lastCheckedAt: sql`excluded."lastCheckedAt"`,
+					lastError: sql`excluded."lastError"`,
+				}
+			: {
+					status: sql`excluded."status"`,
+					version: sql`excluded."version"`,
+					ratingX100: sql`excluded."ratingX100"`,
+					ratingCount: sql`excluded."ratingCount"`,
+					lastCheckedAt: sql`excluded."lastCheckedAt"`,
+					lastSuccessAt: sql`excluded."lastSuccessAt"`,
+					lastError: sql`excluded."lastError"`,
+				},
+	})
+}
 
 /** Reviews kept per app (newest first). */
 export const MAX_REVIEWS_PER_APP = 200
@@ -89,36 +173,39 @@ function storeCheckedRecently(
 	)
 }
 
-/** One insert of up to `REVIEW_INSERT_CHUNK` reviews; known ones are skipped. */
+/**
+ * One insert of up to `REVIEW_INSERT_CHUNK` reviews while the identity is
+ * unchanged; known ones are skipped. Columns in table order.
+ */
 export function reviewInsert(
-	appId: string,
+	read: ReadIdentity,
 	store: CustomerAppStore,
 	reviews: StoreReview[],
 ) {
+	const rows = reviews.map(
+		(review) =>
+			sql`(${createId()}, ${read.appId}, ${store}, ${review.externalId}, ${review.rating}, ${review.title}, ${review.body}, ${review.appVersion}, ${review.reviewedAt})`,
+	)
 	return db
 		.insert(CustomerAppStoreReview)
-		.values(
-			reviews.map((review) => ({
-				appId,
-				store,
-				externalId: review.externalId,
-				rating: review.rating,
-				title: review.title,
-				body: review.body,
-				appVersion: review.appVersion,
-				reviewedAt: new Date(review.reviewedAt),
-			})),
+		.select(
+			sql`SELECT * FROM (VALUES ${sql.join(rows, sql`, `)}) WHERE EXISTS (SELECT 1 FROM ${CustomerApp} INNER JOIN ${Organization} ON ${Organization.id} = ${CustomerApp.organizationId} WHERE ${identityUnchanged(read)})`,
 		)
 		.onConflictDoNothing()
 }
 
-async function readBinding(organizationId: string) {
+/** The identity and links as stored now. */
+async function readIdentityNow(appId: string): Promise<ReadIdentity | null> {
 	const [row] = await db
-		.select({ binding: Organization.customerApp })
-		.from(Organization)
-		.where(eq(Organization.id, organizationId))
+		.select({
+			binding: Organization.customerApp,
+			storeUrls: CustomerApp.storeUrls,
+		})
+		.from(CustomerApp)
+		.innerJoin(Organization, eq(Organization.id, CustomerApp.organizationId))
+		.where(eq(CustomerApp.id, appId))
 		.limit(1)
-	return readCustomerAppBinding(row?.binding ?? null)
+	return row ? { appId, binding: row.binding, storeUrls: row.storeUrls } : null
 }
 
 export async function refreshStoreHealth(
@@ -153,6 +240,11 @@ export async function refreshStoreHealth(
 	const binding = readCustomerAppBinding(app.binding)
 	// Without an identity there is nothing to look the app up by.
 	if (!binding) return { ok: true, ...none, skipped: true }
+	const read: ReadIdentity = {
+		appId,
+		binding: app.binding,
+		storeUrls: app.storeUrls,
+	}
 
 	const before = await healthRows(appId)
 	const stores = CUSTOMER_APP_STORES.filter(
@@ -183,31 +275,36 @@ export async function refreshStoreHealth(
 			unreachable += 1
 			const code =
 				error instanceof StoreUnreachableError ? error.code : 'unreachable'
-			await db
-				.insert(CustomerAppStoreHealth)
-				.values({ appId, store, lastCheckedAt: at, lastError: code })
-				.onConflictDoUpdate({
-					target: [CustomerAppStoreHealth.appId, CustomerAppStoreHealth.store],
-					set: { lastCheckedAt: at, lastError: code },
-				})
+			await guardedHealthWrite(
+				read,
+				store,
+				{
+					status: 'unknown',
+					version: null,
+					ratingX100: null,
+					ratingCount: 0,
+					lastCheckedAt: at,
+					lastSuccessAt: null,
+					lastError: code,
+				},
+				true,
+			)
 			continue
 		}
-		const values = {
-			status: snapshot.status,
-			version: snapshot.version,
-			ratingX100: snapshot.ratingX100,
-			ratingCount: snapshot.ratingCount,
-			lastCheckedAt: at,
-			lastSuccessAt: at,
-			lastError: null,
-		}
-		await db
-			.insert(CustomerAppStoreHealth)
-			.values({ appId, store, ...values })
-			.onConflictDoUpdate({
-				target: [CustomerAppStoreHealth.appId, CustomerAppStoreHealth.store],
-				set: values,
-			})
+		await guardedHealthWrite(
+			read,
+			store,
+			{
+				status: snapshot.status,
+				version: snapshot.version,
+				ratingX100: snapshot.ratingX100,
+				ratingCount: snapshot.ratingCount,
+				lastCheckedAt: at,
+				lastSuccessAt: at,
+				lastError: null,
+			},
+			false,
+		)
 		checked += 1
 		// One statement per chunk (not one per review): D1 counts each query
 		// against the Worker's subrequest budget and binds at most 100 values.
@@ -217,7 +314,7 @@ export async function refreshStoreHealth(
 			start += REVIEW_INSERT_CHUNK
 		) {
 			await reviewInsert(
-				appId,
+				read,
 				store,
 				snapshot.reviews.slice(start, start + REVIEW_INSERT_CHUNK),
 			)
@@ -245,10 +342,12 @@ export async function refreshStoreHealth(
 	if (app.status === 'draft' && (liveAfter.app_store || liveAfter.play_store)) {
 		// Publishing freezes the ids: only for the identity the stores were
 		// read with. A draft whose ids changed meanwhile waits for its own read.
-		const current = await readBinding(app.organizationId)
+		// After the writes: the same identity and links as the read, or the
+		// health above was never written and is not for this app.
+		const current = await readIdentityNow(appId)
 		if (
-			current?.iosBundleId === binding.iosBundleId &&
-			current.androidPackage === binding.androidPackage
+			current?.binding === read.binding &&
+			current.storeUrls === read.storeUrls
 		) {
 			const result = await markCustomerAppPublished(appId, now)
 			published = result.ok

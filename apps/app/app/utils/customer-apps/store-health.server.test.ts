@@ -145,7 +145,11 @@ describe('store health', () => {
 			reviewedAt: Date.UTC(2026, 0, 1),
 		}
 		const { params } = reviewInsert(
-			'app_1',
+			{
+				appId: 'app_1',
+				binding: '{"iosBundleId":"a"}',
+				storeUrls: null,
+			},
 			'app_store',
 			Array.from({ length: REVIEW_INSERT_CHUNK }, () => review),
 		).toSQL()
@@ -219,6 +223,56 @@ describe('store health', () => {
 		expect(result).toMatchObject({ ok: true, published: false })
 		expect((await appRow(appId)).status).toBe('draft')
 	})
+
+	it.each([
+		['the bundle id', { iosBundleId: 'com.other.inflight' }],
+		[
+			'the App Store link',
+			{ storeUrls: { app_store: 'https://apps.apple.com/app/other/id7' } },
+		],
+	] as const)(
+		'a change to %s during the store read leaves no stale health or reviews',
+		async (_label, change) => {
+			const { appId, ids } = await newApp({ app_store: APP_STORE })
+			adapters.store.set(ids, 'app_store', {
+				reviews: [
+					{
+						externalId: 'r-stale',
+						rating: 5,
+						title: null,
+						body: 'Old app',
+						appVersion: null,
+						reviewedAt: Date.UTC(2026, 0, 1),
+					},
+				],
+			})
+			const original = adapters.store.fetch.bind(adapters.store)
+			vi.spyOn(adapters.store, 'fetch').mockImplementation(
+				async (app, store) => {
+					const snapshot = await original(app, store)
+					if (store === 'app_store') {
+						// The draft changes while the App Store answers.
+						const updated = await updateCustomerApp({ appId, ...change })
+						if (!updated.ok) throw new Error(updated.message)
+					}
+					return snapshot
+				},
+			)
+			const result = await refreshStoreHealth(appId, {
+				now: Date.UTC(2026, 0, 3),
+			})
+			expect(result).toMatchObject({ ok: true, published: false })
+			expect(
+				(await health(appId)).find((row) => row.store === 'app_store'),
+			).toBeUndefined()
+			const reviews = await db
+				.select({ id: CustomerAppStoreReview.id })
+				.from(CustomerAppStoreReview)
+				.where(eq(CustomerAppStoreReview.appId, appId))
+			expect(reviews).toEqual([])
+			expect((await appRow(appId)).status).toBe('draft')
+		},
+	)
 
 	it('stores many reviews across insert chunks, each once', async () => {
 		const { appId, ids } = await newApp()

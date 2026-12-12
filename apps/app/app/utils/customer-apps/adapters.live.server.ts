@@ -206,6 +206,12 @@ export class PublicStoreAdapter implements StoreAdapter {
 		const hit = lookup.results.find((row) => row.bundleId === app.iosBundleId)
 		// Not listed in this country's catalog: keep the last known state.
 		if (!hit) throw new StoreUnreachableError('not_found')
+		// The saved link must be this app's listing: a link to another app
+		// never makes this one live (the website would open the wrong app).
+		const linked = appStoreLinkId(app.storeUrls.app_store)
+		if (linked !== null && linked !== hit.trackId) {
+			throw new StoreUnreachableError('not_found')
+		}
 		let reviews: StoreReview[] = []
 		if (typeof hit.trackId === 'number' && Number.isInteger(hit.trackId)) {
 			try {
@@ -247,6 +253,27 @@ export class PublicStoreAdapter implements StoreAdapter {
 		}
 		return empty('play_store', 'live')
 	}
+}
+
+/**
+ * The numeric App Store id of a saved link (`.../app/<name>/id123`), from
+ * the path segment that is `id` followed by digits; null without one.
+ */
+export function appStoreLinkId(link: string | undefined): number | null {
+	if (!link) return null
+	let path: string
+	try {
+		path = new URL(link).pathname
+	} catch {
+		return null
+	}
+	for (const segment of path.split('/')) {
+		const digits = segment.startsWith('id') ? segment.slice(2) : ''
+		if (digits && [...digits].every((c) => c >= '0' && c <= '9')) {
+			return Number(digits)
+		}
+	}
+	return null
 }
 
 /**
