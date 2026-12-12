@@ -1,0 +1,59 @@
+---
+import { msg } from '@lingui/core/macro'
+import { type InvitePlacement } from '@repo/common/customer-app'
+import { getLocaleHref } from '@repo/common/site-locales'
+import AppStoreButtons from '~/components/AppStoreButtons.astro'
+import { placementStores } from '~/lib/app-invite'
+import { renderQrSvg } from '~/lib/careers/qr'
+import { type PublicOrganization } from '~/lib/org'
+
+/**
+ * "Get the app" with store buttons and, on wide screens, a QR code that opens
+ * the site's own `/get-app` link (each phone lands on its own store). Renders
+ * nothing unless a store is live and the placement is on.
+ */
+interface Props {
+	organization: Pick<PublicOrganization, 'name' | 'defaultLocale' | 'customerAppInvite'>
+	/** Taps from these buttons and the QR code count for this placement. */
+	placement: InvitePlacement
+	heading?: string
+	body?: string
+	qr?: boolean
+	class?: string
+}
+
+const { organization, placement, heading, body, qr = false, class: className = '' } = Astro.props
+const i18n = Astro.locals.i18n
+const defaultLocale = organization.defaultLocale || Astro.locals.defaultLocale || 'en'
+const locale = Astro.locals.requestedLocale || defaultLocale
+// Locale prefix for the tap redirect, so a visitor stays in their language.
+const prefix = getLocaleHref('/', locale, locale, defaultLocale).replace(/\/$/, '')
+const app = organization.customerAppInvite
+const stores = placementStores(app, placement, prefix)
+const appName = app?.displayName || organization.name
+const defaultHeading = i18n._(msg`Get our app`)
+const defaultBody = i18n._(msg`Everything you need from ${appName}, on your phone.`)
+const scan = i18n._(msg`Scan to get the app`)
+const qrSvg =
+	qr && stores.length > 0
+		? await renderQrSvg(`${Astro.url.origin}${prefix}/get-app?p=${placement}`)
+		: null
+---
+
+{
+	stores.length > 0 && (
+		<section class={`flex flex-wrap items-center gap-4 ${className}`} data-app-invite-section={placement}>
+			<div class="min-w-0 flex-1 space-y-1">
+				<h2 class="font-heading text-base text-foreground">{heading?.trim() || defaultHeading}</h2>
+				<p class="text-sm text-muted-foreground">{body?.trim() || defaultBody}</p>
+				<AppStoreButtons stores={stores} class="pt-2" />
+			</div>
+			{qrSvg ? (
+				<figure class="hidden shrink-0 md:block" data-app-qr>
+					<div class="size-28 [&>svg]:size-full" set:html={qrSvg} />
+					<figcaption class="mt-1 text-center text-xs text-muted-foreground">{scan}</figcaption>
+				</figure>
+			) : null}
+		</section>
+	)
+}

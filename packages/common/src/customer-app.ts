@@ -127,8 +127,10 @@ export function customerAppAssetLinks(binding: CustomerAppBinding) {
 
 export const CUSTOMER_APP_FLAGS = {
 	/**
-	 * Reported as `enabled` by the readiness summary (`/resources/customer-app/summary`).
-	 * It does not switch builds or the registry on or off.
+	 * The organization's side of its app: the Marketing, Customer app page,
+	 * the "Get the app" invitations on its website and the expiry alerts. Also
+	 * reported as `enabled` by the readiness summary. It does not switch
+	 * builds or the registry (Admin) on or off.
 	 */
 	enabled: 'customer_app.enabled',
 } as const
@@ -326,6 +328,127 @@ export function readStoreUrls(raw: string | null | undefined): StoreUrls {
 	} catch {
 		return {}
 	}
+}
+
+// Store health and live stores ------------------------------------------------
+
+/** What a store last said about the app. `unknown` until it was read once. */
+export const CUSTOMER_APP_STORE_STATUSES = [
+	'live',
+	'removed',
+	'unknown',
+] as const
+export type CustomerAppStoreStatus =
+	(typeof CUSTOMER_APP_STORE_STATUSES)[number]
+
+export const STORE_FOR_PLATFORM: Record<CustomerAppPlatform, CustomerAppStore> =
+	{ ios: 'app_store', android: 'play_store' }
+
+/** Stores are read at most once in this window per app (the daily job). */
+export const STORE_HEALTH_INTERVAL_MS = 23 * 60 * 60 * 1000
+
+/** Stars times 100 (4.5 stars is 450) as "4.5", or null when there is none. */
+export function formatRating(
+	ratingX100: number | null | undefined,
+): string | null {
+	if (ratingX100 === null || ratingX100 === undefined) return null
+	return (ratingX100 / 100).toFixed(1)
+}
+
+/**
+ * The stores visitors may be sent to: a store link is on the record AND the
+ * last known state of that store is live. A store that could not be reached
+ * keeps its last known state, so an outage never hides a live listing.
+ */
+export function liveStores(input: {
+	status: CustomerAppStatus
+	storeUrls: StoreUrls
+	health: Array<{ store: string; status: string }>
+}): StoreUrls {
+	if (input.status === 'archived') return {}
+	const live: StoreUrls = {}
+	for (const store of CUSTOMER_APP_STORES) {
+		const url = input.storeUrls[store]
+		if (!url) continue
+		const row = input.health.find((entry) => entry.store === store)
+		if (row?.status === 'live') live[store] = url
+	}
+	return live
+}
+
+// Website invites ("Get the app") -------------------------------------------
+
+/**
+ * Where a "Get the app" invitation can be tapped. `print` is a printed QR code
+ * whose target is the site path `/get-app?p=print` (Print shop, site target).
+ */
+export const INVITE_PLACEMENTS = ['banner', 'footer', 'block', 'print'] as const
+export type InvitePlacement = (typeof INVITE_PLACEMENTS)[number]
+
+/** Placements an organization switches on or off (a block follows its page). */
+export const INVITE_SWITCHES = ['banner', 'footer'] as const
+
+export const INVITE_BANNER_TEXT_MAX = 90
+
+export type InviteSettings = {
+	banner: boolean
+	footer: boolean
+	/** The organization's own banner text; empty uses the default wording. */
+	bannerText: string
+}
+
+export const DEFAULT_INVITE_SETTINGS: InviteSettings = {
+	banner: true,
+	footer: true,
+	bannerText: '',
+}
+
+export const inviteSettingsSchema = z.object({
+	banner: z.boolean(),
+	footer: z.boolean(),
+	bannerText: z.string().trim().max(INVITE_BANNER_TEXT_MAX),
+})
+
+/** Tolerant reader for `CustomerApp.inviteSettings`: defaults when unset or unreadable. */
+export function readInviteSettings(
+	raw: string | null | undefined,
+): InviteSettings {
+	if (!raw) return { ...DEFAULT_INVITE_SETTINGS }
+	try {
+		const parsed = inviteSettingsSchema
+			.partial()
+			.safeParse(JSON.parse(raw) as unknown)
+		return parsed.success
+			? { ...DEFAULT_INVITE_SETTINGS, ...parsed.data }
+			: { ...DEFAULT_INVITE_SETTINGS }
+	} catch {
+		return { ...DEFAULT_INVITE_SETTINGS }
+	}
+}
+
+/** A counted tap: where, and which store. Nothing about the visitor. */
+export const tapSchema = z.object({
+	placement: z.enum(INVITE_PLACEMENTS),
+	store: z.enum(CUSTOMER_APP_STORES),
+})
+
+/** Days a dismissed banner stays hidden on that device. */
+export const INVITE_BANNER_DISMISS_DAYS = 30
+
+/**
+ * Marks a site page opened inside the customer app: the app adds
+ * `?inapp=1` to the pages it opens, or this token to its user agent. The
+ * banner never shows there.
+ */
+export const IN_APP_QUERY_PARAM = 'inapp'
+export const IN_APP_USER_AGENT_TOKEN = 'BrandedCustomerApp'
+
+/** The public "Get the app" facts the site payload carries; null without a live app. */
+export type PublicCustomerAppInvite = {
+	displayName: string
+	/** Only stores that are live. */
+	stores: StoreUrls
+	invite: InviteSettings
 }
 
 // Lifecycle -------------------------------------------------------------------
@@ -615,6 +738,33 @@ export function evaluateAccountChecks(
 		})
 	}
 	return results
+}
+
+/** Expiry alerts go out this many days before a developer account expires, and on expiry. */
+export const EXPIRY_ALERT_DAYS = [30, 7] as const
+export type ExpiryAlertThreshold = 30 | 7 | 0
+
+/**
+ * Which expiry alert is due, or null. `30` and `7` once the time left is at
+ * most that many days; `0` once it expired. The caller sends each one once
+ * per expiry date (`expiryAlertKey`), so a renewal (a new date) re-arms them.
+ */
+export function dueExpiryAlert(
+	expiresAt: number,
+	now: number,
+): ExpiryAlertThreshold | null {
+	const remaining = expiresAt - now
+	if (remaining <= 0) return 0
+	if (remaining <= EXPIRY_ALERT_DAYS[1] * DAY_MS) return 7
+	if (remaining <= EXPIRY_ALERT_DAYS[0] * DAY_MS) return 30
+	return null
+}
+
+export function expiryAlertKey(
+	threshold: ExpiryAlertThreshold,
+	expiresAt: number,
+): string {
+	return `developer_account:${threshold}:${new Date(expiresAt).toISOString().slice(0, 10)}`
 }
 
 /** Apps published under the platform's own account hide the checks from the organization. */

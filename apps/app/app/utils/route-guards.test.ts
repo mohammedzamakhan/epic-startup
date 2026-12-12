@@ -161,6 +161,8 @@ const PUBLIC_ROUTES: Record<string, string> = {
 	'resources+/sidebar-state.ts': 'sets the caller’s own sidebar cookie',
 	'resources+/sites.$slug.ts':
 		'public published-site data; rate limited, 404 unless published',
+	'resources+/sites.app-tap.ts':
+		'public "Get the app" tap counter; rate limited, aggregate counts only, no visitor data',
 	'resources+/sites.careers.ts':
 		'public job feed; 404 unless the site is published and staffing.hiring is on',
 	'resources+/sites.events.ts':

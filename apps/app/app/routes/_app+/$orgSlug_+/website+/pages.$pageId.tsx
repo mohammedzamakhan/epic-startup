@@ -170,6 +170,7 @@ import {
 	useSectionTranslator,
 } from '#app/components/website/translate-provider.tsx'
 import { runAfterResponse } from '#app/utils/after-response.server.ts'
+import { customerAppEnabled } from '#app/utils/customer-apps/invites.server.ts'
 import { eventsEnabled } from '#app/utils/events/site-events.server.ts'
 import { requireUserOrganization } from '#app/utils/organization/loader.server.ts'
 import {
@@ -660,15 +661,18 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 		// The page editor remains usable while the regional data plane is offline.
 	}
 
-	const [heroVideoOn, eventsOn, fontLicence] = await Promise.all([
-		heroVideoEnabled(organization.id),
-		eventsEnabled(organization.id),
-		fontLicenceStatus({
-			organizationId: organization.id,
-			userId,
-			themeJson: organization.siteTheme ?? null,
-		}),
-	])
+	const [heroVideoOn, eventsOn, customerAppOn, fontLicence] = await Promise.all(
+		[
+			heroVideoEnabled(organization.id),
+			eventsEnabled(organization.id),
+			customerAppEnabled(organization.id),
+			fontLicenceStatus({
+				organizationId: organization.id,
+				userId,
+				themeJson: organization.siteTheme ?? null,
+			}),
+		],
+	)
 
 	const [siteTimeZone, activeSchedules] = await Promise.all([
 		getSiteTimeZone(organization.id),
@@ -687,6 +691,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 		fontLicence,
 		heroVideoOn,
 		eventsOn,
+		customerAppOn,
 		previewToken: signSitePreviewToken(organization.id),
 		websiteForms,
 		themeConfig,
@@ -1233,6 +1238,12 @@ export async function action({ request, params, context }: ActionFunctionArgs) {
 		if (type === 'events' && !(await eventsEnabled(organization.id))) {
 			return Response.json(
 				{ status: 'error', error: 'Website events are not enabled' },
+				{ status: 403 },
+			)
+		}
+		if (type === 'app' && !(await customerAppEnabled(organization.id))) {
+			return Response.json(
+				{ status: 'error', error: 'The customer app is not enabled' },
 				{ status: 403 },
 			)
 		}
@@ -2021,10 +2032,14 @@ function AddSectionDialog({
 	onAdd: (type: BlockType, position: number) => void
 	trigger?: 'button' | 'insert' | 'footer' | 'link'
 }) {
-	const { eventsOn } = useLoaderData<typeof loader>()
+	const { eventsOn, customerAppOn } = useLoaderData<typeof loader>()
 	const addable = useMemo(
-		() => addableBlockTypes({ eventsEnabled: eventsOn }),
-		[eventsOn],
+		() =>
+			addableBlockTypes({
+				eventsEnabled: eventsOn,
+				customerAppEnabled: customerAppOn,
+			}),
+		[eventsOn, customerAppOn],
 	)
 	const [open, setOpen] = useState(false)
 	const [selected, setSelected] = useState<BlockType>(
@@ -2492,6 +2507,8 @@ function previewText(
 			return loc(config.formName) || 'Choose a form'
 		case 'events':
 			return loc(config.heading) || 'Upcoming events'
+		case 'app':
+			return loc(config.heading) || 'Get the app'
 		case 'cta':
 			return loc(config.heading) || 'Call to action'
 		default:
@@ -3208,6 +3225,8 @@ function renderBlockEditor(props: {
 			return <FormBlockEditor config={config} updateField={updateField} />
 		case 'events':
 			return <EventsBlockEditor config={config} updateField={updateField} />
+		case 'app':
+			return <AppBlockEditor config={config} updateField={updateField} />
 		case 'cta':
 			return (
 				<CtaEditor config={config} updateField={updateField} {...editorProps} />
@@ -4512,6 +4531,34 @@ function EventsBlockEditor({ config, updateField }: EditorProps) {
 					value={(config.background as string) ?? 'none'}
 					onChange={(v) => updateField('background', v)}
 				/>
+			</EditorSection>
+		</div>
+	)
+}
+
+function AppBlockEditor({ config, updateField }: EditorProps) {
+	const { _ } = useLingui()
+	return (
+		<div className="space-y-5">
+			<EditorSection title={<Trans>Content</Trans>}>
+				<FieldInput
+					label={_(msg`Heading`)}
+					value={(config.heading as string) ?? ''}
+					onChange={(v) => updateField('heading', v)}
+				/>
+				<FieldInput
+					label={_(msg`Text`)}
+					value={(config.body as string) ?? ''}
+					onChange={(v) => updateField('body', v)}
+				/>
+				<p className="text-muted-foreground text-xs">
+					<Trans>
+						Shows the store buttons of your customer app and a QR code. The
+						section is hidden until the app is live in a store, and shows only
+						the stores where it is live. Leave the fields empty to use the
+						default words in each language.
+					</Trans>
+				</p>
 			</EditorSection>
 		</div>
 	)

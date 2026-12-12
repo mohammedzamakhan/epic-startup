@@ -1,14 +1,20 @@
+import { type CustomerAppStore } from '@repo/common/customer-app'
 import {
 	type BuildAdapter,
 	type BuildRequest,
 	type BuildStart,
 	type CustomerAppAdapters,
+	type StoreAdapter,
+	type StoreLookup,
+	type StoreSnapshot,
+	StoreUnreachableError,
 } from './adapters.server.ts'
 
 /**
- * In-memory build pipeline for local development (`CUSTOMER_APP_MOCK=true` or
- * `MOCKS=true` with a local `BASE_URL`) and tests, which script it with
- * `failFor`. No network, no secrets.
+ * In-memory build pipeline and stores for local development
+ * (`CUSTOMER_APP_MOCK=true` or `MOCKS=true` with a local `BASE_URL`) and
+ * tests, which script them: `failFor`, `stores.set`, `stores.unreachable`.
+ * No network, no secrets.
  */
 export class MockBuildAdapter implements BuildAdapter {
 	readonly name = 'mock'
@@ -39,8 +45,63 @@ export class MockBuildAdapter implements BuildAdapter {
 	}
 }
 
+export class MockStoreAdapter implements StoreAdapter {
+	readonly name = 'mock'
+	private readonly snapshots = new Map<string, StoreSnapshot>()
+	private readonly down = new Set<CustomerAppStore>()
+	fetches = 0
+
+	private key(app: StoreLookup, store: CustomerAppStore) {
+		return `${store}:${store === 'app_store' ? app.iosBundleId : app.androidPackage}`
+	}
+
+	set(
+		app: Pick<StoreLookup, 'iosBundleId' | 'androidPackage'>,
+		store: CustomerAppStore,
+		snapshot: Partial<Omit<StoreSnapshot, 'store'>> = {},
+	) {
+		this.snapshots.set(this.key({ ...app, storeUrls: {} }, store), {
+			store,
+			status: 'live',
+			version: '1.0.0',
+			ratingX100: 450,
+			ratingCount: 12,
+			reviews: [],
+			...snapshot,
+		})
+	}
+
+	/** Every read of this store throws until `reachable` is called. */
+	unreachable(store: CustomerAppStore) {
+		this.down.add(store)
+	}
+
+	reachable(store: CustomerAppStore) {
+		this.down.delete(store)
+	}
+
+	async fetch(
+		app: StoreLookup,
+		store: CustomerAppStore,
+	): Promise<StoreSnapshot> {
+		this.fetches += 1
+		if (this.down.has(store)) throw new StoreUnreachableError('unreachable')
+		return (
+			this.snapshots.get(this.key(app, store)) ?? {
+				store,
+				status: 'unknown',
+				version: null,
+				ratingX100: null,
+				ratingCount: 0,
+				reviews: [],
+			}
+		)
+	}
+}
+
 export function createMockCustomerAppAdapters() {
 	return {
 		build: new MockBuildAdapter(),
+		store: new MockStoreAdapter(),
 	} satisfies CustomerAppAdapters
 }

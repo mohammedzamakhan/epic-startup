@@ -63,6 +63,9 @@ export const JOB_ROUTES: Record<string, readonly string[]> = {
 		// Weekly local rank checks per keyword; daily so a new keyword gets its
 		// baseline the next day (seo.rank_tracking).
 		'/resources/jobs/seo-rank-check',
+		// Branded customer apps: store status and reviews, developer account
+		// expiry alerts, and pruning old invite tap counts.
+		'/resources/jobs/customer-app-health',
 	],
 	'0 4 * * *': [
 		'/resources/jobs/gdpr-erasure',

@@ -53,6 +53,7 @@ const PIPELINE: Array<[string, 'loader' | 'action', string]> = [
 const INTERNAL: Array<[string, 'loader' | 'action']> = [
 	['customer-app.summary.ts', 'loader'],
 	['customer-apps.command.ts', 'action'],
+	['jobs.customer-app-health.ts', 'action'],
 ]
 
 describe('customer app guards', () => {
@@ -92,6 +93,36 @@ describe('customer app guards', () => {
 			expect(route).not.toMatch(/from '@repo\/database'/)
 			expect(route).toMatch(/export \{ action, loader \}/)
 		}
+	})
+
+	it.each(['loader', 'action'] as const)(
+		'Marketing, Customer app %s starts with requireCustomerAppAccess',
+		(kind) => {
+			const body = exportedFunctionBody(
+				read(APP, 'routes/_app+/$orgSlug_+/marketing+', 'customer-app.tsx'),
+				kind,
+			)
+			expect(body).not.toBeNull()
+			expect(firstStatement(body!)).toMatch(
+				/^const access = await requireCustomerAppAccess\(request, params\.orgSlug/,
+			)
+		},
+	)
+
+	it('the public tap counter is rate limited before it reads the body', () => {
+		const body = exportedFunctionBody(
+			read(APP, 'routes/resources+', 'sites.app-tap.ts'),
+			'action',
+		)
+		expect(body).not.toBeNull()
+		const limit = body!.indexOf('checkRateLimit(')
+		expect(limit).toBeGreaterThan(-1)
+		expect(limit).toBeLessThan(body!.indexOf('request.json('))
+		// Aggregate counts only: nothing about the visitor is stored.
+		const invites = read(APP, 'utils/customer-apps/invites.server.ts')
+		const recordTap = exportedFunctionBody(invites, 'recordTap')
+		expect(recordTap).not.toBeNull()
+		expect(recordTap).not.toMatch(/\bip\b|userAgent|user-agent|referer|cookie/i)
 	})
 
 	it('no file but credentials.server.ts reads a credential ciphertext', () => {

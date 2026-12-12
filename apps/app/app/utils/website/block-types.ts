@@ -256,6 +256,16 @@ export const BLOCK_TYPES = {
 			background: 'none',
 		},
 	},
+	app: {
+		label: 'Get the app',
+		icon: 'smartphone' as IconName,
+		description: 'Store buttons and a QR code for your customer app',
+		defaultConfig: {
+			// Empty: the site shows its default words in the visitor's language.
+			heading: '',
+			body: '',
+		},
+	},
 	footer: {
 		label: 'Footer',
 		icon: 'share-2' as IconName,
@@ -288,18 +298,34 @@ export const BLOCK_TYPE_LIST = Object.entries(BLOCK_TYPES).map(
 
 /**
  * Section types an operator may add. The Upcoming events section is offered
- * only while `website.events` is on.
+ * only while `website.events` is on, and Get the app only while
+ * `customer_app.enabled` is on.
  */
-export function addableBlockTypes(options: { eventsEnabled?: boolean }) {
+export function addableBlockTypes(options: {
+	eventsEnabled?: boolean
+	customerAppEnabled?: boolean
+}) {
 	return BLOCK_TYPE_LIST.filter(
 		(block) =>
 			!isLockedBlockType(block.type) &&
-			(block.type !== 'events' || Boolean(options.eventsEnabled)),
+			(block.type !== 'events' || Boolean(options.eventsEnabled)) &&
+			(block.type !== 'app' || Boolean(options.customerAppEnabled)),
 	)
 }
 
+/** Section types an organization cannot add while its flags are off. */
+export function unavailableBlockTypes(options: {
+	eventsEnabled?: boolean
+	customerAppEnabled?: boolean
+}): Set<string> {
+	return new Set([
+		...(options.eventsEnabled ? [] : ['events']),
+		...(options.customerAppEnabled ? [] : ['app']),
+	])
+}
+
 /** Every flag-free addable type (the AI assistant and defaults use this). */
-export const ADDABLE_BLOCK_TYPES = addableBlockTypes({ eventsEnabled: false })
+export const ADDABLE_BLOCK_TYPES = addableBlockTypes({})
 
 export function pinLockedChromeOrder(
 	orderedIds: string[],
@@ -433,6 +459,7 @@ export const LOCALIZED_FIELDS: Record<string, string[]> = {
 	video: ['title', 'subtitle'],
 	embed: ['title'],
 	events: ['heading'],
+	app: ['heading', 'body'],
 	footer: [
 		'copyright',
 		'ctaLabel',

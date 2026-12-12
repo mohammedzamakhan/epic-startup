@@ -435,6 +435,29 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 		)
 	}
 
+	// Marketing, Customer app: flag plus settings read. Hides links only.
+	let customerAppNav = false
+	if (currentOrgId && userId) {
+		const customerAppAccess =
+			await import('./utils/customer-apps/access.server.ts')
+		customerAppNav = await time(
+			async () => {
+				try {
+					return await cachified({
+						key: `customer-app-nav:${currentOrgId}:${userId}`,
+						cache,
+						ttl: 1000 * 30,
+						getFreshValue: () =>
+							customerAppAccess.getCustomerAppNavVisible(userId, currentOrgId),
+					})
+				} catch {
+					return false
+				}
+			},
+			{ timings, type: 'customer app nav', desc: 'customer app nav access' },
+		)
+	}
+
 	const utmHeaders = utmResponse?.headers || {}
 	const hasConfiguredProvider = ({
 		clientId,
@@ -487,6 +510,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 			homePageId,
 			staffingNav,
 			printShopNav,
+			customerAppNav,
 			env: {
 				NODE_ENV: ENV.NODE_ENV,
 				ALLOW_INDEXING: ENV.ALLOW_INDEXING,

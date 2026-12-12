@@ -1,8 +1,14 @@
+import { type CustomerAppStore } from '@repo/common/customer-app'
 import { readLiveEnv } from '#app/utils/env.server.ts'
 import {
 	type BuildAdapter,
 	type BuildRequest,
 	type BuildStart,
+	type StoreAdapter,
+	type StoreLookup,
+	type StoreReview,
+	type StoreSnapshot,
+	StoreUnreachableError,
 } from './adapters.server.ts'
 
 type FetchLike = (input: string, init?: RequestInit) => Promise<Response>
@@ -97,4 +103,168 @@ export function liveBuildAdapter(): BuildAdapter {
 		token,
 		ref: readLiveEnv('CUSTOMER_APP_BUILD_REF') || 'main',
 	})
+}
+
+function toRatingX100(value: unknown): number | null {
+	return typeof value === 'number' && value > 0 && value <= 5
+		? Math.round(value * 100)
+		: null
+}
+
+const empty = (
+	store: CustomerAppStore,
+	status: StoreSnapshot['status'],
+): StoreSnapshot => ({
+	store,
+	status,
+	version: null,
+	ratingX100: null,
+	ratingCount: 0,
+	reviews: [],
+})
+
+/**
+ * Public store data, no credentials: Apple's lookup (status, version, rating,
+ * number of ratings) and its customer reviews feed, and Google Play's public
+ * listing page (live or removed). Play's version, rating and reviews need the
+ * Play Developer API, so they stay empty. A store that cannot answer, or
+ * answers something we cannot read (a consent page, say), throws
+ * `StoreUnreachableError` and the caller keeps the last known state.
+ */
+export class PublicStoreAdapter implements StoreAdapter {
+	readonly name = 'public'
+	private readonly fetchImpl: FetchLike
+
+	constructor(fetchImpl: FetchLike = fetch) {
+		this.fetchImpl = fetchImpl
+	}
+
+	async fetch(
+		app: StoreLookup,
+		store: CustomerAppStore,
+	): Promise<StoreSnapshot> {
+		return store === 'app_store' ? this.apple(app) : this.play(app)
+	}
+
+	private async request(url: string, accept: string): Promise<Response> {
+		try {
+			return await this.fetchImpl(url, {
+				headers: { Accept: accept },
+				redirect: 'follow',
+				signal: AbortSignal.timeout(TIMEOUT_MS),
+			})
+		} catch {
+			throw new StoreUnreachableError('unreachable')
+		}
+	}
+
+	private async json(url: string): Promise<unknown> {
+		const response = await this.request(url, 'application/json')
+		if (!response.ok) throw new StoreUnreachableError('unreachable')
+		try {
+			return await response.json()
+		} catch {
+			throw new StoreUnreachableError('bad_response')
+		}
+	}
+
+	private async apple(app: StoreLookup): Promise<StoreSnapshot> {
+		const lookup = (await this.json(
+			`https://itunes.apple.com/lookup?bundleId=${encodeURIComponent(app.iosBundleId)}`,
+		)) as {
+			results?: Array<{
+				trackId?: unknown
+				bundleId?: unknown
+				version?: unknown
+				averageUserRating?: unknown
+				userRatingCount?: unknown
+			}>
+		} | null
+		if (!lookup || !Array.isArray(lookup.results)) {
+			throw new StoreUnreachableError('bad_response')
+		}
+		const hit = lookup.results.find((row) => row.bundleId === app.iosBundleId)
+		if (!hit) {
+			// A link is on record but the store has nothing: it was removed.
+			return empty('app_store', app.storeUrls.app_store ? 'removed' : 'unknown')
+		}
+		let reviews: StoreReview[] = []
+		if (typeof hit.trackId === 'number' && Number.isInteger(hit.trackId)) {
+			try {
+				reviews = parseAppleReviews(
+					await this.json(
+						`https://itunes.apple.com/us/rss/customerreviews/id=${hit.trackId}/sortBy=mostRecent/json`,
+					),
+				)
+			} catch {
+				// Reviews are a nice to have; the rest of the snapshot still counts.
+			}
+		}
+		const count = Number(hit.userRatingCount ?? 0)
+		return {
+			store: 'app_store',
+			status: 'live',
+			version:
+				typeof hit.version === 'string' ? hit.version.slice(0, 40) : null,
+			ratingX100: toRatingX100(hit.averageUserRating),
+			ratingCount: Number.isInteger(count) && count > 0 ? count : 0,
+			reviews,
+		}
+	}
+
+	private async play(app: StoreLookup): Promise<StoreSnapshot> {
+		const response = await this.request(
+			`https://play.google.com/store/apps/details?id=${encodeURIComponent(app.androidPackage)}`,
+			'text/html',
+		)
+		if (response.status === 404) {
+			return empty(
+				'play_store',
+				app.storeUrls.play_store ? 'removed' : 'unknown',
+			)
+		}
+		if (!response.ok) throw new StoreUnreachableError('unreachable')
+		const html = await response.text().catch(() => '')
+		// A consent or error page does not name the package: we cannot tell.
+		if (!html.includes(app.androidPackage)) {
+			throw new StoreUnreachableError('bad_response')
+		}
+		return empty('play_store', 'live')
+	}
+}
+
+/** Apple's customer reviews feed. Entries that are not a rated review are skipped. */
+export function parseAppleReviews(feed: unknown): StoreReview[] {
+	const entries = (feed as { feed?: { entry?: unknown } } | null)?.feed?.entry
+	if (!Array.isArray(entries)) return []
+	const reviews: StoreReview[] = []
+	for (const entry of entries) {
+		const e = (entry ?? {}) as Record<string, { label?: unknown } | undefined>
+		const rating = Number(e['im:rating']?.label)
+		const id = e.id?.label
+		const body = e.content?.label
+		if (
+			!Number.isInteger(rating) ||
+			rating < 1 ||
+			rating > 5 ||
+			typeof id !== 'string' ||
+			!id ||
+			typeof body !== 'string'
+		) {
+			continue
+		}
+		const at = Date.parse(String(e.updated?.label ?? ''))
+		const title = e.title?.label
+		const version = e['im:version']?.label
+		reviews.push({
+			externalId: id.slice(0, 200),
+			rating,
+			title: typeof title === 'string' ? title.slice(0, 200) : null,
+			body: body.slice(0, 4_000),
+			appVersion: typeof version === 'string' ? version.slice(0, 40) : null,
+			reviewedAt: Number.isFinite(at) ? at : Date.now(),
+		})
+		if (reviews.length >= 50) break
+	}
+	return reviews
 }

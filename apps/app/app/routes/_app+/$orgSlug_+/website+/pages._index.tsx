@@ -71,6 +71,7 @@ import { z } from 'zod'
 import { EmptyState } from '#app/components/empty-state.tsx'
 import { CreatePageDialog } from '#app/components/website/create-page-dialog.tsx'
 import { runAfterResponse } from '#app/utils/after-response.server.ts'
+import { customerAppEnabled } from '#app/utils/customer-apps/invites.server.ts'
 import { eventsEnabled } from '#app/utils/events/site-events.server.ts'
 import { requireUserOrganization } from '#app/utils/organization/loader.server.ts'
 import {
@@ -85,6 +86,7 @@ import {
 	getDefaultConfig,
 	type BlockType,
 	type PageTemplate,
+	unavailableBlockTypes,
 } from '#app/utils/website/block-types.ts'
 import { HOME_PAGE_SLUG } from '#app/utils/website/home-page.ts'
 import { ensureSiteChrome } from '#app/utils/website/locked-chrome.server.ts'
@@ -392,9 +394,10 @@ export async function action({ request, params, context }: ActionFunctionArgs) {
 			text,
 			existing.map((row) => row.slug),
 			{
-				unavailableTypes: new Set(
-					(await eventsEnabled(organization.id)) ? [] : ['events'],
-				),
+				unavailableTypes: unavailableBlockTypes({
+					eventsEnabled: await eventsEnabled(organization.id),
+					customerAppEnabled: await customerAppEnabled(organization.id),
+				}),
 			},
 		)
 		if (!parsed.ok) {

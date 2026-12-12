@@ -1,0 +1,54 @@
+---
+import { msg } from '@lingui/core/macro'
+import AppInviteSection from '~/components/AppInviteSection.astro'
+import SitePage from '~/components/SitePage.astro'
+import { readPlacement, requestedStore } from '~/lib/app-invite'
+import { siteContainer } from '~/lib/media'
+import { recordAppTap } from '~/lib/org'
+
+/**
+ * `/get-app`: the site's own link to the organization's app. A tap is counted
+ * per placement and store (`?p=`), and the visitor is sent to the live store
+ * link: the one asked for with `?store=`, or the one for their phone. A
+ * desktop visitor sees the stores with a QR code. The store link comes only
+ * from the published settings, never from the query, and nothing about the
+ * visitor is recorded.
+ */
+const organization = Astro.locals.organization
+const app = organization?.customerAppInvite
+if (!organization || !app || (!app.stores.app_store && !app.stores.play_store)) {
+	return new Response('Not Found', { status: 404, statusText: 'Not Found' })
+}
+const placement = readPlacement(Astro.url.searchParams.get('p'))
+const store = requestedStore(
+	Astro.url.searchParams.get('store'),
+	Astro.request.headers.get('user-agent') ?? '',
+)
+const target = store ? app.stores[store] : undefined
+if (store && target) {
+	await recordAppTap({
+		slug: Astro.locals.orgSlug,
+		host: Astro.locals.customHost,
+		placement,
+		store,
+	})
+	// Never cached: every tap is counted here.
+	return new Response(null, {
+		status: 302,
+		headers: { Location: target, 'Cache-Control': 'private, no-store' },
+	})
+}
+const i18n = Astro.locals.i18n
+const title = i18n._(msg`Get the app`)
+---
+
+<SitePage
+	organization={organization}
+	page={{ id: 'get-app', title, slug: 'get-app', isHomePage: false, sections: [] }}
+	title={`${title} - ${organization.name}`}
+	noIndex
+>
+	<div class:list={[siteContainer, 'py-12']}>
+		<AppInviteSection organization={organization} placement={placement} qr />
+	</div>
+</SitePage>

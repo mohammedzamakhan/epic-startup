@@ -1,0 +1,217 @@
+import {
+	CustomerApp,
+	CustomerAppStoreHealth,
+	CustomerAppStoreReview,
+	db,
+	eq,
+	Organization,
+} from '@repo/database'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { purgeOrganizationSiteCache } from '#app/utils/sites/kv-cache.server.ts'
+import { insertTestUser } from '#tests/dashboard-utils.ts'
+import { createTestOrganization } from '#tests/test-utils.ts'
+import { createMockCustomerAppAdapters } from './adapters.mock.server.ts'
+import { setCustomerAppAdapters } from './adapters.select.server.ts'
+import { createCustomerApp, updateCustomerApp } from './service.server.ts'
+import {
+	MAX_APPS_PER_RUN,
+	refreshDueStoreHealth,
+	refreshStoreHealth,
+} from './store-health.server.ts'
+
+vi.mock('#app/utils/sites/kv-cache.server.ts', () => ({
+	purgeOrganizationSiteCache: vi.fn(async () => true),
+}))
+
+const HOUR = 60 * 60 * 1000
+const APP_STORE = 'https://apps.apple.com/app/acme/id123'
+const PLAY = 'https://play.google.com/store/apps/details?id=com.acme.app'
+
+let adapters: ReturnType<typeof createMockCustomerAppAdapters>
+
+beforeEach(() => {
+	adapters = createMockCustomerAppAdapters()
+	setCustomerAppAdapters(adapters)
+	vi.mocked(purgeOrganizationSiteCache).mockClear()
+})
+afterEach(() => setCustomerAppAdapters(null))
+
+async function newApp(storeUrls?: { app_store?: string; play_store?: string }) {
+	const user = await insertTestUser()
+	const organization = await createTestOrganization(user.id)
+	await db
+		.update(Organization)
+		.set({ sitePublished: true })
+		.where(eq(Organization.id, organization.id))
+	const created = await createCustomerApp({
+		organizationId: organization.id,
+		actorId: user.id,
+	})
+	if (!created.ok) throw new Error(created.message)
+	if (storeUrls) {
+		const updated = await updateCustomerApp({ appId: created.appId, storeUrls })
+		if (!updated.ok) throw new Error(updated.message)
+	}
+	const [org] = await db
+		.select({ customerApp: Organization.customerApp })
+		.from(Organization)
+		.where(eq(Organization.id, organization.id))
+	const ids = JSON.parse(org!.customerApp!) as {
+		iosBundleId: string
+		androidPackage: string
+	}
+	// Creating the app purges the site once; tests look at what follows.
+	vi.mocked(purgeOrganizationSiteCache).mockClear()
+	return { appId: created.appId, organization, ids }
+}
+
+async function health(appId: string) {
+	return db
+		.select()
+		.from(CustomerAppStoreHealth)
+		.where(eq(CustomerAppStoreHealth.appId, appId))
+}
+
+async function appRow(appId: string) {
+	const [row] = await db
+		.select()
+		.from(CustomerApp)
+		.where(eq(CustomerApp.id, appId))
+	return row!
+}
+
+describe('store health', () => {
+	it('records status, version and rating per store, and the reviews once', async () => {
+		const { appId, ids } = await newApp()
+		adapters.store.set(ids, 'app_store', {
+			version: '2.1.0',
+			ratingX100: 470,
+			ratingCount: 31,
+			reviews: [
+				{
+					externalId: 'r1',
+					rating: 5,
+					title: 'Great',
+					body: 'Works well',
+					appVersion: '2.1.0',
+					reviewedAt: Date.UTC(2026, 0, 2),
+				},
+			],
+		})
+		const now = Date.UTC(2026, 0, 3)
+		const result = await refreshStoreHealth(appId, { now })
+		expect(result).toMatchObject({ ok: true, checked: 2, skipped: false })
+		const rows = await health(appId)
+		expect(rows.find((row) => row.store === 'app_store')).toMatchObject({
+			status: 'live',
+			version: '2.1.0',
+			ratingX100: 470,
+			ratingCount: 31,
+			lastError: null,
+		})
+		expect(rows.find((row) => row.store === 'play_store')?.status).toBe(
+			'unknown',
+		)
+		// A second read the next day does not duplicate the review.
+		await refreshStoreHealth(appId, { now: now + 24 * HOUR })
+		const reviews = await db
+			.select()
+			.from(CustomerAppStoreReview)
+			.where(eq(CustomerAppStoreReview.appId, appId))
+		expect(reviews).toHaveLength(1)
+	})
+
+	it('keeps the last known state when a store cannot be reached; only lastError changes', async () => {
+		const { appId, ids } = await newApp()
+		adapters.store.set(ids, 'app_store', { version: '1.0.0', ratingX100: 400 })
+		const first = Date.UTC(2026, 0, 3)
+		await refreshStoreHealth(appId, { now: first })
+		adapters.store.unreachable('app_store')
+		const second = first + 24 * HOUR
+		const result = await refreshStoreHealth(appId, { now: second })
+		expect(result).toMatchObject({ ok: true, unreachable: 1 })
+		const row = (await health(appId)).find((r) => r.store === 'app_store')!
+		expect(row).toMatchObject({
+			status: 'live',
+			version: '1.0.0',
+			ratingX100: 400,
+			lastError: 'unreachable',
+		})
+		expect(row.lastCheckedAt?.getTime()).toBe(second)
+		expect(row.lastSuccessAt?.getTime()).toBe(first)
+	})
+
+	it('reads each app at most once in the interval unless forced', async () => {
+		const { appId } = await newApp()
+		const now = Date.UTC(2026, 0, 3)
+		await refreshStoreHealth(appId, { now })
+		const fetches = adapters.store.fetches
+		expect(await refreshStoreHealth(appId, { now: now + HOUR })).toMatchObject({
+			ok: true,
+			skipped: true,
+		})
+		expect(adapters.store.fetches).toBe(fetches)
+		expect(
+			await refreshStoreHealth(appId, { now: now + HOUR, force: true }),
+		).toMatchObject({ ok: true, skipped: false })
+		expect(adapters.store.fetches).toBe(fetches + 2)
+	})
+
+	it('publishes the app through the guarded publish once a linked store is live', async () => {
+		const { appId, ids, organization } = await newApp({ app_store: APP_STORE })
+		adapters.store.set(ids, 'app_store')
+		const now = Date.UTC(2026, 0, 3)
+		const result = await refreshStoreHealth(appId, { now })
+		expect(result).toMatchObject({ ok: true, published: true })
+		const row = await appRow(appId)
+		expect(row.status).toBe('published')
+		expect(row.publishedAt?.getTime()).toBe(now)
+		// The site's placements changed: its cached payload is dropped.
+		expect(purgeOrganizationSiteCache).toHaveBeenCalledWith(
+			organization.id,
+			organization.slug,
+		)
+		// Published apps freeze their ids, like the manual publish.
+		expect(
+			await updateCustomerApp({ appId, iosBundleId: 'com.other.app' }),
+		).toMatchObject({ ok: false, code: 'identifiers_locked' })
+	})
+
+	it('does not publish when the live store has no link on record', async () => {
+		const { appId, ids } = await newApp({ play_store: PLAY })
+		adapters.store.set(ids, 'app_store')
+		const result = await refreshStoreHealth(appId, {
+			now: Date.UTC(2026, 0, 3),
+		})
+		expect(result).toMatchObject({ ok: true, published: false })
+		expect((await appRow(appId)).status).toBe('draft')
+		expect(purgeOrganizationSiteCache).not.toHaveBeenCalled()
+	})
+
+	it('leaves archived apps alone', async () => {
+		const { appId } = await newApp()
+		await db
+			.update(CustomerApp)
+			.set({ status: 'archived' })
+			.where(eq(CustomerApp.id, appId))
+		expect(await refreshStoreHealth(appId)).toMatchObject({
+			ok: true,
+			skipped: true,
+		})
+		expect(adapters.store.fetches).toBe(0)
+	})
+
+	it('the daily job reads due apps and skips the ones read recently', async () => {
+		const { appId } = await newApp()
+		const now = Date.UTC(2030, 0, 3)
+		const first = await refreshDueStoreHealth(now)
+		expect(first.checked).toBeGreaterThanOrEqual(1)
+		expect(first.failed).toBe(0)
+		expect(await health(appId)).toHaveLength(2)
+		const fetches = adapters.store.fetches
+		const again = await refreshDueStoreHealth(now + HOUR)
+		expect(again.checked).toBe(0)
+		expect(adapters.store.fetches).toBe(fetches)
+		expect(MAX_APPS_PER_RUN).toBeGreaterThan(0)
+	})
+})

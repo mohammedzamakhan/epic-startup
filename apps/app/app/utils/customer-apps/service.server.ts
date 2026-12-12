@@ -343,6 +343,7 @@ export async function createCustomerApp(
 		input.actorId, // createdById
 		now, // createdAt
 		now, // updatedAt
+		null, // inviteSettings (the defaults)
 	]
 	const insert = db.insert(CustomerApp).select(
 		sql`select ${sql.join(

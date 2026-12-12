@@ -32,6 +32,11 @@ import { HoneypotInputs } from 'remix-utils/honeypot/react'
 import { useEventSource } from 'remix-utils/sse/react'
 import { BellIcon } from '#app/components/icons/bell-icon.tsx'
 import {
+	customerAppAlertCopy,
+	customerAppAlertKindFromNotificationType,
+	customerAppAlertPath,
+} from '#app/utils/customer-apps/alerts.ts'
+import {
 	domainAlertCopy,
 	domainAlertKindFromNotificationType,
 	domainAlertPath,
@@ -168,6 +173,13 @@ function NotificationItem({
 			)
 		: null
 
+	const customerAppKind = customerAppAlertKindFromNotificationType(
+		notification.type,
+	)
+	const customerAppAlert = customerAppKind
+		? customerAppAlertCopy(customerAppKind, _)
+		: null
+
 	// Plan notices (#323, #322): a feature that opened, a preview that ended.
 	const planKind = planNoticeKindFromNotificationType(notification.type)
 	const planAlert = planKind
@@ -198,6 +210,7 @@ function NotificationItem({
 	const subject =
 		planAlert?.subject ??
 		formAlert?.subject ??
+		customerAppAlert?.subject ??
 		domainAlert?.subject ??
 		ssoAlert?.subject ??
 		websiteAlert?.subject ??
@@ -209,6 +222,7 @@ function NotificationItem({
 	const body =
 		planAlert?.body ??
 		formAlert?.body ??
+		customerAppAlert?.body ??
 		domainAlert?.body ??
 		ssoAlert?.body ??
 		websiteAlert?.body ??
@@ -229,6 +243,8 @@ function NotificationItem({
 			typeof payload?.formId === 'string'
 		) {
 			void navigate(`/${payload.orgSlug}${formAlertPath(payload.formId)}`)
+		} else if (customerAppKind && typeof payload?.orgSlug === 'string') {
+			void navigate(`/${payload.orgSlug}${customerAppAlertPath()}`)
 		} else if (domainKind && typeof payload?.orgSlug === 'string') {
 			void navigate(`/${payload.orgSlug}${domainAlertPath(domainKind)}`)
 		} else if (ssoFailure && typeof payload?.orgSlug === 'string') {
@@ -283,7 +299,9 @@ function NotificationItem({
 			<div className="flex items-start border-b border-dashed p-2">
 				<Avatar className="mr-2 h-8 w-8">
 					<AvatarFallback>
-						{domainKind ? (
+						{customerAppKind ? (
+							<Icon name="smartphone" className="h-4 w-4" />
+						) : domainKind ? (
 							<Icon name="globe" className="h-4 w-4" />
 						) : printKind ? (
 							<Icon name="printer" className="h-4 w-4" />
