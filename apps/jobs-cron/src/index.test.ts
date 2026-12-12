@@ -69,6 +69,68 @@ describe('Jobs-Cron Worker Endpoints', () => {
 		}
 	})
 
+	describe('POST /workflows/photo-quality/start', () => {
+		const start = (
+			body: unknown,
+			token = mockInternalToken,
+			workflowEnv: Env = env,
+		) =>
+			worker.fetch(
+				new Request('http://localhost/workflows/photo-quality/start', {
+					method: 'POST',
+					headers: {
+						'Content-Type': 'application/json',
+						Authorization: `Bearer ${token}`,
+					},
+					body: JSON.stringify(body),
+				}),
+				workflowEnv,
+			)
+		let create: ReturnType<typeof vi.fn>
+		beforeEach(() => {
+			create = vi.fn().mockImplementation(({ id }) => Promise.resolve({ id }))
+			env.PHOTO_QUALITY_WORKFLOW = { create, get: vi.fn() } as any
+		})
+
+		it('rejects a caller without the internal token', async () => {
+			const res = await start({ organizationId: 'org1234567890' }, 'wrong')
+			expect(res.status).toBe(401)
+			expect(create).not.toHaveBeenCalled()
+		})
+
+		it('starts one instance per organization and 10-minute window, with the id only', async () => {
+			const res = await start({ organizationId: 'org1234567890' })
+			expect(res.status).toBe(200)
+			const bucket = Math.floor(Date.now() / 600_000)
+			expect(create).toHaveBeenCalledWith({
+				id: expect.stringMatching(
+					new RegExp(`^photo-quality-org1234567890-(${bucket}|${bucket + 1})$`),
+				),
+				params: { organizationId: 'org1234567890' },
+			})
+		})
+
+		it('treats an instance that already exists as started', async () => {
+			create.mockRejectedValueOnce(new Error('instance.already_exists'))
+			const res = await start({ organizationId: 'org1234567890' })
+			expect(res.status).toBe(200)
+		})
+
+		it('refuses a malformed organization id', async () => {
+			expect((await start({ organizationId: '../x' })).status).toBe(400)
+			expect((await start({})).status).toBe(400)
+			expect(create).not.toHaveBeenCalled()
+		})
+
+		it('answers 503 when the workflow is not bound', async () => {
+			const res = await start({ organizationId: 'org1234567890' }, undefined, {
+				...env,
+				PHOTO_QUALITY_WORKFLOW: undefined,
+			})
+			expect(res.status).toBe(503)
+		})
+	})
+
 	describe('POST /workflows/social-post/start', () => {
 		const start = (body: unknown, token = mockInternalToken) =>
 			worker.fetch(
@@ -774,6 +836,7 @@ describe('Jobs-Cron Worker Endpoints', () => {
 					'fulfilled',
 					'fulfilled',
 					'fulfilled',
+					'fulfilled',
 				])
 				const calls = fetchMock.mock.calls.map(([url, init]: any) => [
 					url,
@@ -830,9 +893,14 @@ describe('Jobs-Cron Worker Endpoints', () => {
 							'POST',
 							token,
 						],
+						[
+							'https://app.example.com/resources/jobs/photo-quality',
+							'POST',
+							token,
+						],
 					]),
 				)
-				expect(calls).toHaveLength(11)
+				expect(calls).toHaveLength(12)
 			})
 
 			it('sends the staff tick an empty body so each node runs every organization', async () => {
@@ -874,6 +942,7 @@ describe('Jobs-Cron Worker Endpoints', () => {
 					'fulfilled',
 					'fulfilled',
 					'fulfilled',
+					'fulfilled',
 				])
 				// The healthy node still ran its tick.
 				expect(fetchMock.mock.calls.map(([url]) => url)).toContain(
@@ -903,6 +972,7 @@ describe('Jobs-Cron Worker Endpoints', () => {
 					'https://app.example.com/resources/jobs/website-publish',
 					'https://app.example.com/resources/jobs/hero-video',
 					'https://app.example.com/resources/jobs/calendar-sync',
+					'https://app.example.com/resources/jobs/photo-quality',
 				])
 			})
 		})

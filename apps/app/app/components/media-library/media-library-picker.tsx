@@ -1,5 +1,6 @@
 import { msg, Trans } from '@lingui/macro'
 import { useLingui } from '@lingui/react'
+import { focalObjectPosition, type FocalPoint } from '@repo/common/image-focal'
 import { cn } from '@repo/ui'
 import { Button } from '@repo/ui/button'
 import {
@@ -15,7 +16,13 @@ import {
 import { Icon } from '@repo/ui/icon'
 import { Input } from '@repo/ui/input'
 import { ScrollArea } from '@repo/ui/scroll-area'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import {
+	useCallback,
+	useEffect,
+	useRef,
+	useState,
+	type CSSProperties,
+} from 'react'
 import { useFetcher } from 'react-router'
 
 export type MediaLibraryAsset = {
@@ -28,6 +35,8 @@ export type MediaLibraryAsset = {
 	altText: string | null
 	source: string
 	createdAt: string
+	/** Focal point; absent or null is the centre. */
+	focal?: FocalPoint | null
 }
 
 type MediaActionData = {
@@ -309,7 +318,14 @@ export function MediaLibraryPicker({
 											<img
 												src={asset.url}
 												alt={asset.altText ?? asset.fileName ?? ''}
-												className="bg-muted aspect-square w-full object-cover"
+												className="bg-muted aspect-square w-full object-cover object-(--focal-position)"
+												style={
+													{
+														'--focal-position': focalObjectPosition(
+															asset.focal,
+														),
+													} as CSSProperties
+												}
 											/>
 											<span className="bg-background/95 block truncate border-t px-2 py-1.5 text-xs font-medium">
 												{label}

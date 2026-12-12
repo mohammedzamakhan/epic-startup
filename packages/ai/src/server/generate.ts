@@ -1,5 +1,5 @@
 import { google } from '@ai-sdk/google'
-import { generateText } from 'ai'
+import { generateText, Output, type FlexibleSchema } from 'ai'
 
 export type GenerateContentOptions = {
 	prompt: string
@@ -32,4 +32,95 @@ export async function generateNoteContent(title: string, modelName?: string) {
 	const prompt = `Based on the title "${title}", generate a comprehensive and well-structured note content. The content should be informative, engaging, and relevant to the title. Format it as clean Markdown with proper paragraph tags, headings (h2, h3), lists, and other semantic elements as appropriate. Make sure it has line breaks after each section. Keep it between 100-200 words. Do not include any HTML document structure (no html, head, body tags), just the content markup using markdown.`
 
 	return generateContent({ prompt, modelName })
+}
+
+/** File types a structured call may attach. */
+export const GENERATE_OBJECT_FILE_MEDIA_TYPES = [
+	'application/pdf',
+	'image/jpeg',
+	'image/png',
+	'image/webp',
+] as const
+
+export type GenerateObjectFileMediaType =
+	(typeof GENERATE_OBJECT_FILE_MEDIA_TYPES)[number]
+
+export type GenerateObjectFilePart = {
+	/** The bytes themselves: a URL is refused, so the model never fetches. */
+	data: Uint8Array | ArrayBuffer
+	mediaType: GenerateObjectFileMediaType
+}
+
+export type GenerateObjectOptions<OBJECT> = {
+	schema: FlexibleSchema<OBJECT>
+	system?: string
+	prompt: string
+	files?: readonly GenerateObjectFilePart[]
+	modelName?: string
+	abortSignal?: AbortSignal
+	/** Replaces the SDK call (tests). */
+	run?: typeof generateText
+}
+
+/**
+ * Generates one object that matches a schema, optionally looking at files
+ * (images or a PDF). The caller still validates the result again: a model can
+ * return something that parses but is unsafe to use, so this is only the
+ * first gate. Mocks belong to the caller, which knows its own fixtures.
+ */
+export async function generateObject<OBJECT>(
+	options: GenerateObjectOptions<OBJECT>,
+): Promise<OBJECT> {
+	const {
+		schema,
+		system,
+		prompt,
+		files = [],
+		modelName = 'models/gemini-2.5-flash',
+		abortSignal,
+		run = generateText,
+	} = options
+	for (const file of files) {
+		if (
+			!(GENERATE_OBJECT_FILE_MEDIA_TYPES as readonly string[]).includes(
+				file.mediaType,
+			)
+		) {
+			throw new Error(`Unsupported file type: ${String(file.mediaType)}`)
+		}
+		if (!(
+			file.data instanceof Uint8Array || file.data instanceof ArrayBuffer
+		)) {
+			throw new Error('File data must be bytes')
+		}
+	}
+	const output = Output.object({ schema })
+	const result = files.length
+		? await run({
+				model: google(modelName),
+				output,
+				system,
+				abortSignal,
+				messages: [
+					{
+						role: 'user',
+						content: [
+							{ type: 'text', text: prompt },
+							...files.map((file) => ({
+								type: 'file' as const,
+								data: file.data,
+								mediaType: file.mediaType,
+							})),
+						],
+					},
+				],
+			})
+		: await run({
+				model: google(modelName),
+				output,
+				system,
+				abortSignal,
+				prompt,
+			})
+	return result.output as OBJECT
 }

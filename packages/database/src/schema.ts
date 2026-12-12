@@ -2823,6 +2823,19 @@ export const OrganizationMediaAsset = sqliteTable(
 		height: integer(),
 		focalX: real(),
 		focalY: real(),
+		/**
+		 * Photo quality (flag `media.photo_quality`): 0 to 100, advisory.
+		 * Null is unscored, never a penalty. Issues are a JSON array of keys
+		 * from `@repo/common/photo-quality`.
+		 */
+		qualityScore: integer(),
+		qualityIssues: text(),
+		/** Failed model analyses; the job stops trying at two. */
+		qualityAttempts: integer().default(0).notNull(),
+		/** Set when the job is done with this file; a replace clears it. */
+		analyzedAt: integer({ mode: 'timestamp_ms' }),
+		/** A batch working on this photo; older than ten minutes is dead. */
+		qualityClaimedAt: integer({ mode: 'timestamp_ms' }),
 		altText: text(),
 		caption: text(),
 		source: text().default('library').notNull(),
@@ -2868,6 +2881,10 @@ export const OrganizationMediaAsset = sqliteTable(
 		),
 		index('OrganizationMediaAsset_createdById_idx').on(table.createdById),
 		index('OrganizationMediaAsset_parentAssetId_idx').on(table.parentAssetId),
+		index('OrganizationMediaAsset_organizationId_analyzedAt_idx').on(
+			table.organizationId,
+			table.analyzedAt,
+		),
 	],
 )
 

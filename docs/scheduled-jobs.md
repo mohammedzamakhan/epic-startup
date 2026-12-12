@@ -208,6 +208,29 @@ Each sync takes a compare-and-set lease on `nextSyncAt`, so a workflow and the
 sweep never read the same calendar twice. The route needs
 `INTERNAL_COMMAND_TOKEN` and answers with counts only, never calendar text.
 
+### Photo quality
+
+Media library photos are scored by `/resources/jobs/photo-quality` while the
+organization has `media.photo_quality` on (see
+[Media photo tools](./media-photo-tools.md)). Two paths call it:
+
+- **Per organization:** an upload or a replace in Media POSTs
+  `JOBS_CRON_WORKER_URL/workflows/photo-quality/start` with
+  `{ organizationId }`. The Worker starts a `PhotoQualityWorkflow` (binding
+  `PHOTO_QUALITY_WORKFLOW`, instance id per organization and 10-minute window)
+  that POSTs `{ organizationId }` to the App in up to 24 batches of 10 photos,
+  20 seconds apart. It stops when nothing is left, when the organization's daily
+  limit is reached (`limited`) or when a batch makes no progress. The start
+  route answers 503 when the binding is missing.
+- **Sweep:** the hourly `0 * * * *` trigger POSTs the same route with no body;
+  the App wakes the workflow for up to 25 flagged organizations with photos
+  waiting (oldest first), or runs one batch itself when the Worker cannot be
+  reached.
+
+Each batch claims its photos (`qualityClaimedAt`), so two instances never pay
+the model for the same photo. The route needs `INTERNAL_COMMAND_TOKEN` and
+answers with counts only.
+
 ## Platform broadcasts (Admin cron)
 
 Platform broadcasts (Admin, Marketing, Platform Broadcasts) are sent by
@@ -343,6 +366,8 @@ source URLs.
   BYO migration
 - [Image storage](./image-storage.md) — Tigris / proxy pattern for images
 - [Website events](./website-events.md) — calendar sync and public event pages
+- [Media photo tools](./media-photo-tools.md) — photo quality scores and focal
+  points
 - [Keyword rank tracking](./seo-rank-tracking.md) — weekly map rank checks and
   their monthly budget
 - [Tenant data residency](./tenant-data-residency.md) — `INTERNAL_COMMAND_TOKEN`

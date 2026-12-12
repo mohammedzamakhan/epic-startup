@@ -182,8 +182,7 @@ export function aspectRatioFor(
 }
 
 export type PhotoStudioStyle =
-	| { type: 'preset'; preset: PhotoStylePreset }
-	| { type: 'reference' }
+	{ type: 'preset'; preset: PhotoStylePreset } | { type: 'reference' }
 
 export type PhotoStudioPromptInput = {
 	vertical: PhotoStudioVertical

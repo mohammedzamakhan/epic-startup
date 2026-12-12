@@ -372,6 +372,13 @@
 			"when": 1797050081387,
 			"tag": "0052_customer_app_store_health",
 			"breakpoints": true
+		},
+		{
+			"idx": 53,
+			"version": "6",
+			"when": 1797057984956,
+			"tag": "0053_media_photo_quality",
+			"breakpoints": true
 		}
 	]
 }

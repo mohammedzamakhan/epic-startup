@@ -641,6 +641,11 @@ git commit --no-verify -m "fix: resolve ESLint warnings (verified manually)"
   DataForSEO Google Maps SERP credentials for the weekly keyword rank checks
   (`seo.rank_tracking`, Website, SEO, Keywords). Empty: checks are skipped as
   not set up (a local `BASE_URL` uses a mock). See `docs/seo-rank-tracking.md`.
+- `PHOTO_QUALITY_MOCK` - App only, local emulator for Media photo quality scores
+  (flag `media.photo_quality`), ignored unless `BASE_URL` is local (`MOCKS=true`
+  also turns it on). Real scoring uses `GOOGLE_GENERATIVE_AI_API_KEY`; without
+  it only small photos are flagged. Scores are woken by jobs-cron's
+  `PhotoQualityWorkflow`. See `docs/media-photo-tools.md`.
 - `META_APP_ID` / `META_APP_SECRET` / `SOCIAL_MOCK` - App only. Meta app for
   Marketing, Social media (Facebook Pages and Instagram professional accounts;
   redirect URL `<BASE_URL>/resources/social/meta/callback`); empty means

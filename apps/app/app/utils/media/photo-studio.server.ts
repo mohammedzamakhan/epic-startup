@@ -31,10 +31,7 @@ export function isPhotoStudioConfigured() {
 }
 
 export type PhotoStudioError =
-	| 'rate_limited'
-	| 'unavailable'
-	| 'unsupported_image'
-	| 'not_configured'
+	'rate_limited' | 'unavailable' | 'unsupported_image' | 'not_configured'
 
 export class PhotoStudioInputError extends Error {}
 
