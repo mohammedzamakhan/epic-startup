@@ -14,7 +14,6 @@ import {
 	customerAppSlugSchema,
 	type CustomerAppStore,
 	CUSTOMER_APP_PLATFORMS,
-	CUSTOMER_APP_STORES,
 	DISPLAY_NAME_MAX,
 	displayNameSchema,
 	iconBackgroundSchema,
@@ -32,6 +31,7 @@ import {
 import {
 	findIdentityConflict,
 	guardedBindingUpdate,
+	staleStoreHealthDeletes,
 } from '@repo/common/customer-app-server'
 import { resolveEmailTheme } from '@repo/common/email-theme'
 import { getBrandDomain, getLocalDomain } from '@repo/config/brand'
@@ -39,8 +39,6 @@ import {
 	and,
 	CustomerApp,
 	CustomerAppBuild,
-	CustomerAppStoreHealth,
-	CustomerAppStoreReview,
 	db,
 	eq,
 	inArray,
@@ -546,7 +544,7 @@ export async function updateCustomerApp(
 							.where(and(eq(CustomerApp.id, app.id), applied)),
 					]
 				: []),
-			...staleStoreHealthDeletes(app.id, changed, applied),
+			...staleStoreHealthDeletes({ app: { appId: app.id }, changed, applied }),
 		])
 		if (results[0].length === 0) return refusedBinding(guarded)
 	} else if (Object.keys(set).length > 0) {
@@ -556,7 +554,7 @@ export async function updateCustomerApp(
 				.set(set)
 				.where(eq(CustomerApp.id, app.id))
 				.returning({ id: CustomerApp.id }),
-			...staleStoreHealthDeletes(app.id, changed),
+			...staleStoreHealthDeletes({ app: { appId: app.id }, changed }),
 		])
 		if (updated.length === 0) return fail('not_found', 'App not found.')
 	}
@@ -564,52 +562,6 @@ export async function updateCustomerApp(
 		await purgeSite(organization)
 	}
 	return { ok: true, appId: app.id }
-}
-
-/**
- * Store health describes one app at one listing. When a draft's id or a store
- * link changes, that store's health is dropped (it is read again, and the
- * website shows the store only once it is live), and a new id also drops the
- * reviews, which were another app's. The deletes join the batch of the
- * change and take the condition it applies under, so a refused write drops
- * nothing.
- */
-function staleStoreHealthDeletes(
-	appId: string,
-	changed: Record<CustomerAppStore, { identity: boolean; link: boolean }>,
-	applied?: ReturnType<typeof sql>,
-) {
-	return CUSTOMER_APP_STORES.flatMap((store) => {
-		const { identity, link } = changed[store]
-		return [
-			...(identity || link
-				? [
-						db
-							.delete(CustomerAppStoreHealth)
-							.where(
-								and(
-									eq(CustomerAppStoreHealth.appId, appId),
-									eq(CustomerAppStoreHealth.store, store),
-									applied,
-								),
-							),
-					]
-				: []),
-			...(identity
-				? [
-						db
-							.delete(CustomerAppStoreReview)
-							.where(
-								and(
-									eq(CustomerAppStoreReview.appId, appId),
-									eq(CustomerAppStoreReview.store, store),
-									applied,
-								),
-							),
-					]
-				: []),
-		]
-	})
 }
 
 /**

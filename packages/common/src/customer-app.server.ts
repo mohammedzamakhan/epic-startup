@@ -1,6 +1,18 @@
-import { and, CustomerApp, db, eq, ne, Organization, sql } from '@repo/database'
+import {
+	and,
+	CustomerApp,
+	CustomerAppStoreHealth,
+	CustomerAppStoreReview,
+	db,
+	eq,
+	ne,
+	Organization,
+	sql,
+} from '@repo/database'
 import {
 	type CustomerAppBinding,
+	CUSTOMER_APP_STORES,
+	type CustomerAppStore,
 	identifiersLocked,
 	readCustomerAppBinding,
 } from './customer-app.ts'
@@ -173,4 +185,119 @@ export function guardedBindingUpdate(input: {
 			return 'conflict'
 		},
 	}
+}
+
+/** What a change of ids or store links makes stale, per store. */
+export type StaleStores = Record<
+	CustomerAppStore,
+	{ identity: boolean; link: boolean }
+>
+
+/** The stores whose id differs between two bindings (null: no ids). */
+export function identityChanges(
+	current: CustomerAppBinding | null,
+	next: CustomerAppBinding | null,
+): StaleStores {
+	return {
+		app_store: {
+			identity: current?.iosBundleId !== next?.iosBundleId,
+			link: false,
+		},
+		play_store: {
+			identity: current?.androidPackage !== next?.androidPackage,
+			link: false,
+		},
+	}
+}
+
+/** True while the organization's stored binding is exactly `binding`. */
+export function bindingIs(
+	organizationId: string,
+	binding: CustomerAppBinding | null,
+) {
+	return sql`EXISTS (SELECT 1 FROM "Organization" WHERE "Organization"."id" = ${organizationId} AND "Organization"."customerApp" IS ${binding ? JSON.stringify(binding) : null})`
+}
+
+/**
+ * Store health describes one app at one listing. When an id or a store link
+ * changes, that store's health is dropped (it is read again, and the website
+ * shows the store only once it is live), and a new id also drops the
+ * reviews, which were another app's.
+ *
+ * Drizzle delete builders, meant for the `db.batch` that makes the change,
+ * so no reader sees new ids or a new link beside the old health. `applied`
+ * is the condition that change commits under (a refused write drops
+ * nothing). Targets one app, or the organization's app.
+ */
+export function staleStoreHealthDeletes(input: {
+	app: { appId: string } | { organizationId: string }
+	changed: StaleStores
+	applied?: ReturnType<typeof sql>
+}) {
+	const { app, changed, applied } = input
+	const ofApp = (
+		column:
+			typeof CustomerAppStoreHealth.appId | typeof CustomerAppStoreReview.appId,
+	) =>
+		'appId' in app
+			? eq(column, app.appId)
+			: sql`${column} IN (SELECT "id" FROM "CustomerApp" WHERE "organizationId" = ${app.organizationId})`
+	return CUSTOMER_APP_STORES.flatMap((store) => {
+		const { identity, link } = changed[store]
+		return [
+			...(identity || link
+				? [
+						db
+							.delete(CustomerAppStoreHealth)
+							.where(
+								and(
+									ofApp(CustomerAppStoreHealth.appId),
+									eq(CustomerAppStoreHealth.store, store),
+									applied,
+								),
+							),
+					]
+				: []),
+			...(identity
+				? [
+						db
+							.delete(CustomerAppStoreReview)
+							.where(
+								and(
+									ofApp(CustomerAppStoreReview.appId),
+									eq(CustomerAppStoreReview.store, store),
+									applied,
+								),
+							),
+					]
+				: []),
+		]
+	})
+}
+
+/**
+ * The organization page's identity write, for one `db.batch`: the guarded
+ * binding update, then the deletes of the health and reviews read for the
+ * ids it changes (compared with `current`, the binding the page read), which
+ * apply only if the update did.
+ */
+export function bindingUpdateBatch(input: {
+	organizationId: string
+	binding: CustomerAppBinding | null
+	current: CustomerAppBinding | null
+}) {
+	const { organizationId, binding, current } = input
+	const guarded = guardedBindingUpdate({ organizationId, binding })
+	const statements: [
+		typeof guarded.statement,
+		...ReturnType<typeof staleStoreHealthDeletes>,
+	] = [
+		guarded.statement,
+		...staleStoreHealthDeletes({
+			app: { organizationId },
+			changed: identityChanges(current, binding),
+			applied: bindingIs(organizationId, binding),
+		}),
+	]
+	return { statements, explain: guarded.explain }
 }

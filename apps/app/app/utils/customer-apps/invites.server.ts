@@ -52,26 +52,34 @@ export async function loadLiveCustomerApp(organizationId: string): Promise<
 	  })
 	| null
 > {
-	const [app] = await db
+	// One statement for the app, its links and their health: a link change
+	// (which drops the health in the same commit) or a store read landing
+	// between two reads could otherwise pair a link with another's health.
+	const rows = await db
 		.select({
 			id: CustomerApp.id,
 			displayName: CustomerApp.displayName,
 			status: CustomerApp.status,
 			storeUrls: CustomerApp.storeUrls,
 			inviteSettings: CustomerApp.inviteSettings,
+			store: CustomerAppStoreHealth.store,
+			healthStatus: CustomerAppStoreHealth.status,
 		})
 		.from(CustomerApp)
+		.leftJoin(
+			CustomerAppStoreHealth,
+			eq(CustomerAppStoreHealth.appId, CustomerApp.id),
+		)
+		// One app per organization (unique index), so at most one row per store.
 		.where(eq(CustomerApp.organizationId, organizationId))
-		.limit(1)
+	const app = rows[0]
 	if (!app || app.status === 'archived') return null
 	if (!(await customerAppEnabled(organizationId))) return null
-	const health = await db
-		.select({
-			store: CustomerAppStoreHealth.store,
-			status: CustomerAppStoreHealth.status,
-		})
-		.from(CustomerAppStoreHealth)
-		.where(eq(CustomerAppStoreHealth.appId, app.id))
+	const health = rows.flatMap((row) =>
+		row.store && row.healthStatus
+			? [{ store: row.store, status: row.healthStatus }]
+			: [],
+	)
 	return {
 		appId: app.id,
 		displayName: app.displayName,

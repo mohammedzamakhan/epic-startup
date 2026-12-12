@@ -1,3 +1,5 @@
+import { bindingUpdateBatch } from '@repo/common/customer-app-server'
+import { type getFeatureFlag } from '@repo/common/feature-flags'
 import {
 	ConfigFlag,
 	CustomerApp,
@@ -45,6 +47,25 @@ vi.mock('./service.server.ts', async (importOriginal) => {
 			beforePublish.hook = null
 			if (hook) await hook()
 			return actual.markCustomerAppPublished(...args)
+		},
+	}
+})
+
+// Runs inside the invite read, after its first query: an interleaved write.
+const duringInviteRead = vi.hoisted(() => ({
+	hook: null as null | (() => Promise<void>),
+}))
+vi.mock('@repo/common/feature-flags', async (importOriginal) => {
+	const actual = await importOriginal<{
+		getFeatureFlag: typeof getFeatureFlag
+	}>()
+	return {
+		...actual,
+		getFeatureFlag: async (...args: Parameters<typeof getFeatureFlag>) => {
+			const hook = duringInviteRead.hook
+			duringInviteRead.hook = null
+			if (hook) await hook()
+			return actual.getFeatureFlag(...args)
 		},
 	}
 })
@@ -436,6 +457,74 @@ describe('store health', () => {
 		expect(
 			(await loadPublicCustomerAppInvite(organization.id))?.stores.app_store,
 		).toBeUndefined()
+	})
+
+	it('reads the link and its health together for the invite', async () => {
+		const { appId, ids, organization } = await newApp({ app_store: APP_STORE })
+		await db.insert(ConfigFlag).values({
+			key: 'customer_app.enabled',
+			value: true,
+			level: 'organization',
+			organizationId: organization.id,
+		})
+		const NEW_LINK = 'https://apps.apple.com/app/acme/id456'
+		// No health yet for the saved link. Meanwhile the link changes and
+		// a store read for the new link finds it live.
+		duringInviteRead.hook = async () => {
+			expect(
+				await updateCustomerApp({ appId, storeUrls: { app_store: NEW_LINK } }),
+			).toMatchObject({ ok: true })
+			adapters.store.set(ids, 'app_store')
+			await refreshStoreHealth(appId, { now: Date.UTC(2026, 0, 3) })
+		}
+		// The read sees one state: the old link without health, never the
+		// old link beside the new link's health.
+		expect(await loadPublicCustomerAppInvite(organization.id)).toBeNull()
+		expect(duringInviteRead.hook).toBeNull()
+		expect(
+			(await loadPublicCustomerAppInvite(organization.id))?.stores.app_store,
+		).toBe(NEW_LINK)
+	})
+
+	it('an identity change from the organization page drops the old live health', async () => {
+		// Live for the current ids, but not published: no link on record yet.
+		const { appId, ids, organization } = await newApp()
+		adapters.store.set(ids, 'app_store')
+		await refreshStoreHealth(appId, { now: Date.UTC(2026, 0, 3) })
+		expect(
+			(await health(appId)).find((row) => row.store === 'app_store')?.status,
+		).toBe('live')
+		// Admin, Organizations, Customer app saves other ids.
+		const next = {
+			appleTeamId: null,
+			iosBundleId: `${ids.iosBundleId}.b`,
+			androidPackage: ids.androidPackage,
+			androidSha256: [],
+		}
+		const write = bindingUpdateBatch({
+			organizationId: organization.id,
+			binding: next,
+			current: { ...next, iosBundleId: ids.iosBundleId },
+		})
+		const [[updated]] = await db.batch(write.statements)
+		expect(updated).toBeTruthy()
+		expect(
+			(await health(appId)).find((row) => row.store === 'app_store'),
+		).toBeUndefined()
+		// The new ids cannot be read: nothing proves them live.
+		adapters.store.unreachable('app_store', 'not_found')
+		expect(
+			await updateCustomerApp({ appId, storeUrls: { app_store: APP_STORE } }),
+		).toMatchObject({ ok: true })
+		const result = await refreshStoreHealth(appId, {
+			now: Date.UTC(2026, 0, 4),
+			force: true,
+		})
+		expect(result).toMatchObject({ ok: true, published: false })
+		expect((await appRow(appId)).status).toBe('draft')
+		expect(
+			(await health(appId)).find((row) => row.store === 'app_store')?.status,
+		).not.toBe('live')
 	})
 
 	it('reads each app at most once in the interval unless forced', async () => {

@@ -7,6 +7,8 @@
  * through drizzle's D1 driver, as on Cloudflare.
  */
 import { createClient } from '@libsql/client'
+import { type CustomerAppBinding } from '@repo/common/customer-app'
+import { bindingUpdateBatch } from '@repo/common/customer-app-server'
 import {
 	bindCloudflareD1,
 	CustomerApp,
@@ -382,6 +384,47 @@ describe('customer app registry on the D1 driver', () => {
 			)
 			expect(await state(appId, organization.id)).toMatchObject({
 				link: LINK_A,
+				health: ['live'],
+			})
+		})
+
+		it('the organization page drops old health with its identity write, or nothing when refused', async () => {
+			const { appId, organization, id } = await appWithHealth()
+			const current = await bindingOf(organization.id)
+			const next = { ...current!, iosBundleId: `com.d1.o${id}` }
+			const write = bindingUpdateBatch({
+				organizationId: organization.id,
+				binding: next as CustomerAppBinding,
+				current: current as CustomerAppBinding,
+			})
+			const [[updated]] = await db.batch(write.statements)
+			expect(updated).toBeTruthy()
+			expect(await state(appId, organization.id)).toMatchObject({
+				ios: `com.d1.o${id}`,
+				health: [],
+				reviews: 0,
+			})
+
+			// Published: the write is refused, and the health stays.
+			await db.insert(CustomerAppStoreHealth).values({
+				appId,
+				store: 'app_store',
+				status: 'live',
+			})
+			await markCustomerAppPublished(appId)
+			const refused = bindingUpdateBatch({
+				organizationId: organization.id,
+				binding: {
+					...next,
+					iosBundleId: `com.d1.r${id}`,
+				} as CustomerAppBinding,
+				current: next as CustomerAppBinding,
+			})
+			const [rows] = await db.batch(refused.statements)
+			expect(rows).toHaveLength(0)
+			expect(await refused.explain()).toBe('identifiers_locked')
+			expect(await state(appId, organization.id)).toMatchObject({
+				ios: `com.d1.o${id}`,
 				health: ['live'],
 			})
 		})
