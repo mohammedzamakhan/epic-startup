@@ -309,7 +309,10 @@ describe('photo quality job', () => {
 	it("never clears another run's claim", async () => {
 		const { organization } = await setup()
 		const asset = await photo(organization.id)
-		const otherClaim = new Date(Date.now() + 1)
+		// A fixed clock: the other run's claim is always a different instant
+		// from this run's, however long the setup takes.
+		const startedAt = new Date()
+		const otherClaim = new Date(startedAt.getTime() + 1)
 		// Another run takes the row over (its own claim) while this one works.
 		const takeover = vi.fn(async () => {
 			await db
@@ -322,6 +325,7 @@ describe('photo quality job', () => {
 			analyzer: createMockPhotoQualityAnalyzer({ score: 50 }),
 			readImage: takeover as never,
 			spend: async () => true,
+			now: () => startedAt,
 		})
 		expect(result.processed).toBe(0)
 		const row = await reload(asset.id)

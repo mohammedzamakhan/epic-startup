@@ -181,6 +181,21 @@ export type CustomerAppPublisher = (typeof CUSTOMER_APP_PUBLISHERS)[number]
 // Identifiers ---------------------------------------------------------------
 
 export const CUSTOMER_APP_SLUG = /^[a-z0-9][a-z0-9-]{0,62}$/
+/**
+ * The app slug suggested for an organization. Organization slugs have no
+ * length limit (and older ones may predate the slug rule), so the result is
+ * normalised to `CUSTOMER_APP_SLUG`: lowercase letters, digits and hyphens,
+ * starting with a letter or digit, at most 63 characters.
+ */
+export function defaultCustomerAppSlug(organizationSlug: string): string {
+	const slug = organizationSlug
+		.toLowerCase()
+		.replace(/[^a-z0-9-]+/g, '-')
+		.replace(/^-+/, '')
+		.slice(0, 63)
+		.replace(/-+$/, '')
+	return slug || 'app'
+}
 export const MARKETING_VERSION = /^\d{1,3}\.\d{1,3}\.\d{1,3}$/
 
 /**

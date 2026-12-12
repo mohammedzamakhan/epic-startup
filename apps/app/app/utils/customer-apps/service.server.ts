@@ -14,6 +14,7 @@ import {
 	customerAppSlugSchema,
 	type CustomerAppStore,
 	CUSTOMER_APP_PLATFORMS,
+	defaultCustomerAppSlug,
 	DISPLAY_NAME_MAX,
 	displayNameSchema,
 	iconBackgroundSchema,
@@ -109,7 +110,7 @@ export function prefillFromOrganization(organization: OrganizationRow) {
 	})
 	const theme = resolveEmailTheme({ siteTheme: organization.siteTheme })
 	return {
-		slug: organization.slug,
+		slug: defaultCustomerAppSlug(organization.slug),
 		displayName: organization.name.trim().slice(0, DISPLAY_NAME_MAX),
 		// An identity a platform admin already entered is adopted as it is.
 		iosBundleId: binding?.iosBundleId ?? suggested.iosBundleId,

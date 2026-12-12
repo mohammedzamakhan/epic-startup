@@ -986,6 +986,27 @@ describe('review fixes', () => {
 })
 
 describe('create failures', () => {
+	it('derives a valid app slug from an organization slug longer than an app slug may be', async () => {
+		const { user, organization } = await publishedOrg()
+		// Organization slugs have no length limit; app slugs stop at 63.
+		const long = `${'a'.repeat(62)}-${organization.id.toLowerCase()}`
+		await db
+			.update(Organization)
+			.set({ slug: long })
+			.where(eq(Organization.id, organization.id))
+		const created = await createCustomerApp({
+			organizationId: organization.id,
+			actorId: user.id,
+		})
+		expect(created).toMatchObject({ ok: true })
+		const [app] = await db
+			.select({ slug: CustomerApp.slug })
+			.from(CustomerApp)
+			.where(eq(CustomerApp.organizationId, organization.id))
+		// Cut to 63 characters, with the hyphen it would end on dropped.
+		expect(app!.slug).toBe('a'.repeat(62))
+	})
+
 	it('answers app_exists only for a unique conflict and rethrows anything else', async () => {
 		const { user, organization } = await publishedOrg()
 		const instance = drizzleInstance()
