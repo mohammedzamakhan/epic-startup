@@ -224,7 +224,10 @@ export const SUPPORT_VERIFICATION_REVEAL_RATE_LIMIT: RateLimitConfig = {
 }
 
 /** The row key a limit uses, namespaced by rule so limiters never share rows. */
-function rateLimitKeyId(key: RateLimitKey, config: RateLimitConfig): string {
+export function rateLimitKeyId(
+	key: RateLimitKey,
+	config: RateLimitConfig,
+): string {
 	return `${config.scope}:${key.type}:${key.value}`
 }
 

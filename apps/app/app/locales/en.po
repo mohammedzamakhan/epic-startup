@@ -195,7 +195,7 @@ msgid "{0, plural, one {# hour has no pay rate, so it has no wage figure.} other
 msgstr "{0, plural, one {# hour has no pay rate, so it has no wage figure.} other {# hours have no pay rate, so they have no wage figure.}}"
 
 #. placeholder {0}: assets.length
-#: app/routes/_app+/$orgSlug_+/media.tsx:1453
+#: app/routes/_app+/$orgSlug_+/media.tsx:1470
 msgid "{0, plural, one {# image} other {# images}}"
 msgstr "{0, plural, one {# image} other {# images}}"
 
@@ -275,7 +275,7 @@ msgstr "{0, plural, one {# person} other {# people}}"
 #. placeholder {0}: selectedIds.length
 #. placeholder {0}: selectedIds.size
 #: app/components/media-library/photo-studio-dialog.tsx:504
-#: app/routes/_app+/$orgSlug_+/media.tsx:1542
+#: app/routes/_app+/$orgSlug_+/media.tsx:1559
 msgid "{0, plural, one {# selected} other {# selected}}"
 msgstr "{0, plural, one {# selected} other {# selected}}"
 
@@ -565,7 +565,7 @@ msgstr "{count, plural, one {# thing to sort out} other {# things to sort out}}"
 msgid "{count, plural, one {Add at least # item.} other {Add at least # items.}}"
 msgstr "{count, plural, one {Add at least # item.} other {Add at least # items.}}"
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:3138
+#: app/routes/_app+/$orgSlug_+/media.tsx:3178
 msgid "{count, plural, one {Changes apply to # photo.} other {Changes apply to # photos.}}"
 msgstr "{count, plural, one {Changes apply to # photo.} other {Changes apply to # photos.}}"
 
@@ -844,11 +844,11 @@ msgstr "{label}, {total} unread"
 msgid "{late, plural, one {Overdue by # day} other {Overdue by # days}}"
 msgstr "{late, plural, one {Overdue by # day} other {Overdue by # days}}"
 
-#: app/components/media-library/focal-point-editor.tsx:173
+#: app/components/media-library/focal-point-editor.tsx:204
 msgid "{left}% from the left"
 msgstr "{left}% from the left"
 
-#: app/components/media-library/focal-point-editor.tsx:158
+#: app/components/media-library/focal-point-editor.tsx:138
 msgid "{left}% from the left, {top}% from the top"
 msgstr "{left}% from the left, {top}% from the top"
 
@@ -1138,7 +1138,7 @@ msgstr ""
 msgid "{redirectCount} redirects"
 msgstr "{redirectCount} redirects"
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:2559
+#: app/routes/_app+/$orgSlug_+/media.tsx:2599
 msgid "{referenceCount, plural, one {# place} other {# places}}"
 msgstr "{referenceCount, plural, one {# place} other {# places}}"
 
@@ -1178,7 +1178,7 @@ msgstr "{roundingLabel}, {roundingMinutes} minutes"
 msgid "{runsCount} runs"
 msgstr ""
 
-#: app/components/media-library/photo-quality-info.tsx:85
+#: app/components/media-library/photo-quality-info.tsx:121
 msgid "{score} out of 100"
 msgstr "{score} out of 100"
 
@@ -1238,7 +1238,7 @@ msgstr "{title} (shows customer details, cannot be scheduled)"
 msgid "{told, plural, one {# person told} other {# people told}}"
 msgstr "{told, plural, one {# person told} other {# people told}}"
 
-#: app/components/media-library/focal-point-editor.tsx:196
+#: app/components/media-library/focal-point-editor.tsx:227
 msgid "{top}% from the top"
 msgstr "{top}% from the top"
 
@@ -1826,7 +1826,7 @@ msgstr "A paused promotion pays nothing."
 msgid "A photo and a link stay when the calendar updates."
 msgstr "A photo and a link stay when the calendar updates."
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:3077
+#: app/routes/_app+/$orgSlug_+/media.tsx:3117
 msgid "A photo can have at most 20 tags."
 msgstr "A photo can have at most 20 tags."
 
@@ -2180,7 +2180,7 @@ msgstr ""
 #: app/components/staff/positions-tab.tsx:375
 #: app/components/staff/schedule/shift-editor-sheet.tsx:394
 #: app/components/website/form-builder-sidebar.tsx:217
-#: app/routes/_app+/$orgSlug_+/media.tsx:2470
+#: app/routes/_app+/$orgSlug_+/media.tsx:2510
 #: app/routes/_app+/$orgSlug_+/phone-agent+/handling.tsx:1677
 #: app/routes/_app+/$orgSlug_+/phone-agent+/knowledge.tsx:815
 #: app/routes/_app+/$orgSlug_+/website+/pages.$pageId.tsx:2160
@@ -2357,7 +2357,7 @@ msgstr "Add a shift for {rowLabel} on {dayLabel}"
 #~ msgid "Add a staff phone number to turn on automatic transfers."
 #~ msgstr "Add a staff phone number to turn on automatic transfers."
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:2456
+#: app/routes/_app+/$orgSlug_+/media.tsx:2496
 msgid "Add a tag, like hero or drinks"
 msgstr "Add a tag, like hero or drinks"
 
@@ -2487,7 +2487,7 @@ msgstr ""
 msgid "Add contact"
 msgstr "Add contact"
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:1381
+#: app/routes/_app+/$orgSlug_+/media.tsx:1398
 msgid "Add dish photos in bulk"
 msgstr "Add dish photos in bulk"
 
@@ -2688,7 +2688,7 @@ msgstr "Add supporting information."
 msgid "Add tag"
 msgstr "Add tag"
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:3148
+#: app/routes/_app+/$orgSlug_+/media.tsx:3188
 msgid "Add tags"
 msgstr "Add tags"
 
@@ -3033,7 +3033,7 @@ msgstr "AI phone calls are only available for organizations that keep customer d
 msgid "AI photos are not set up for this workspace."
 msgstr "AI photos are not set up for this workspace."
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:2088
+#: app/routes/_app+/$orgSlug_+/media.tsx:2127
 msgid "AI studio"
 msgstr "AI studio"
 
@@ -3075,7 +3075,7 @@ msgstr "Alignment"
 #: app/routes/_app+/$orgSlug_+/marketing+/automations._index.tsx:262
 #: app/routes/_app+/$orgSlug_+/marketing+/campaigns._index.tsx:66
 #: app/routes/_app+/$orgSlug_+/marketing+/social._index.tsx:231
-#: app/routes/_app+/$orgSlug_+/media.tsx:1482
+#: app/routes/_app+/$orgSlug_+/media.tsx:1499
 msgid "All"
 msgstr ""
 
@@ -3253,7 +3253,7 @@ msgstr "Already working then"
 msgid "Alt text"
 msgstr ""
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:2362
+#: app/routes/_app+/$orgSlug_+/media.tsx:2402
 msgid "Alt Text"
 msgstr "Alt Text"
 
@@ -3578,7 +3578,7 @@ msgstr "Applications by source"
 msgid "Applied"
 msgstr "Applied"
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:3214
+#: app/routes/_app+/$orgSlug_+/media.tsx:3254
 msgid "Apply"
 msgstr "Apply"
 
@@ -3590,7 +3590,7 @@ msgstr "Apply automatically"
 msgid "Apply version B"
 msgstr "Apply version B"
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:3031
+#: app/routes/_app+/$orgSlug_+/media.tsx:3071
 msgid "Applying…"
 msgstr "Applying…"
 
@@ -3685,8 +3685,8 @@ msgid "Arabic"
 msgstr ""
 
 #: app/routes/_app+/$orgSlug_+/marketing+/print.$designId.tsx:1031
-#: app/routes/_app+/$orgSlug_+/media.tsx:1566
-#: app/routes/_app+/$orgSlug_+/media.tsx:2702
+#: app/routes/_app+/$orgSlug_+/media.tsx:1583
+#: app/routes/_app+/$orgSlug_+/media.tsx:2742
 #: app/routes/_app+/$orgSlug_+/staff+/positions.tsx:254
 msgid "Archive"
 msgstr "Archive"
@@ -3707,12 +3707,12 @@ msgstr ""
 #: app/components/loyalty/rewards-panel.tsx:561
 #: app/routes/_app+/$orgSlug_+/marketing+/automations._index.tsx:62
 #: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.runs.tsx:146
-#: app/routes/_app+/$orgSlug_+/media.tsx:1528
+#: app/routes/_app+/$orgSlug_+/media.tsx:1545
 #: app/routes/_app+/$orgSlug_+/staff+/positions.tsx:204
 msgid "Archived"
 msgstr ""
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:3058
+#: app/routes/_app+/$orgSlug_+/media.tsx:3098
 msgid "Archived {count} items. Restore them from the Archived view."
 msgstr "Archived {count} items. Restore them from the Archived view."
 
@@ -3732,7 +3732,7 @@ msgstr "Are you sure you want to delete “{roleNameToDelete}”? This action ca
 msgid "Are you sure you want to delete this comment?"
 msgstr ""
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:1305
+#: app/routes/_app+/$orgSlug_+/media.tsx:1322
 msgid "Are you sure you want to remove this media asset?"
 msgstr "Are you sure you want to remove this media asset?"
 
@@ -4067,7 +4067,7 @@ msgstr "Avg per day"
 msgid "Avg/day"
 msgstr ""
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:2111
+#: app/routes/_app+/$orgSlug_+/media.tsx:2150
 msgid "B&W"
 msgstr "B&W"
 
@@ -4120,7 +4120,7 @@ msgstr "Back to calls"
 msgid "Back to channels"
 msgstr "Back to channels"
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:2991
+#: app/routes/_app+/$orgSlug_+/media.tsx:3031
 msgid "Back to details"
 msgstr "Back to details"
 
@@ -4208,7 +4208,7 @@ msgstr "Balance updated."
 msgid "Balance: <0>{balance}</0> {unitName}"
 msgstr "Balance: <0>{balance}</0> {unitName}"
 
-#: app/components/media-library/focal-point-editor.tsx:217
+#: app/components/media-library/focal-point-editor.tsx:248
 msgid "Banner"
 msgstr "Banner"
 
@@ -4430,7 +4430,7 @@ msgstr "Breaks: {before} to {after}"
 msgid "Bright & airy"
 msgstr "Bright & airy"
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:2928
+#: app/routes/_app+/$orgSlug_+/media.tsx:2968
 msgid "Brightness"
 msgstr "Brightness"
 
@@ -4867,7 +4867,7 @@ msgstr "Can't text that number"
 #: app/components/kiosk/kiosk-screens.tsx:631
 #: app/components/loyalty/rewards-panel.tsx:143
 #: app/components/marketing/campaign-actions.tsx:151
-#: app/components/media-library/media-library-picker.tsx:351
+#: app/components/media-library/media-library-picker.tsx:359
 #: app/components/media-library/photo-studio-dialog.tsx:993
 #: app/components/media-library/photo-studio-dialog.tsx:1020
 #: app/components/my-schedule/availability-sheet.tsx:200
@@ -4938,8 +4938,8 @@ msgstr "Can't text that number"
 #: app/routes/_app+/$orgSlug_+/marketing+/templates._index.tsx:297
 #: app/routes/_app+/$orgSlug_+/mcp.tsx:478
 #: app/routes/_app+/$orgSlug_+/mcp.tsx:1103
-#: app/routes/_app+/$orgSlug_+/media.tsx:2716
-#: app/routes/_app+/$orgSlug_+/media.tsx:3199
+#: app/routes/_app+/$orgSlug_+/media.tsx:2756
+#: app/routes/_app+/$orgSlug_+/media.tsx:3239
 #: app/routes/_app+/$orgSlug_+/notes-kanban-board.tsx:866
 #: app/routes/_app+/$orgSlug_+/notes-kanban-board.tsx:922
 #: app/routes/_app+/$orgSlug_+/notes.$noteId.tsx:1116
@@ -5098,12 +5098,12 @@ msgstr "Canva was not connected"
 msgid "Canva's file could not be read. Try again, or open the design in Canva and save it again."
 msgstr "Canva's file could not be read. Try again, or open the design in Canva and save it again."
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:2387
+#: app/routes/_app+/$orgSlug_+/media.tsx:2427
 #: app/routes/_app+/$orgSlug_+/website+/pages.$pageId.tsx:4394
 msgid "Caption"
 msgstr ""
 
-#: app/components/media-library/focal-point-editor.tsx:216
+#: app/components/media-library/focal-point-editor.tsx:247
 msgid "Card"
 msgstr "Card"
 
@@ -5513,11 +5513,11 @@ msgstr "Checking for staff records…"
 msgid "Checking now."
 msgstr "Checking now."
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:2574
+#: app/routes/_app+/$orgSlug_+/media.tsx:2614
 msgid "Checking references…"
 msgstr "Checking references…"
 
-#: app/components/media-library/photo-quality-info.tsx:75
+#: app/components/media-library/photo-quality-info.tsx:108
 msgid "Checking this photo. A score appears in a few minutes."
 msgstr "Checking this photo. A score appears in a few minutes."
 
@@ -5623,7 +5623,7 @@ msgstr "Choose a different week to copy from."
 msgid "Choose a file"
 msgstr "Choose a file"
 
-#: app/components/media-library/media-library-picker.tsx:153
+#: app/components/media-library/media-library-picker.tsx:159
 msgid "Choose a JPEG, PNG, GIF, WebP, or AVIF image."
 msgstr "Choose a JPEG, PNG, GIF, WebP, or AVIF image."
 
@@ -5785,7 +5785,7 @@ msgid "Choose file..."
 msgstr ""
 
 #: ../../packages/marketing/src/components/email/email-block-inspector.tsx:237
-#: app/components/media-library/media-library-picker.tsx:199
+#: app/components/media-library/media-library-picker.tsx:205
 msgid "Choose from library"
 msgstr "Choose from library"
 
@@ -5949,7 +5949,7 @@ msgstr "Clean white"
 
 #: app/components/staff/schedule/schedule-page.tsx:566
 #: app/components/staff/timesheets/bulk-bar.tsx:103
-#: app/routes/_app+/$orgSlug_+/media.tsx:1574
+#: app/routes/_app+/$orgSlug_+/media.tsx:1591
 msgid "Clear"
 msgstr "Clear"
 
@@ -5998,7 +5998,7 @@ msgstr ""
 msgid "Click \"Verify Discord membership\" after joining to claim your points automatically."
 msgstr ""
 
-#: app/components/media-library/focal-point-editor.tsx:122
+#: app/components/media-library/focal-point-editor.tsx:151
 msgid "Click or drag on the part of the photo that matters, or use the arrow keys or the sliders. Cropped versions of this photo keep it in view."
 msgstr "Click or drag on the part of the photo that matters, or use the arrow keys or the sliders. Cropped versions of this photo keep it in view."
 
@@ -6147,7 +6147,7 @@ msgstr "Clocked out, {firstName}"
 #: app/components/staff/timesheets/card-sheet.tsx:275
 #: app/components/website/hero-video-maker.tsx:464
 #: app/routes/_app+/$orgSlug_+/marketing+/templates._index.tsx:262
-#: app/routes/_app+/$orgSlug_+/media.tsx:2664
+#: app/routes/_app+/$orgSlug_+/media.tsx:2704
 msgid "Close"
 msgstr ""
 
@@ -6286,12 +6286,12 @@ msgstr ""
 msgid "Coming soon"
 msgstr "Coming soon"
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:3171
+#: app/routes/_app+/$orgSlug_+/media.tsx:3211
 msgid "Comma separated"
 msgstr "Comma separated"
 
 #: app/components/note/comment-input.tsx:198
-#: app/routes/_app+/$orgSlug_+/media.tsx:2090
+#: app/routes/_app+/$orgSlug_+/media.tsx:2129
 msgid "Comment"
 msgstr ""
 
@@ -6797,7 +6797,7 @@ msgstr "Contract"
 msgid "Contractor"
 msgstr "Contractor"
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:2940
+#: app/routes/_app+/$orgSlug_+/media.tsx:2980
 msgid "Contrast"
 msgstr "Contrast"
 
@@ -6825,7 +6825,7 @@ msgstr "Cookie banner settings"
 msgid "Cookie policy"
 msgstr "Cookie policy"
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:2114
+#: app/routes/_app+/$orgSlug_+/media.tsx:2153
 msgid "Cool"
 msgstr "Cool"
 
@@ -6905,7 +6905,7 @@ msgstr "Copy into this week"
 
 #: app/components/hiring/job-share-panel.tsx:87
 #: app/components/staff/kiosk-manager.tsx:782
-#: app/routes/_app+/$orgSlug_+/media.tsx:1678
+#: app/routes/_app+/$orgSlug_+/media.tsx:1695
 #: app/routes/_app+/$orgSlug_+/notes-cards.tsx:220
 msgid "Copy link"
 msgstr ""
@@ -6930,7 +6930,7 @@ msgstr "Copy to"
 msgid "Copy to new draft"
 msgstr "Copy to new draft"
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:2308
+#: app/routes/_app+/$orgSlug_+/media.tsx:2348
 msgid "Copy URL"
 msgstr "Copy URL"
 
@@ -7469,11 +7469,11 @@ msgstr "Credit tips: {from} to {to}"
 msgid "Critical"
 msgstr ""
 
-#: app/components/media-library/focal-point-editor.tsx:119
+#: app/components/media-library/focal-point-editor.tsx:148
 msgid "Crop focus"
 msgstr "Crop focus"
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:1211
+#: app/routes/_app+/$orgSlug_+/media.tsx:1228
 msgid "Crop focus saved"
 msgstr "Crop focus saved"
 
@@ -7981,7 +7981,7 @@ msgstr ""
 #: app/routes/_app+/$orgSlug_+/marketing+/social.$postId.tsx:194
 #: app/routes/_app+/$orgSlug_+/marketing+/templates._index.tsx:236
 #: app/routes/_app+/$orgSlug_+/marketing+/templates._index.tsx:332
-#: app/routes/_app+/$orgSlug_+/media.tsx:2679
+#: app/routes/_app+/$orgSlug_+/media.tsx:2719
 #: app/routes/_app+/$orgSlug_+/notes.$noteId.tsx:1053
 #: app/routes/_app+/$orgSlug_+/notes.$noteId.tsx:1128
 #: app/routes/_app+/$orgSlug_+/settings+/chat.tsx:167
@@ -8262,12 +8262,12 @@ msgstr ""
 msgid "Describe the role, the pay and what you want to ask."
 msgstr "Describe the role, the pay and what you want to ask."
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:3189
+#: app/routes/_app+/$orgSlug_+/media.tsx:3229
 msgid "Describe these images for accessibility"
 msgstr "Describe these images for accessibility"
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:2365
-#: app/routes/_app+/$orgSlug_+/media.tsx:2378
+#: app/routes/_app+/$orgSlug_+/media.tsx:2405
+#: app/routes/_app+/$orgSlug_+/media.tsx:2418
 msgid "Describe this image for accessibility"
 msgstr "Describe this image for accessibility"
 
@@ -8409,7 +8409,7 @@ msgstr ""
 msgid "Didn't understand the caller"
 msgstr "Didn't understand the caller"
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:2255
+#: app/routes/_app+/$orgSlug_+/media.tsx:2295
 msgid "Dimensions:"
 msgstr "Dimensions:"
 
@@ -8721,7 +8721,7 @@ msgstr ""
 #: app/routes/_app+/$orgSlug_+/marketing+/automations.$journeyId.runs.tsx:143
 #: app/routes/_app+/$orgSlug_+/marketing+/print._index.tsx:142
 #: app/routes/_app+/$orgSlug_+/marketing+/print.$designId.tsx:903
-#: app/routes/_app+/$orgSlug_+/media.tsx:1629
+#: app/routes/_app+/$orgSlug_+/media.tsx:1646
 #: app/routes/_app+/$orgSlug_+/website+/events._index.tsx:300
 #: app/routes/_app+/$orgSlug_+/website+/forms.$formId.tsx:548
 #: app/routes/_app+/$orgSlug_+/website+/forms.tsx:270
@@ -9019,7 +9019,7 @@ msgstr "Earning rule"
 #: app/components/staff/timesheets/review-queue.tsx:439
 #: app/components/website/domain/records-panel.tsx:285
 #: app/components/workspace-breadcrumb.tsx:23
-#: app/routes/_app+/$orgSlug_+/media.tsx:2533
+#: app/routes/_app+/$orgSlug_+/media.tsx:2573
 #: app/routes/_app+/$orgSlug_+/notes-table.tsx:92
 #: app/routes/_app+/$orgSlug_+/notes.$noteId.tsx:996
 #: app/routes/_app+/$orgSlug_+/settings+/chat.tsx:159
@@ -9088,8 +9088,8 @@ msgstr "Edit dates of birth, home addresses, and emergency contacts. Includes Vi
 msgid "Edit design"
 msgstr "Edit design"
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:2197
-#: app/routes/_app+/$orgSlug_+/media.tsx:2744
+#: app/routes/_app+/$orgSlug_+/media.tsx:2236
+#: app/routes/_app+/$orgSlug_+/media.tsx:2784
 msgid "Edit image"
 msgstr "Edit image"
 
@@ -9154,7 +9154,7 @@ msgstr "Edit rule"
 msgid "Edit schedule"
 msgstr "Edit schedule"
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:3135
+#: app/routes/_app+/$orgSlug_+/media.tsx:3175
 msgid "Edit selected media"
 msgstr "Edit selected media"
 
@@ -9166,7 +9166,7 @@ msgstr "Edit shift"
 msgid "Edit tablet"
 msgstr "Edit tablet"
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:1551
+#: app/routes/_app+/$orgSlug_+/media.tsx:1568
 msgid "Edit tags and alt text"
 msgstr "Edit tags and alt text"
 
@@ -9198,7 +9198,7 @@ msgstr "Edited"
 msgid "Edited, not published"
 msgstr "Edited, not published"
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:2913
+#: app/routes/_app+/$orgSlug_+/media.tsx:2953
 msgid "Editor preview"
 msgstr "Editor preview"
 
@@ -9481,8 +9481,8 @@ msgid "English"
 msgstr ""
 
 #: app/components/media-library/photo-studio-dialog.tsx:456
-#: app/routes/_app+/$orgSlug_+/media.tsx:1400
-#: app/routes/_app+/$orgSlug_+/media.tsx:2212
+#: app/routes/_app+/$orgSlug_+/media.tsx:1417
+#: app/routes/_app+/$orgSlug_+/media.tsx:2251
 msgid "Enhance with AI"
 msgstr "Enhance with AI"
 
@@ -10334,11 +10334,11 @@ msgstr ""
 msgid "Failed to duplicate journey"
 msgstr ""
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:2019
+#: app/routes/_app+/$orgSlug_+/media.tsx:2058
 msgid "Failed to export edited image."
 msgstr "Failed to export edited image."
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:2035
+#: app/routes/_app+/$orgSlug_+/media.tsx:2074
 msgid "Failed to export image copy."
 msgstr "Failed to export image copy."
 
@@ -10446,7 +10446,7 @@ msgstr ""
 msgid "Favorites"
 msgstr ""
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:2489
+#: app/routes/_app+/$orgSlug_+/media.tsx:2529
 msgid "Feature"
 msgstr "Feature"
 
@@ -10458,7 +10458,7 @@ msgstr ""
 msgid "Featured items"
 msgstr "Featured items"
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:2479
+#: app/routes/_app+/$orgSlug_+/media.tsx:2519
 msgid "Featured photos are preferred for the website's hero"
 msgstr "Featured photos are preferred for the website's hero"
 
@@ -10497,12 +10497,12 @@ msgstr "Figures changed"
 msgid "File"
 msgstr ""
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:2325
+#: app/routes/_app+/$orgSlug_+/media.tsx:2365
 msgid "File name of the media asset"
 msgstr "File name of the media asset"
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:2323
-#: app/routes/_app+/$orgSlug_+/media.tsx:2336
+#: app/routes/_app+/$orgSlug_+/media.tsx:2363
+#: app/routes/_app+/$orgSlug_+/media.tsx:2376
 msgid "Filename"
 msgstr "Filename"
 
@@ -10560,7 +10560,7 @@ msgstr "Filter by tag"
 msgid "Filter by workplace"
 msgstr "Filter by workplace"
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:1474
+#: app/routes/_app+/$orgSlug_+/media.tsx:1491
 msgid "Filter media"
 msgstr "Filter media"
 
@@ -10568,7 +10568,7 @@ msgstr "Filter media"
 msgid "Final for the month"
 msgstr "Final for the month"
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:1350
+#: app/routes/_app+/$orgSlug_+/media.tsx:1367
 msgid "Find and reuse images uploaded across notes, comments, your website, and organization settings."
 msgstr "Find and reuse images uploaded across notes, comments, your website, and organization settings."
 
@@ -10619,7 +10619,7 @@ msgstr "Five tasks for the first week: confirm contact details, add an emergency
 msgid "Fix before publishing"
 msgstr "Fix before publishing"
 
-#: app/components/media-library/photo-quality-info.tsx:97
+#: app/components/media-library/photo-quality-info.tsx:133
 msgid "Fix in photo studio"
 msgstr "Fix in photo studio"
 
@@ -10672,11 +10672,11 @@ msgstr "Flag shifts longer than"
 msgid "Flat bonus"
 msgstr "Flat bonus"
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:2815
+#: app/routes/_app+/$orgSlug_+/media.tsx:2855
 msgid "Flip horizontally"
 msgstr "Flip horizontally"
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:2845
+#: app/routes/_app+/$orgSlug_+/media.tsx:2885
 msgid "Flip vertically"
 msgstr "Flip vertically"
 
@@ -10777,7 +10777,7 @@ msgstr "Form submissions"
 msgid "Form submissions are redacted on a best-effort basis: only ones that contain the exact phone number or email address are found. Backups are not changed."
 msgstr "Form submissions are redacted on a best-effort basis: only ones that contain the exact phone number or email address are found. Backups are not changed."
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:2278
+#: app/routes/_app+/$orgSlug_+/media.tsx:2318
 msgid "Format:"
 msgstr "Format:"
 
@@ -11225,7 +11225,7 @@ msgstr ""
 msgid "Gray color"
 msgstr ""
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:2964
+#: app/routes/_app+/$orgSlug_+/media.tsx:3004
 msgid "Grayscale"
 msgstr "Grayscale"
 
@@ -11406,7 +11406,7 @@ msgstr "Helps the caller for the rest of the call"
 msgid "Here's how to do it:"
 msgstr ""
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:2104
+#: app/routes/_app+/$orgSlug_+/media.tsx:2143
 msgid "Hero video (generated)"
 msgstr "Hero video (generated)"
 
@@ -11414,7 +11414,7 @@ msgstr "Hero video (generated)"
 msgid "Hero videos are not turned on for your account."
 msgstr "Hero videos are not turned on for your account."
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:3155
+#: app/routes/_app+/$orgSlug_+/media.tsx:3195
 msgid "hero, ramadan, drinks"
 msgstr "hero, ramadan, drinks"
 
@@ -11824,7 +11824,7 @@ msgstr "How strict the clock is about the published schedule. These checks start
 msgid "How the call flow works"
 msgstr "How the call flow works"
 
-#: app/components/media-library/focal-point-editor.tsx:212
+#: app/components/media-library/focal-point-editor.tsx:243
 msgid "How the crops look"
 msgstr "How the crops look"
 
@@ -11947,7 +11947,7 @@ msgstr "If your provider does not accept ALIAS, ANAME or CNAME at the root, add 
 msgid "Image"
 msgstr ""
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:1206
+#: app/routes/_app+/$orgSlug_+/media.tsx:1223
 msgid "Image added to your media library"
 msgstr "Image added to your media library"
 
@@ -11955,7 +11955,7 @@ msgstr "Image added to your media library"
 msgid "Image address (optional)"
 msgstr "Image address (optional)"
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:1674
+#: app/routes/_app+/$orgSlug_+/media.tsx:1691
 msgid "Image link copied"
 msgstr "Image link copied"
 
@@ -11965,11 +11965,11 @@ msgstr "Image link copied"
 msgid "Image post"
 msgstr "Image post"
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:1220
+#: app/routes/_app+/$orgSlug_+/media.tsx:1237
 msgid "Image removed from media library"
 msgstr "Image removed from media library"
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:1217
+#: app/routes/_app+/$orgSlug_+/media.tsx:1234
 msgid "Image replaced successfully"
 msgstr "Image replaced successfully"
 
@@ -13172,7 +13172,7 @@ msgstr "Left on {leftOn}"
 msgid "Left the team"
 msgstr "Left the team"
 
-#: app/components/media-library/focal-point-editor.tsx:164
+#: app/components/media-library/focal-point-editor.tsx:195
 msgid "Left to right"
 msgstr "Left to right"
 
@@ -13444,7 +13444,7 @@ msgstr "Loading labor figures"
 msgid "Loading labor rules"
 msgstr "Loading labor rules"
 
-#: app/components/media-library/media-library-picker.tsx:292
+#: app/components/media-library/media-library-picker.tsx:298
 msgid "Loading media…"
 msgstr "Loading media…"
 
@@ -13563,7 +13563,7 @@ msgstr "Local emulator"
 msgid "Local search keywords"
 msgstr "Local search keywords"
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:2342
+#: app/routes/_app+/$orgSlug_+/media.tsx:2382
 #: app/utils/website/field-types.ts:85
 #: app/utils/website/field-types.ts:88
 msgid "Location"
@@ -13763,7 +13763,7 @@ msgstr "Mailbox sources"
 msgid "Main language"
 msgstr "Main language"
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:2106
+#: app/routes/_app+/$orgSlug_+/media.tsx:2145
 msgid "Main library"
 msgstr "Main library"
 
@@ -14118,24 +14118,24 @@ msgstr "Meal break"
 msgid "Media"
 msgstr ""
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:2126
+#: app/routes/_app+/$orgSlug_+/media.tsx:2165
 msgid "Media details"
 msgstr "Media details"
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:1214
+#: app/routes/_app+/$orgSlug_+/media.tsx:1231
 msgid "Media details saved"
 msgstr "Media details saved"
 
 #: app/components/app-sidebar.tsx:310
 #: app/components/command-menu.tsx:91
-#: app/components/media-library/media-library-picker.tsx:233
+#: app/components/media-library/media-library-picker.tsx:239
 #: app/components/roles/tenant-role-access-manager.tsx:154
 #: app/components/workspace-breadcrumb.tsx:20
-#: app/routes/_app+/$orgSlug_+/media.tsx:1348
+#: app/routes/_app+/$orgSlug_+/media.tsx:1365
 msgid "Media library"
 msgstr "Media library"
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:3092
+#: app/routes/_app+/$orgSlug_+/media.tsx:3132
 msgid "Media not found."
 msgstr "Media not found."
 
@@ -14770,8 +14770,9 @@ msgstr ""
 msgid "Need to stop a location, end your subscription or move to a smaller plan? Send a request here. It takes effect at the end of your billing period."
 msgstr "Need to stop a location, end your subscription or move to a smaller plan? Send a request here. It takes effect at the end of your billing period."
 
-#: app/components/media-library/photo-quality-info.tsx:49
-#: app/routes/_app+/$orgSlug_+/media.tsx:1512
+#: app/components/media-library/photo-quality-info.tsx:52
+#: app/components/media-library/photo-quality-info.tsx:63
+#: app/routes/_app+/$orgSlug_+/media.tsx:1529
 msgid "Needs a better photo"
 msgstr "Needs a better photo"
 
@@ -15462,7 +15463,7 @@ msgstr "No mail forwarded yet"
 msgid "No matching calls"
 msgstr "No matching calls"
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:1722
+#: app/routes/_app+/$orgSlug_+/media.tsx:1739
 msgid "No matching images"
 msgstr "No matching images"
 
@@ -15478,11 +15479,11 @@ msgstr "No matching submissions"
 msgid "No matching teammates"
 msgstr "No matching teammates"
 
-#: app/components/media-library/media-library-picker.tsx:341
+#: app/components/media-library/media-library-picker.tsx:349
 msgid "No media matches your search."
 msgstr "No media matches your search."
 
-#: app/components/media-library/media-library-picker.tsx:343
+#: app/components/media-library/media-library-picker.tsx:351
 msgid "No media yet. Upload an image to get started."
 msgstr "No media yet. Upload an image to get started."
 
@@ -15776,7 +15777,7 @@ msgstr "No saved templates yet. Design an email, then choose Save as template."
 msgid "No scheduled reports yet"
 msgstr "No scheduled reports yet"
 
-#: app/components/media-library/photo-quality-info.tsx:79
+#: app/components/media-library/photo-quality-info.tsx:115
 msgid "No score for this photo."
 msgstr "No score for this photo."
 
@@ -15833,7 +15834,7 @@ msgstr "No support requests yet. Use Help, then Contact support, and we will rep
 msgid "No tablets paired yet"
 msgstr "No tablets paired yet"
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:2407
+#: app/routes/_app+/$orgSlug_+/media.tsx:2447
 msgid "No tags yet"
 msgstr "No tags yet"
 
@@ -16023,7 +16024,7 @@ msgstr "none"
 msgid "None"
 msgstr ""
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:2110
+#: app/routes/_app+/$orgSlug_+/media.tsx:2149
 msgid "Normal"
 msgstr "Normal"
 
@@ -16235,7 +16236,7 @@ msgstr "Not there? Send again"
 msgid "Not used by your site."
 msgstr "Not used by your site."
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:2579
+#: app/routes/_app+/$orgSlug_+/media.tsx:2619
 msgid "Not used in any notes, comments, or pages"
 msgstr "Not used in any notes, comments, or pages"
 
@@ -16259,7 +16260,7 @@ msgstr ""
 #: app/components/staff/schedule/time-off-sheet.tsx:232
 #: app/components/staff/timesheets/card-fields.tsx:210
 #: app/components/workspace-breadcrumb.tsx:78
-#: app/routes/_app+/$orgSlug_+/media.tsx:2092
+#: app/routes/_app+/$orgSlug_+/media.tsx:2131
 msgid "Note"
 msgstr "Note"
 
@@ -17055,7 +17056,7 @@ msgstr "Open command menu"
 msgid "Open Cursor Settings (Cmd/Ctrl + ,)"
 msgstr ""
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:1608
+#: app/routes/_app+/$orgSlug_+/media.tsx:1625
 msgid "Open details for {name}"
 msgstr "Open details for {name}"
 
@@ -17135,7 +17136,7 @@ msgstr "Open question"
 msgid "Open rate"
 msgstr ""
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:2639
+#: app/routes/_app+/$orgSlug_+/media.tsx:2679
 msgid "Open reference"
 msgstr "Open reference"
 
@@ -17305,7 +17306,7 @@ msgstr "Option {nextKey}"
 msgid "optional"
 msgstr "optional"
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:2393
+#: app/routes/_app+/$orgSlug_+/media.tsx:2433
 msgid "Optional caption for display"
 msgstr "Optional caption for display"
 
@@ -17397,7 +17398,7 @@ msgstr ""
 msgid "Organization details and configuration."
 msgstr "Organization details and configuration."
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:2094
+#: app/routes/_app+/$orgSlug_+/media.tsx:2133
 msgid "Organization logo"
 msgstr "Organization logo"
 
@@ -17441,7 +17442,7 @@ msgid "Organizations are used to group your projects."
 msgstr ""
 
 #: app/components/media-library/photo-studio-dialog.tsx:878
-#: app/routes/_app+/$orgSlug_+/media.tsx:2529
+#: app/routes/_app+/$orgSlug_+/media.tsx:2569
 #: app/routes/_app+/$orgSlug_+/website+/experiments.tsx:425
 msgid "Original"
 msgstr "Original"
@@ -18326,9 +18327,21 @@ msgstr "Photo address"
 msgid "Photo overlay"
 msgstr ""
 
-#: app/components/media-library/photo-quality-info.tsx:71
+#: app/components/media-library/photo-quality-info.tsx:92
 msgid "Photo quality"
 msgstr "Photo quality"
+
+#: app/components/media-library/photo-quality-info.tsx:51
+msgid "Photo quality {score} out of 100"
+msgstr "Photo quality {score} out of 100"
+
+#: app/components/media-library/photo-quality-info.tsx:50
+msgid "Photo quality {score} out of 100, needs a better photo"
+msgstr "Photo quality {score} out of 100, needs a better photo"
+
+#: app/components/media-library/photo-quality-info.tsx:99
+msgid "Photo scoring is not set up, so only small photos are checked."
+msgstr "Photo scoring is not set up, so only small photos are checked."
 
 #: app/routes/_app+/$orgSlug_+/website+/pages.$pageId.tsx:4000
 #: app/routes/_app+/$orgSlug_+/website+/pages.$pageId.tsx:4240
@@ -18928,7 +18941,7 @@ msgstr "Preparing…"
 msgid "Prerender"
 msgstr ""
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:2870
+#: app/routes/_app+/$orgSlug_+/media.tsx:2910
 msgid "Presets"
 msgstr "Presets"
 
@@ -19145,11 +19158,11 @@ msgstr ""
 
 #: ../../packages/marketing/src/i18n/campaign-labels.ts:8
 #: app/routes/_app+/$orgSlug_+/marketing+/campaigns._index.tsx:68
-#: app/routes/_app+/$orgSlug_+/media.tsx:1627
+#: app/routes/_app+/$orgSlug_+/media.tsx:1644
 msgid "Processing"
 msgstr ""
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:3015
+#: app/routes/_app+/$orgSlug_+/media.tsx:3055
 msgid "Processing…"
 msgstr "Processing…"
 
@@ -20248,11 +20261,11 @@ msgstr "Remove style reference"
 msgid "Remove tag"
 msgstr "Remove tag"
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:2421
+#: app/routes/_app+/$orgSlug_+/media.tsx:2461
 msgid "Remove tag {tag}"
 msgstr "Remove tag {tag}"
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:3165
+#: app/routes/_app+/$orgSlug_+/media.tsx:3205
 msgid "Remove tags"
 msgstr "Remove tags"
 
@@ -20431,7 +20444,7 @@ msgstr ""
 msgid "Replace Asset..."
 msgstr ""
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:2185
+#: app/routes/_app+/$orgSlug_+/media.tsx:2224
 msgid "Replace image"
 msgstr "Replace image"
 
@@ -20614,11 +20627,11 @@ msgstr "Resend to people not yet reached"
 
 #: app/components/dashboard/dashboard-edit-toolbar.tsx:50
 #: app/components/organization-invitations.tsx:247
-#: app/routes/_app+/$orgSlug_+/media.tsx:2903
+#: app/routes/_app+/$orgSlug_+/media.tsx:2943
 msgid "Reset"
 msgstr ""
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:3003
+#: app/routes/_app+/$orgSlug_+/media.tsx:3043
 msgid "Reset adjustments"
 msgstr "Reset adjustments"
 
@@ -20651,7 +20664,7 @@ msgstr "Reset this PIN?"
 msgid "Reset to auto-generated"
 msgstr ""
 
-#: app/components/media-library/focal-point-editor.tsx:255
+#: app/components/media-library/focal-point-editor.tsx:288
 msgid "Reset to centre"
 msgstr "Reset to centre"
 
@@ -20712,13 +20725,13 @@ msgid "Rest break"
 msgstr "Rest break"
 
 #: app/components/website/publish-controls.tsx:318
-#: app/routes/_app+/$orgSlug_+/media.tsx:1566
-#: app/routes/_app+/$orgSlug_+/media.tsx:2700
+#: app/routes/_app+/$orgSlug_+/media.tsx:1583
+#: app/routes/_app+/$orgSlug_+/media.tsx:2740
 #: app/routes/_app+/$orgSlug_+/staff+/positions.tsx:252
 msgid "Restore"
 msgstr "Restore"
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:3061
+#: app/routes/_app+/$orgSlug_+/media.tsx:3101
 msgid "Restored {count} items"
 msgstr "Restored {count} items"
 
@@ -20752,7 +20765,7 @@ msgstr "Restricted form with {responseCount} responses. You need the “Read res
 msgid "Restricted forms"
 msgstr "Restricted forms"
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:1390
+#: app/routes/_app+/$orgSlug_+/media.tsx:1407
 msgid "Restyle menu"
 msgstr "Restyle menu"
 
@@ -20940,11 +20953,11 @@ msgstr "Roles"
 msgid "Roles & access"
 msgstr "Roles & access"
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:2768
+#: app/routes/_app+/$orgSlug_+/media.tsx:2808
 msgid "Rotate left"
 msgstr "Rotate left"
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:2789
+#: app/routes/_app+/$orgSlug_+/media.tsx:2829
 msgid "Rotate right"
 msgstr "Rotate right"
 
@@ -21189,7 +21202,7 @@ msgstr "Sat"
 msgid "Saturated backdrop that makes it pop"
 msgstr "Saturated backdrop that makes it pop"
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:2952
+#: app/routes/_app+/$orgSlug_+/media.tsx:2992
 msgid "Saturation"
 msgstr "Saturation"
 
@@ -21228,7 +21241,7 @@ msgstr ""
 #: app/components/ui/photo-crop-form.tsx:236
 #: app/routes/_app+/$orgSlug_+/marketing+/customer-app.tsx:394
 #: app/routes/_app+/$orgSlug_+/marketing+/print.$designId.tsx:1227
-#: app/routes/_app+/$orgSlug_+/media.tsx:2732
+#: app/routes/_app+/$orgSlug_+/media.tsx:2772
 #: app/routes/_app+/$orgSlug_+/notes-kanban-board.tsx:863
 #: app/routes/_app+/$orgSlug_+/staff+/positions.tsx:458
 #: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:392
@@ -21265,7 +21278,7 @@ msgstr "Save and update proof"
 #~ msgstr "Save answers"
 
 #: app/components/media-library/photo-studio-dialog.tsx:1088
-#: app/routes/_app+/$orgSlug_+/media.tsx:3017
+#: app/routes/_app+/$orgSlug_+/media.tsx:3057
 msgid "Save as copy"
 msgstr "Save as copy"
 
@@ -21302,7 +21315,7 @@ msgstr "Save change"
 #: app/components/settings/cards/organization/announcement-sheet.tsx:736
 #: app/components/staff/timesheets/card-sheet.tsx:310
 #: app/routes/_app+/$orgSlug_+/marketing+/campaigns.$campaignId_.edit.tsx:340
-#: app/routes/_app+/$orgSlug_+/media.tsx:3033
+#: app/routes/_app+/$orgSlug_+/media.tsx:3073
 #: app/routes/_app+/$orgSlug_+/notes-cards.tsx:446
 #: app/routes/_app+/$orgSlug_+/settings+/chat.tsx:432
 #: app/routes/_app+/$orgSlug_+/website+/redirects.tsx:1556
@@ -21334,7 +21347,7 @@ msgstr "Save first, so the proof shows your changes before you approve it."
 #~ msgid "Save flow lines"
 #~ msgstr "Save flow lines"
 
-#: app/components/media-library/focal-point-editor.tsx:243
+#: app/components/media-library/focal-point-editor.tsx:276
 msgid "Save focus"
 msgstr "Save focus"
 
@@ -21456,7 +21469,7 @@ msgstr "Saved"
 msgid "Saved as a copy"
 msgstr "Saved as a copy"
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:3063
+#: app/routes/_app+/$orgSlug_+/media.tsx:3103
 msgid "Saved changes to {count} items"
 msgstr "Saved changes to {count} items"
 
@@ -21505,7 +21518,7 @@ msgstr "Saved. Your website may show the previous setting for up to a day; save 
 msgid "Saves this layout for next time. A template keeps the blocks only: no audience, coupon or schedule."
 msgstr "Saves this layout for next time. A template keeps the blocks only: no audience, coupon or schedule."
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:2031
+#: app/routes/_app+/$orgSlug_+/media.tsx:2070
 msgid "Saving as new copy…"
 msgstr "Saving as new copy…"
 
@@ -21513,7 +21526,7 @@ msgstr "Saving as new copy…"
 msgid "Saving automation draft..."
 msgstr ""
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:2015
+#: app/routes/_app+/$orgSlug_+/media.tsx:2054
 msgid "Saving edited image…"
 msgstr "Saving edited image…"
 
@@ -21546,7 +21559,7 @@ msgstr ""
 #: app/components/staff/timesheets/pay-period-dialog.tsx:199
 #: app/components/staff/timesheets/review-queue.tsx:403
 #: app/components/staff/timesheets/review-queue.tsx:428
-#: app/routes/_app+/$orgSlug_+/media.tsx:2732
+#: app/routes/_app+/$orgSlug_+/media.tsx:2772
 #: app/routes/_app+/$orgSlug_+/staff+/positions.tsx:458
 #: app/routes/_app+/$orgSlug_+/website+/forms.$formId.tsx:614
 msgid "Saving…"
@@ -21799,13 +21812,13 @@ msgstr ""
 msgid "Search keywords"
 msgstr "Search keywords"
 
-#: app/components/media-library/media-library-picker.tsx:252
-#: app/routes/_app+/$orgSlug_+/media.tsx:1446
+#: app/components/media-library/media-library-picker.tsx:258
+#: app/routes/_app+/$orgSlug_+/media.tsx:1463
 msgid "Search media"
 msgstr "Search media"
 
-#: app/components/media-library/media-library-picker.tsx:253
-#: app/routes/_app+/$orgSlug_+/media.tsx:1447
+#: app/components/media-library/media-library-picker.tsx:259
+#: app/routes/_app+/$orgSlug_+/media.tsx:1464
 msgid "Search media library"
 msgstr "Search media library"
 
@@ -22066,11 +22079,11 @@ msgid "Seen {seen}"
 msgstr "Seen {seen}"
 
 #: app/components/staff/timesheets/timesheet-table.tsx:204
-#: app/routes/_app+/$orgSlug_+/media.tsx:1467
+#: app/routes/_app+/$orgSlug_+/media.tsx:1484
 msgid "Select"
 msgstr "Select"
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:1607
+#: app/routes/_app+/$orgSlug_+/media.tsx:1624
 msgid "Select {name}"
 msgstr "Select {name}"
 
@@ -22113,7 +22126,7 @@ msgstr ""
 msgid "Select all of {title}"
 msgstr "Select all of {title}"
 
-#: app/components/media-library/media-library-picker.tsx:236
+#: app/components/media-library/media-library-picker.tsx:242
 msgid "Select an image from your library or upload a new one."
 msgstr "Select an image from your library or upload a new one."
 
@@ -22170,7 +22183,7 @@ msgstr ""
 msgid "Select which event initiates this automated journey."
 msgstr ""
 
-#: app/components/media-library/media-library-picker.tsx:329
+#: app/components/media-library/media-library-picker.tsx:337
 #: app/components/note/share-note-button.tsx:329
 #: app/components/phone-agent/voice-picker.tsx:515
 msgid "Selected"
@@ -22180,7 +22193,7 @@ msgstr ""
 msgid "Selected cards"
 msgstr "Selected cards"
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:1538
+#: app/routes/_app+/$orgSlug_+/media.tsx:1555
 msgid "Selected media"
 msgstr "Selected media"
 
@@ -22519,7 +22532,7 @@ msgstr "Set it in Labor settings"
 msgid "Set the proxy status to \"DNS only\" (grey cloud) so the certificate can be issued."
 msgstr "Set the proxy status to \"DNS only\" (grey cloud) so the certificate can be issued."
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:3181
+#: app/routes/_app+/$orgSlug_+/media.tsx:3221
 msgid "Set the same alt text"
 msgstr "Set the same alt text"
 
@@ -23132,7 +23145,7 @@ msgid "Single sign-on: repeated sign-in failures"
 msgstr "Single sign-on: repeated sign-in failures"
 
 #: app/components/settings/cards/organization/site-icon-card.tsx:132
-#: app/routes/_app+/$orgSlug_+/media.tsx:2096
+#: app/routes/_app+/$orgSlug_+/media.tsx:2135
 msgid "Site icon"
 msgstr ""
 
@@ -23149,7 +23162,7 @@ msgstr ""
 msgid "Size"
 msgstr "Size"
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:2246
+#: app/routes/_app+/$orgSlug_+/media.tsx:2286
 msgid "Size:"
 msgstr "Size:"
 
@@ -23391,7 +23404,7 @@ msgid "Something went wrong."
 msgstr "Something went wrong."
 
 #: app/components/website/domain/domain-ui.tsx:34
-#: app/routes/_app+/$orgSlug_+/media.tsx:3094
+#: app/routes/_app+/$orgSlug_+/media.tsx:3134
 #: app/utils/kiosk/kiosk-messages.ts:23
 msgid "Something went wrong. Please try again."
 msgstr "Something went wrong. Please try again."
@@ -23449,7 +23462,7 @@ msgstr ""
 msgid "Split shift"
 msgstr "Split shift"
 
-#: app/components/media-library/focal-point-editor.tsx:215
+#: app/components/media-library/focal-point-editor.tsx:246
 #: app/routes/_app+/$orgSlug_+/website+/pages.$pageId.tsx:4016
 #: app/routes/_app+/$orgSlug_+/website+/pages.$pageId.tsx:4256
 msgid "Square"
@@ -23902,7 +23915,7 @@ msgstr ""
 msgid "Studio"
 msgstr "Studio"
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:2531
+#: app/routes/_app+/$orgSlug_+/media.tsx:2571
 msgid "Studio edit"
 msgstr "Studio edit"
 
@@ -24156,12 +24169,12 @@ msgstr "Tag name"
 #: ../../packages/marketing-workflow/src/workflow-labels.ts:363
 #: app/components/phone-agent/agent-details.tsx:57
 #: app/components/phone-agent/call-follow-up.tsx:213
-#: app/routes/_app+/$orgSlug_+/media.tsx:2402
+#: app/routes/_app+/$orgSlug_+/media.tsx:2442
 #: app/routes/_app+/$orgSlug_+/phone-agent+/handling.tsx:1473
 msgid "Tags"
 msgstr ""
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:3053
+#: app/routes/_app+/$orgSlug_+/media.tsx:3093
 msgid "Tags added to {count} items"
 msgstr "Tags added to {count} items"
 
@@ -24169,11 +24182,11 @@ msgstr "Tags added to {count} items"
 msgid "Tags load, and the visitor can opt out. The default for the US."
 msgstr "Tags load, and the visitor can opt out. The default for the US."
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:3055
+#: app/routes/_app+/$orgSlug_+/media.tsx:3095
 msgid "Tags removed from {count} items"
 msgstr "Tags removed from {count} items"
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:3074
+#: app/routes/_app+/$orgSlug_+/media.tsx:3114
 msgid "Tags use letters, numbers, spaces, - and _, up to 32 characters."
 msgstr "Tags use letters, numbers, spaces, - and _, up to 32 characters."
 
@@ -24839,7 +24852,7 @@ msgstr "That person is not available for this shift."
 msgid "That phone number is not valid."
 msgstr "That phone number is not valid."
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:3090
+#: app/routes/_app+/$orgSlug_+/media.tsx:3130
 msgid "That photo cannot be the original of this one."
 msgstr "That photo cannot be the original of this one."
 
@@ -26618,7 +26631,7 @@ msgstr "This needs access to every workplace."
 msgid "This number reaches the AI agent, so transfers would loop back to it. Use a number staff answer directly."
 msgstr "This number reaches the AI agent, so transfers would loop back to it. Use a number staff answer directly."
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:2538
+#: app/routes/_app+/$orgSlug_+/media.tsx:2578
 msgid "This one"
 msgstr "This one"
 
@@ -26738,11 +26751,11 @@ msgstr "This person holds several positions here. Choose which one they worked."
 msgid "This person is not set up for that position here. You can still schedule them."
 msgstr "This person is not set up for that position here. You can still schedule them."
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:3084
+#: app/routes/_app+/$orgSlug_+/media.tsx:3124
 msgid "This photo is in use ({where}). Replace it there first, then archive it."
 msgstr "This photo is in use ({where}). Replace it there first, then archive it."
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:3088
+#: app/routes/_app+/$orgSlug_+/media.tsx:3128
 msgid "This photo is still being prepared."
 msgstr "This photo is still being prepared."
 
@@ -27366,6 +27379,10 @@ msgstr "To: {recipient}"
 msgid "Today"
 msgstr "Today"
 
+#: app/components/media-library/photo-quality-info.tsx:103
+msgid "Today's photo checks are used up. This photo is checked within a day."
+msgstr "Today's photo checks are used up. This photo is checked within a day."
+
 #: app/routes/_app+/$orgSlug_+/website+/announcements.tsx:515
 msgid "Toggle announcement visibility"
 msgstr ""
@@ -27451,7 +27468,7 @@ msgstr "Top pages"
 msgid "Top searches"
 msgstr "Top searches"
 
-#: app/components/media-library/focal-point-editor.tsx:187
+#: app/components/media-library/focal-point-editor.tsx:218
 msgid "Top to bottom"
 msgstr "Top to bottom"
 
@@ -27609,7 +27626,7 @@ msgstr "Transfers search rank"
 msgid "Transfers unavailable"
 msgstr "Transfers unavailable"
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:2759
+#: app/routes/_app+/$orgSlug_+/media.tsx:2799
 msgid "Transform"
 msgstr "Transform"
 
@@ -27707,7 +27724,7 @@ msgstr "Try a different search or clear the filters."
 msgid "Try a different search term or clear the search."
 msgstr ""
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:1727
+#: app/routes/_app+/$orgSlug_+/media.tsx:1744
 msgid "Try a different search term."
 msgstr "Try a different search term."
 
@@ -28229,9 +28246,9 @@ msgstr "Until I turn it off"
 msgid "Until turned off"
 msgstr "Until turned off"
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:1583
-#: app/routes/_app+/$orgSlug_+/media.tsx:2129
-#: app/routes/_app+/$orgSlug_+/media.tsx:2747
+#: app/routes/_app+/$orgSlug_+/media.tsx:1600
+#: app/routes/_app+/$orgSlug_+/media.tsx:2168
+#: app/routes/_app+/$orgSlug_+/media.tsx:2787
 msgid "Untitled image"
 msgstr "Untitled image"
 
@@ -28422,15 +28439,15 @@ msgstr "Upload a style reference"
 msgid "Upload already in progress."
 msgstr "Upload already in progress."
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:1729
+#: app/routes/_app+/$orgSlug_+/media.tsx:1746
 msgid "Upload an image here, or add one to a note, comment, website page, or your organization settings."
 msgstr "Upload an image here, or add one to a note, comment, website page, or your organization settings."
 
-#: app/components/media-library/media-library-picker.tsx:170
+#: app/components/media-library/media-library-picker.tsx:176
 msgid "Upload failed."
 msgstr "Upload failed."
 
-#: app/components/media-library/media-library-picker.tsx:179
+#: app/components/media-library/media-library-picker.tsx:185
 msgid "Upload failed. Please try again."
 msgstr "Upload failed. Please try again."
 
@@ -28438,11 +28455,11 @@ msgstr "Upload failed. Please try again."
 msgid "Upload file"
 msgstr ""
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:1416
+#: app/routes/_app+/$orgSlug_+/media.tsx:1433
 msgid "Upload image"
 msgstr "Upload image"
 
-#: app/components/media-library/media-library-picker.tsx:275
+#: app/components/media-library/media-library-picker.tsx:281
 msgid "Upload new"
 msgstr "Upload new"
 
@@ -28466,13 +28483,13 @@ msgstr ""
 msgid "Uploaded by {uploader} on {date}"
 msgstr "Uploaded by {uploader} on {date}"
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:2269
+#: app/routes/_app+/$orgSlug_+/media.tsx:2309
 msgid "Uploaded:"
 msgstr "Uploaded:"
 
 #: app/components/chat/chat-composer.tsx:338
 #: app/components/website/link-inspector.tsx:542
-#: app/routes/_app+/$orgSlug_+/media.tsx:1414
+#: app/routes/_app+/$orgSlug_+/media.tsx:1431
 msgid "Uploading…"
 msgstr ""
 
@@ -28482,7 +28499,7 @@ msgstr ""
 msgid "URL"
 msgstr ""
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:2306
+#: app/routes/_app+/$orgSlug_+/media.tsx:2346
 msgid "URL copied to clipboard"
 msgstr "URL copied to clipboard"
 
@@ -28490,7 +28507,7 @@ msgstr "URL copied to clipboard"
 msgid "URL Redirects"
 msgstr "URL Redirects"
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:2291
+#: app/routes/_app+/$orgSlug_+/media.tsx:2331
 msgid "URL:"
 msgstr "URL:"
 
@@ -28686,7 +28703,7 @@ msgstr "Use own time clock"
 msgid "Use password instead"
 msgstr ""
 
-#: app/components/media-library/media-library-picker.tsx:358
+#: app/components/media-library/media-library-picker.tsx:366
 msgid "Use selected"
 msgstr "Use selected"
 
@@ -28730,7 +28747,7 @@ msgstr ""
 msgid "Used by a transfer case"
 msgstr "Used by a transfer case"
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:2552
+#: app/routes/_app+/$orgSlug_+/media.tsx:2592
 msgid "Used in"
 msgstr "Used in"
 
@@ -28898,7 +28915,7 @@ msgstr "Version B wording (leave a text as it is to keep it)"
 msgid "Version history"
 msgstr "Version history"
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:2502
+#: app/routes/_app+/$orgSlug_+/media.tsx:2542
 msgid "Versions"
 msgstr "Versions"
 
@@ -28919,7 +28936,7 @@ msgstr "Video from your photos"
 msgid "Video style"
 msgstr "Video style"
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:2098
+#: app/routes/_app+/$orgSlug_+/media.tsx:2137
 msgid "Video thumbnail"
 msgstr "Video thumbnail"
 
@@ -29096,7 +29113,7 @@ msgstr "visits"
 msgid "Visits"
 msgstr "Visits"
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:2112
+#: app/routes/_app+/$orgSlug_+/media.tsx:2151
 msgid "Vivid"
 msgstr "Vivid"
 
@@ -29259,7 +29276,7 @@ msgstr "Wanted: Yes"
 msgid "Wanted: Yes. This one matters for the job."
 msgstr "Wanted: Yes. This one matters for the job."
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:2113
+#: app/routes/_app+/$orgSlug_+/media.tsx:2152
 msgid "Warm"
 msgstr "Warm"
 
@@ -29710,7 +29727,7 @@ msgstr "Webhooks: {webhookMode}"
 #: app/components/app-sidebar.tsx:439
 #: app/components/command-menu.tsx:141
 #: app/components/workspace-breadcrumb.tsx:13
-#: app/routes/_app+/$orgSlug_+/media.tsx:2100
+#: app/routes/_app+/$orgSlug_+/media.tsx:2139
 #: app/routes/_app+/$orgSlug_+/website+/_layout.tsx:159
 msgid "Website"
 msgstr ""
@@ -29736,7 +29753,7 @@ msgstr "Website forms: a form got a new response"
 msgid "Website safe, email safe"
 msgstr "Website safe, email safe"
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:2102
+#: app/routes/_app+/$orgSlug_+/media.tsx:2141
 msgid "Website SEO"
 msgstr "Website SEO"
 
@@ -31087,7 +31104,7 @@ msgstr ""
 msgid "Your media library has no photos yet."
 msgstr "Your media library has no photos yet."
 
-#: app/routes/_app+/$orgSlug_+/media.tsx:1723
+#: app/routes/_app+/$orgSlug_+/media.tsx:1740
 msgid "Your media library is empty"
 msgstr "Your media library is empty"
 

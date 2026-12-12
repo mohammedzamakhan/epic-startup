@@ -218,14 +218,16 @@ organization has `media.photo_quality` on (see
   `JOBS_CRON_WORKER_URL/workflows/photo-quality/start` with
   `{ organizationId }`. The Worker starts a `PhotoQualityWorkflow` (binding
   `PHOTO_QUALITY_WORKFLOW`, instance id per organization and 10-minute window)
-  that POSTs `{ organizationId }` to the App in up to 24 batches of 10 photos,
-  20 seconds apart. It stops when nothing is left, when the organization's daily
-  limit is reached (`limited`) or when a batch makes no progress. The start
-  route answers 503 when the binding is missing.
+  that POSTs `{ organizationId }` to the App in up to 24 batches of 6 photos (3
+  at a time, at most 90 seconds each), 20 seconds apart. It stops when the
+  organization's daily limit is reached (`limited`); when nothing is left or a
+  batch makes no progress it sleeps until its 10-minute window closes and runs
+  one final pass, so uploads whose start joined the finished instance are still
+  scored. The start route answers 503 when the binding is missing.
 - **Sweep:** the hourly `0 * * * *` trigger POSTs the same route with no body;
-  the App wakes the workflow for up to 25 flagged organizations with photos
-  waiting (oldest first), or runs one batch itself when the Worker cannot be
-  reached.
+  the App wakes the workflow for up to 25 flagged organizations with a photo
+  that can progress now (oldest first), or scores one organization itself when
+  the Worker cannot be reached.
 
 Each batch claims its photos (`qualityClaimedAt`), so two instances never pay
 the model for the same photo. The route needs `INTERNAL_COMMAND_TOKEN` and

@@ -99,15 +99,19 @@ describe('Jobs-Cron Worker Endpoints', () => {
 		})
 
 		it('starts one instance per organization and 10-minute window, with the id only', async () => {
-			const res = await start({ organizationId: 'org1234567890' })
-			expect(res.status).toBe(200)
-			const bucket = Math.floor(Date.now() / 600_000)
-			expect(create).toHaveBeenCalledWith({
-				id: expect.stringMatching(
-					new RegExp(`^photo-quality-org1234567890-(${bucket}|${bucket + 1})$`),
-				),
-				params: { organizationId: 'org1234567890' },
-			})
+			vi.useFakeTimers({ toFake: ['Date'] })
+			try {
+				// One second before a window boundary: the id must name this window.
+				vi.setSystemTime(new Date(600_000 * 2_000_000 - 1_000))
+				const res = await start({ organizationId: 'org1234567890' })
+				expect(res.status).toBe(200)
+				expect(create).toHaveBeenCalledWith({
+					id: `photo-quality-org1234567890-${2_000_000 - 1}`,
+					params: { organizationId: 'org1234567890' },
+				})
+			} finally {
+				vi.useRealTimers()
+			}
 		})
 
 		it('treats an instance that already exists as started', async () => {

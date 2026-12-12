@@ -32,8 +32,34 @@ export const WEAK_PHOTO_SCORE = 50
 export const PHOTO_QUALITY_MAX_ATTEMPTS = 2
 /** Analyses one organization may use per rolling day. */
 export const PHOTO_QUALITY_DAILY_LIMIT = 200
-/** Backfill of existing images: at most this many analyses per job call. */
-export const PHOTO_QUALITY_BATCH_SIZE = 10
+/** Backfill of existing images: at most this many photos per job call. */
+export const PHOTO_QUALITY_BATCH_SIZE = 6
+/** Photos of one batch read and scored at the same time. */
+export const PHOTO_QUALITY_CONCURRENCY = 3
+/** Reading one stored photo gives up after this long. */
+export const PHOTO_QUALITY_READ_TIMEOUT_MS = 15_000
+/** One model call gives up after this long (the photo is retried once). */
+export const PHOTO_QUALITY_MODEL_TIMEOUT_MS = 25_000
+/**
+ * The longest one batch can take: rounds of `CONCURRENCY` photos, each a read
+ * and a model call at their timeouts, plus 10 seconds for the database.
+ */
+export const PHOTO_QUALITY_BATCH_WORST_CASE_MS =
+	Math.ceil(PHOTO_QUALITY_BATCH_SIZE / PHOTO_QUALITY_CONCURRENCY) *
+		(PHOTO_QUALITY_READ_TIMEOUT_MS + PHOTO_QUALITY_MODEL_TIMEOUT_MS) +
+	10_000
+/**
+ * How long the jobs-cron workflow waits for one batch (`BATCH_TIMEOUT_MS` in
+ * `apps/jobs-cron/src/photo-quality-workflow.ts` must equal it). Above the
+ * batch's worst case, so a retry never races a batch that is still working.
+ */
+export const PHOTO_QUALITY_JOB_TIMEOUT_MS = 120_000
+/**
+ * A batch's claim on its photos. Far above the job timeout, so a claim never
+ * expires while its batch is still working and a second batch never takes
+ * (and pays for) the same photos.
+ */
+export const PHOTO_QUALITY_CLAIM_TTL_MS = 10 * 60 * 1000
 
 export function isPhotoQualityIssue(
 	value: unknown,

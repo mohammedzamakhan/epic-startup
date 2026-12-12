@@ -2,12 +2,26 @@
  * Photo quality scores. The model and storage are the external boundaries (a
  * mock analyzer, a stubbed reader); records, rules and limits are real.
  */
-import { db, eq, OrganizationMediaAsset } from '@repo/database'
+import {
+	PHOTO_QUALITY_BATCH_SIZE,
+	PHOTO_QUALITY_CONCURRENCY,
+	PHOTO_QUALITY_DAILY_LIMIT,
+	PHOTO_QUALITY_READ_TIMEOUT_MS,
+} from '@repo/common/photo-quality'
+import {
+	and,
+	ConfigFlag,
+	db,
+	eq,
+	OrganizationMediaAsset,
+	RateLimitEntry,
+} from '@repo/database'
 import { describe, expect, it, vi } from 'vitest'
 import { setOrgFlag, setupSeoOrganization } from '#tests/seo-utils.ts'
 import {
 	createMockPhotoQualityAnalyzer,
 	processPhotoQualityForOrganization,
+	type PhotoQualityAnalyzer,
 	sweepPhotoQuality,
 } from './photo-quality.server.ts'
 
@@ -198,7 +212,10 @@ describe('photo quality job', () => {
 		const flagged = await setup(true)
 		await photo(flagged.organization.id)
 		const wake = vi.fn(async (_id: string) => true)
-		await sweepPhotoQuality({ wake })
+		await sweepPhotoQuality({
+			wake,
+			analyzer: createMockPhotoQualityAnalyzer(),
+		})
 		const woken = wake.mock.calls.map((call) => call[0])
 		expect(woken).toContain(flagged.organization.id)
 		for (const ctx of unflagged) {
@@ -311,6 +328,69 @@ describe('photo quality job', () => {
 		expect(row.qualityClaimedAt?.getTime()).toBe(otherClaim.getTime())
 	})
 
+	it('spends nothing on a file replaced between the read and the claim', async () => {
+		const { organization } = await setup()
+		const asset = await photo(organization.id)
+		const spend = vi.fn(async () => true)
+		const reader = vi.fn(async () => ({
+			data: new Uint8Array(1234),
+			mediaType: 'image/jpeg' as const,
+		}))
+		const result = await processPhotoQualityForOrganization(organization.id, {
+			analyzer: createMockPhotoQualityAnalyzer({ score: 40 }),
+			readImage: reader as never,
+			spend,
+			beforeClaim: async () => {
+				await db
+					.update(OrganizationMediaAsset)
+					.set({ objectKey: `orgs/${organization.id}/media/images/new.jpg` })
+					.where(eq(OrganizationMediaAsset.id, asset.id))
+			},
+		})
+		expect(result.processed).toBe(0)
+		expect(spend).not.toHaveBeenCalled()
+		expect(reader).not.toHaveBeenCalled()
+		const row = await reload(asset.id)
+		expect(row.qualityClaimedAt).toBeNull()
+		expect(result.remaining).toBe(1)
+	})
+
+	it('counts a failure from the claimed row, so a photo never gets a third try', async () => {
+		const { organization } = await setup()
+		const asset = await photo(organization.id)
+		const failing = createMockPhotoQualityAnalyzer({ fail: true })
+		const result = await processPhotoQualityForOrganization(organization.id, {
+			analyzer: failing,
+			readImage: readImage as never,
+			spend: async () => true,
+			// Another batch failed this photo once after we read it.
+			beforeClaim: async () => {
+				await db
+					.update(OrganizationMediaAsset)
+					.set({ qualityAttempts: 1 })
+					.where(eq(OrganizationMediaAsset.id, asset.id))
+			},
+		})
+		expect(result.processed).toBe(1)
+		const row = await reload(asset.id)
+		expect(row.qualityAttempts).toBe(2)
+		expect(row.analyzedAt).toBeInstanceOf(Date)
+	})
+
+	it('the sweep accepts every true-like flag value an organization can store', async () => {
+		const ctx = await setup(false)
+		await setOrgFlag(ctx.organization.id, 'media.photo_quality', 'on')
+		await photo(ctx.organization.id)
+		const wake = vi.fn(async (_id: string) => true)
+		await sweepPhotoQuality({
+			wake,
+			analyzer: createMockPhotoQualityAnalyzer(),
+		})
+		expect(wake.mock.calls.map((call) => call[0])).toContain(
+			ctx.organization.id,
+		)
+	})
+
 	it('skips archived, draft and non-image media', async () => {
 		const { organization } = await setup()
 		await photo(organization.id, { archivedAt: new Date() })
@@ -365,16 +445,161 @@ describe('photo quality job', () => {
 		expect(resumed.processed).toBe(1)
 	})
 
-	it('paces a backfill: ten photos per call', async () => {
+	it('paces a backfill: one batch of six photos per call', async () => {
 		const { organization } = await setup()
-		for (let i = 0; i < 13; i += 1) await photo(organization.id)
+		for (let i = 0; i < 9; i += 1) await photo(organization.id)
 		const analyzer = createMockPhotoQualityAnalyzer({ score: 60 })
 		const first = await processPhotoQualityForOrganization(organization.id, {
 			analyzer,
 			readImage: readImage as never,
 			spend: async () => true,
 		})
-		expect(first).toEqual({ processed: 10, remaining: 3, limited: false })
+		expect(first).toEqual({
+			processed: PHOTO_QUALITY_BATCH_SIZE,
+			remaining: 9 - PHOTO_QUALITY_BATCH_SIZE,
+			limited: false,
+		})
+	})
+
+	it('scores at most three photos at once', async () => {
+		const { organization } = await setup()
+		for (let i = 0; i < 6; i += 1) await photo(organization.id)
+		let running = 0
+		let peak = 0
+		const analyzer: PhotoQualityAnalyzer = {
+			name: 'mock',
+			async analyze() {
+				running += 1
+				peak = Math.max(peak, running)
+				await new Promise((resolve) => setTimeout(resolve, 5))
+				running -= 1
+				return { score: 70, issues: [] }
+			},
+		}
+		const result = await processPhotoQualityForOrganization(organization.id, {
+			analyzer,
+			readImage: readImage as never,
+			spend: async () => true,
+		})
+		expect(result.processed).toBe(6)
+		expect(peak).toBe(PHOTO_QUALITY_CONCURRENCY)
+	})
+
+	it('a read that hangs times out, so the batch ends and the photo is tried again later', async () => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+		const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+		try {
+			const { organization } = await setup()
+			const asset = await photo(organization.id)
+			const hanging = vi.fn(() => new Promise<never>(() => {}))
+			const pending = processPhotoQualityForOrganization(organization.id, {
+				analyzer: createMockPhotoQualityAnalyzer({ score: 70 }),
+				readImage: hanging as never,
+				spend: async () => true,
+			})
+			await vi.advanceTimersByTimeAsync(PHOTO_QUALITY_READ_TIMEOUT_MS + 1)
+			const result = await pending
+			expect(result.processed).toBe(1)
+			const row = await reload(asset.id)
+			expect(row.qualityAttempts).toBe(1)
+			expect(row.analyzedAt).toBeNull()
+			expect(row.qualityClaimedAt).toBeNull()
+		} finally {
+			vi.useRealTimers()
+			consoleError.mockRestore()
+		}
+	})
+
+	it('the sweep is not starved by more than 25 organizations that cannot progress', async () => {
+		const analyzer = createMockPhotoQualityAnalyzer({ score: 70 })
+		const old = new Date('2019-01-01')
+		// 10 organizations over today's budget, 10 whose only photo another
+		// batch holds, and 10 flagged twice over (organization row off, system
+		// row on): all with older photos than the one that can progress.
+		const stuck: string[] = []
+		for (let i = 0; i < 10; i += 1) {
+			const ctx = await setup()
+			await photo(ctx.organization.id, { createdAt: old })
+			const now = Date.now()
+			await db.insert(RateLimitEntry).values(
+				Array.from({ length: PHOTO_QUALITY_DAILY_LIMIT }, (_, n) => ({
+					keyId: `photo-quality:org:${ctx.organization.id}`,
+					keyType: 'org',
+					keyValue: ctx.organization.id,
+					createdAt: new Date(now - n),
+				})),
+			)
+			stuck.push(ctx.organization.id)
+		}
+		for (let i = 0; i < 10; i += 1) {
+			const ctx = await setup()
+			await photo(ctx.organization.id, {
+				createdAt: old,
+				qualityClaimedAt: new Date(),
+			})
+			stuck.push(ctx.organization.id)
+		}
+		for (let i = 0; i < 10; i += 1) {
+			const ctx = await setup(false)
+			await setOrgFlag(ctx.organization.id, 'media.photo_quality', false)
+			await photo(ctx.organization.id, { createdAt: old })
+			stuck.push(ctx.organization.id)
+		}
+		await db
+			.update(ConfigFlag)
+			.set({ value: true })
+			.where(
+				and(
+					eq(ConfigFlag.key, 'media.photo_quality'),
+					eq(ConfigFlag.level, 'system'),
+				),
+			)
+		try {
+			// Older than anything other tests left waiting, younger than the stuck.
+			const ready = await setup()
+			await photo(ready.organization.id, { createdAt: new Date('2020-01-01') })
+			const wake = vi.fn(async (_id: string) => true)
+			await sweepPhotoQuality({ wake, analyzer })
+			const woken = wake.mock.calls.map((call) => call[0])
+			expect(woken).toContain(ready.organization.id)
+			for (const id of stuck) expect(woken).not.toContain(id)
+		} finally {
+			await db
+				.update(ConfigFlag)
+				.set({ value: false })
+				.where(
+					and(
+						eq(ConfigFlag.key, 'media.photo_quality'),
+						eq(ConfigFlag.level, 'system'),
+					),
+				)
+		}
+	})
+
+	it('without a model, the sweep leaves out organizations with only big photos', async () => {
+		const big = await setup()
+		await photo(big.organization.id, { createdAt: new Date('2020-01-01') })
+		const small = await setup()
+		await photo(small.organization.id, { width: 500, height: 400 })
+		const wake = vi.fn(async (_id: string) => true)
+		await sweepPhotoQuality({ wake, analyzer: null })
+		const woken = wake.mock.calls.map((call) => call[0])
+		expect(woken).toContain(small.organization.id)
+		expect(woken).not.toContain(big.organization.id)
+	})
+
+	it('scores at most one organization itself when the workflow cannot be reached', async () => {
+		const orgs = [await setup(), await setup(), await setup()]
+		for (const ctx of orgs) await photo(ctx.organization.id)
+		const analyzer = createMockPhotoQualityAnalyzer({ score: 70 })
+		const result = await sweepPhotoQuality({
+			wake: async () => false,
+			analyzer,
+			readImage: readImage as never,
+			spend: async () => true,
+		})
+		expect(result.inline).toBe(1)
+		expect(analyzer.calls).toBe(1)
 	})
 
 	it('the sweep wakes the workflow for flagged organizations with waiting images', async () => {
@@ -383,7 +608,10 @@ describe('photo quality job', () => {
 		await photo(flagged.organization.id)
 		await photo(unflagged.organization.id)
 		const wake = vi.fn(async () => true)
-		const result = await sweepPhotoQuality({ wake })
+		const result = await sweepPhotoQuality({
+			wake,
+			analyzer: createMockPhotoQualityAnalyzer(),
+		})
 		expect(wake).toHaveBeenCalledWith(flagged.organization.id)
 		expect(wake).not.toHaveBeenCalledWith(unflagged.organization.id)
 		expect(result.woken).toBeGreaterThanOrEqual(1)

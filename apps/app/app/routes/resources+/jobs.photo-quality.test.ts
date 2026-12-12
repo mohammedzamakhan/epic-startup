@@ -86,4 +86,16 @@ describe('POST /resources/jobs/photo-quality', () => {
 		})
 		expect(((await call(bad)) as Response).status).toBe(400)
 	})
+
+	it('refuses an organization id of the wrong type instead of running the sweep', async () => {
+		for (const organizationId of [123, null, '', true]) {
+			expect(((await call(post({ organizationId }))) as Response).status).toBe(
+				400,
+			)
+		}
+		expect(((await call(post([1]))) as Response).status).toBe(400)
+		expect(((await call(post(null))) as Response).status).toBe(400)
+		expect(quality.sweepPhotoQuality).not.toHaveBeenCalled()
+		expect(quality.processPhotoQualityForOrganization).not.toHaveBeenCalled()
+	})
 })

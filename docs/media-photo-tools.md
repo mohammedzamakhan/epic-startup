@@ -52,8 +52,13 @@ blocks saving or publishing.
 - A model answer that does not parse leaves the photo unscored (no penalty) and
   is retried once (`qualityAttempts`).
 - 200 model analyses per organization per rolling day (`checkRateLimit`, scope
-  `photo-quality`). At the limit the job answers `limited: true` and the hourly
-  sweep resumes later.
+  `photo-quality`). One analysis is spent before each model request, so a failed
+  request (a timeout, a provider error, an answer that does not parse) still
+  uses it, and its retry spends another. The SDK's own retries are off
+  (`maxRetries: 0`), so one analysis is never more than one request. At the
+  limit the job answers `limited: true` and the hourly sweep resumes later.
+- While a photo waits, its details say why: in the queue, scoring not set up (no
+  model key, so only small photos are checked), or today's checks used up.
 - Without `GOOGLE_GENERATIVE_AI_API_KEY` only small photos are flagged; bigger
   ones stay waiting, so adding a key later scores them.
 - Replacing or editing an image resets its score.
@@ -65,24 +70,51 @@ blocks saving or publishing.
 
 ### Background job
 
-Uploads and replaces wake `PhotoQualityWorkflow` in jobs-cron
-(`POST /workflows/photo-quality/start` with `{ organizationId }`), which calls
-`POST /resources/jobs/photo-quality` (internal token) in batches of 10, 20
-seconds apart, at most 24 batches. Each batch claims its photos
-(`qualityClaimedAt`, ten-minute lease), so two instances never pay the model for
-the same photo; a score is written only while the claim is still the batch's own
-and the file is the one it read, so a replace in between starts over. The hourly
-`0 * * * *` trigger posts an empty body: the App wakes the workflow for up to 25
-flagged organizations with photos waiting, oldest first, or runs one batch
-itself when jobs-cron cannot be reached. See
-[Scheduled jobs](./scheduled-jobs.md#photo-quality).
+Uploads and replaces wake `PhotoQualityWorkflow` in jobs-cron after the response
+(`runAfterResponse`, so an upload never waits on it):
+`POST /workflows/photo-quality/start` with `{ organizationId }`. The workflow
+calls `POST /resources/jobs/photo-quality` (internal token) in batches, 20
+seconds apart, at most 24 batches.
+
+- A batch is 6 photos, 3 at a time; a read gives up after 15 seconds and a model
+  call after 25, so a batch ends within 90 seconds, below the workflow's
+  120-second wait (`PHOTO_QUALITY_BATCH_WORST_CASE_MS` and
+  `PHOTO_QUALITY_JOB_TIMEOUT_MS` in `@repo/common/photo-quality`, checked by a
+  test).
+- Each batch claims its photos (`qualityClaimedAt`, ten-minute lease, far above
+  a batch's worst case), only on the file it selected, so two instances never
+  pay the model for the same photo and a file replaced before the claim costs
+  nothing. A score is written only while the claim is still the batch's own and
+  the file is the one it read; otherwise the claim is given back.
+- The workflow's instance id covers a 10-minute window, so a start inside the
+  window joins it even after its work ran out. When the work runs out the
+  workflow sleeps until the window closes and runs one final pass, so those
+  uploads are scored then instead of waiting for the hourly sweep.
+- The hourly `0 * * * *` trigger posts an empty body: the App wakes the workflow
+  for up to 25 flagged organizations that have a photo that can progress now
+  (not claimed, and either small or with a model and budget left), oldest first.
+  Organizations that are stuck never take a slot. When jobs-cron cannot be
+  reached the App scores one organization itself.
+
+See [Scheduled jobs](./scheduled-jobs.md#photo-quality).
 
 ### Model and mock
 
 The analyzer is an adapter in `photo-quality.server.ts`: Gemini through
-`generateObject` in `@repo/ai/server` (image bytes, never a URL), and the answer
-is parsed again strictly. `PHOTO_QUALITY_MOCK=true` or `MOCKS=true` answers from
-a deterministic emulator, only when `BASE_URL` is local.
+`generateStructured` in `@repo/ai/server` (image bytes, never a URL), and the
+answer is parsed again strictly. `PHOTO_QUALITY_MOCK=true` or `MOCKS=true`
+answers from a deterministic emulator, only when `BASE_URL` is local.
+
+### Privacy
+
+While `media.photo_quality` is on for an organization and
+`GOOGLE_GENERATIVE_AI_API_KEY` is set, the bytes of every photo a person put in
+its library (sources `library` and `ai-studio`) are sent to Google's Gemini API
+for scoring. That can include photos of people or documents an organization
+uploads. Only the image and a fixed prompt go out: no file name, caption,
+organization or user data. List Google as a sub-processor before enabling the
+flag in production, and tell the organization before turning it on for them.
+Small photos are judged from their stored size and never sent.
 
 ### Rollout
 

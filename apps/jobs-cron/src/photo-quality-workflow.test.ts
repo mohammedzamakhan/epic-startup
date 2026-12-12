@@ -1,7 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { PHOTO_QUALITY_JOB_TIMEOUT_MS } from '@repo/common/photo-quality'
 import {
+	BATCH_TIMEOUT_MS,
+	PHOTO_QUALITY_FINAL_PASS_DELAY_MS,
 	PHOTO_QUALITY_JOB_PATH,
 	PHOTO_QUALITY_MAX_BATCHES,
+	PHOTO_QUALITY_WINDOW_MS,
 	PhotoQualityWorkflow,
 } from './photo-quality-workflow'
 
@@ -24,6 +28,7 @@ describe('PhotoQualityWorkflow', () => {
 	const answer = (body: unknown, status = 200) =>
 		new Response(JSON.stringify(body), { status })
 
+	const created = new Date('2026-12-12T10:03:00.000Z')
 	const run = (fetchMock: ReturnType<typeof vi.fn>) => {
 		vi.stubGlobal('fetch', fetchMock)
 		const stepDo = vi.fn(
@@ -32,24 +37,32 @@ describe('PhotoQualityWorkflow', () => {
 		const stepSleep = vi.fn(
 			async (_name: string, _duration: string) => undefined,
 		)
+		const stepSleepUntil = vi.fn(
+			async (_name: string, _until: Date) => undefined,
+		)
 		const result = new PhotoQualityWorkflow({} as never, env).run(
 			{
 				payload: { organizationId: 'org1234567890' },
-				timestamp: new Date(),
+				timestamp: created,
 				instanceId: 'i',
 				workflowName: 'photo-quality',
 			},
-			{ do: stepDo, sleep: stepSleep } as never,
+			{ do: stepDo, sleep: stepSleep, sleepUntil: stepSleepUntil } as never,
 		)
-		return { result, stepDo, stepSleep }
+		return { result, stepDo, stepSleep, stepSleepUntil }
 	}
+
+	it('waits for a batch exactly as long as the App allows one to run', () => {
+		expect(BATCH_TIMEOUT_MS).toBe(PHOTO_QUALITY_JOB_TIMEOUT_MS)
+	})
 
 	it('wakes the App with the organization id only, with the internal token', async () => {
 		const fetchMock = vi
 			.fn()
-			.mockResolvedValue(answer({ processed: 5, remaining: 0, limited: false }))
+			.mockImplementation(async () =>
+				answer({ processed: 5, remaining: 0, limited: false }),
+			)
 		await run(fetchMock).result
-		expect(fetchMock).toHaveBeenCalledTimes(1)
 		const [url, init] = fetchMock.mock.calls[0]!
 		expect(url).toBe(`https://app.example.com${PHOTO_QUALITY_JOB_PATH}`)
 		expect(init.method).toBe('POST')
@@ -70,13 +83,18 @@ describe('PhotoQualityWorkflow', () => {
 			.mockResolvedValueOnce(
 				answer({ processed: 10, remaining: 0, limited: false }),
 			)
+			.mockImplementation(async () =>
+				answer({ processed: 0, remaining: 0, limited: false }),
+			)
 		const { result, stepDo, stepSleep } = run(fetchMock)
 		await result
-		expect(fetchMock).toHaveBeenCalledTimes(3)
+		// Three batches, then the final pass after the window closes.
+		expect(fetchMock).toHaveBeenCalledTimes(4)
 		expect(stepDo.mock.calls.map(([name]) => name)).toEqual([
 			'batch-0',
 			'batch-1',
 			'batch-2',
+			'batch-3',
 		])
 		expect(stepSleep.mock.calls).toEqual([
 			['pause-0', '20 seconds'],
@@ -87,27 +105,69 @@ describe('PhotoQualityWorkflow', () => {
 	it('stops when the daily limit is reached, leaving the rest to the sweep', async () => {
 		const fetchMock = vi
 			.fn()
-			.mockResolvedValue(answer({ processed: 4, remaining: 30, limited: true }))
-		const { result, stepSleep } = run(fetchMock)
+			.mockImplementation(async () =>
+				answer({ processed: 4, remaining: 30, limited: true }),
+			)
+		const { result, stepSleep, stepSleepUntil } = run(fetchMock)
 		await result
 		expect(fetchMock).toHaveBeenCalledTimes(1)
 		expect(stepSleep).not.toHaveBeenCalled()
+		// The hourly sweep resumes it; no final pass.
+		expect(stepSleepUntil).not.toHaveBeenCalled()
 	})
 
-	it('stops when a batch makes no progress', async () => {
+	it('stops when a batch makes no progress, after one final pass', async () => {
 		const fetchMock = vi
 			.fn()
-			.mockResolvedValue(answer({ processed: 0, remaining: 7, limited: false }))
+			.mockImplementation(async () =>
+				answer({ processed: 0, remaining: 7, limited: false }),
+			)
 		const { result, stepSleep } = run(fetchMock)
 		await result
-		expect(fetchMock).toHaveBeenCalledTimes(1)
+		expect(fetchMock).toHaveBeenCalledTimes(2)
 		expect(stepSleep).not.toHaveBeenCalled()
 	})
 
-	it('treats an unreadable answer as no progress instead of looping', async () => {
-		const fetchMock = vi.fn().mockResolvedValue(new Response('not json'))
-		await run(fetchMock).result
-		expect(fetchMock).toHaveBeenCalledTimes(1)
+	it('fails the step, so it is retried, on an unreadable answer', async () => {
+		await expect(
+			run(vi.fn().mockResolvedValue(new Response('{"processed": 3'))).result,
+		).rejects.toThrow()
+		for (const body of [
+			{},
+			{ processed: 1, remaining: 0 },
+			{ processed: -1, remaining: 0, limited: false },
+			{ processed: 1.5, remaining: 0, limited: false },
+			{ processed: 1, remaining: '0', limited: false },
+		]) {
+			await expect(
+				run(vi.fn().mockImplementation(async () => answer(body))).result,
+			).rejects.toThrow(/unreadable batch/)
+		}
+	})
+
+	it('scores an upload its finished instance absorbed: one more pass when the window closes', async () => {
+		const fetchMock = vi
+			.fn()
+			.mockResolvedValueOnce(
+				answer({ processed: 2, remaining: 0, limited: false }),
+			)
+			// A photo uploaded later in the same window: its start joined this
+			// instance, and the final pass finds it.
+			.mockResolvedValueOnce(
+				answer({ processed: 1, remaining: 0, limited: false }),
+			)
+		const { result, stepSleepUntil } = run(fetchMock)
+		const outcome = await result
+		expect(fetchMock).toHaveBeenCalledTimes(2)
+		const windowEnd =
+			(Math.floor(created.getTime() / PHOTO_QUALITY_WINDOW_MS) + 1) *
+			PHOTO_QUALITY_WINDOW_MS
+		expect(stepSleepUntil).toHaveBeenCalledTimes(1)
+		expect(stepSleepUntil).toHaveBeenCalledWith(
+			'final-pass',
+			new Date(windowEnd + PHOTO_QUALITY_FINAL_PASS_DELAY_MS),
+		)
+		expect(outcome).toMatchObject({ batches: 2, processed: 1 })
 	})
 
 	it('never runs more than the batch cap, with unique step names', async () => {
@@ -126,7 +186,11 @@ describe('PhotoQualityWorkflow', () => {
 
 	it('retries each batch step with a backoff', async () => {
 		const { result, stepDo } = run(
-			vi.fn().mockResolvedValue(answer({ processed: 1, remaining: 0 })),
+			vi
+				.fn()
+				.mockImplementation(async () =>
+					answer({ processed: 1, remaining: 0, limited: false }),
+				),
 		)
 		await result
 		expect(stepDo.mock.calls[0]![1]).toEqual({

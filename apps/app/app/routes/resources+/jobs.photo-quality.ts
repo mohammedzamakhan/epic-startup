@@ -1,11 +1,23 @@
 import { type ActionFunctionArgs } from 'react-router'
+import { z } from 'zod'
 import { requireInternalCommandAuth } from '#app/utils/internal-command-auth.server.ts'
 import {
 	processPhotoQualityForOrganization,
 	sweepPhotoQuality,
 } from '#app/utils/media/photo-quality.server.ts'
 
-const ORGANIZATION_ID = /^[A-Za-z0-9_-]{8,64}$/
+/**
+ * An empty body (or `{}`) is the sweep; anything else must name one
+ * organization with a well-formed id. A wrong type is refused, never read as
+ * "no id" (which would run the global sweep instead).
+ */
+const BodySchema = z.object({
+	organizationId: z
+		.string()
+		.trim()
+		.regex(/^[A-Za-z0-9_-]{8,64}$/)
+		.optional(),
+})
 
 /**
  * Scores media library photos in the background (flag `media.photo_quality`).
@@ -23,23 +35,21 @@ export async function action({ request }: ActionFunctionArgs) {
 	}
 	await requireInternalCommandAuth(request)
 	const text = await request.text().catch(() => '')
-	let organizationId = ''
+	let raw: unknown = {}
 	if (text.trim()) {
 		try {
-			const body = JSON.parse(text) as { organizationId?: unknown } | null
-			organizationId =
-				typeof body?.organizationId === 'string'
-					? body.organizationId.trim()
-					: ''
+			raw = JSON.parse(text)
 		} catch {
 			return Response.json({ success: false }, { status: 400 })
 		}
 	}
+	const body = BodySchema.safeParse(raw)
+	if (!body.success) {
+		return Response.json({ success: false }, { status: 400 })
+	}
+	const { organizationId } = body.data
 	if (!organizationId) {
 		return Response.json({ success: true, ...(await sweepPhotoQuality()) })
-	}
-	if (!ORGANIZATION_ID.test(organizationId)) {
-		return Response.json({ success: false }, { status: 400 })
 	}
 	const batch = await processPhotoQualityForOrganization(organizationId)
 	return Response.json({ success: true, organizationId, ...batch })

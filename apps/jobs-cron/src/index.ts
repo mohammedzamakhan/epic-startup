@@ -11,6 +11,7 @@ import {
 import { MarketingJourneyWorkflow } from './marketing-journey-workflow'
 import {
 	PHOTO_QUALITY_JOB_PATH,
+	PHOTO_QUALITY_WINDOW_MS,
 	PhotoQualityWorkflow,
 	type PhotoQualityWorkflowParams,
 } from './photo-quality-workflow'
@@ -609,9 +610,10 @@ export default {
 					{ status: 400 },
 				)
 			}
-			// One instance per id and 10-minute window: a retry inside the window
-			// joins the running instance, a later one can start a fresh pass.
-			const instanceId = `photo-quality-${organizationId}-${Math.floor(Date.now() / 600_000)}`
+			// One instance per id and 10-minute window: a start inside the window
+			// joins that instance (which runs a final pass when its window
+			// closes), a later one starts a fresh instance.
+			const instanceId = `photo-quality-${organizationId}-${Math.floor(Date.now() / PHOTO_QUALITY_WINDOW_MS)}`
 			try {
 				const instance = await env.PHOTO_QUALITY_WORKFLOW.create({
 					id: instanceId,

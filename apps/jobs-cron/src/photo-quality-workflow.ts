@@ -14,8 +14,20 @@ export type PhotoQualityWorkflowParams = {
 }
 
 export const PHOTO_QUALITY_JOB_PATH = '/resources/jobs/photo-quality'
-const BATCH_TIMEOUT_MS = 120_000
+/**
+ * How long one batch may take. Must equal `PHOTO_QUALITY_JOB_TIMEOUT_MS` in
+ * `@repo/common/photo-quality`, which keeps it above the batch's worst case
+ * and far below the claim on its photos (a test checks both).
+ */
+export const BATCH_TIMEOUT_MS = 120_000
 export const PHOTO_QUALITY_MAX_BATCHES = 24
+/**
+ * One instance per organization and window (`photo-quality-<id>-<window>`):
+ * a start inside the window joins this instance, even after it finished.
+ */
+export const PHOTO_QUALITY_WINDOW_MS = 600_000
+/** The final pass runs this long after the window closes. */
+export const PHOTO_QUALITY_FINAL_PASS_DELAY_MS = 5_000
 export const PHOTO_QUALITY_PAUSE = '20 seconds'
 
 type PhotoQualityBatchResult = {
@@ -24,17 +36,32 @@ type PhotoQualityBatchResult = {
 	limited: boolean
 }
 
-function readBatchResult(value: unknown): PhotoQualityBatchResult {
+/**
+ * Reads the App's answer strictly: counts must be non-negative integers and
+ * `limited` a boolean. Anything else (a cut-off body, a missing field) throws,
+ * so the step fails and is retried instead of ending the workflow as if
+ * nothing were left. (jobs-cron has no runtime dependencies, so this is a
+ * hand-written check rather than a Zod schema.)
+ */
+export function readBatchResult(value: unknown): PhotoQualityBatchResult {
 	const record =
-		value && typeof value === 'object' ? (value as Record<string, unknown>) : {}
+		value && typeof value === 'object' && !Array.isArray(value)
+			? (value as Record<string, unknown>)
+			: null
 	const count = (input: unknown) =>
-		typeof input === 'number' && Number.isFinite(input) && input > 0
-			? Math.floor(input)
-			: 0
+		typeof input === 'number' && Number.isInteger(input) && input >= 0
+	if (
+		!record ||
+		!count(record.processed) ||
+		!count(record.remaining) ||
+		typeof record.limited !== 'boolean'
+	) {
+		throw new Error(`${PHOTO_QUALITY_JOB_PATH} answered an unreadable batch`)
+	}
 	return {
-		processed: count(record.processed),
-		remaining: count(record.remaining),
-		limited: record.limited === true,
+		processed: record.processed as number,
+		remaining: record.remaining as number,
+		limited: record.limited,
 	}
 }
 
@@ -47,6 +74,12 @@ function readBatchResult(value: unknown): PhotoQualityBatchResult {
  * when the organization's daily limit is reached (the hourly sweep resumes it
  * the next day) or when a batch makes no progress. No cron slot is used. The
  * payload is an id: no photo, no organization data.
+ *
+ * A start inside the same window is absorbed by this instance, even once it
+ * has finished, so a photo uploaded after the last batch would wait for the
+ * hourly sweep. Instead, when the work runs out the workflow sleeps until its
+ * window closes and runs one more pass: every upload whose start this
+ * instance absorbed is scored then, and a later upload starts a new instance.
  */
 export class PhotoQualityWorkflow extends WorkflowEntrypoint<
 	PhotoQualityWorkflowEnv,
@@ -56,6 +89,12 @@ export class PhotoQualityWorkflow extends WorkflowEntrypoint<
 		event: WorkflowEvent<PhotoQualityWorkflowParams>,
 		step: WorkflowStep,
 	) {
+		// The window this instance's id covers; `event.timestamp` is when it was
+		// created, so the time is the same on every replay.
+		const windowEnd =
+			(Math.floor(event.timestamp.getTime() / PHOTO_QUALITY_WINDOW_MS) + 1) *
+			PHOTO_QUALITY_WINDOW_MS
+		let finalPass = false
 		for (let index = 0; index < PHOTO_QUALITY_MAX_BATCHES; index += 1) {
 			const result = await step.do(
 				`batch-${index}`,
@@ -80,11 +119,18 @@ export class PhotoQualityWorkflow extends WorkflowEntrypoint<
 							`${PHOTO_QUALITY_JOB_PATH} failed: ${response.status} ${response.statusText}`,
 						)
 					}
-					return readBatchResult(await response.json().catch(() => ({})))
+					return readBatchResult(await response.json())
 				},
 			)
-			if (result.remaining === 0 || result.limited || result.processed === 0) {
-				return { batches: index + 1, ...result }
+			if (result.limited) return { batches: index + 1, ...result }
+			if (result.remaining === 0 || result.processed === 0) {
+				if (finalPass) return { batches: index + 1, ...result }
+				finalPass = true
+				await step.sleepUntil(
+					'final-pass',
+					new Date(windowEnd + PHOTO_QUALITY_FINAL_PASS_DELAY_MS),
+				)
+				continue
 			}
 			await step.sleep(`pause-${index}`, PHOTO_QUALITY_PAUSE)
 		}

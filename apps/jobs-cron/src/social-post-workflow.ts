@@ -23,7 +23,10 @@ export class SocialPostWorkflow extends WorkflowEntrypoint<
 	SocialPostWorkflowEnv,
 	SocialPostWorkflowParams
 > {
-	async run(event: WorkflowEvent<SocialPostWorkflowParams>, step: WorkflowStep) {
+	async run(
+		event: WorkflowEvent<SocialPostWorkflowParams>,
+		step: WorkflowStep,
+	) {
 		const runAt = new Date(event.payload.runAt)
 		if (!Number.isNaN(runAt.getTime()) && runAt.getTime() > Date.now()) {
 			await step.sleepUntil('wait-until-due', runAt)

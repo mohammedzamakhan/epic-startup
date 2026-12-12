@@ -59,6 +59,16 @@
 		"staging": {
 			"name": "epic-startup-jobs-cron-staging",
 			"vars": {},
+			// Workflows are not inherited by named environments. Only the photo
+			// quality workflow is declared here for now; the others still need
+			// their own staging entries.
+			"workflows": [
+				{
+					"name": "photo-quality-staging",
+					"binding": "PHOTO_QUALITY_WORKFLOW",
+					"class_name": "PhotoQualityWorkflow",
+				},
+			],
 		},
 	},
 }

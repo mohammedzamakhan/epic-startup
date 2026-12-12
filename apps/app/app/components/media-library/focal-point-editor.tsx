@@ -13,11 +13,14 @@ import {
 	useId,
 	useRef,
 	useState,
+	type CSSProperties,
 	type KeyboardEvent,
 	type PointerEvent,
 } from 'react'
 
 const KEY_STEP = 0.05
+/** The new position is read out once moving pauses this long. */
+const ANNOUNCE_DELAY_MS = 400
 
 function clamp(value: number) {
 	return Math.min(1, Math.max(0, value))
@@ -49,7 +52,26 @@ export function FocalPointEditor({
 	const frame = useRef<HTMLDivElement>(null)
 	const dragging = useRef(false)
 	const [draft, setDraft] = useState<FocalPoint | null>(focal)
-	useEffect(() => setDraft(focal), [focal])
+	const [announcement, setAnnouncement] = useState('')
+	const moved = useRef(false)
+	// The loader hands a new object on every revalidation: reset the draft only
+	// when the saved point really changes, or another photo is shown, so an
+	// unsaved point survives an unrelated save in the same dialog.
+	const focalX = focal?.x ?? null
+	const focalY = focal?.y ?? null
+	useEffect(() => {
+		moved.current = false
+		setAnnouncement('')
+		setDraft(
+			focalX === null || focalY === null ? null : { x: focalX, y: focalY },
+		)
+	}, [focalX, focalY, url])
+
+	/** Every move by the person: pointer, keys or sliders. */
+	function move(next: FocalPoint | null) {
+		moved.current = true
+		setDraft(next)
+	}
 
 	const point = draft ?? { x: 0.5, y: 0.5 }
 	const dirty =
@@ -60,7 +82,7 @@ export function FocalPointEditor({
 	function setFromPointer(clientX: number, clientY: number) {
 		const rect = frame.current?.getBoundingClientRect()
 		if (!rect || rect.width === 0 || rect.height === 0) return
-		setDraft(
+		move(
 			normalizeFocalPoint(
 				clamp((clientX - rect.left) / rect.width),
 				clamp((clientY - rect.top) / rect.height),
@@ -103,7 +125,7 @@ export function FocalPointEditor({
 							: null
 		if (!step) return
 		event.preventDefault()
-		setDraft(
+		move(
 			normalizeFocalPoint(
 				clamp(point.x + step[0]!),
 				clamp(point.y + step[1]!),
@@ -113,6 +135,13 @@ export function FocalPointEditor({
 
 	const left = Math.round(point.x * 100)
 	const top = Math.round(point.y * 100)
+	const spoken = _(msg`${left}% from the left, ${top}% from the top`)
+	// A polite, debounced read-out: nothing on mount, once per pause in moving.
+	useEffect(() => {
+		if (!moved.current) return
+		const timer = setTimeout(() => setAnnouncement(spoken), ANNOUNCE_DELAY_MS)
+		return () => clearTimeout(timer)
+	}, [spoken])
 	return (
 		<div className="space-y-2" data-testid="focal-point-editor">
 			<Label id={`${frameId}-label`} className="text-xs font-medium">
@@ -127,7 +156,9 @@ export function FocalPointEditor({
 			<div
 				ref={frame}
 				id={frameId}
-				role="group"
+				// `application` hands the arrow keys to the picker instead of the
+				// screen reader's own reading keys; the help text says how to use it.
+				role={readOnly ? 'group' : 'application'}
 				tabIndex={readOnly ? -1 : 0}
 				aria-labelledby={`${frameId}-label`}
 				aria-describedby={helpId}
@@ -153,9 +184,9 @@ export function FocalPointEditor({
 					style={{ left: `${point.x * 100}%`, top: `${point.y * 100}%` }}
 				/>
 			</div>
-			{/* The new position, read out after every move (pointer, keys, sliders). */}
+			{/* The new position, read out once moving pauses (pointer, keys, sliders). */}
 			<p className="sr-only" role="status" aria-live="polite">
-				{_(msg`${left}% from the left, ${top}% from the top`)}
+				{announcement}
 			</p>
 			{readOnly ? null : (
 				<div className="grid grid-cols-2 gap-3">
@@ -172,7 +203,7 @@ export function FocalPointEditor({
 							value={left}
 							aria-valuetext={_(msg`${left}% from the left`)}
 							onChange={(event) =>
-								setDraft(
+								move(
 									normalizeFocalPoint(
 										Number(event.currentTarget.value) / 100,
 										point.y,
@@ -195,7 +226,7 @@ export function FocalPointEditor({
 							value={top}
 							aria-valuetext={_(msg`${top}% from the top`)}
 							onChange={(event) =>
-								setDraft(
+								move(
 									normalizeFocalPoint(
 										point.x,
 										Number(event.currentTarget.value) / 100,
@@ -217,14 +248,16 @@ export function FocalPointEditor({
 					{ key: 'banner', label: msg`Banner`, ratio: 'aspect-video' },
 				].map((preview) => (
 					<li key={preview.key} className="min-w-0 space-y-1">
-						<div
+						<img
+							src={url}
+							alt=""
 							aria-hidden
-							className={cn('bg-muted rounded-md border', preview.ratio)}
-							style={{
-								backgroundImage: `url("${url}")`,
-								backgroundSize: 'cover',
-								backgroundPosition: position,
-							}}
+							draggable={false}
+							className={cn(
+								'bg-muted block w-full rounded-md border object-cover object-(--focal-position)',
+								preview.ratio,
+							)}
+							style={{ '--focal-position': position } as CSSProperties}
 						/>
 						<p className="text-muted-foreground truncate text-[11px]">
 							{_(preview.label)}
@@ -248,7 +281,7 @@ export function FocalPointEditor({
 						variant="ghost"
 						disabled={saving || (!draft && !focal)}
 						onClick={() => {
-							setDraft(null)
+							move(null)
 							if (focal) onSave(null)
 						}}
 					>

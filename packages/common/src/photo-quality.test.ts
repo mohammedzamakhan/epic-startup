@@ -7,9 +7,23 @@ import {
 	parsePhotoQualityIssues,
 	parsePhotoQualityModelOutput,
 	parseStudioIssues,
+	PHOTO_QUALITY_BATCH_WORST_CASE_MS,
+	PHOTO_QUALITY_CLAIM_TTL_MS,
 	PHOTO_QUALITY_ISSUE_KEYS,
+	PHOTO_QUALITY_JOB_TIMEOUT_MS,
 	studioInstructionsForIssues,
 } from './photo-quality.ts'
+
+describe('batch timing', () => {
+	it('a batch always ends before the workflow stops waiting, and long before its claim expires', () => {
+		expect(PHOTO_QUALITY_BATCH_WORST_CASE_MS).toBeLessThan(
+			PHOTO_QUALITY_JOB_TIMEOUT_MS,
+		)
+		expect(PHOTO_QUALITY_CLAIM_TTL_MS).toBeGreaterThanOrEqual(
+			PHOTO_QUALITY_JOB_TIMEOUT_MS * 3,
+		)
+	})
+})
 
 describe('parsePhotoQualityModelOutput', () => {
 	it('reads a clean answer', () => {

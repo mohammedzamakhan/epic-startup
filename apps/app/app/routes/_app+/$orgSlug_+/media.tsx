@@ -80,6 +80,7 @@ import {
 	isPhotoStudioCompatible,
 	PhotoStudioDialog,
 } from '#app/components/media-library/photo-studio-dialog.tsx'
+import { runAfterResponse } from '#app/utils/after-response.server.ts'
 import {
 	addTagsToAssets,
 	archiveAssets,
@@ -97,6 +98,7 @@ import {
 } from '#app/utils/media/library-organize.server.ts'
 import { isMediaFlagOn, MEDIA_FLAG_KEYS } from '#app/utils/media/media-flags.ts'
 import {
+	photoQualityWaitReason,
 	RESET_PHOTO_QUALITY,
 	wakePhotoQualityWorkflow,
 } from '#app/utils/media/photo-quality.server.ts'
@@ -473,8 +475,14 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 	const view = searchParams.get('view') === 'archived' ? 'archived' : 'active'
 	const picker = searchParams.get('picker') === '1'
 	const tagFilter = normalizeTag(searchParams.get('tag'))
-	// "Needs a better photo": scored under 50, or too small.
-	const qualityFilter = searchParams.get('quality') === 'weak'
+	const qualityEnabled = isMediaFlagOn(
+		await getFeatureFlag(MEDIA_FLAG_KEYS.photoQuality, {
+			organizationId: organization.id,
+		}),
+	)
+	// "Needs a better photo": scored under 50, or too small. Only while the
+	// flag is on: stored scores are never shown or filtered on otherwise.
+	const qualityFilter = qualityEnabled && searchParams.get('quality') === 'weak'
 
 	const whereConditions = [
 		eq(OrganizationMediaAsset.organizationId, organization.id),
@@ -546,11 +554,10 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 					.then((rows) => Number(rows[0]?.count) || 0),
 			])
 
-	const qualityEnabled = isMediaFlagOn(
-		await getFeatureFlag(MEDIA_FLAG_KEYS.photoQuality, {
-			organizationId: organization.id,
-		}),
-	)
+	// Why an unscored photo is still waiting, for the details panel.
+	const qualityWaitReason = qualityEnabled
+		? await photoQualityWaitReason(organization.id)
+		: null
 	const restyleEnabled = false
 	// The photo studio opens on one photo with its issues filled in:
 	// `?studio=<assetId>&issues=too_dark,blurry`, from a link elsewhere.
@@ -596,6 +603,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 		archivedCount,
 		canManageMedia,
 		canBulkUpload: false,
+		qualityWaitReason,
 		restyleEnabled,
 		studioPrefill: studioAsset
 			? {
@@ -737,7 +745,7 @@ async function organizeIntent(input: {
 	return Response.json({ organized: 'updated', updatedCount: assetIds.length })
 }
 
-export async function action({ request, params }: Route.ActionArgs) {
+export async function action({ request, params, context }: Route.ActionArgs) {
 	const userId = await requireUserId(request)
 	const organization = await requireUserOrganization(request, params.orgSlug, {
 		id: true,
@@ -979,7 +987,8 @@ export async function action({ request, params }: Route.ActionArgs) {
 				return Response.json({ error: 'Media not found.' }, { status: 404 })
 			}
 			replacementCommitted = true
-			await wakeQualityIfEnabled(organization.id)
+			// After the response: an upload never waits on jobs-cron.
+			runAfterResponse(context, () => wakeQualityIfEnabled(organization.id))
 			await purgeOrganizationSiteCache(organization.id, params.orgSlug)
 			if (existingAsset.objectKey !== newObjectKey) {
 				await deleteMediaObjectIfUnreferenced({
@@ -1106,7 +1115,8 @@ export async function action({ request, params }: Route.ActionArgs) {
 			.limit(1)
 
 		if (!asset) throw new Error('Uploaded media could not be registered.')
-		await wakeQualityIfEnabled(organization.id)
+		// After the response: an upload never waits on jobs-cron.
+		runAfterResponse(context, () => wakeQualityIfEnabled(organization.id))
 		if (result.data.parentAssetId) {
 			// The asset is new, so it cannot loop; the original was checked above.
 			await db
@@ -1150,6 +1160,7 @@ export default function MediaLibraryRoute({
 		tag: activeTag,
 		quality: qualityFilter,
 		qualityEnabled,
+		qualityWaitReason,
 		canBulkUpload,
 		restyleEnabled,
 		studioPrefill,
@@ -1751,6 +1762,7 @@ export default function MediaLibraryRoute({
 				suggestedTags={allTags.map((entry) => entry.tag)}
 				readOnly={!canManageMedia}
 				qualityEnabled={qualityEnabled}
+				qualityWaitReason={qualityWaitReason}
 				onSetFocal={handleSetFocal}
 				onFixQuality={
 					photoStudioEnabled
@@ -1824,11 +1836,14 @@ function MediaDetailsDialog({
 	onFixQuality,
 	onSetFocal,
 	qualityEnabled,
+	qualityWaitReason,
 	isUpdating,
 	readOnly = false,
 }: {
 	/** Show the photo's quality score and issues. */
 	qualityEnabled: boolean
+	/** Why an unscored photo is still waiting. */
+	qualityWaitReason: 'queued' | 'no_model' | 'limited' | null
 	onSetFocal: (id: string, point: { x: number; y: number } | null) => void
 	/** Opens the photo studio on this photo with its issues filled in. */
 	onFixQuality?: (id: string, issues: PhotoQualityIssue[]) => void
@@ -1896,21 +1911,39 @@ function MediaDetailsDialog({
 		setActivePreset('normal')
 	}, [])
 
+	// Reset the form from the stored values only when another photo opens or
+	// the stored file or text really changed. A save that changes neither (the
+	// crop focus) hands back a new asset object, and must keep unsaved edits.
+	const assetId = asset?.id ?? null
+	const storedFileName = asset?.fileName ?? ''
+	const storedAltText = asset?.altText ?? ''
+	const storedCaption = asset?.caption ?? ''
+	const storedWidth = asset?.width ?? null
+	const storedHeight = asset?.height ?? null
+	const storedObjectKey = asset?.objectKey ?? null
 	useEffect(() => {
-		if (asset) {
-			setIsEditing(false)
-			setFileName(asset.fileName ?? '')
-			setAltText(asset.altText ?? '')
-			setCaption(asset.caption ?? '')
-			setDimensions(
-				asset.width && asset.height
-					? { width: asset.width, height: asset.height }
-					: null,
-			)
-			resetEditor()
-			lastFetchedAssetId.current = null
-		}
-	}, [asset, resetEditor])
+		if (!assetId) return
+		setIsEditing(false)
+		setFileName(storedFileName)
+		setAltText(storedAltText)
+		setCaption(storedCaption)
+		setDimensions(
+			storedWidth && storedHeight
+				? { width: storedWidth, height: storedHeight }
+				: null,
+		)
+		resetEditor()
+		lastFetchedAssetId.current = null
+	}, [
+		assetId,
+		storedObjectKey,
+		storedFileName,
+		storedAltText,
+		storedCaption,
+		storedWidth,
+		storedHeight,
+		resetEditor,
+	])
 
 	// Automatically fetch references when asset is opened
 	useEffect(() => {
@@ -2232,6 +2265,7 @@ function MediaDetailsDialog({
 									{qualityEnabled && !isVideo ? (
 										<PhotoQualityInfo
 											photo={asset}
+											waitReason={qualityWaitReason ?? 'queued'}
 											canFix={Boolean(
 												!readOnly &&
 												onFixQuality &&

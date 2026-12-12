@@ -237,7 +237,8 @@ describe('focal point', () => {
 			qualityAttempts: 0,
 			analyzedAt: null,
 		})
-		expect(wake).toHaveBeenCalledWith(organization.id)
+		// The wake runs after the response; the upload never waits for it.
+		await vi.waitFor(() => expect(wake).toHaveBeenCalledWith(organization.id))
 	})
 })
 
@@ -277,6 +278,25 @@ describe('photo quality in the library', () => {
 		expect(ids).not.toContain(unscored.id)
 	})
 
+	it('ignores a bookmarked "Needs a better photo" filter while the flag is off', async () => {
+		const { organization, cookie } = await setupTestOrgWithUser('admin')
+		const good = await addAsset(organization.id, {
+			qualityScore: 90,
+			qualityIssues: '[]',
+			analyzedAt: new Date(),
+		})
+		const unscored = await addAsset(organization.id)
+		const data = (await load(
+			organization.slug,
+			cookie,
+			'?quality=weak',
+		)) as Awaited<ReturnType<typeof load>> & { quality: boolean }
+		expect(data.quality).toBe(false)
+		const ids = data.assets.map((a) => a.id)
+		expect(ids).toContain(good.id)
+		expect(ids).toContain(unscored.id)
+	})
+
 	it('hides the quality controls while the flag is off, and never wakes the job', async () => {
 		const { organization, cookie } = await setupTestOrgWithUser('admin')
 		expect((await load(organization.slug, cookie)).qualityEnabled).toBe(false)
@@ -289,6 +309,7 @@ describe('photo quality in the library', () => {
 				type: 'image/png',
 			}),
 		})
+		await new Promise((resolve) => setTimeout(resolve, 50))
 		expect(wake).not.toHaveBeenCalled()
 	})
 

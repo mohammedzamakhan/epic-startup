@@ -1,4 +1,4 @@
-import { generateObject } from '@repo/ai/server'
+import { generateStructured } from '@repo/ai/server'
 import { getFeatureFlag } from '@repo/common/feature-flags'
 import {
 	combinePhotoQuality,
@@ -6,9 +6,13 @@ import {
 	parsePhotoQualityModelOutput,
 	PHOTO_MIN_SHORT_SIDE,
 	PHOTO_QUALITY_BATCH_SIZE,
+	PHOTO_QUALITY_CLAIM_TTL_MS,
+	PHOTO_QUALITY_CONCURRENCY,
 	PHOTO_QUALITY_DAILY_LIMIT,
 	PHOTO_QUALITY_ISSUE_KEYS,
 	PHOTO_QUALITY_MAX_ATTEMPTS,
+	PHOTO_QUALITY_MODEL_TIMEOUT_MS,
+	PHOTO_QUALITY_READ_TIMEOUT_MS,
 	type PhotoQualityIssue,
 } from '@repo/common/photo-quality'
 import {
@@ -22,6 +26,7 @@ import {
 	lt,
 	or,
 	OrganizationMediaAsset,
+	RateLimitEntry,
 	sql,
 } from '@repo/database'
 import { isLocalUrl } from '@repo/security/local-host'
@@ -29,7 +34,13 @@ import { detectRasterImage } from '@repo/storage'
 import { ENV } from 'varlock/env'
 import { z } from 'zod'
 import { readLiveEnv } from '#app/utils/env.server.ts'
-import { checkRateLimit } from '#app/utils/rate-limit.server.ts'
+import { withTimeout } from '#app/utils/phone-agent/faq-generate.server.ts'
+import {
+	checkRateLimit,
+	peekRateLimit,
+	rateLimitKeyId,
+	type RateLimitConfig,
+} from '#app/utils/rate-limit.server.ts'
 import { isMediaFlagOn, MEDIA_FLAG_KEYS } from './media-flags.ts'
 import { readStoredMediaImage } from './photo-studio.server.ts'
 
@@ -115,12 +126,15 @@ function createModelPhotoQualityAnalyzer(): PhotoQualityAnalyzer {
 		name: 'model',
 		async analyze(image) {
 			try {
-				const result = await generateObject({
+				const result = await generateStructured({
 					schema: ModelResultSchema,
 					system: SYSTEM_PROMPT,
 					prompt: 'Score this photo.',
 					files: [{ data: image.data, mediaType: image.mediaType }],
-					abortSignal: AbortSignal.timeout(60_000),
+					abortSignal: AbortSignal.timeout(PHOTO_QUALITY_MODEL_TIMEOUT_MS),
+					// One request per daily analysis spent: a failed call is retried
+					// by the job, which spends another first.
+					maxRetries: 0,
 				})
 				// The model's own answer is parsed again, strictly: anything that is
 				// not a score and known issue keys is no answer.
@@ -188,8 +202,12 @@ export const RESET_PHOTO_QUALITY = {
 	qualityClaimedAt: null,
 } as const
 
-/** A claim older than this is dead (the batch that made it was cut off). */
-const CLAIM_TTL_MS = 10 * 60 * 1000
+/** The organization's daily model budget (spent before each model call). */
+export const PHOTO_QUALITY_RATE_LIMIT: RateLimitConfig = {
+	scope: 'photo-quality',
+	maxRequests: PHOTO_QUALITY_DAILY_LIMIT,
+	windowMs: 24 * 60 * 60 * 1000,
+}
 
 /** Waiting images, whatever the organization: ready, unscored, ours to read. */
 const WAITING = () => [
@@ -201,30 +219,35 @@ const WAITING = () => [
 	sql`substr(${OrganizationMediaAsset.mimeType}, 1, 6) = 'image/'`,
 ]
 
+/** Not claimed by a batch that is still working on it. */
 const unclaimed = (now: Date) =>
 	or(
 		isNull(OrganizationMediaAsset.qualityClaimedAt),
 		lt(
 			OrganizationMediaAsset.qualityClaimedAt,
-			new Date(now.getTime() - CLAIM_TTL_MS),
+			new Date(now.getTime() - PHOTO_QUALITY_CLAIM_TTL_MS),
 		),
 	)
 
+/**
+ * Photos whose stored size cannot already rule out `low_resolution`: the only
+ * ones a batch without a model (or over its daily budget) can still judge.
+ */
+const resolvableWithoutModel = () =>
+	sql`(${OrganizationMediaAsset.width} IS NULL OR ${OrganizationMediaAsset.height} IS NULL OR min(${OrganizationMediaAsset.width}, ${OrganizationMediaAsset.height}) < ${PHOTO_MIN_SHORT_SIDE})`
+
 const PENDING = (
 	organizationId: string,
-	options: { now: Date; resolvableWithoutModel: boolean },
+	options: { now: Date; withoutModel: boolean },
 ) =>
 	and(
 		eq(OrganizationMediaAsset.organizationId, organizationId),
 		...WAITING(),
-		// Not claimed by a batch that is still working on it.
 		unclaimed(options.now),
 		// Without a model only the resolution can be judged: leave out photos
 		// whose stored size already says they are big enough, so they never sit
 		// at the front of the batch.
-		options.resolvableWithoutModel
-			? sql`(${OrganizationMediaAsset.width} IS NULL OR ${OrganizationMediaAsset.height} IS NULL OR min(${OrganizationMediaAsset.width}, ${OrganizationMediaAsset.height}) < ${PHOTO_MIN_SHORT_SIDE})`
-			: undefined,
+		options.withoutModel ? resolvableWithoutModel() : undefined,
 	)
 
 export type PhotoQualityDeps = {
@@ -234,18 +257,32 @@ export type PhotoQualityDeps = {
 	/** Spends one of the organization's daily analyses; false when used up. */
 	spend?: (organizationId: string) => Promise<boolean>
 	flagOn?: (organizationId: string) => Promise<boolean>
+	/** Runs between the candidate read and the claim (tests: a race there). */
+	beforeClaim?: () => Promise<void>
 }
 
 async function spendAnalysis(organizationId: string) {
 	const limit = await checkRateLimit(
 		{ type: 'org', value: organizationId },
-		{
-			scope: 'photo-quality',
-			maxRequests: PHOTO_QUALITY_DAILY_LIMIT,
-			windowMs: 24 * 60 * 60 * 1000,
-		},
+		PHOTO_QUALITY_RATE_LIMIT,
 	)
 	return limit.allowed
+}
+
+/**
+ * Why a photo that is not scored yet is still waiting, for the details panel:
+ * no model is set up (only small photos are judged), or today's budget is
+ * used up, or it is simply in the queue.
+ */
+export async function photoQualityWaitReason(
+	organizationId: string,
+): Promise<'queued' | 'no_model' | 'limited'> {
+	if (!getPhotoQualityAnalyzer()) return 'no_model'
+	const peek = await peekRateLimit(
+		{ type: 'org', value: organizationId },
+		PHOTO_QUALITY_RATE_LIMIT,
+	)
+	return peek.allowed ? 'queued' : 'limited'
 }
 
 export type PhotoQualityBatch = {
@@ -262,8 +299,11 @@ function isModelImageType(value: string): value is ModelImageType {
 
 /**
  * Analyzes up to `PHOTO_QUALITY_BATCH_SIZE` pending images of one
- * organization. Safe to run twice at once: each batch claims its rows first,
- * and a photo is only ever written with the facts it was read with.
+ * organization, `PHOTO_QUALITY_CONCURRENCY` at a time, each read and model
+ * call under its own timeout, so a batch always ends within
+ * `PHOTO_QUALITY_BATCH_WORST_CASE_MS`. Safe to run twice at once: each batch
+ * claims its rows first, and a photo is only ever written with the facts it
+ * was read with.
  */
 export async function processPhotoQualityForOrganization(
 	organizationId: string,
@@ -278,7 +318,7 @@ export async function processPhotoQualityForOrganization(
 		deps.analyzer === undefined ? getPhotoQualityAnalyzer() : deps.analyzer
 	const readImage = deps.readImage ?? readStoredMediaImage
 	const spend = deps.spend ?? spendAnalysis
-	const resolvableWithoutModel = !analyzer
+	const withoutModel = !analyzer
 
 	const startedAt = now()
 	const candidates = await db
@@ -292,32 +332,51 @@ export async function processPhotoQualityForOrganization(
 			attempts: OrganizationMediaAsset.qualityAttempts,
 		})
 		.from(OrganizationMediaAsset)
-		.where(PENDING(organizationId, { now: startedAt, resolvableWithoutModel }))
+		.where(PENDING(organizationId, { now: startedAt, withoutModel }))
 		.orderBy(asc(OrganizationMediaAsset.createdAt))
 		.limit(PHOTO_QUALITY_BATCH_SIZE)
 
+	await deps.beforeClaim?.()
 	// Claim the rows, so a second batch running at the same time (two workflow
 	// instances) skips them instead of paying the model for the same photo.
-	// Only the rows this update returns are ours.
+	// Only the rows this update returns are ours, and only on the file we
+	// selected: a photo replaced since then is left for the next batch, so no
+	// daily analysis is spent on a file that is already gone. The claim also
+	// returns the current failure count, which another batch may have raised
+	// since we read it.
 	const claimed = candidates.length
 		? await db
 				.update(OrganizationMediaAsset)
 				.set({ qualityClaimedAt: startedAt })
 				.where(
 					and(
-						inArray(
-							OrganizationMediaAsset.id,
-							candidates.map((row) => row.id),
+						or(
+							...candidates.map((row) =>
+								and(
+									eq(OrganizationMediaAsset.id, row.id),
+									eq(OrganizationMediaAsset.objectKey, row.objectKey),
+								),
+							),
 						),
 						eq(OrganizationMediaAsset.organizationId, organizationId),
 						isNull(OrganizationMediaAsset.analyzedAt),
+						lt(
+							OrganizationMediaAsset.qualityAttempts,
+							PHOTO_QUALITY_MAX_ATTEMPTS,
+						),
 						unclaimed(startedAt),
 					),
 				)
-				.returning({ id: OrganizationMediaAsset.id })
+				.returning({
+					id: OrganizationMediaAsset.id,
+					attempts: OrganizationMediaAsset.qualityAttempts,
+				})
 		: []
-	const mine = new Set(claimed.map((row) => row.id))
-	const rows = candidates.filter((row) => mine.has(row.id))
+	const attemptsNow = new Map(claimed.map((row) => [row.id, row.attempts]))
+	const rows = candidates.flatMap((row) => {
+		const attempts = attemptsNow.get(row.id)
+		return attempts === undefined ? [] : [{ ...row, attempts }]
+	})
 	const settled = new Set<string>()
 
 	/** Our own claim, still on the same file. */
@@ -333,7 +392,8 @@ export async function processPhotoQualityForOrganization(
 
 	let processed = 0
 	let limited = false
-	for (const row of rows) {
+
+	async function processRow(row: (typeof rows)[number]) {
 		let width = row.width
 		let height = row.height
 		let model: Awaited<ReturnType<PhotoQualityAnalyzer['analyze']>> = null
@@ -343,7 +403,7 @@ export async function processPhotoQualityForOrganization(
 		let image: Awaited<ReturnType<typeof readStoredMediaImage>> | null = null
 		if (!knownSmall || width === null || height === null) {
 			try {
-				image = await readImage(row)
+				image = await withTimeout(readImage(row), PHOTO_QUALITY_READ_TIMEOUT_MS)
 				if (width === null || height === null) {
 					const bytes = image.data
 					const detected = detectRasterImage(
@@ -358,8 +418,9 @@ export async function processPhotoQualityForOrganization(
 					}
 				}
 			} catch (error) {
-				// A format the model cannot read (GIF, AVIF) or a file we cannot load:
-				// the dimensions still say whether it is small, but there is no score.
+				// A format the model cannot read (GIF, AVIF), a file we cannot load
+				// or a read that timed out: the dimensions still say whether it is
+				// small, but there is no score.
 				console.error('Photo quality could not read an image:', {
 					assetId: row.id,
 					error: error instanceof Error ? error.message : 'unknown',
@@ -381,19 +442,21 @@ export async function processPhotoQualityForOrganization(
 				.where(stillOurs(row))
 				.returning({ id: OrganizationMediaAsset.id })
 			if (remembered.length > 0) settled.add(row.id)
-			continue
+			return
 		}
 		// A small photo is flagged without the model; spend a daily analysis only
 		// on a photo the model will actually see.
 		if (image && analyzer && !small && isModelImageType(image.mediaType)) {
-			if (!(await spend(organizationId))) {
+			if (limited || !(await spend(organizationId))) {
 				limited = true
-				break
+				return
 			}
-			model = await analyzer.analyze({
-				data: image.data,
-				mediaType: image.mediaType,
-			})
+			// The analyzer has its own timeout; this one only guards a mock or a
+			// provider that ignores the abort signal.
+			model = await withTimeout(
+				analyzer.analyze({ data: image.data, mediaType: image.mediaType }),
+				PHOTO_QUALITY_MODEL_TIMEOUT_MS,
+			).catch(() => null)
 			if (!model) failed = true
 		}
 
@@ -423,6 +486,22 @@ export async function processPhotoQualityForOrganization(
 		}
 	}
 
+	// A small pool: at most `PHOTO_QUALITY_CONCURRENCY` photos at once; once the
+	// daily budget runs out no worker starts another photo.
+	let next = 0
+	await Promise.all(
+		Array.from(
+			{ length: Math.min(PHOTO_QUALITY_CONCURRENCY, rows.length) },
+			async () => {
+				while (!limited && next < rows.length) {
+					const row = rows[next]!
+					next += 1
+					await processRow(row)
+				}
+			},
+		),
+	)
+
 	// Give back the claims of rows this batch did not settle: the daily limit
 	// stopped it, or a guarded write matched nothing because the file was
 	// replaced (a replace that landed between the select and the claim leaves
@@ -448,7 +527,7 @@ export async function processPhotoQualityForOrganization(
 	const [remaining] = await db
 		.select({ n: sql<number>`count(*)` })
 		.from(OrganizationMediaAsset)
-		.where(PENDING(organizationId, { now: now(), resolvableWithoutModel }))
+		.where(PENDING(organizationId, { now: now(), withoutModel }))
 	return {
 		processed,
 		remaining: Number(remaining?.n ?? 0),
@@ -456,43 +535,69 @@ export async function processPhotoQualityForOrganization(
 	}
 }
 
-/** Organizations the hourly sweep looks at per call. */
+/** Organizations the hourly sweep wakes per call. */
 const SWEEP_ORGANIZATIONS = 25
+/** Organizations the sweep scores itself when jobs-cron cannot be reached. */
+const SWEEP_INLINE_ORGANIZATIONS = 1
 
 /**
- * The hourly sweep: organizations with the flag on and images waiting, oldest
- * waiting image first. Bounded work per call; the next hour continues.
+ * The hourly sweep: organizations with the flag on and a photo that can make
+ * progress right now, oldest such photo first. Bounded work per call; the
+ * next hour continues.
  */
 export async function sweepPhotoQuality(
 	deps: PhotoQualityDeps & {
 		wake?: (organizationId: string) => Promise<boolean>
 	} = {},
 ) {
-	// The flag is checked in SQL first (an organization row, or the system
-	// row), so the window is never filled by organizations that cannot be
-	// scored: the flag defaults off. `getFeatureFlag` decides for each one.
-	const flagIsOn = (level: 'organization' | 'system') =>
-		sql`EXISTS (SELECT 1 FROM ${ConfigFlag} WHERE ${ConfigFlag.key} = ${MEDIA_FLAG_KEYS.photoQuality} AND ${ConfigFlag.level} = ${level} ${
-			level === 'organization'
-				? sql`AND ${ConfigFlag.organizationId} = ${OrganizationMediaAsset.organizationId}`
-				: sql``
-		} AND ${ConfigFlag.value} IN ('true', '"true"', '1'))`
+	const now = (deps.now ?? (() => new Date()))()
+	const analyzer =
+		deps.analyzer === undefined ? getPhotoQualityAnalyzer() : deps.analyzer
+	// The flag is checked in SQL first (an organization row that is on, or the
+	// system row on and no organization row turning it off), so the window is
+	// never filled by organizations that cannot be scored: the flag defaults
+	// off. `getFeatureFlag` still decides for each one.
+	// Every value `isMediaFlagOn` accepts, stored as JSON (`true`, `"on"`, ...).
+	const on = sql`IN ('true', '1', 'on', 'yes')`
+	const flagIsOn = sql`(EXISTS (SELECT 1 FROM ${ConfigFlag} WHERE ${ConfigFlag.key} = ${MEDIA_FLAG_KEYS.photoQuality} AND ${ConfigFlag.level} = 'organization' AND ${ConfigFlag.organizationId} = ${OrganizationMediaAsset.organizationId} AND lower(trim(${ConfigFlag.value}, '" ')) ${on}) OR (EXISTS (SELECT 1 FROM ${ConfigFlag} WHERE ${ConfigFlag.key} = ${MEDIA_FLAG_KEYS.photoQuality} AND ${ConfigFlag.level} = 'system' AND lower(trim(${ConfigFlag.value}, '" ')) ${on}) AND NOT EXISTS (SELECT 1 FROM ${ConfigFlag} WHERE ${ConfigFlag.key} = ${MEDIA_FLAG_KEYS.photoQuality} AND ${ConfigFlag.level} = 'organization' AND ${ConfigFlag.organizationId} = ${OrganizationMediaAsset.organizationId})))`
+	// Under today's model budget: the same rows `checkRateLimit` counts.
+	const windowStart = now.getTime() - PHOTO_QUALITY_RATE_LIMIT.windowMs
+	const keyPrefix = rateLimitKeyId(
+		{ type: 'org', value: '' },
+		PHOTO_QUALITY_RATE_LIMIT,
+	)
+	const underBudget = sql`(SELECT count(*) FROM ${RateLimitEntry} WHERE ${RateLimitEntry.keyId} = ${keyPrefix} || ${OrganizationMediaAsset.organizationId} AND ${RateLimitEntry.createdAt} >= ${windowStart}) < ${PHOTO_QUALITY_RATE_LIMIT.maxRequests}`
+	// A photo can make progress now when nobody holds it and either it can be
+	// judged without the model, or a model is set up and the budget is left.
+	// Organizations whose photos are all stuck (no key and only big photos, the
+	// budget used up, every photo claimed) never take a slot.
+	const canProgress = analyzer
+		? or(resolvableWithoutModel(), underBudget)!
+		: resolvableWithoutModel()
 	const rows = await db
 		.select({ organizationId: OrganizationMediaAsset.organizationId })
 		.from(OrganizationMediaAsset)
-		.where(and(...WAITING(), or(flagIsOn('organization'), flagIsOn('system'))))
+		.where(and(...WAITING(), unclaimed(now), canProgress, flagIsOn))
 		.groupBy(OrganizationMediaAsset.organizationId)
 		.orderBy(sql`min(${OrganizationMediaAsset.createdAt})`)
 		.limit(SWEEP_ORGANIZATIONS)
 	const flagOn = deps.flagOn ?? isPhotoQualityEnabled
 	const wake = deps.wake ?? wakePhotoQualityWorkflow
 	let woken = 0
+	let inline = 0
 	for (const { organizationId } of rows) {
 		if (!(await flagOn(organizationId))) continue
-		// The workflow does the paced work; when it cannot be reached, do one
-		// batch here so the sweep alone still makes progress.
-		if (await wake(organizationId)) woken += 1
-		else await processPhotoQualityForOrganization(organizationId, deps)
+		if (await wake(organizationId)) {
+			woken += 1
+			continue
+		}
+		// The workflow does the paced work. When it cannot be reached, score one
+		// organization here so the sweep alone still makes progress, but never
+		// more: a cron request must stay well inside the Worker's limits.
+		if (inline < SWEEP_INLINE_ORGANIZATIONS) {
+			inline += 1
+			await processPhotoQualityForOrganization(organizationId, deps)
+		}
 	}
-	return { organizations: rows.length, woken }
+	return { organizations: rows.length, woken, inline }
 }

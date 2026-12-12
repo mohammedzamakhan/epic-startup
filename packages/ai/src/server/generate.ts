@@ -51,25 +51,40 @@ export type GenerateObjectFilePart = {
 	mediaType: GenerateObjectFileMediaType
 }
 
-export type GenerateObjectOptions<OBJECT> = {
+export type GenerateStructuredOptions<OBJECT> = {
 	schema: FlexibleSchema<OBJECT>
 	system?: string
 	prompt: string
 	files?: readonly GenerateObjectFilePart[]
 	modelName?: string
 	abortSignal?: AbortSignal
-	/** Replaces the SDK call (tests). */
-	run?: typeof generateText
+	/**
+	 * Provider retries after a retryable error (the SDK default is 2). A caller
+	 * that spends a budget per request passes 0 and retries itself.
+	 */
+	maxRetries?: number
 }
 
 /**
  * Generates one object that matches a schema, optionally looking at files
  * (images or a PDF). The caller still validates the result again: a model can
  * return something that parses but is unsafe to use, so this is only the
- * first gate. Mocks belong to the caller, which knows its own fixtures.
+ * first gate. Mocks belong to the caller, which knows its own fixtures. Named
+ * apart from the `ai` SDK's own `generateObject`.
  */
-export async function generateObject<OBJECT>(
-	options: GenerateObjectOptions<OBJECT>,
+export async function generateStructured<OBJECT>(
+	options: GenerateStructuredOptions<OBJECT>,
+): Promise<OBJECT> {
+	return runGenerateStructured(generateText, options)
+}
+
+/**
+ * The implementation, with the SDK call passed in. Internal: tests import it
+ * from this file; the package entry only exports `generateStructured`.
+ */
+export async function runGenerateStructured<OBJECT>(
+	run: typeof generateText,
+	options: GenerateStructuredOptions<OBJECT>,
 ): Promise<OBJECT> {
 	const {
 		schema,
@@ -78,7 +93,7 @@ export async function generateObject<OBJECT>(
 		files = [],
 		modelName = 'models/gemini-2.5-flash',
 		abortSignal,
-		run = generateText,
+		maxRetries,
 	} = options
 	for (const file of files) {
 		if (
@@ -101,6 +116,7 @@ export async function generateObject<OBJECT>(
 				output,
 				system,
 				abortSignal,
+				maxRetries,
 				messages: [
 					{
 						role: 'user',
@@ -120,6 +136,7 @@ export async function generateObject<OBJECT>(
 				output,
 				system,
 				abortSignal,
+				maxRetries,
 				prompt,
 			})
 	return result.output as OBJECT

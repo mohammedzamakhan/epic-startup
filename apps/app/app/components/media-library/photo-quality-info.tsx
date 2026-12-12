@@ -18,47 +18,68 @@ export type PhotoQuality = {
 	analyzed: boolean
 }
 
+/**
+ * Why a photo without a score is still waiting: in the queue, no model is
+ * set up (only small photos are judged), or today's checks are used up.
+ */
+export type PhotoQualityWaitReason = 'queued' | 'no_model' | 'limited'
+
 /** Whether the library should flag this photo as needing a better one. */
 export function needsBetterPhoto(photo: PhotoQuality) {
 	return isWeakPhoto({ score: photo.qualityScore, issues: photo.qualityIssues })
 }
 
-/** The score on a library card: advisory, never blocks anything. */
+/**
+ * The score on a library card: advisory, never blocks anything. The number
+ * alone means little to a screen reader, so it carries a full description;
+ * the opaque backing keeps it readable on any photo.
+ */
 export function QualityBadge({ photo }: { photo: PhotoQuality }) {
 	const { _ } = useLingui()
-	if (!photo.analyzed && photo.qualityScore === null) return null
-	const weak = needsBetterPhoto(photo)
 	if (photo.qualityScore === null && photo.qualityIssues.length === 0) {
 		return null
 	}
+	const weak = needsBetterPhoto(photo)
+	const issues = photo.qualityIssues
+		.map((issue) => _(QUALITY_ISSUE_LABELS[issue]))
+		.join(', ')
+	const score = photo.qualityScore
+	const summary =
+		score !== null
+			? weak
+				? _(msg`Photo quality ${score} out of 100, needs a better photo`)
+				: _(msg`Photo quality ${score} out of 100`)
+			: _(msg`Needs a better photo`)
 	return (
-		<Badge
-			variant={weak ? 'warning' : 'secondary'}
-			className="pointer-events-none"
-			title={
-				photo.qualityIssues.length > 0
-					? photo.qualityIssues
-							.map((issue) => _(QUALITY_ISSUE_LABELS[issue]))
-							.join(', ')
-					: undefined
-			}
-		>
-			{photo.qualityScore !== null ? (
-				<span className="tabular-nums">{photo.qualityScore}</span>
-			) : (
-				<Trans>Needs a better photo</Trans>
-			)}
-		</Badge>
+		<span className="bg-background inline-flex rounded-sm shadow-sm">
+			<Badge
+				variant={weak ? 'warning' : 'secondary'}
+				title={issues || undefined}
+			>
+				<span aria-hidden>
+					{score !== null ? (
+						<span className="tabular-nums">{score}</span>
+					) : (
+						<Trans>Needs a better photo</Trans>
+					)}
+				</span>
+				<span className="sr-only">
+					{issues ? `${summary}: ${issues}` : summary}
+				</span>
+			</Badge>
+		</span>
 	)
 }
 
 /** Details dialog: the score, the plain issues, and the way to fix them. */
 export function PhotoQualityInfo({
 	photo,
+	waitReason = 'queued',
 	canFix,
 	onFix,
 }: {
 	photo: PhotoQuality
+	waitReason?: PhotoQualityWaitReason
 	canFix: boolean
 	onFix: () => void
 }) {
@@ -70,9 +91,24 @@ export function PhotoQualityInfo({
 			<Label className="text-xs font-medium">
 				<Trans>Photo quality</Trans>
 			</Label>
-			{!photo.analyzed && photo.qualityScore === null ? (
+			{!photo.analyzed &&
+			photo.qualityScore === null &&
+			photo.qualityIssues.length === 0 ? (
 				<p className="text-muted-foreground text-xs">
-					<Trans>Checking this photo. A score appears in a few minutes.</Trans>
+					{waitReason === 'no_model' ? (
+						<Trans>
+							Photo scoring is not set up, so only small photos are checked.
+						</Trans>
+					) : waitReason === 'limited' ? (
+						<Trans>
+							Today's photo checks are used up. This photo is checked within a
+							day.
+						</Trans>
+					) : (
+						<Trans>
+							Checking this photo. A score appears in a few minutes.
+						</Trans>
+					)}
 				</p>
 			) : photo.qualityScore === null && photo.qualityIssues.length === 0 ? (
 				<p className="text-muted-foreground text-xs">
