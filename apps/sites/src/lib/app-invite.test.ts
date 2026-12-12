@@ -236,6 +236,30 @@ describe('the browser side', () => {
 		expect(second.link.href).toBe('/get-app?store=app_store&p=banner')
 	})
 
+	it('never shows inside the app when session storage refuses writes', () => {
+		const page = setup({
+			ua: IPHONE,
+			url: 'https://acme.example.test/?inapp=1',
+			local: { [INVITE_STORAGE.visits]: '5' },
+		})
+		page.session.setItem = () => {
+			throw new Error('QuotaExceededError')
+		}
+		runAppInviteBanner(page.root, page.win)
+		expect(page.root.hidden).toBe(true)
+	})
+
+	it('counts no visit when the session marker cannot be stored', () => {
+		const page = setup({ ua: IPHONE })
+		page.session.setItem = () => {
+			throw new Error('QuotaExceededError')
+		}
+		runAppInviteBanner(page.root, page.win)
+		runAppInviteBanner(page.root, page.win)
+		expect(page.local.map.get(INVITE_STORAGE.visits)).toBeUndefined()
+		expect(page.root.hidden).toBe(true)
+	})
+
 	it('dismisses for 30 days', () => {
 		const page = setup({ ua: IPHONE, local: { [INVITE_STORAGE.visits]: '2' } })
 		runAppInviteBanner(page.root, page.win)

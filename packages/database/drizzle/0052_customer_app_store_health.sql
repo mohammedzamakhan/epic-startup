@@ -37,4 +37,5 @@ CREATE TABLE `CustomerAppTap` (
 	FOREIGN KEY (`appId`) REFERENCES `CustomerApp`(`id`) ON UPDATE cascade ON DELETE cascade
 );
 --> statement-breakpoint
+CREATE INDEX `CustomerAppTap_day_idx` ON `CustomerAppTap` (`day`);--> statement-breakpoint
 ALTER TABLE `CustomerApp` ADD `inviteSettings` text;

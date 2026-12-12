@@ -11,6 +11,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { loader as sitePageLoader } from '#app/routes/resources+/sites.page.ts'
 import { createOrganization } from '#app/utils/organization/organizations.server.ts'
 import { signSitePreviewToken } from '#app/utils/sites/preview-token.server.ts'
+import { deepLocalize } from '#app/utils/sites/public-org.server.ts'
 import {
 	deprovisionTenantDatabase,
 	provisionTenantDatabase,
@@ -42,6 +43,24 @@ function heroHeading(body: PublicPageBody) {
 	return body.sections.find((section) => section.type === 'hero')?.config
 		.heading
 }
+
+describe('deepLocalize', () => {
+	it('resolves a language map whose values are all empty to an empty string', () => {
+		expect(deepLocalize('{"en":""}', 'en', 'en')).toBe('')
+		expect(deepLocalize('{"en":"  ","ar":""}', 'ar', 'en')).toBe('')
+		expect(deepLocalize({ heading: '{"en":""}' }, 'en', 'en')).toEqual({
+			heading: '',
+		})
+	})
+
+	it('keeps filled translations and unrelated JSON strings', () => {
+		expect(deepLocalize('{"en":"Hi","ar":"مرحبا"}', 'ar', 'en')).toBe('مرحبا')
+		expect(deepLocalize('{"en":"", "x": 1}', 'en', 'en')).toBe(
+			'{"en":"", "x": 1}',
+		)
+		expect(deepLocalize('{broken', 'en', 'en')).toBe('{broken')
+	})
+})
 
 describe('public site pages', () => {
 	beforeEach(() => {

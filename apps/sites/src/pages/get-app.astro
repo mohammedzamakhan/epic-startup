@@ -9,6 +9,7 @@ import {
 } from '~/lib/app-invite'
 import { siteContainer } from '~/lib/media'
 import { recordAppTap } from '~/lib/org'
+import { runAfterResponse } from '~/lib/wait-until'
 
 /**
  * `/get-app`: the site's own link to the organization's app. A tap is counted
@@ -39,12 +40,7 @@ if (store && target) {
 			placement,
 			store,
 		})
-		const cfContext = (Astro.locals as any)?.cfContext
-		if (typeof cfContext?.waitUntil === 'function') {
-			cfContext.waitUntil(tap)
-		} else {
-			void tap
-		}
+		runAfterResponse(Astro.locals, tap)
 	}
 	// Never cached: every tap is counted here.
 	return new Response(null, {
@@ -63,6 +59,6 @@ const title = i18n._(msg`Get the app`)
 	noIndex
 >
 	<div class:list={[siteContainer, 'py-12']}>
-		<AppInviteSection organization={organization} placement={placement} qr />
+		<AppInviteSection organization={organization} placement={placement} qr always />
 	</div>
 </SitePage>

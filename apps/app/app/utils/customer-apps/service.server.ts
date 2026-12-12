@@ -14,6 +14,7 @@ import {
 	customerAppSlugSchema,
 	type CustomerAppStore,
 	CUSTOMER_APP_PLATFORMS,
+	CUSTOMER_APP_STORES,
 	DISPLAY_NAME_MAX,
 	displayNameSchema,
 	iconBackgroundSchema,
@@ -37,6 +38,8 @@ import {
 	and,
 	CustomerApp,
 	CustomerAppBuild,
+	CustomerAppStoreHealth,
+	CustomerAppStoreReview,
 	db,
 	eq,
 	inArray,
@@ -484,6 +487,23 @@ export async function updateCustomerApp(
 		}
 		set.storeUrls = JSON.stringify(parsed.data)
 	}
+	const previousUrls = readStoreUrls(app.storeUrls)
+	const nextUrls = set.storeUrls ? readStoreUrls(set.storeUrls) : previousUrls
+	const finalIos = nextBinding?.iosBundleId ?? current?.iosBundleId
+	const finalAndroid = nextBinding?.androidPackage ?? current?.androidPackage
+	// The website links to the Play listing and health reads the bound
+	// package: they must be the same app.
+	if (
+		(set.storeUrls !== undefined || nextBinding) &&
+		nextUrls.play_store &&
+		finalAndroid &&
+		new URL(nextUrls.play_store).searchParams.get('id') !== finalAndroid
+	) {
+		return fail(
+			'store_url_mismatch',
+			'The Google Play link is for another package.',
+		)
+	}
 
 	if (nextBinding) {
 		// The identity and the registry fields commit together. The binding
@@ -520,8 +540,55 @@ export async function updateCustomerApp(
 			.returning({ id: CustomerApp.id })
 		if (!updated) return fail('not_found', 'App not found.')
 	}
-	if (identityTouched) await purgeSite(organization)
+	await forgetStaleStoreHealth(app.id, {
+		app_store: {
+			identity: Boolean(current) && finalIos !== current?.iosBundleId,
+			link: nextUrls.app_store !== previousUrls.app_store,
+		},
+		play_store: {
+			identity: Boolean(current) && finalAndroid !== current?.androidPackage,
+			link: nextUrls.play_store !== previousUrls.play_store,
+		},
+	})
+	if (identityTouched || set.storeUrls !== undefined) {
+		await purgeSite(organization)
+	}
 	return { ok: true, appId: app.id }
+}
+
+/**
+ * Store health describes one app at one listing. When a draft's id or a store
+ * link changes, that store's health is dropped (it is read again, and the
+ * website shows the store only once it is live), and a new id also drops the
+ * reviews, which were another app's.
+ */
+async function forgetStaleStoreHealth(
+	appId: string,
+	changed: Record<CustomerAppStore, { identity: boolean; link: boolean }>,
+) {
+	for (const store of CUSTOMER_APP_STORES) {
+		const { identity, link } = changed[store]
+		if (identity || link) {
+			await db
+				.delete(CustomerAppStoreHealth)
+				.where(
+					and(
+						eq(CustomerAppStoreHealth.appId, appId),
+						eq(CustomerAppStoreHealth.store, store),
+					),
+				)
+		}
+		if (identity) {
+			await db
+				.delete(CustomerAppStoreReview)
+				.where(
+					and(
+						eq(CustomerAppStoreReview.appId, appId),
+						eq(CustomerAppStoreReview.store, store),
+					),
+				)
+		}
+	}
 }
 
 /**

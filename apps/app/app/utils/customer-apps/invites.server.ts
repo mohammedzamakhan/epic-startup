@@ -103,7 +103,7 @@ export async function loadPublicCustomerAppInvite(
 export async function updateInviteSettings(input: {
 	organizationId: string
 	settings: InviteSettings
-}): Promise<ServiceResult<{ appId: string }>> {
+}): Promise<ServiceResult<{ appId: string; cachePurged: boolean }>> {
 	const parsed = inviteSettingsSchema.safeParse(input.settings)
 	if (!parsed.success) {
 		return { ok: false, code: 'invalid', message: 'Check the invite settings.' }
@@ -125,11 +125,13 @@ export async function updateInviteSettings(input: {
 		.from(Organization)
 		.where(eq(Organization.id, input.organizationId))
 		.limit(1)
-	await purgeOrganizationSiteCache(
+	// The save stands either way; the page says when the website may keep
+	// showing the old setting until its cache expires (saving again retries).
+	const cachePurged = await purgeOrganizationSiteCache(
 		input.organizationId,
 		organization?.slug,
 	).catch(() => false)
-	return { ok: true, appId: updated.id }
+	return { ok: true, appId: updated.id, cachePurged }
 }
 
 /** `YYYY-MM-DD` in UTC. */

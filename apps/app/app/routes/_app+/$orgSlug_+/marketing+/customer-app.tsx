@@ -1,3 +1,5 @@
+import { getFormProps, useForm } from '@conform-to/react'
+import { getZodConstraint, parseWithZod } from '@conform-to/zod/v4'
 import { type MessageDescriptor } from '@lingui/core'
 import { msg, Trans } from '@lingui/macro'
 import { useLingui } from '@lingui/react'
@@ -5,7 +7,6 @@ import {
 	formatRating,
 	INVITE_BANNER_TEXT_MAX,
 	INVITE_PLACEMENTS,
-	inviteSettingsSchema,
 	type InvitePlacement,
 } from '@repo/common/customer-app'
 import { Alert, AlertDescription, AlertTitle } from '@repo/ui/alert'
@@ -30,13 +31,13 @@ import {
 	TableHeader,
 	TableRow,
 } from '@repo/ui/table'
-import { useId } from 'react'
 import {
 	type ActionFunctionArgs,
 	type LoaderFunctionArgs,
 	useFetcher,
 	useLoaderData,
 } from 'react-router'
+import { z } from 'zod'
 import { requireCustomerAppAccess } from '#app/utils/customer-apps/access.server.ts'
 import {
 	accountCheckTitle,
@@ -65,22 +66,39 @@ export async function action({ request, params }: ActionFunctionArgs) {
 	const access = await requireCustomerAppAccess(request, params.orgSlug, {
 		write: true,
 	})
-	const form = await request.formData()
-	const parsed = inviteSettingsSchema.safeParse({
-		banner: form.get('banner') === 'on',
-		footer: form.get('footer') === 'on',
-		bannerText: String(form.get('bannerText') ?? ''),
+	const submission = parseWithZod(await request.formData(), {
+		schema: InviteFormSchema,
 	})
-	if (!parsed.success) return { ok: false as const }
+	if (submission.status !== 'success') {
+		return { ok: false as const, result: submission.reply(), cachePurged: true }
+	}
 	const result = await updateInviteSettings({
 		organizationId: access.organization.id,
-		settings: parsed.data,
+		settings: submission.value,
 	})
 	if (!result.ok && result.code === 'not_found') {
 		throw new Response('Not Found', { status: 404 })
 	}
-	return { ok: result.ok }
+	if (!result.ok) {
+		return {
+			ok: false as const,
+			result: submission.reply({ formErrors: [result.message] }),
+			cachePurged: true,
+		}
+	}
+	return {
+		ok: true as const,
+		result: submission.reply(),
+		cachePurged: result.cachePurged,
+	}
 }
+
+/** The invitation form: an unchecked switch sends nothing, an empty text is the default. */
+const InviteFormSchema = z.object({
+	banner: z.boolean().default(false),
+	footer: z.boolean().default(false),
+	bannerText: z.string().trim().max(INVITE_BANNER_TEXT_MAX).default(''),
+})
 
 const PLACEMENT_LABELS = {
 	banner: msg`Phone banner`,
@@ -283,9 +301,15 @@ function InviteCard() {
 	const { _ } = useLingui()
 	const { view, canWrite } = useLoaderData<typeof loader>()
 	const fetcher = useFetcher<typeof action>()
-	const textId = useId()
-	const bannerId = useId()
-	const footerId = useId()
+	const [form, fields] = useForm({
+		id: 'customer-app-invites',
+		constraint: getZodConstraint(InviteFormSchema),
+		lastResult: fetcher.data?.result,
+		shouldRevalidate: 'onInput',
+		onValidate({ formData }) {
+			return parseWithZod(formData, { schema: InviteFormSchema })
+		},
+	})
 	return (
 		<Card>
 			<CardHeader>
@@ -301,55 +325,85 @@ function InviteCard() {
 				</CardDescription>
 			</CardHeader>
 			<CardContent>
-				<fetcher.Form method="post" className="flex flex-col gap-4">
+				<fetcher.Form
+					method="post"
+					className="flex flex-col gap-4"
+					{...getFormProps(form)}
+				>
 					<div className="flex items-center justify-between gap-4">
-						<Label htmlFor={bannerId}>
+						<Label htmlFor={fields.banner.id}>
 							<Trans>Phone banner</Trans>
 						</Label>
 						<Switch
-							id={bannerId}
-							name="banner"
+							id={fields.banner.id}
+							name={fields.banner.name}
 							defaultChecked={view.invite.banner}
 							disabled={!canWrite}
 						/>
 					</div>
 					<div className="flex items-center justify-between gap-4">
-						<Label htmlFor={footerId}>
+						<Label htmlFor={fields.footer.id}>
 							<Trans>Website footer</Trans>
 						</Label>
 						<Switch
-							id={footerId}
-							name="footer"
+							id={fields.footer.id}
+							name={fields.footer.name}
 							defaultChecked={view.invite.footer}
 							disabled={!canWrite}
 						/>
 					</div>
 					<div className="flex flex-col gap-1">
-						<Label htmlFor={textId}>
+						<Label htmlFor={fields.bannerText.id}>
 							<Trans>Banner text</Trans>
 						</Label>
 						<Input
-							id={textId}
-							name="bannerText"
+							id={fields.bannerText.id}
+							name={fields.bannerText.name}
 							defaultValue={view.invite.bannerText}
 							maxLength={INVITE_BANNER_TEXT_MAX}
 							placeholder={_(msg`Get our app`)}
 							disabled={!canWrite}
+							aria-invalid={fields.bannerText.errors ? true : undefined}
+							aria-describedby={
+								fields.bannerText.errors
+									? fields.bannerText.errorId
+									: fields.bannerText.descriptionId
+							}
 						/>
-						<p className="text-muted-foreground text-xs">
+						<p
+							id={fields.bannerText.descriptionId}
+							className="text-muted-foreground text-xs"
+						>
 							<Trans>
 								Leave empty to use the default text in each language.
 							</Trans>
 						</p>
+						{fields.bannerText.errors ? (
+							<p
+								id={fields.bannerText.errorId}
+								className="text-destructive text-xs"
+								role="alert"
+							>
+								<Trans>Use at most {INVITE_BANNER_TEXT_MAX} characters.</Trans>
+							</p>
+						) : null}
 					</div>
 					{canWrite ? (
 						<div className="flex items-center gap-3">
 							<Button type="submit" disabled={fetcher.state !== 'idle'}>
 								<Trans>Save</Trans>
 							</Button>
-							{fetcher.data?.ok ? (
+							{fetcher.data?.ok && fetcher.data.cachePurged ? (
 								<span className="text-muted-foreground text-sm" role="status">
 									<Trans>Saved.</Trans>
+								</span>
+							) : null}
+							{fetcher.data?.ok && !fetcher.data.cachePurged ? (
+								<span className="text-muted-foreground text-sm" role="status">
+									<Trans>
+										Saved. Your website may show the previous setting for up to
+										a day; save again to retry the refresh.
+									</Trans>
 								</span>
 							) : null}
 							{fetcher.data && !fetcher.data.ok ? (

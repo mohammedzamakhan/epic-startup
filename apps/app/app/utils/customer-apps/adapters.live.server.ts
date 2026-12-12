@@ -13,6 +13,12 @@ import {
 
 type FetchLike = (input: string, init?: RequestInit) => Promise<Response>
 
+/**
+ * The default transport. Workers' `fetch` rejects any receiver but the global
+ * scope, so it is never stored and called as a method of the adapter.
+ */
+const globalFetch: FetchLike = (input, init) => globalThis.fetch(input, init)
+
 const TIMEOUT_MS = 8_000
 
 export type WorkflowOptions = {
@@ -34,7 +40,10 @@ export class WorkflowBuildAdapter implements BuildAdapter {
 	private readonly options: WorkflowOptions | null
 	private readonly fetchImpl: FetchLike
 
-	constructor(options: WorkflowOptions | null, fetchImpl: FetchLike = fetch) {
+	constructor(
+		options: WorkflowOptions | null,
+		fetchImpl: FetchLike = globalFetch,
+	) {
 		this.options = options
 		this.fetchImpl = fetchImpl
 		this.name = options ? 'github-workflow' : 'recorded'
@@ -135,7 +144,7 @@ export class PublicStoreAdapter implements StoreAdapter {
 	readonly name = 'public'
 	private readonly fetchImpl: FetchLike
 
-	constructor(fetchImpl: FetchLike = fetch) {
+	constructor(fetchImpl: FetchLike = globalFetch) {
 		this.fetchImpl = fetchImpl
 	}
 
@@ -180,7 +189,18 @@ export class PublicStoreAdapter implements StoreAdapter {
 				userRatingCount?: unknown
 			}>
 		} | null
-		if (!lookup || !Array.isArray(lookup.results)) {
+		// Every row must be a result with a bundle id; anything else is a
+		// response we cannot read, not proof the app is missing.
+		if (
+			!lookup ||
+			!Array.isArray(lookup.results) ||
+			!lookup.results.every(
+				(row: unknown) =>
+					typeof row === 'object' &&
+					row !== null &&
+					typeof (row as { bundleId?: unknown }).bundleId === 'string',
+			)
+		) {
 			throw new StoreUnreachableError('bad_response')
 		}
 		const hit = lookup.results.find((row) => row.bundleId === app.iosBundleId)
@@ -230,14 +250,76 @@ export class PublicStoreAdapter implements StoreAdapter {
 }
 
 /**
- * The page is the package's own Play listing: its canonical link is
- * `.../store/apps/details?id=<package>`, ended by a quote or the next query
- * parameter (so `com.acme.app.other` does not count for `com.acme.app`).
+ * The value of one attribute in a tag's source (`<link ... >`), quoted with
+ * either quote or unquoted. A plain scan, no pattern matching.
+ */
+function attribute(tag: string, name: string): string | null {
+	const lower = tag.toLowerCase()
+	let from = 0
+	while (from < lower.length) {
+		const at = lower.indexOf(name, from)
+		if (at < 0) return null
+		from = at + name.length
+		const before = lower[at - 1]
+		if (
+			before !== ' ' &&
+			before !== '\t' &&
+			before !== '\n' &&
+			before !== '\r'
+		) {
+			continue
+		}
+		let index = at + name.length
+		while (lower[index] === ' ') index += 1
+		if (lower[index] !== '=') continue
+		index += 1
+		while (lower[index] === ' ') index += 1
+		const quote = tag[index]
+		if (quote === '"' || quote === "'") {
+			const close = tag.indexOf(quote, index + 1)
+			return close < 0 ? null : tag.slice(index + 1, close)
+		}
+		let stop = index
+		while (stop < tag.length && !' \t\n\r/>'.includes(tag[stop]!)) stop += 1
+		return tag.slice(index, stop)
+	}
+	return null
+}
+
+/**
+ * The page is the package's own Play listing: its `<link rel="canonical">`
+ * href is `https://play.google.com/store/apps/details?id=<package>`. Search,
+ * suggestion and "not available" pages may mention or link the package, but
+ * their canonical link is another page.
  */
 export function isPlayListing(html: string, androidPackage: string): boolean {
-	if (!html.includes('rel="canonical"')) return false
-	const target = `/store/apps/details?id=${androidPackage}`
-	return ['"', '&amp;', '&'].some((end) => html.includes(target + end))
+	const lower = html.toLowerCase()
+	let from = 0
+	while (from < lower.length) {
+		const start = lower.indexOf('<link', from)
+		if (start < 0) return false
+		const end = lower.indexOf('>', start)
+		if (end < 0) return false
+		from = end + 1
+		const tag = html.slice(start, end)
+		const rel = (attribute(tag, 'rel') ?? '').toLowerCase().split(' ')
+		if (!rel.includes('canonical')) continue
+		const href = attribute(tag, 'href')
+		if (!href) return false
+		let url: URL
+		try {
+			url = new URL(href.replaceAll('&amp;', '&'))
+		} catch {
+			return false
+		}
+		return (
+			url.protocol === 'https:' &&
+			url.hostname === 'play.google.com' &&
+			url.pathname === '/store/apps/details' &&
+			url.searchParams.get('id') === androidPackage
+		)
+	}
+	return false
 }
 
 /** Apple's customer reviews feed. Entries that are not a rated review are skipped. */
@@ -261,6 +343,8 @@ export function parseAppleReviews(feed: unknown): StoreReview[] {
 			continue
 		}
 		const at = Date.parse(String(e.updated?.label ?? ''))
+		// Without its own date a review would sort as the newest: skip it.
+		if (!Number.isFinite(at)) continue
 		const title = e.title?.label
 		const version = e['im:version']?.label
 		reviews.push({
@@ -269,7 +353,7 @@ export function parseAppleReviews(feed: unknown): StoreReview[] {
 			title: typeof title === 'string' ? title.slice(0, 200) : null,
 			body: body.slice(0, 4_000),
 			appVersion: typeof version === 'string' ? version.slice(0, 40) : null,
-			reviewedAt: Number.isFinite(at) ? at : Date.now(),
+			reviewedAt: at,
 		})
 		if (reviews.length >= 50) break
 	}

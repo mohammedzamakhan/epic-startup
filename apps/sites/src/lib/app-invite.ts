@@ -117,10 +117,18 @@ export function placementStores(
 	app: PublicCustomerAppInvite | null | undefined,
 	placement: InvitePlacement,
 	localePrefix = '',
+	/**
+	 * `/get-app` itself always shows the live stores: a switched-off banner
+	 * or footer only stops its own placement (and its taps still count as
+	 * that placement, which the App then refuses to count).
+	 */
+	options: { ignoreSwitch?: boolean } = {},
 ): PlacementStore[] {
 	if (!app) return []
-	if (placement === 'banner' && !app.invite.banner) return []
-	if (placement === 'footer' && !app.invite.footer) return []
+	if (!options.ignoreSwitch) {
+		if (placement === 'banner' && !app.invite.banner) return []
+		if (placement === 'footer' && !app.invite.footer) return []
+	}
 	const out: PlacementStore[] = []
 	for (const store of ['app_store', 'play_store'] as const) {
 		if (app.stores[store]) {

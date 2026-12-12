@@ -1,5 +1,6 @@
 import {
 	CUSTOMER_APP_STORES,
+	type CustomerAppStore,
 	liveStores,
 	readCustomerAppBinding,
 	readStoreUrls,
@@ -22,6 +23,8 @@ import { purgeOrganizationSiteCache } from '#app/utils/sites/kv-cache.server.ts'
 import { getCustomerAppAdapters } from './adapters.select.server.ts'
 import {
 	storeCountryForRegion,
+	type StoreReview,
+	type StoreSnapshot,
 	StoreUnreachableError,
 } from './adapters.server.ts'
 import {
@@ -42,9 +45,20 @@ import {
  */
 
 /** Apps read per job run; the rest stay due for the next run. */
-const REVIEW_INSERT_CHUNK = 20
-
 export const MAX_APPS_PER_RUN = 50
+
+/** D1 rejects a statement that binds more than 100 parameters. */
+const D1_MAX_BOUND_PARAMETERS = 100
+/**
+ * A review row binds all 9 columns (id from `$defaultFn`; null title and app
+ * version are bound too). The test builds a full chunk with `toSQL()` and
+ * fails if this count goes stale. LibSQL in tests allows far more.
+ */
+const REVIEW_INSERT_PARAMS_PER_ROW = 9
+/** 11 rows, 99 parameters. */
+export const REVIEW_INSERT_CHUNK = Math.floor(
+	D1_MAX_BOUND_PARAMETERS / REVIEW_INSERT_PARAMS_PER_ROW,
+)
 
 /** Reviews kept per app (newest first). */
 export const MAX_REVIEWS_PER_APP = 200
@@ -62,15 +76,49 @@ async function healthRows(appId: string): Promise<HealthRow[]> {
 		.where(eq(CustomerAppStoreHealth.appId, appId))
 }
 
-/** Every store was read within the interval. */
-function checkedRecently(rows: HealthRow[], now: number) {
-	return CUSTOMER_APP_STORES.every((store) => {
-		const row = rows.find((entry) => entry.store === store)
-		return (
-			row?.lastCheckedAt &&
-			now - row.lastCheckedAt.getTime() < STORE_HEALTH_INTERVAL_MS
+/** This store was read within the interval. */
+function storeCheckedRecently(
+	rows: HealthRow[],
+	store: CustomerAppStore,
+	now: number,
+) {
+	const row = rows.find((entry) => entry.store === store)
+	return Boolean(
+		row?.lastCheckedAt &&
+		now - row.lastCheckedAt.getTime() < STORE_HEALTH_INTERVAL_MS,
+	)
+}
+
+/** One insert of up to `REVIEW_INSERT_CHUNK` reviews; known ones are skipped. */
+export function reviewInsert(
+	appId: string,
+	store: CustomerAppStore,
+	reviews: StoreReview[],
+) {
+	return db
+		.insert(CustomerAppStoreReview)
+		.values(
+			reviews.map((review) => ({
+				appId,
+				store,
+				externalId: review.externalId,
+				rating: review.rating,
+				title: review.title,
+				body: review.body,
+				appVersion: review.appVersion,
+				reviewedAt: new Date(review.reviewedAt),
+			})),
 		)
-	})
+		.onConflictDoNothing()
+}
+
+async function readBinding(organizationId: string) {
+	const [row] = await db
+		.select({ binding: Organization.customerApp })
+		.from(Organization)
+		.where(eq(Organization.id, organizationId))
+		.limit(1)
+	return readCustomerAppBinding(row?.binding ?? null)
 }
 
 export async function refreshStoreHealth(
@@ -107,17 +155,21 @@ export async function refreshStoreHealth(
 	if (!binding) return { ok: true, ...none, skipped: true }
 
 	const before = await healthRows(appId)
-	if (!options.force && checkedRecently(before, now)) {
-		return { ok: true, ...none, skipped: true }
-	}
+	const stores = CUSTOMER_APP_STORES.filter(
+		(store) => options.force || !storeCheckedRecently(before, store, now),
+	)
+	if (stores.length === 0) return { ok: true, ...none, skipped: true }
 	const storeUrls = readStoreUrls(app.storeUrls)
 	const adapter = getCustomerAppAdapters().store
 	const at = new Date(now)
 	let checked = 0
 	let unreachable = 0
-	for (const store of CUSTOMER_APP_STORES) {
+	for (const store of stores) {
+		// Only the store read is an outage. A database error after it is not:
+		// it reaches the caller (the daily job counts it as failed).
+		let snapshot: StoreSnapshot
 		try {
-			const snapshot = await adapter.fetch(
+			snapshot = await adapter.fetch(
 				{
 					iosBundleId: binding.iosBundleId,
 					androidPackage: binding.androidPackage,
@@ -126,49 +178,6 @@ export async function refreshStoreHealth(
 				},
 				store,
 			)
-			const values = {
-				status: snapshot.status,
-				version: snapshot.version,
-				ratingX100: snapshot.ratingX100,
-				ratingCount: snapshot.ratingCount,
-				lastCheckedAt: at,
-				lastSuccessAt: at,
-				lastError: null,
-			}
-			await db
-				.insert(CustomerAppStoreHealth)
-				.values({ appId, store, ...values })
-				.onConflictDoUpdate({
-					target: [CustomerAppStoreHealth.appId, CustomerAppStoreHealth.store],
-					set: values,
-				})
-			checked += 1
-			// One statement per chunk (not one per review): D1 counts each
-			// query against the Worker's subrequest budget, and 9 columns x 20
-			// rows stays under its bound-parameter limit.
-			for (
-				let start = 0;
-				start < snapshot.reviews.length;
-				start += REVIEW_INSERT_CHUNK
-			) {
-				await db
-					.insert(CustomerAppStoreReview)
-					.values(
-						snapshot.reviews
-							.slice(start, start + REVIEW_INSERT_CHUNK)
-							.map((review) => ({
-								appId,
-								store,
-								externalId: review.externalId,
-								rating: review.rating,
-								title: review.title,
-								body: review.body,
-								appVersion: review.appVersion,
-								reviewedAt: new Date(review.reviewedAt),
-							})),
-					)
-					.onConflictDoNothing()
-			}
 		} catch (error) {
 			// Keep the last known state; say when we tried and why it failed.
 			unreachable += 1
@@ -181,6 +190,37 @@ export async function refreshStoreHealth(
 					target: [CustomerAppStoreHealth.appId, CustomerAppStoreHealth.store],
 					set: { lastCheckedAt: at, lastError: code },
 				})
+			continue
+		}
+		const values = {
+			status: snapshot.status,
+			version: snapshot.version,
+			ratingX100: snapshot.ratingX100,
+			ratingCount: snapshot.ratingCount,
+			lastCheckedAt: at,
+			lastSuccessAt: at,
+			lastError: null,
+		}
+		await db
+			.insert(CustomerAppStoreHealth)
+			.values({ appId, store, ...values })
+			.onConflictDoUpdate({
+				target: [CustomerAppStoreHealth.appId, CustomerAppStoreHealth.store],
+				set: values,
+			})
+		checked += 1
+		// One statement per chunk (not one per review): D1 counts each query
+		// against the Worker's subrequest budget and binds at most 100 values.
+		for (
+			let start = 0;
+			start < snapshot.reviews.length;
+			start += REVIEW_INSERT_CHUNK
+		) {
+			await reviewInsert(
+				appId,
+				store,
+				snapshot.reviews.slice(start, start + REVIEW_INSERT_CHUNK),
+			)
 		}
 	}
 	await db
@@ -203,8 +243,16 @@ export async function refreshStoreHealth(
 	// Only a store whose link is on record counts: a lookup by bundle id alone
 	// never freezes the ids of an app nobody linked yet.
 	if (app.status === 'draft' && (liveAfter.app_store || liveAfter.play_store)) {
-		const result = await markCustomerAppPublished(appId, now)
-		published = result.ok
+		// Publishing freezes the ids: only for the identity the stores were
+		// read with. A draft whose ids changed meanwhile waits for its own read.
+		const current = await readBinding(app.organizationId)
+		if (
+			current?.iosBundleId === binding.iosBundleId &&
+			current.androidPackage === binding.androidPackage
+		) {
+			const result = await markCustomerAppPublished(appId, now)
+			published = result.ok
+		}
 	}
 	if (!sameLive(liveBefore, liveAfter) || published) {
 		// The site's "Get the app" placements show live stores only.

@@ -52,6 +52,7 @@ export class MockStoreAdapter implements StoreAdapter {
 	private readonly down = new Map<CustomerAppStore, StoreErrorCode>()
 	fetches = 0
 	readonly lookups: StoreLookup[] = []
+	readonly fetchedStores: CustomerAppStore[] = []
 
 	private key(app: StoreLookup, store: CustomerAppStore) {
 		return `${store}:${store === 'app_store' ? app.iosBundleId : app.androidPackage}`
@@ -91,6 +92,7 @@ export class MockStoreAdapter implements StoreAdapter {
 	): Promise<StoreSnapshot> {
 		this.fetches += 1
 		this.lookups.push(app)
+		this.fetchedStores.push(store)
 		const code = this.down.get(store)
 		if (code) throw new StoreUnreachableError(code)
 		return (

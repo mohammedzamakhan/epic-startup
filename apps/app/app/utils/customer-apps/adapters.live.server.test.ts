@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
 	parseAppleReviews,
 	PublicStoreAdapter,
+	WorkflowBuildAdapter,
 } from './adapters.live.server.ts'
 import { StoreUnreachableError } from './adapters.server.ts'
 
@@ -117,6 +118,17 @@ describe('PublicStoreAdapter, App Store', () => {
 		})
 	})
 
+	it('a malformed result row is a bad response, not a miss', async () => {
+		for (const results of [[null], ['x'], [{ bundleId: 42 }]]) {
+			const adapter = new PublicStoreAdapter(async () =>
+				Response.json({ results }),
+			)
+			await expect(adapter.fetch(lookup, 'app_store')).rejects.toMatchObject({
+				code: 'bad_response',
+			})
+		}
+	})
+
 	it('throws "unreachable" on a network error or a server error', async () => {
 		const down = new PublicStoreAdapter(async () => {
 			throw new TypeError('fetch failed')
@@ -134,6 +146,16 @@ describe('PublicStoreAdapter, App Store', () => {
 })
 
 describe('PublicStoreAdapter, Google Play', () => {
+	it('reads the canonical href whatever the attribute order or quoting', async () => {
+		for (const html of [
+			"<link href='https://play.google.com/store/apps/details?id=com.acme.app&amp;hl=en_US' rel='canonical'/>",
+			'<LINK REL="canonical" HREF="https://play.google.com/store/apps/details?id=com.acme.app">',
+		]) {
+			const adapter = new PublicStoreAdapter(async () => new Response(html))
+			expect((await adapter.fetch(lookup, 'play_store')).status).toBe('live')
+		}
+	})
+
 	it('is live when the listing page names the package', async () => {
 		const adapter = new PublicStoreAdapter(
 			async () =>
@@ -147,6 +169,10 @@ describe('PublicStoreAdapter, Google Play', () => {
 	it('a page that only mentions the package (a suggestion or "not available" page) is not live', async () => {
 		for (const html of [
 			'<html>Similar apps: com.acme.app</html>',
+			// A canonical tag for another page plus a details link elsewhere.
+			'<html><link rel="canonical" href="https://play.google.com/store/search?q=acme"><a href="/store/apps/details?id=com.acme.app">Acme</a></html>',
+			'<html><link rel="alternate" href="https://play.google.com/store/apps/details?id=com.acme.app"></html>',
+			'<html><link rel="canonical" href="https://evil.example/store/apps/details?id=com.acme.app"></html>',
 			'<html><link rel="canonical" href="https://play.google.com/store/apps/details?id=com.acme.app.other"></html>',
 		]) {
 			const adapter = new PublicStoreAdapter(async () => new Response(html))
@@ -199,12 +225,62 @@ describe('parseAppleReviews', () => {
 						id: { label: 'ok' },
 						'im:rating': { label: '1' },
 						content: { label: 'b'.repeat(5_000) },
+						updated: { label: '2026-01-02T10:00:00-07:00' },
+					},
+					// No usable date: it would sort as the newest review.
+					{
+						id: { label: 'undated' },
+						'im:rating': { label: '3' },
+						content: { label: 'c' },
+					},
+					{
+						id: { label: 'bad-date' },
+						'im:rating': { label: '3' },
+						content: { label: 'd' },
+						updated: { label: 'yesterday' },
 					},
 				],
 			},
 		})
 		expect(reviews).toHaveLength(1)
+		expect(reviews[0]!.externalId).toBe('ok')
 		expect(reviews[0]!.body).toHaveLength(4_000)
 		expect(parseAppleReviews('nonsense')).toEqual([])
+	})
+})
+
+describe('the default transport', () => {
+	afterEach(() => vi.unstubAllGlobals())
+
+	it('calls the global fetch without the adapter as its receiver (Workers rejects that)', async () => {
+		const calls: string[] = []
+		// Like workerd: `fetch` refuses any receiver but the global scope.
+		vi.stubGlobal('fetch', function (this: unknown, input: string) {
+			if (this !== undefined && this !== globalThis) {
+				throw new TypeError('Illegal invocation')
+			}
+			calls.push(String(input))
+			return Promise.resolve(new Response(LISTING))
+		})
+		expect(
+			(await new PublicStoreAdapter().fetch(lookup, 'play_store')).status,
+		).toBe('live')
+		const build = new WorkflowBuildAdapter({
+			repo: 'acme/apps',
+			workflow: 'build.yml',
+			token: 'token',
+			ref: 'main',
+		})
+		await build
+			.start({
+				slug: 'acme',
+				release: '1.0.0-1',
+				platform: 'ios',
+				buildId: 'build_1',
+				configUrl: 'https://app.example/config',
+				callbackUrl: 'https://app.example/cb',
+			} as never)
+			.catch(() => null)
+		expect(calls.some((url) => url.includes('api.github.com'))).toBe(true)
 	})
 })

@@ -19,13 +19,14 @@ const PHONE =
 	'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15'
 
 async function render(
-	cfContext?: { waitUntil: (task: unknown) => void },
+	ctx?: { waitUntil: (task: unknown) => void },
 	userAgent = PHONE,
+	options: { url?: string; invite?: Record<string, unknown> } = {},
 ) {
 	const container = await AstroContainer.create()
 	return container.renderToResponse(GetAppPage, {
 		request: new Request(
-			'https://studio.example/get-app?p=footer&store=app_store',
+			options.url ?? 'https://studio.example/get-app?p=footer&store=app_store',
 			{ headers: { 'user-agent': userAgent } },
 		),
 		locals: {
@@ -38,7 +39,11 @@ async function render(
 				customerAppInvite: {
 					displayName: 'Studio',
 					stores: { app_store: APP_STORE },
-					invite: { banner: true, footer: true, bannerText: '' },
+					invite: options.invite ?? {
+						banner: true,
+						footer: true,
+						bannerText: '',
+					},
 				},
 			},
 			orgSlug: 'studio',
@@ -46,7 +51,8 @@ async function render(
 			i18n: createSiteI18n('en'),
 			requestedLocale: 'en',
 			defaultLocale: 'en',
-			...(cfContext ? { cfContext } : {}),
+			// The Cloudflare adapter's ExecutionContext.
+			...(ctx ? { runtime: { ctx } } : {}),
 		} as never,
 	})
 }
@@ -75,6 +81,25 @@ describe('/get-app', () => {
 		org.recordAppTap.mockClear()
 		const response = await render(undefined, 'Slackbot-LinkExpanding 1.0')
 		expect(response.status).toBe(302)
+		expect(org.recordAppTap).not.toHaveBeenCalled()
+	})
+
+	it('a desktop visitor sees every live store even when that placement is off', async () => {
+		org.recordAppTap.mockClear()
+		const response = await render(
+			undefined,
+			'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
+			{
+				url: 'https://studio.example/get-app?p=banner',
+				invite: { banner: false, footer: false, bannerText: '' },
+			},
+		)
+		expect(response.status).toBe(200)
+		const html = await response.text()
+		// The store buttons (through /get-app, so a tap is attributed) and the QR code.
+		expect(html).toContain('data-app-invite-section="banner"')
+		expect(html).toContain('store=app_store')
+		expect(html).toContain('data-app-qr')
 		expect(org.recordAppTap).not.toHaveBeenCalled()
 	})
 

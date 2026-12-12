@@ -23,6 +23,7 @@ import {
 	asAstroResponse,
 	edgeCache,
 	isCareersPage,
+	isGetAppPage,
 	isShopOrderStatusPage,
 	isSitesAppRoute,
 	isSitesProduction,
@@ -35,6 +36,7 @@ import {
 	sitesShopCheckoutConnectSrc,
 	sitesShopCheckoutScriptSrc,
 } from '~/lib/site-headers'
+import { runAfterResponse } from '~/lib/wait-until'
 import {
 	getPublicAppUrl,
 	getSiteHostEnv,
@@ -172,23 +174,7 @@ function withSecurityHeaders(
 }
 
 function waitUntil(context: { locals: App.Locals }, task: Promise<unknown>) {
-	const locals = context.locals as App.Locals & {
-		cfContext?: { waitUntil?: (promise: Promise<unknown>) => void }
-		runtime?: { ctx?: { waitUntil?: (promise: Promise<unknown>) => void } }
-	}
-	if (typeof locals.cfContext?.waitUntil === 'function') {
-		locals.cfContext.waitUntil(task)
-		return
-	}
-	try {
-		if (typeof locals.runtime?.ctx?.waitUntil === 'function') {
-			locals.runtime.ctx.waitUntil(task)
-			return
-		}
-	} catch {
-		// Ignore if runtime.ctx getter throws in newer Astro versions
-	}
-	void task
+	runAfterResponse(context.locals, task)
 }
 
 export const onRequest = defineMiddleware(async (context, next) => {
@@ -397,7 +383,9 @@ export const onRequest = defineMiddleware(async (context, next) => {
 				now,
 				{ maxAge: 60, staleWhileRevalidate: 300 },
 			)
-		: isCareersPage(url.pathname) || isShopOrderStatusPage(url.pathname)
+		: isCareersPage(url.pathname) ||
+			  isShopOrderStatusPage(url.pathname) ||
+			  isGetAppPage(url.pathname)
 			? 'no-store'
 			: undefined
 	// Embed sections: this page's frame-src names only the providers its

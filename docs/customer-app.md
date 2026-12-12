@@ -168,6 +168,17 @@ package name. No store account credentials are used.
   outage look the same from a public page, and `removed` would hide the store
   from the website. Admin shows `not_found`; if the app really left the store,
   clear its store link in Admin, which hides it from the website.
+- Health describes one app at one listing. Changing a draft's bundle id or
+  package drops that store's health and reviews; changing a store link drops
+  that store's health. The store is read again and shows on the website only
+  once it is live. A Google Play link must name the app's own package
+  (`store_url_mismatch` otherwise). Automatic publishing also re-reads the
+  identity and skips an app whose ids changed during the read.
+- Play counts as live only when the page's `<link rel="canonical">` href is the
+  package's own details URL. Apple result rows that are not results are a
+  `bad_response`; reviews without a date are skipped.
+- Only a store read failure is an outage (`lastError`). A database error while
+  saving reaches the job, which counts the app as failed.
 - Reviews go to `CustomerAppStoreReview` (unique per app, store and store review
   id), at most 200 per app; older ones are pruned.
 - A store is checked at most once every 23 hours, and one run reads at most 50

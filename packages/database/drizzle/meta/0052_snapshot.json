@@ -1,7 +1,7 @@
 {
 	"version": "6",
 	"dialect": "sqlite",
-	"id": "99e72259-64fb-4f49-afcb-ce4a240c4fbe",
+	"id": "13dedaa1-312c-4f94-8c7d-c6fee4dd54ae",
 	"prevId": "ebf00f61-658b-4e47-a827-751ef0027787",
 	"tables": {
 		"ApiKey": {
@@ -1377,7 +1377,13 @@
 					"default": 0
 				}
 			},
-			"indexes": {},
+			"indexes": {
+				"CustomerAppTap_day_idx": {
+					"name": "CustomerAppTap_day_idx",
+					"columns": ["day"],
+					"isUnique": false
+				}
+			},
 			"foreignKeys": {
 				"CustomerAppTap_appId_CustomerApp_id_fk": {
 					"name": "CustomerAppTap_appId_CustomerApp_id_fk",

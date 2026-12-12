@@ -39,6 +39,7 @@ import { useChatUnreadCount } from '#app/hooks/use-chat-unread.ts'
 import { useMailboxUnreadCount } from '#app/hooks/use-mailbox.ts'
 
 import { type loader as rootLoader } from '#app/root.tsx'
+import { marketingNav } from '#app/utils/marketing-nav.ts'
 import {
 	HIDDEN_PRINT_SHOP_NAV,
 	type PrintShopNavAccess,
@@ -602,26 +603,11 @@ function OrganizationSidebar({
 			if (item.url === `/${orgSlug}/marketing`) {
 				return {
 					...item,
-					items: item.items.filter((subItem) => {
-						if (subItem.url.includes('/marketing/campaigns')) {
-							return canReadCampaigns
-						}
-						if (subItem.url.includes('/marketing/automations')) {
-							return canReadAutomations
-						}
-						if (subItem.url.includes('/marketing/templates')) {
-							return canReadCampaigns || canReadAutomations
-						}
-						if (subItem.url.includes('/marketing/social')) {
-							return canReadCampaigns
-						}
-						if (subItem.url.includes('/marketing/print')) {
-							return printShopNav.visible
-						}
-						if (subItem.url.includes('/marketing/customer-app')) {
-							return customerAppNav
-						}
-						return true
+					...marketingNav(orgSlug ?? '', item.items, {
+						canReadCampaigns,
+						canReadAutomations,
+						printShop: printShopNav.visible,
+						customerApp: customerAppNav,
 					}),
 				}
 			}

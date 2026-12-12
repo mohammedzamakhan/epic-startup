@@ -6,6 +6,8 @@ import {
 	CustomerApp,
 	CustomerAppBuild,
 	CustomerAppCredential,
+	CustomerAppStoreHealth,
+	CustomerAppStoreReview,
 	db,
 	eq,
 	Organization,
@@ -227,6 +229,125 @@ describe('lifecycle', () => {
 			await db.select().from(CustomerApp).where(eq(CustomerApp.id, appId)),
 		).toHaveLength(0)
 		expect(await bindingOf(organization.id)).not.toBeNull()
+	})
+
+	it('refuses a Google Play link for another package, either way round', async () => {
+		const { appId, organization } = await newApp()
+		const binding = await bindingOf(organization.id)
+		const pkg = binding!.androidPackage
+		expect(
+			await updateCustomerApp({
+				appId,
+				storeUrls: {
+					play_store:
+						'https://play.google.com/store/apps/details?id=com.someone.else',
+				},
+			}),
+		).toMatchObject({ ok: false, code: 'store_url_mismatch' })
+		expect(
+			await updateCustomerApp({
+				appId,
+				storeUrls: {
+					play_store: `https://play.google.com/store/apps/details?id=${pkg}`,
+				},
+			}),
+		).toMatchObject({ ok: true })
+		expect(
+			await updateCustomerApp({ appId, androidPackage: 'com.acme.renamed' }),
+		).toMatchObject({ ok: false, code: 'store_url_mismatch' })
+	})
+
+	it('forgets store health and reviews read for an identity or a link that changed', async () => {
+		const { appId, organization } = await newApp()
+		const pkg = (await bindingOf(organization.id))!.androidPackage
+		const seed = async () => {
+			await db
+				.delete(CustomerAppStoreHealth)
+				.where(eq(CustomerAppStoreHealth.appId, appId))
+			await db
+				.delete(CustomerAppStoreReview)
+				.where(eq(CustomerAppStoreReview.appId, appId))
+			await db.insert(CustomerAppStoreHealth).values([
+				{ appId, store: 'app_store', status: 'live' },
+				{ appId, store: 'play_store', status: 'live' },
+			])
+			await db.insert(CustomerAppStoreReview).values([
+				{
+					appId,
+					store: 'app_store',
+					externalId: 'a',
+					rating: 5,
+					body: 'x',
+					reviewedAt: new Date(),
+				},
+				{
+					appId,
+					store: 'play_store',
+					externalId: 'p',
+					rating: 5,
+					body: 'x',
+					reviewedAt: new Date(),
+				},
+			])
+		}
+		const stores = async () => ({
+			health: (
+				await db
+					.select({ store: CustomerAppStoreHealth.store })
+					.from(CustomerAppStoreHealth)
+					.where(eq(CustomerAppStoreHealth.appId, appId))
+			)
+				.map((row) => row.store)
+				.sort(),
+			reviews: (
+				await db
+					.select({ store: CustomerAppStoreReview.store })
+					.from(CustomerAppStoreReview)
+					.where(eq(CustomerAppStoreReview.appId, appId))
+			)
+				.map((row) => row.store)
+				.sort(),
+		})
+
+		await seed()
+		// A new App Store link: that store must be read again.
+		expect(
+			await updateCustomerApp({
+				appId,
+				storeUrls: { app_store: 'https://apps.apple.com/app/acme/id1' },
+			}),
+		).toMatchObject({ ok: true })
+		expect(await stores()).toEqual({
+			health: ['play_store'],
+			reviews: ['app_store', 'play_store'],
+		})
+
+		await seed()
+		// The same link again changes nothing.
+		await updateCustomerApp({
+			appId,
+			storeUrls: { app_store: 'https://apps.apple.com/app/acme/id1' },
+		})
+		expect((await stores()).health).toEqual(['app_store', 'play_store'])
+
+		await seed()
+		// A new bundle id: the App Store health and reviews were another app's.
+		expect(
+			await updateCustomerApp({ appId, iosBundleId: 'com.acme.newios' }),
+		).toMatchObject({ ok: true })
+		expect(await stores()).toEqual({
+			health: ['play_store'],
+			reviews: ['play_store'],
+		})
+
+		await seed()
+		expect(
+			await updateCustomerApp({ appId, androidPackage: `${pkg}.v2` }),
+		).toMatchObject({ ok: true })
+		expect(await stores()).toEqual({
+			health: ['app_store'],
+			reviews: ['app_store'],
+		})
 	})
 
 	it('rejects a store link that is not a store', async () => {

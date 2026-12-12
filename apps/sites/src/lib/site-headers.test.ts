@@ -101,6 +101,23 @@ describe('isSeoFilePath', () => {
 })
 
 describe('shouldCachePublishedHtml', () => {
+	it('never caches /get-app: it answers by device and counts each tap', () => {
+		for (const path of [
+			'/get-app',
+			'/get-app?p=print',
+			'/ar/get-app?p=footer',
+		]) {
+			const url = new URL(`https://acme.example${path}`)
+			expect(
+				shouldCachePublishedHtml(
+					new Request(url, { method: 'GET' }),
+					url,
+					true,
+				),
+			).toBe(false)
+		}
+	})
+
 	it('caches published GET HTML in production', () => {
 		const request = new Request('https://acme.example/', { method: 'GET' })
 		expect(

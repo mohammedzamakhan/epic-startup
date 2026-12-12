@@ -84,6 +84,10 @@ export function resultMessage(
 			return _(msg`Archived apps cannot be built or published.`)
 		case 'invalid_store_url':
 			return _(msg`That is not a valid store link.`)
+		case 'store_url_mismatch':
+			return _(
+				msg`The Google Play link is for another package than this app's Android package.`,
+			)
 		case 'build_finished':
 			return _(msg`This build already finished, so it cannot be cancelled.`)
 		case 'encryption_unavailable':

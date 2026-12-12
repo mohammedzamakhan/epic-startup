@@ -19,6 +19,8 @@ import {
 	MAX_APPS_PER_RUN,
 	refreshDueStoreHealth,
 	refreshStoreHealth,
+	REVIEW_INSERT_CHUNK,
+	reviewInsert,
 } from './store-health.server.ts'
 
 vi.mock('#app/utils/sites/kv-cache.server.ts', () => ({
@@ -27,7 +29,8 @@ vi.mock('#app/utils/sites/kv-cache.server.ts', () => ({
 
 const HOUR = 60 * 60 * 1000
 const APP_STORE = 'https://apps.apple.com/app/acme/id123'
-const PLAY = 'https://play.google.com/store/apps/details?id=com.acme.app'
+const PLAY_LISTING = 'https://play.google.com/store/apps/details?id='
+const PLAY = `${PLAY_LISTING}com.acme.app`
 
 let adapters: ReturnType<typeof createMockCustomerAppAdapters>
 
@@ -50,10 +53,6 @@ async function newApp(storeUrls?: { app_store?: string; play_store?: string }) {
 		actorId: user.id,
 	})
 	if (!created.ok) throw new Error(created.message)
-	if (storeUrls) {
-		const updated = await updateCustomerApp({ appId: created.appId, storeUrls })
-		if (!updated.ok) throw new Error(updated.message)
-	}
 	const [org] = await db
 		.select({ customerApp: Organization.customerApp })
 		.from(Organization)
@@ -61,6 +60,19 @@ async function newApp(storeUrls?: { app_store?: string; play_store?: string }) {
 	const ids = JSON.parse(org!.customerApp!) as {
 		iosBundleId: string
 		androidPackage: string
+	}
+	if (storeUrls) {
+		const updated = await updateCustomerApp({
+			appId: created.appId,
+			storeUrls: {
+				...storeUrls,
+				// A Play link must name the app's own package.
+				...(storeUrls.play_store
+					? { play_store: `${PLAY_LISTING}${ids.androidPackage}` }
+					: {}),
+			},
+		})
+		if (!updated.ok) throw new Error(updated.message)
 	}
 	// Creating the app purges the site once; tests look at what follows.
 	vi.mocked(purgeOrganizationSiteCache).mockClear()
@@ -121,6 +133,91 @@ describe('store health', () => {
 			.from(CustomerAppStoreReview)
 			.where(eq(CustomerAppStoreReview.appId, appId))
 		expect(reviews).toHaveLength(1)
+	})
+
+	it('keeps every review insert under D1’s 100 bound parameters', () => {
+		const review = {
+			externalId: 'r-1',
+			rating: 5,
+			title: 'A title',
+			body: 'A body',
+			appVersion: '1.0.0',
+			reviewedAt: Date.UTC(2026, 0, 1),
+		}
+		const { params } = reviewInsert(
+			'app_1',
+			'app_store',
+			Array.from({ length: REVIEW_INSERT_CHUNK }, () => review),
+		).toSQL()
+		expect(params.length).toBeLessThanOrEqual(100)
+		// One more row would not fit: the chunk is as large as D1 allows.
+		expect(
+			(params.length / REVIEW_INSERT_CHUNK) * (REVIEW_INSERT_CHUNK + 1),
+		).toBeGreaterThan(100)
+	})
+
+	it('reads only the stores that are due, unless forced', async () => {
+		const { appId, ids } = await newApp()
+		adapters.store.set(ids, 'app_store')
+		adapters.store.set(ids, 'play_store')
+		const first = Date.UTC(2026, 0, 3)
+		await refreshStoreHealth(appId, { now: first })
+		// Play's last read is old (its write failed, say); Apple's is fresh.
+		await db
+			.update(CustomerAppStoreHealth)
+			.set({ lastCheckedAt: new Date(first - 48 * HOUR) })
+			.where(eq(CustomerAppStoreHealth.store, 'play_store'))
+		adapters.store.fetchedStores.length = 0
+		await refreshStoreHealth(appId, { now: first + HOUR })
+		expect(adapters.store.fetchedStores).toEqual(['play_store'])
+		adapters.store.fetchedStores.length = 0
+		await refreshStoreHealth(appId, { now: first + HOUR, force: true })
+		expect(adapters.store.fetchedStores).toEqual(['app_store', 'play_store'])
+	})
+
+	it('a database failure is not recorded as a store outage', async () => {
+		const { appId, ids } = await newApp()
+		adapters.store.set(ids, 'app_store', {
+			reviews: [
+				{
+					externalId: 'r-1',
+					rating: 5,
+					title: null,
+					// NOT NULL column: the review insert fails in the database.
+					body: null as never,
+					appVersion: null,
+					reviewedAt: Date.UTC(2026, 0, 1),
+				},
+			],
+		})
+		await expect(
+			refreshStoreHealth(appId, { now: Date.UTC(2026, 0, 3) }),
+		).rejects.toThrow()
+		const row = (await health(appId)).find((r) => r.store === 'app_store')
+		expect(row?.lastError ?? null).toBeNull()
+	})
+
+	it('does not publish from health read for an identity that changed meanwhile', async () => {
+		const { appId, ids } = await newApp({ app_store: APP_STORE })
+		adapters.store.set(ids, 'app_store')
+		const original = adapters.store.fetch.bind(adapters.store)
+		vi.spyOn(adapters.store, 'fetch').mockImplementation(async (app, store) => {
+			const snapshot = await original(app, store)
+			if (store === 'play_store') {
+				// The draft's identity changes while the stores are read.
+				const updated = await updateCustomerApp({
+					appId,
+					iosBundleId: 'com.other.app',
+				})
+				if (!updated.ok) throw new Error(updated.message)
+			}
+			return snapshot
+		})
+		const result = await refreshStoreHealth(appId, {
+			now: Date.UTC(2026, 0, 3),
+		})
+		expect(result).toMatchObject({ ok: true, published: false })
+		expect((await appRow(appId)).status).toBe('draft')
 	})
 
 	it('stores many reviews across insert chunks, each once', async () => {

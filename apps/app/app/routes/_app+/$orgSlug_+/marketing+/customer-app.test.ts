@@ -1,3 +1,4 @@
+import { getUserId } from '@repo/auth'
 import {
 	_OrganizationPermissionToRole,
 	ConfigFlag,
@@ -9,6 +10,8 @@ import {
 	OrganizationRole,
 } from '@repo/database'
 import { describe, expect, it, vi } from 'vitest'
+import { getCustomerAppNavVisible } from '#app/utils/customer-apps/access.server.ts'
+import { purgeOrganizationSiteCache } from '#app/utils/sites/kv-cache.server.ts'
 import {
 	addOrganizationMember,
 	createAuthenticatedRequest,
@@ -81,6 +84,22 @@ async function memberWith(organizationId: string, permissions: string[]) {
 	await addOrganizationMember(user.id, organizationId, role!.id)
 	const { cookie } = await createTestSession(user.id)
 	return cookie
+}
+
+async function inviteSettingsOf(appId: string) {
+	const [row] = await db
+		.select({ inviteSettings: CustomerApp.inviteSettings })
+		.from(CustomerApp)
+		.where(eq(CustomerApp.id, appId))
+	return row?.inviteSettings ?? null
+}
+
+async function userIdOf(cookie: string) {
+	const userId = await getUserId(
+		new Request('http://localhost:3000/', { headers: { Cookie: cookie } }),
+	)
+	if (!userId) throw new Error('no session')
+	return userId
 }
 
 async function status(run: () => Promise<unknown>) {
@@ -167,13 +186,66 @@ describe('Marketing, Customer app', () => {
 		expect(row!.inviteSettings).toBeNull()
 	})
 
+	it('answers a signed-out save with 401 and sends a signed-out visit to login', async () => {
+		const { owner } = await setup()
+		const slug = owner.organization.slug
+		const signedOut = (method: 'GET' | 'POST') =>
+			new Request(`http://localhost:3000/${slug}/marketing/customer-app`, {
+				method,
+				...(method === 'POST'
+					? { body: new URLSearchParams({ banner: 'on' }) }
+					: {}),
+			})
+		const thrown = async (run: () => Promise<unknown>) => {
+			try {
+				await run()
+			} catch (error) {
+				return error as Response
+			}
+			throw new Error('expected a response')
+		}
+		const write = await thrown(() =>
+			action({
+				request: signedOut('POST'),
+				params: { orgSlug: slug },
+				context: {},
+			} as never),
+		)
+		expect(write.status).toBe(401)
+		const read = await thrown(() =>
+			loader({
+				request: signedOut('GET'),
+				params: { orgSlug: slug },
+				context: {},
+			} as never),
+		)
+		expect(read.status).toBe(302)
+		expect(read.headers.get('location')).toContain('/login')
+	})
+
+	it('shows the link to anyone the page admits, including update without read', async () => {
+		const { owner } = await setup()
+		const orgId = owner.organization.id
+		const updater = await memberWith(orgId, ['update:settings:any'])
+		const updaterId = await userIdOf(updater)
+		expect(await getCustomerAppNavVisible(updaterId, orgId)).toBe(true)
+		const data = (await load(owner.organization.slug, updater)) as Awaited<
+			ReturnType<typeof loader>
+		>
+		expect(data.canWrite).toBe(true)
+		const nobody = await memberWith(orgId, [])
+		expect(await getCustomerAppNavVisible(await userIdOf(nobody), orgId)).toBe(
+			false,
+		)
+	})
+
 	it('saves the switches and the banner text', async () => {
 		const { owner, app } = await setup()
 		const result = await save(owner.organization.slug, owner.cookie, {
 			footer: 'on',
 			bannerText: '  Order in the app  ',
 		})
-		expect(result).toEqual({ ok: true })
+		expect(result).toMatchObject({ ok: true, cachePurged: true })
 		const [row] = await db
 			.select({ inviteSettings: CustomerApp.inviteSettings })
 			.from(CustomerApp)
@@ -183,10 +255,26 @@ describe('Marketing, Customer app', () => {
 			footer: true,
 			bannerText: 'Order in the app',
 		})
-		expect(
-			await save(owner.organization.slug, owner.cookie, {
-				bannerText: 'x'.repeat(91),
-			}),
-		).toEqual({ ok: false })
+		// Conform reply: the error is bound to the field, nothing is saved.
+		const invalid = (await save(owner.organization.slug, owner.cookie, {
+			bannerText: 'x'.repeat(91),
+		})) as { ok: boolean; result: { error?: Record<string, unknown> } }
+		expect(invalid.ok).toBe(false)
+		expect(invalid.result.error?.bannerText).toBeTruthy()
+		expect(JSON.parse((await inviteSettingsOf(app.id))!)).toMatchObject({
+			bannerText: 'Order in the app',
+		})
+	})
+
+	it('says so when the website cache could not be cleared, and keeps the save', async () => {
+		const { owner, app } = await setup()
+		vi.mocked(purgeOrganizationSiteCache).mockResolvedValueOnce(false)
+		const result = await save(owner.organization.slug, owner.cookie, {
+			banner: 'on',
+		})
+		expect(result).toMatchObject({ ok: true, cachePurged: false })
+		expect(JSON.parse((await inviteSettingsOf(app.id))!)).toMatchObject({
+			banner: true,
+		})
 	})
 })

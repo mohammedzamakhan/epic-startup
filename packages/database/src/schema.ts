@@ -5935,6 +5935,8 @@ export const CustomerAppTap = sqliteTable(
 		primaryKey({
 			columns: [table.appId, table.placement, table.store, table.day],
 		}),
+		// The daily prune deletes by day alone.
+		index('CustomerAppTap_day_idx').on(table.day),
 	],
 )
 

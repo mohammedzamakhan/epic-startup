@@ -20,11 +20,18 @@ function read(storage: Storage | undefined, key: string): string | null {
 	}
 }
 
-function write(storage: Storage | undefined, key: string, value: string) {
+/** Whether the value was stored (blocked or full storage: false). */
+function write(
+	storage: Storage | undefined,
+	key: string,
+	value: string,
+): boolean {
+	if (!storage) return false
 	try {
-		storage?.setItem(key, value)
+		storage.setItem(key, value)
+		return true
 	} catch {
-		// Blocked storage: nothing to remember.
+		return false
 	}
 }
 
@@ -40,19 +47,23 @@ export function runAppInviteBanner(root: HTMLElement, win: Window = window) {
 	const local = storageOf(win, 'localStorage')
 	const session = storageOf(win, 'sessionStorage')
 
-	// The app opens site pages with ?inapp=1: remember it for this session.
+	// The app opens site pages with ?inapp=1. This page knows from its own
+	// URL; the session remembers it (best effort) for the next pages.
 	const url = new URL(win.location.href)
-	if (url.searchParams.get(IN_APP_QUERY_PARAM) === '1') {
-		write(session, INVITE_STORAGE.inApp, '1')
-	}
+	const markedInApp = url.searchParams.get(IN_APP_QUERY_PARAM) === '1'
+	if (markedInApp) write(session, INVITE_STORAGE.inApp, '1')
 	const inApp =
+		markedInApp ||
 		read(session, INVITE_STORAGE.inApp) === '1' ||
 		isInAppUserAgent(win.navigator.userAgent)
 
 	// A visit is a browsing session: a reload or another page is not a new one.
-	// Without session storage there is no telling, so nothing is counted.
-	if (session && read(session, INVITE_STORAGE.sessionCounted) !== '1') {
+	// Without a stored session marker there is no telling, so nothing is
+	// counted (otherwise every page of one session would count as a visit).
+	if (
+		read(session, INVITE_STORAGE.sessionCounted) !== '1' &&
 		write(session, INVITE_STORAGE.sessionCounted, '1')
+	) {
 		const visits = Number(read(local, INVITE_STORAGE.visits) ?? '0') || 0
 		write(local, INVITE_STORAGE.visits, String(visits + 1))
 	}

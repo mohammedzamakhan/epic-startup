@@ -19,20 +19,35 @@ interface Props {
 	heading?: string
 	body?: string
 	qr?: boolean
+	/** Show the live stores even when this placement is switched off (`/get-app`). */
+	always?: boolean
 	class?: string
 }
 
-const { organization, placement, heading, body, qr = false, class: className = '' } = Astro.props
+const {
+	organization,
+	placement,
+	heading,
+	body,
+	qr = false,
+	always = false,
+	class: className = '',
+} = Astro.props
 const i18n = Astro.locals.i18n
 const defaultLocale = organization.defaultLocale || Astro.locals.defaultLocale || 'en'
 const locale = Astro.locals.requestedLocale || defaultLocale
 // Locale prefix for the tap redirect, so a visitor stays in their language.
 const prefix = getLocaleHref('/', locale, locale, defaultLocale).replace(/\/$/, '')
 const app = organization.customerAppInvite
-const stores = placementStores(app, placement, prefix)
+const stores = placementStores(app, placement, prefix, { ignoreSwitch: always })
 const appName = app?.displayName || organization.name
 const defaultHeading = i18n._(msg`Get our app`)
-const defaultBody = i18n._(msg`Everything you need from ${appName}, on your phone.`)
+// Sites' msg runtime takes static templates only: the placeholder is
+// literal and its value goes in `values`.
+const defaultBody = i18n._({
+	...msg`Everything you need from {appName}, on your phone.`,
+	values: { appName },
+})
 const scan = i18n._(msg`Scan to get the app`)
 const qrSvg =
 	qr && stores.length > 0

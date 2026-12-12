@@ -20,6 +20,11 @@ export async function requireCustomerAppAccess(
 	orgSlug: string | undefined,
 	options: { write?: boolean } = {},
 ): Promise<CustomerAppAccess> {
+	// A signed-out save answers 401 (a fetcher cannot follow a login
+	// redirect); a signed-out visit goes to login like every other page.
+	if (options.write && !(await getUserId(request))) {
+		throw new Response('Unauthorized', { status: 401 })
+	}
 	const organization = await requireUserOrganization(request, orgSlug, {
 		id: true,
 		slug: true,
@@ -53,15 +58,26 @@ export async function requireCustomerAppAccess(
 	}
 }
 
-/** Whether Marketing shows Customer app (flag plus settings read). Hides links only. */
+/**
+ * Whether Marketing shows Customer app: the flag plus the same permissions
+ * the page admits (settings read or update). Hides links only.
+ */
 export async function getCustomerAppNavVisible(
 	userId: string,
 	organizationId: string,
 ): Promise<boolean> {
 	if (!(await customerAppEnabled(organizationId))) return false
-	return userHasOrganizationPermission(
-		userId,
-		organizationId,
-		ORG_PERMISSIONS.READ_SETTINGS_ANY,
-	)
+	const [canRead, canWrite] = await Promise.all([
+		userHasOrganizationPermission(
+			userId,
+			organizationId,
+			ORG_PERMISSIONS.READ_SETTINGS_ANY,
+		),
+		userHasOrganizationPermission(
+			userId,
+			organizationId,
+			ORG_PERMISSIONS.UPDATE_SETTINGS_ANY,
+		),
+	])
+	return canRead || canWrite
 }
