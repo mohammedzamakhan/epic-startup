@@ -158,9 +158,16 @@ package name. No store account credentials are used.
 - One row per app and store in `CustomerAppStoreHealth`: status (`unknown`,
   `live`, `removed`), version, rating (`ratingX100`), rating count,
   `lastCheckedAt`, `lastSuccessAt`, `lastError`.
-- A store that cannot be reached, or answers with a page we cannot read (for
-  example a consent page), keeps its last known state: only `lastCheckedAt` and
-  `lastError` change.
+- **Store country.** The organization's data region picks the catalog: `ksa`
+  reads the Saudi App Store (`country=sa`) and Google Play with `gl=SA`; every
+  other region reads `us`. Apps are often listed only in their home country.
+- A store that cannot be reached, answers with a page we cannot read (for
+  example a consent page), or does not list the app (`not_found`) keeps its last
+  known state: only `lastCheckedAt` and `lastError` change. A miss is **never**
+  turned into `removed`: a country catalog, a regional listing and a short
+  outage look the same from a public page, and `removed` would hide the store
+  from the website. Admin shows `not_found`; if the app really left the store,
+  clear its store link in Admin, which hides it from the website.
 - Reviews go to `CustomerAppStoreReview` (unique per app, store and store review
   id), at most 200 per app; older ones are pruned.
 - A store is checked at most once every 23 hours, and one run reads at most 50
@@ -209,8 +216,13 @@ account checks, the invitation switches and the taps of the last 30 days.
 - **Print shop**: a print's QR code with the site target and the path
   `/get-app?p=print` counts as the `print` placement. No print code changes.
 - **Taps**: Sites SSR posts `{ slug | host, placement, store }` to
-  `POST /resources/sites/app-tap` (public, rate limited per IP before the body
-  is read). The App counts only a live store, and the banner and footer only
+  `POST /resources/sites/app-tap` after it has sent the redirect (`waitUntil`),
+  so the visitor never waits for the count. Prefetches, `HEAD` requests,
+  crawlers and link previews are redirected but not counted. The caller is the
+  Sites server, so the limit is keyed by the resolved organization
+  (`SITES_APP_TAP_RATE_LIMIT`, 600 a minute), not by address; abuse can only
+  inflate that organization's own counts. Bodies over 2 KB are refused before
+  any lookup. The App counts only a live store, and the banner and footer only
   while switched on. `CustomerAppTap` holds a daily count per app, placement and
   store; nothing about the visitor is stored. Counts older than 400 days are
   pruned by the daily job.

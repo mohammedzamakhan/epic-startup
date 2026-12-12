@@ -170,7 +170,7 @@ export class PublicStoreAdapter implements StoreAdapter {
 
 	private async apple(app: StoreLookup): Promise<StoreSnapshot> {
 		const lookup = (await this.json(
-			`https://itunes.apple.com/lookup?bundleId=${encodeURIComponent(app.iosBundleId)}`,
+			`https://itunes.apple.com/lookup?bundleId=${encodeURIComponent(app.iosBundleId)}&country=${app.country}`,
 		)) as {
 			results?: Array<{
 				trackId?: unknown
@@ -184,16 +184,14 @@ export class PublicStoreAdapter implements StoreAdapter {
 			throw new StoreUnreachableError('bad_response')
 		}
 		const hit = lookup.results.find((row) => row.bundleId === app.iosBundleId)
-		if (!hit) {
-			// A link is on record but the store has nothing: it was removed.
-			return empty('app_store', app.storeUrls.app_store ? 'removed' : 'unknown')
-		}
+		// Not listed in this country's catalog: keep the last known state.
+		if (!hit) throw new StoreUnreachableError('not_found')
 		let reviews: StoreReview[] = []
 		if (typeof hit.trackId === 'number' && Number.isInteger(hit.trackId)) {
 			try {
 				reviews = parseAppleReviews(
 					await this.json(
-						`https://itunes.apple.com/us/rss/customerreviews/id=${hit.trackId}/sortBy=mostRecent/json`,
+						`https://itunes.apple.com/${app.country}/rss/customerreviews/id=${hit.trackId}/sortBy=mostRecent/json`,
 					),
 				)
 			} catch {
@@ -214,23 +212,32 @@ export class PublicStoreAdapter implements StoreAdapter {
 
 	private async play(app: StoreLookup): Promise<StoreSnapshot> {
 		const response = await this.request(
-			`https://play.google.com/store/apps/details?id=${encodeURIComponent(app.androidPackage)}`,
+			`https://play.google.com/store/apps/details?id=${encodeURIComponent(app.androidPackage)}&gl=${app.country.toUpperCase()}&hl=en`,
 			'text/html',
 		)
-		if (response.status === 404) {
-			return empty(
-				'play_store',
-				app.storeUrls.play_store ? 'removed' : 'unknown',
-			)
-		}
+		// Not listed for this country: keep the last known state.
+		if (response.status === 404) throw new StoreUnreachableError('not_found')
 		if (!response.ok) throw new StoreUnreachableError('unreachable')
 		const html = await response.text().catch(() => '')
-		// A consent or error page does not name the package: we cannot tell.
-		if (!html.includes(app.androidPackage)) {
+		// Only the listing itself names the package in its canonical link. A
+		// consent, "not available" or suggestion page may mention the package
+		// elsewhere: we cannot tell, and the last known state stays.
+		if (!isPlayListing(html, app.androidPackage)) {
 			throw new StoreUnreachableError('bad_response')
 		}
 		return empty('play_store', 'live')
 	}
+}
+
+/**
+ * The page is the package's own Play listing: its canonical link is
+ * `.../store/apps/details?id=<package>`, ended by a quote or the next query
+ * parameter (so `com.acme.app.other` does not count for `com.acme.app`).
+ */
+export function isPlayListing(html: string, androidPackage: string): boolean {
+	if (!html.includes('rel="canonical"')) return false
+	const target = `/store/apps/details?id=${androidPackage}`
+	return ['"', '&amp;', '&'].some((end) => html.includes(target + end))
 }
 
 /** Apple's customer reviews feed. Entries that are not a rated review are skipped. */

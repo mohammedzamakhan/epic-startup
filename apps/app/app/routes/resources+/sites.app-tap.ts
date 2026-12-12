@@ -1,6 +1,5 @@
 import { tapSchema } from '@repo/common/customer-app'
 import { and, db, eq, Organization } from '@repo/database'
-import { getClientIp } from '@repo/security'
 import { type ActionFunctionArgs } from 'react-router'
 import { z } from 'zod'
 import {
@@ -10,7 +9,7 @@ import {
 import {
 	checkRateLimit,
 	createRateLimitResponse,
-	PUBLIC_SITE_RATE_LIMIT,
+	SITES_APP_TAP_RATE_LIMIT,
 } from '#app/utils/rate-limit.server.ts'
 import { siteHostCondition } from '#app/utils/sites/site-host.server.ts'
 
@@ -23,26 +22,43 @@ const TapPayloadSchema = tapSchema.extend({
 	host: z.string().trim().toLowerCase().min(1).max(253).optional(),
 })
 
+/** A tap is a few short fields; anything bigger is not one. */
+const MAX_BODY_BYTES = 2048
+
+function parseJson(text: string): unknown {
+	try {
+		return JSON.parse(text)
+	} catch {
+		return null
+	}
+}
+
 /**
  * `POST /resources/sites/app-tap`: a tap on a "Get the app" placement, sent
  * by the site's own `/get-app` redirect before it sends the visitor to the
  * store. Counted per app, placement, store and day, with nothing about the
- * visitor. Rate limited like the other public site writes. Only a store that
- * is live and a placement the organization has on is counted.
+ * visitor. Only a store that is live and a placement the organization has
+ * on is counted.
+ *
+ * The caller is the Sites server, so the client address is the same for every
+ * visitor of every site: the limit is keyed by the resolved organization, not
+ * by address (`SITES_APP_TAP_RATE_LIMIT`). Abuse can only inflate that
+ * organization's own aggregate counts. Before that, the body is size-capped
+ * and parsed without touching the database.
  */
 export async function action({ request }: ActionFunctionArgs) {
 	if (request.method !== 'POST') {
 		return new Response('Method Not Allowed', { status: 405 })
 	}
-	const rate = await checkRateLimit(
-		{ type: 'ip', value: getClientIp(request) },
-		PUBLIC_SITE_RATE_LIMIT,
-	)
-	if (!rate.allowed) return createRateLimitResponse(rate.resetAt)
-
-	const parsed = TapPayloadSchema.safeParse(
-		await request.json().catch(() => null),
-	)
+	const declared = Number(request.headers.get('content-length') ?? 0)
+	if (declared > MAX_BODY_BYTES) {
+		return Response.json({ error: 'Payload too large' }, { status: 413 })
+	}
+	const text = await request.text().catch(() => '')
+	if (text.length > MAX_BODY_BYTES) {
+		return Response.json({ error: 'Payload too large' }, { status: 413 })
+	}
+	const parsed = TapPayloadSchema.safeParse(parseJson(text))
 	if (!parsed.success || (!parsed.data.slug && !parsed.data.host)) {
 		return Response.json({ error: 'Invalid payload' }, { status: 400 })
 	}
@@ -61,6 +77,11 @@ export async function action({ request }: ActionFunctionArgs) {
 	if (!organization) {
 		return Response.json({ error: 'Not Found' }, { status: 404 })
 	}
+	const rate = await checkRateLimit(
+		{ type: 'org', value: organization.id },
+		SITES_APP_TAP_RATE_LIMIT,
+	)
+	if (!rate.allowed) return createRateLimitResponse(rate.resetAt)
 	const app = await loadLiveCustomerApp(organization.id)
 	const switchedOff =
 		(placement === 'banner' && !app?.invite.banner) ||

@@ -86,6 +86,29 @@ describe('developer account expiry alerts', () => {
 		})
 	})
 
+	it('retries a failed email on the next run instead of losing it', async () => {
+		const { user } = await appWithAccount({ expiresAt: NOW + 6 * DAY })
+		vi.mocked(sendEmail).mockRejectedValueOnce(new Error('provider down'))
+		const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+		expect((await notifyDueExpiryAlerts(NOW)).told).toBe(0)
+		expect(await notificationsOf(user.id)).toHaveLength(0)
+		// Logged with ids only, never the address.
+		expect(JSON.stringify(errors.mock.calls)).toContain(user.id)
+		expect(JSON.stringify(errors.mock.calls)).not.toContain(user.email)
+		errors.mockRestore()
+
+		vi.mocked(sendEmail).mockResolvedValueOnce({
+			status: 'error',
+			error: { name: 'rate_limit', message: 'slow down' },
+		} as never)
+		expect((await notifyDueExpiryAlerts(NOW + DAY)).told).toBe(0)
+		expect(await notificationsOf(user.id)).toHaveLength(0)
+
+		expect((await notifyDueExpiryAlerts(NOW + 2 * DAY)).told).toBe(1)
+		expect(await notificationsOf(user.id)).toHaveLength(1)
+		expect(sendEmail).toHaveBeenCalledTimes(3)
+	})
+
 	it('sends the 7 day and the expired alerts as the date comes closer', async () => {
 		const { user } = await appWithAccount({ expiresAt: NOW + 20 * DAY })
 		await notifyDueExpiryAlerts(NOW)

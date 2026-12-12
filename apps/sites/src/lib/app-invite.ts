@@ -149,3 +149,35 @@ export function requestedStore(
 	const platform = platformFromUserAgent(userAgent)
 	return platform === 'other' ? null : storeForPlatform(platform)
 }
+
+/** User agent fragments of crawlers, link previews and headless fetchers. */
+const NOT_A_PERSON = [
+	'bot',
+	'crawl',
+	'spider',
+	'slurp',
+	'preview',
+	'facebookexternalhit',
+	'whatsapp',
+	'headless',
+]
+
+/**
+ * Whether a `/get-app` request is a person following the link. Prefetches,
+ * HEAD requests, crawlers and link previews (chat apps, QR scanners that
+ * preview the URL) still get the redirect but are not counted.
+ */
+export function shouldCountTap(request: Request): boolean {
+	if (request.method !== 'GET') return false
+	const purpose = (
+		request.headers.get('sec-purpose') ??
+		request.headers.get('purpose') ??
+		''
+	).toLowerCase()
+	if (purpose.includes('prefetch') || purpose.includes('prerender')) {
+		return false
+	}
+	const userAgent = (request.headers.get('user-agent') ?? '').toLowerCase()
+	if (!userAgent) return false
+	return !NOT_A_PERSON.some((fragment) => userAgent.includes(fragment))
+}

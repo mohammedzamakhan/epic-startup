@@ -109,15 +109,22 @@ describe('customer app guards', () => {
 		},
 	)
 
-	it('the public tap counter is rate limited before it reads the body', () => {
+	it('the public tap counter caps the body and rate limits per organization before it counts', () => {
 		const body = exportedFunctionBody(
 			read(APP, 'routes/resources+', 'sites.app-tap.ts'),
 			'action',
 		)
 		expect(body).not.toBeNull()
-		const limit = body!.indexOf('checkRateLimit(')
+		// The caller is the Sites server: an address-keyed limit would be one
+		// bucket for every site.
+		expect(body).not.toContain('getClientIp')
+		expect(body).toContain('MAX_BODY_BYTES')
+		const limit = body!.indexOf(
+			"checkRateLimit(\n\t\t{ type: 'org', value: organization.id },\n\t\tSITES_APP_TAP_RATE_LIMIT,",
+		)
 		expect(limit).toBeGreaterThan(-1)
-		expect(limit).toBeLessThan(body!.indexOf('request.json('))
+		expect(body!.indexOf('MAX_BODY_BYTES')).toBeLessThan(limit)
+		expect(limit).toBeLessThan(body!.indexOf('recordTap('))
 		// Aggregate counts only: nothing about the visitor is stored.
 		const invites = read(APP, 'utils/customer-apps/invites.server.ts')
 		const recordTap = exportedFunctionBody(invites, 'recordTap')

@@ -14,13 +14,22 @@ import { insertTestUser } from '#tests/dashboard-utils.ts'
 import { createTestOrganization } from '#tests/test-utils.ts'
 import { action } from './sites.app-tap.ts'
 
-vi.mock('#app/utils/rate-limit.server.ts', () => ({
-	PUBLIC_SITE_RATE_LIMIT: { scope: 'sites-public' },
-	checkRateLimit: vi.fn(async () => ({ allowed: true, resetAt: 0 })),
-	createRateLimitResponse: vi.fn(
-		() => new Response('Too Many Requests', { status: 429 }),
-	),
+// The real, database-backed limiter, with a cap the tests can lower.
+const tapLimit = vi.hoisted(() => ({
+	scope: 'sites-app-tap',
+	maxRequests: 600,
+	windowMs: 60_000,
 }))
+vi.mock('#app/utils/rate-limit.server.ts', async (importOriginal) => {
+	const actual = await importOriginal<{
+		checkRateLimit: typeof checkRateLimit
+	}>()
+	return {
+		...actual,
+		SITES_APP_TAP_RATE_LIMIT: tapLimit,
+		checkRateLimit: vi.fn(actual.checkRateLimit),
+	}
+})
 
 const APP_STORE = 'https://apps.apple.com/app/acme/id123'
 
@@ -78,10 +87,7 @@ async function taps(appId: string) {
 }
 
 beforeEach(() => {
-	vi.mocked(checkRateLimit).mockResolvedValue({
-		allowed: true,
-		resetAt: 0,
-	} as never)
+	tapLimit.maxRequests = 600
 })
 afterEach(() => vi.clearAllMocks())
 
@@ -128,23 +134,63 @@ describe('POST /resources/sites/app-tap', () => {
 		expect(text).not.toContain('v-123')
 	})
 
-	it('is rate limited before the body is read', async () => {
-		vi.mocked(checkRateLimit).mockResolvedValueOnce({
-			allowed: false,
-			resetAt: Date.now() + 60_000,
-		} as never)
+	it('limits per organization, not per address: every site shares the Sites server address', async () => {
 		const { organization, app } = await liveApp()
+		// All requests come from one address (the Sites server). More than the
+		// per-address public limit (100 a minute) must still be counted.
+		for (let i = 0; i < 110; i += 1) {
+			const response = await post({
+				slug: organization.slug,
+				placement: 'footer',
+				store: 'app_store',
+			})
+			expect(response.status).toBe(200)
+		}
+		expect((await taps(app.id))[0]?.count).toBe(110)
+		expect(checkRateLimit).toHaveBeenCalledWith(
+			{ type: 'org', value: organization.id },
+			expect.objectContaining({ scope: 'sites-app-tap' }),
+		)
+		expect(checkRateLimit).not.toHaveBeenCalledWith(
+			expect.objectContaining({ type: 'ip' }),
+			expect.anything(),
+		)
+	})
+
+	it('one organization at its cap does not stop another from counting', async () => {
+		tapLimit.maxRequests = 3
+		const a = await liveApp()
+		const b = await liveApp()
+		const tap = (slug: string) =>
+			post({ slug, placement: 'footer', store: 'app_store' })
+		for (let i = 0; i < 3; i += 1) {
+			expect((await tap(a.organization.slug)).status).toBe(200)
+		}
+		expect((await tap(a.organization.slug)).status).toBe(429)
+		expect((await taps(a.app.id))[0]?.count).toBe(3)
+		expect((await tap(b.organization.slug)).status).toBe(200)
+		expect((await taps(b.app.id))[0]?.count).toBe(1)
+	})
+
+	it('refuses an oversized body before it looks anything up', async () => {
 		const response = await post({
-			slug: organization.slug,
+			slug: 'x',
+			placement: 'footer',
+			store: 'app_store',
+			padding: 'x'.repeat(4096),
+		})
+		expect(response.status).toBe(413)
+		expect(checkRateLimit).not.toHaveBeenCalled()
+	})
+
+	it('does not count, or touch a limit, for an unknown site', async () => {
+		const response = await post({
+			slug: 'no-such-site',
 			placement: 'footer',
 			store: 'app_store',
 		})
-		expect(response.status).toBe(429)
-		expect(checkRateLimit).toHaveBeenCalledWith(
-			expect.objectContaining({ type: 'ip' }),
-			expect.objectContaining({ scope: 'sites-public' }),
-		)
-		expect(await taps(app.id)).toEqual([])
+		expect(response.status).toBe(404)
+		expect(checkRateLimit).not.toHaveBeenCalled()
 	})
 
 	it('counts nothing for a store that is not live, a placement switched off, or the flag off', async () => {

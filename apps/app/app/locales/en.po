@@ -690,7 +690,7 @@ msgstr "{days} days"
 msgid "{days}d ago"
 msgstr ""
 
-#: app/routes/_app+/$orgSlug_+/marketing+/customer-app.tsx:254
+#: app/routes/_app+/$orgSlug_+/marketing+/customer-app.tsx:261
 msgid "{daysLeft} days left"
 msgstr "{daysLeft} days left"
 
@@ -706,7 +706,7 @@ msgstr ""
 msgid "{diffSec}s (running)"
 msgstr ""
 
-#: app/routes/_app+/$orgSlug_+/marketing+/customer-app.tsx:424
+#: app/routes/_app+/$orgSlug_+/marketing+/customer-app.tsx:431
 msgid "{displayName}: your branded app for customers. Our team builds and publishes it."
 msgstr "{displayName}: your branded app for customers. Our team builds and publishes it."
 
@@ -4192,7 +4192,7 @@ msgstr "Balance updated."
 msgid "Balance: <0>{balance}</0> {unitName}"
 msgstr "Balance: <0>{balance}</0> {unitName}"
 
-#: app/routes/_app+/$orgSlug_+/marketing+/customer-app.tsx:322
+#: app/routes/_app+/$orgSlug_+/marketing+/customer-app.tsx:329
 msgid "Banner text"
 msgstr "Banner text"
 
@@ -5435,7 +5435,7 @@ msgstr "Check the rules"
 msgid "Check the time cards before the limit is reached."
 msgstr "Check the time cards before the limit is reached."
 
-#: app/routes/_app+/$orgSlug_+/marketing+/customer-app.tsx:350
+#: app/routes/_app+/$orgSlug_+/marketing+/customer-app.tsx:357
 msgid "Check the values and try again."
 msgstr "Check the values and try again."
 
@@ -7106,7 +7106,7 @@ msgstr "Count overtime at each workplace"
 msgid "Count paid online orders as sales. The share is shown but never judged against a target, because walk-in sales are missing."
 msgstr "Count paid online orders as sales. The share is shown but never judged against a target, because walk-in sales are missing."
 
-#: app/routes/_app+/$orgSlug_+/marketing+/customer-app.tsx:375
+#: app/routes/_app+/$orgSlug_+/marketing+/customer-app.tsx:382
 msgid "Counted per place and store, with nothing about the visitor. A printed QR code counts when it leads to /get-app?p=print on your site."
 msgstr "Counted per place and store, with nothing about the visitor. A printed QR code counts when it leads to /get-app?p=print on your site."
 
@@ -7558,7 +7558,7 @@ msgid "Customer and business data"
 msgstr "Customer and business data"
 
 #: app/components/app-sidebar.tsx:376
-#: app/routes/_app+/$orgSlug_+/marketing+/customer-app.tsx:422
+#: app/routes/_app+/$orgSlug_+/marketing+/customer-app.tsx:429
 msgid "Customer app"
 msgstr "Customer app"
 
@@ -8329,7 +8329,7 @@ msgstr ""
 msgid "Detected: {detected}"
 msgstr "Detected: {detected}"
 
-#: app/routes/_app+/$orgSlug_+/marketing+/customer-app.tsx:211
+#: app/routes/_app+/$orgSlug_+/marketing+/customer-app.tsx:218
 #: app/utils/customer-apps/alerts.ts:143
 msgid "Developer account"
 msgstr "Developer account"
@@ -10098,7 +10098,7 @@ msgstr ""
 #: app/components/staff/announcements/announcements-page.tsx:93
 #: app/components/website/domain/registered-panel.tsx:59
 #: app/components/website/domain/site-domains-card.tsx:127
-#: app/routes/_app+/$orgSlug_+/marketing+/customer-app.tsx:253
+#: app/routes/_app+/$orgSlug_+/marketing+/customer-app.tsx:260
 msgid "Expired"
 msgstr ""
 
@@ -10236,7 +10236,7 @@ msgstr "Facebook takes at most {SOCIAL_MAX_MEDIA} images."
 msgid "Fade up"
 msgstr ""
 
-#: app/routes/_app+/$orgSlug_+/marketing+/customer-app.tsx:245
+#: app/routes/_app+/$orgSlug_+/marketing+/customer-app.tsx:252
 msgid "Fail"
 msgstr "Fail"
 
@@ -10975,7 +10975,7 @@ msgstr ""
 msgid "Get in touch"
 msgstr ""
 
-#: app/routes/_app+/$orgSlug_+/marketing+/customer-app.tsx:329
+#: app/routes/_app+/$orgSlug_+/marketing+/customer-app.tsx:336
 msgid "Get our app"
 msgstr "Get our app"
 
@@ -12329,7 +12329,7 @@ msgstr "Invite them to the app?"
 msgid "Invite to the app"
 msgstr "Invite to the app"
 
-#: app/routes/_app+/$orgSlug_+/marketing+/customer-app.tsx:286
+#: app/routes/_app+/$orgSlug_+/marketing+/customer-app.tsx:293
 msgid "Invite website visitors"
 msgstr "Invite website visitors"
 
@@ -13057,7 +13057,7 @@ msgstr "Leave empty to use the closing line from Agent."
 #~ msgid "Leave empty to use the closing line from Setup."
 #~ msgstr "Leave empty to use the closing line from Setup."
 
-#: app/routes/_app+/$orgSlug_+/marketing+/customer-app.tsx:333
+#: app/routes/_app+/$orgSlug_+/marketing+/customer-app.tsx:340
 msgid "Leave empty to use the default text in each language."
 msgstr "Leave empty to use the default text in each language."
 
@@ -16013,7 +16013,7 @@ msgstr "Not available while a tracking tag is set above."
 msgid "Not checked"
 msgstr "Not checked"
 
-#: app/routes/_app+/$orgSlug_+/marketing+/customer-app.tsx:173
+#: app/routes/_app+/$orgSlug_+/marketing+/customer-app.tsx:180
 msgid "Not checked yet."
 msgstr "Not checked yet."
 
@@ -16327,7 +16327,7 @@ msgstr "Nothing could be answered from your business details. Add the answers yo
 msgid "Nothing has been charged yet."
 msgstr "Nothing has been charged yet."
 
-#: app/routes/_app+/$orgSlug_+/marketing+/customer-app.tsx:223
+#: app/routes/_app+/$orgSlug_+/marketing+/customer-app.tsx:230
 msgid "Nothing has been checked yet."
 msgstr "Nothing has been checked yet."
 
@@ -16396,7 +16396,7 @@ msgstr "Nothing on your site changed. Try again, or pick other photos."
 msgid "Nothing scheduled this week"
 msgstr "Nothing scheduled this week"
 
-#: app/routes/_app+/$orgSlug_+/marketing+/customer-app.tsx:430
+#: app/routes/_app+/$orgSlug_+/marketing+/customer-app.tsx:437
 msgid "Nothing shows on your website yet"
 msgstr "Nothing shows on your website yet"
 
@@ -17161,7 +17161,7 @@ msgstr "Open the review queue"
 msgid "Open the schedule to see what was published."
 msgstr "Open the schedule to see what was published."
 
-#: app/routes/_app+/$orgSlug_+/marketing+/customer-app.tsx:191
+#: app/routes/_app+/$orgSlug_+/marketing+/customer-app.tsx:198
 msgid "Open the store page"
 msgstr "Open the store page"
 
@@ -17736,7 +17736,7 @@ msgstr "Part time"
 msgid "Partly published"
 msgstr "Partly published"
 
-#: app/routes/_app+/$orgSlug_+/marketing+/customer-app.tsx:242
+#: app/routes/_app+/$orgSlug_+/marketing+/customer-app.tsx:249
 msgid "Pass"
 msgstr "Pass"
 
@@ -18181,7 +18181,7 @@ msgid "Phone agent settings"
 msgstr "Phone agent settings"
 
 #: app/routes/_app+/$orgSlug_+/marketing+/customer-app.tsx:86
-#: app/routes/_app+/$orgSlug_+/marketing+/customer-app.tsx:300
+#: app/routes/_app+/$orgSlug_+/marketing+/customer-app.tsx:307
 msgid "Phone banner"
 msgstr "Phone banner"
 
@@ -21152,7 +21152,7 @@ msgstr ""
 #: app/components/staff/schedule/time-off-sheet.tsx:175
 #: app/components/staff/timesheets/pay-period-dialog.tsx:199
 #: app/components/ui/photo-crop-form.tsx:236
-#: app/routes/_app+/$orgSlug_+/marketing+/customer-app.tsx:341
+#: app/routes/_app+/$orgSlug_+/marketing+/customer-app.tsx:348
 #: app/routes/_app+/$orgSlug_+/marketing+/print.$designId.tsx:1227
 #: app/routes/_app+/$orgSlug_+/media.tsx:2650
 #: app/routes/_app+/$orgSlug_+/notes-kanban-board.tsx:863
@@ -21408,7 +21408,7 @@ msgid "Saved training rule \"{title}\""
 msgstr "Saved training rule \"{title}\""
 
 #: app/components/hiring/job-editor.tsx:145
-#: app/routes/_app+/$orgSlug_+/marketing+/customer-app.tsx:345
+#: app/routes/_app+/$orgSlug_+/marketing+/customer-app.tsx:352
 #: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:478
 #: app/routes/_app+/$orgSlug_+/website+/events.$eventId.tsx:597
 #: app/routes/_app+/$orgSlug_+/website+/seo.keywords.tsx:423
@@ -24147,7 +24147,7 @@ msgstr "Talks to customers"
 msgid "Tall"
 msgstr ""
 
-#: app/routes/_app+/$orgSlug_+/marketing+/customer-app.tsx:372
+#: app/routes/_app+/$orgSlug_+/marketing+/customer-app.tsx:379
 msgid "Taps in the last 30 days"
 msgstr "Taps in the last 30 days"
 
@@ -25031,7 +25031,7 @@ msgstr "The backup could not be created. Turn on Staff and check that you can vi
 msgid "The banner is switched off for this site by the platform; tags load as they did before."
 msgstr "The banner is switched off for this site by the platform; tags load as they did before."
 
-#: app/routes/_app+/$orgSlug_+/marketing+/customer-app.tsx:289
+#: app/routes/_app+/$orgSlug_+/marketing+/customer-app.tsx:296
 msgid "The banner shows on phones from the second visit, never inside the app, and a visitor can hide it for 30 days. You can also add a Get the app section to any page in Website, Pages."
 msgstr "The banner shows on phones from the second visit, never inside the app, and a visitor can hide it for 30 days. You can also add a Get the app section to any page in Website, Pages."
 
@@ -25376,7 +25376,7 @@ msgstr "The interview invitation could not be sent"
 msgid "The invitation was not sent. Try again."
 msgstr "The invitation was not sent. Try again."
 
-#: app/routes/_app+/$orgSlug_+/marketing+/customer-app.tsx:433
+#: app/routes/_app+/$orgSlug_+/marketing+/customer-app.tsx:440
 msgid "The invitations appear once your app is live in a store, and each one shows only the stores where it is live."
 msgstr "The invitations appear once your app is live in a store, and each one shows only the stores where it is live."
 
@@ -25790,11 +25790,15 @@ msgstr "The standard voice for your agent's language."
 msgid "The steps the agent follows on each call. The standard flow works for most businesses, so change it only if your calls need a different order."
 msgstr "The steps the agent follows on each call. The standard flow works for most businesses, so change it only if your calls need a different order."
 
-#: app/routes/_app+/$orgSlug_+/marketing+/customer-app.tsx:164
+#: app/routes/_app+/$orgSlug_+/marketing+/customer-app.tsx:170
 msgid "The store could not be reached; this is the last known state."
 msgstr "The store could not be reached; this is the last known state."
 
-#: app/routes/_app+/$orgSlug_+/marketing+/customer-app.tsx:178
+#: app/routes/_app+/$orgSlug_+/marketing+/customer-app.tsx:165
+msgid "The store did not list the app at the last check; this is the last known state."
+msgstr "The store did not list the app at the last check; this is the last known state."
+
+#: app/routes/_app+/$orgSlug_+/marketing+/customer-app.tsx:185
 msgid "The store link is not on record yet, so the website does not show this store."
 msgstr "The store link is not on record yet, so the website does not show this store."
 
@@ -29181,7 +29185,7 @@ msgid "Warn when this close to the limit"
 msgstr "Warn when this close to the limit"
 
 #: app/components/settings/cards/organization/announcement-sheet.tsx:371
-#: app/routes/_app+/$orgSlug_+/marketing+/customer-app.tsx:244
+#: app/routes/_app+/$orgSlug_+/marketing+/customer-app.tsx:251
 #: app/routes/_app+/$orgSlug_+/website+/announcements.tsx:426
 msgid "Warning"
 msgstr ""
@@ -29621,7 +29625,7 @@ msgid "Website editor, announcements, and public pages."
 msgstr "Website editor, announcements, and public pages."
 
 #: app/routes/_app+/$orgSlug_+/marketing+/customer-app.tsx:87
-#: app/routes/_app+/$orgSlug_+/marketing+/customer-app.tsx:311
+#: app/routes/_app+/$orgSlug_+/marketing+/customer-app.tsx:318
 msgid "Website footer"
 msgstr "Website footer"
 
@@ -29989,7 +29993,7 @@ msgid "When you're closed"
 msgstr "When you're closed"
 
 #: app/components/hiring/interview-dialog.tsx:168
-#: app/routes/_app+/$orgSlug_+/marketing+/customer-app.tsx:386
+#: app/routes/_app+/$orgSlug_+/marketing+/customer-app.tsx:393
 msgid "Where"
 msgstr "Where"
 
@@ -30816,7 +30820,7 @@ msgstr "Your agent didn't join the call. Make sure the voice agent is running an
 msgid "Your API key has been created successfully. Copy it now - you won't be able to see it again."
 msgstr ""
 
-#: app/routes/_app+/$orgSlug_+/marketing+/customer-app.tsx:214
+#: app/routes/_app+/$orgSlug_+/marketing+/customer-app.tsx:221
 msgid "Your app is published under your own developer account. You get a notice 30 and 7 days before it expires."
 msgstr "Your app is published under your own developer account. You get a notice 30 and 7 days before it expires."
 

@@ -20,7 +20,10 @@ import {
 } from '@repo/database'
 import { purgeOrganizationSiteCache } from '#app/utils/sites/kv-cache.server.ts'
 import { getCustomerAppAdapters } from './adapters.select.server.ts'
-import { StoreUnreachableError } from './adapters.server.ts'
+import {
+	storeCountryForRegion,
+	StoreUnreachableError,
+} from './adapters.server.ts'
 import {
 	markCustomerAppPublished,
 	type ServiceResult,
@@ -39,6 +42,8 @@ import {
  */
 
 /** Apps read per job run; the rest stay due for the next run. */
+const REVIEW_INSERT_CHUNK = 20
+
 export const MAX_APPS_PER_RUN = 50
 
 /** Reviews kept per app (newest first). */
@@ -88,6 +93,7 @@ export async function refreshStoreHealth(
 			storeUrls: CustomerApp.storeUrls,
 			binding: Organization.customerApp,
 			slug: Organization.slug,
+			dataRegion: Organization.dataRegion,
 		})
 		.from(CustomerApp)
 		.innerJoin(Organization, eq(Organization.id, CustomerApp.organizationId))
@@ -116,6 +122,7 @@ export async function refreshStoreHealth(
 					iosBundleId: binding.iosBundleId,
 					androidPackage: binding.androidPackage,
 					storeUrls,
+					country: storeCountryForRegion(app.dataRegion),
 				},
 				store,
 			)
@@ -136,19 +143,30 @@ export async function refreshStoreHealth(
 					set: values,
 				})
 			checked += 1
-			for (const review of snapshot.reviews) {
+			// One statement per chunk (not one per review): D1 counts each
+			// query against the Worker's subrequest budget, and 9 columns x 20
+			// rows stays under its bound-parameter limit.
+			for (
+				let start = 0;
+				start < snapshot.reviews.length;
+				start += REVIEW_INSERT_CHUNK
+			) {
 				await db
 					.insert(CustomerAppStoreReview)
-					.values({
-						appId,
-						store,
-						externalId: review.externalId,
-						rating: review.rating,
-						title: review.title,
-						body: review.body,
-						appVersion: review.appVersion,
-						reviewedAt: new Date(review.reviewedAt),
-					})
+					.values(
+						snapshot.reviews
+							.slice(start, start + REVIEW_INSERT_CHUNK)
+							.map((review) => ({
+								appId,
+								store,
+								externalId: review.externalId,
+								rating: review.rating,
+								title: review.title,
+								body: review.body,
+								appVersion: review.appVersion,
+								reviewedAt: new Date(review.reviewedAt),
+							})),
+					)
 					.onConflictDoNothing()
 			}
 		} catch (error) {

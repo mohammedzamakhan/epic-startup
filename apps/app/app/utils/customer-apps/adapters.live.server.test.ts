@@ -10,7 +10,12 @@ const lookup = {
 	iosBundleId: 'com.acme.app',
 	androidPackage: 'com.acme.app',
 	storeUrls: {},
+	country: 'us' as const,
 }
+
+/** A Play listing names its package in the canonical link. */
+const LISTING =
+	'<html><head><link rel="canonical" href="https://play.google.com/store/apps/details?id=com.acme.app&amp;hl=en"></head></html>'
 
 function routed(routes: Record<string, () => Response>) {
 	const seen: string[] = []
@@ -70,25 +75,46 @@ describe('PublicStoreAdapter, App Store', () => {
 			expect.objectContaining({ externalId: 'rev-1', rating: 4 }),
 		])
 		expect(seen[0]).toBe(
-			'https://itunes.apple.com/lookup?bundleId=com.acme.app',
+			'https://itunes.apple.com/lookup?bundleId=com.acme.app&country=us',
 		)
 	})
 
-	it('says removed when a linked app is no longer listed, unknown when it never was', async () => {
+	it('asks the store country of the organization’s region (sa for KSA)', async () => {
+		const { fetchImpl, seen } = routed({
+			'https://itunes.apple.com/lookup': () =>
+				Response.json({
+					results: [{ trackId: 7, bundleId: 'com.acme.app' }],
+				}),
+			'https://itunes.apple.com/sa/rss/customerreviews/id=7/': () =>
+				Response.json({ feed: { entry: [] } }),
+			'https://play.google.com/store/apps/details': () => new Response(LISTING),
+		})
+		const adapter = new PublicStoreAdapter(fetchImpl)
+		const saudi = { ...lookup, country: 'sa' as const }
+		expect((await adapter.fetch(saudi, 'app_store')).status).toBe('live')
+		expect((await adapter.fetch(saudi, 'play_store')).status).toBe('live')
+		expect(seen).toEqual([
+			'https://itunes.apple.com/lookup?bundleId=com.acme.app&country=sa',
+			'https://itunes.apple.com/sa/rss/customerreviews/id=7/sortBy=mostRecent/json',
+			'https://play.google.com/store/apps/details?id=com.acme.app&gl=SA&hl=en',
+		])
+	})
+
+	it('never says removed on a miss: "not_found" keeps the last known state', async () => {
 		const { fetchImpl } = routed({
 			'https://itunes.apple.com/lookup': () =>
 				Response.json({ resultCount: 0, results: [] }),
 		})
 		const adapter = new PublicStoreAdapter(fetchImpl)
-		expect(
-			(
-				await adapter.fetch(
-					{ ...lookup, storeUrls: { app_store: 'https://apps.apple.com/x' } },
-					'app_store',
-				)
-			).status,
-		).toBe('removed')
-		expect((await adapter.fetch(lookup, 'app_store')).status).toBe('unknown')
+		await expect(
+			adapter.fetch(
+				{ ...lookup, storeUrls: { app_store: 'https://apps.apple.com/x' } },
+				'app_store',
+			),
+		).rejects.toMatchObject({ code: 'not_found' })
+		await expect(adapter.fetch(lookup, 'app_store')).rejects.toMatchObject({
+			code: 'not_found',
+		})
 	})
 
 	it('throws "unreachable" on a network error or a server error', async () => {
@@ -111,11 +137,23 @@ describe('PublicStoreAdapter, Google Play', () => {
 	it('is live when the listing page names the package', async () => {
 		const adapter = new PublicStoreAdapter(
 			async () =>
-				new Response('<html>com.acme.app</html>', {
+				new Response(LISTING, {
 					headers: { 'Content-Type': 'text/html' },
 				}),
 		)
 		expect((await adapter.fetch(lookup, 'play_store')).status).toBe('live')
+	})
+
+	it('a page that only mentions the package (a suggestion or "not available" page) is not live', async () => {
+		for (const html of [
+			'<html>Similar apps: com.acme.app</html>',
+			'<html><link rel="canonical" href="https://play.google.com/store/apps/details?id=com.acme.app.other"></html>',
+		]) {
+			const adapter = new PublicStoreAdapter(async () => new Response(html))
+			await expect(adapter.fetch(lookup, 'play_store')).rejects.toMatchObject({
+				code: 'bad_response',
+			})
+		}
 	})
 
 	it('cannot tell from a page without the package id (a consent page): last state stays', async () => {
@@ -127,24 +165,22 @@ describe('PublicStoreAdapter, Google Play', () => {
 		})
 	})
 
-	it('says removed on 404 for a linked app', async () => {
+	it('never says removed on 404: "not_found" keeps the last known state', async () => {
 		const adapter = new PublicStoreAdapter(
 			async () => new Response('', { status: 404 }),
 		)
-		expect(
-			(
-				await adapter.fetch(
-					{
-						...lookup,
-						storeUrls: {
-							play_store:
-								'https://play.google.com/store/apps/details?id=com.acme.app',
-						},
+		await expect(
+			adapter.fetch(
+				{
+					...lookup,
+					storeUrls: {
+						play_store:
+							'https://play.google.com/store/apps/details?id=com.acme.app',
 					},
-					'play_store',
-				)
-			).status,
-		).toBe('removed')
+				},
+				'play_store',
+			),
+		).rejects.toMatchObject({ code: 'not_found' })
 	})
 })
 

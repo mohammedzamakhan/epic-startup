@@ -30,7 +30,8 @@ import { customerAppEnabled } from './invites.server.ts'
  * an App bell notification and an email. Each is sent once per expiry date:
  * the notification row is the claim (unique per member, type and
  * `entityId`), so a retried job never tells anyone twice and a renewal (a new
- * date) re-arms the alerts.
+ * date) re-arms the alerts. When the email fails the claim is released, so
+ * the next run sends both again rather than losing the email.
  *
  * Only apps the organization publishes under its own developer account
  * (`publisher = 'organization'`) and only while `customer_app.enabled` is on:
@@ -104,10 +105,11 @@ async function notify(input: {
 			.onConflictDoNothing()
 			.returning({ id: Notification.id })
 		// Already told about this date: no second email either.
-		if (inserted.length === 0) continue
-		told += 1
+		const claim = inserted[0]
+		if (!claim) continue
+		let sent = false
 		try {
-			await sendEmail({
+			const result = await sendEmail({
 				to: recipient.email,
 				subject: email.subject,
 				react: createElement(StaffingAlertEmail, {
@@ -118,9 +120,20 @@ async function notify(input: {
 					actionUrl: url,
 				}),
 			})
+			sent = result.status === 'success'
 		} catch {
-			console.error('customer-app: expiry email failed')
+			sent = false
 		}
+		if (!sent) {
+			// Release the claim: the next run tells this member again.
+			await db.delete(Notification).where(eq(Notification.id, claim.id))
+			console.error('customer-app: expiry email failed, will retry', {
+				entityId: input.entityId,
+				userId: recipient.userId,
+			})
+			continue
+		}
+		told += 1
 	}
 	return told
 }

@@ -1,4 +1,5 @@
 import {
+	ConfigFlag,
 	CustomerApp,
 	CustomerAppStoreHealth,
 	CustomerAppStoreReview,
@@ -12,6 +13,7 @@ import { insertTestUser } from '#tests/dashboard-utils.ts'
 import { createTestOrganization } from '#tests/test-utils.ts'
 import { createMockCustomerAppAdapters } from './adapters.mock.server.ts'
 import { setCustomerAppAdapters } from './adapters.select.server.ts'
+import { loadPublicCustomerAppInvite } from './invites.server.ts'
 import { createCustomerApp, updateCustomerApp } from './service.server.ts'
 import {
 	MAX_APPS_PER_RUN,
@@ -121,6 +123,32 @@ describe('store health', () => {
 		expect(reviews).toHaveLength(1)
 	})
 
+	it('stores many reviews across insert chunks, each once', async () => {
+		const { appId, ids } = await newApp()
+		const review = (n: number) => ({
+			externalId: `r-${n}`,
+			rating: 5,
+			title: null,
+			body: `Review ${n}`,
+			appVersion: null,
+			reviewedAt: Date.UTC(2026, 0, 1) + n * 1000,
+		})
+		adapters.store.set(ids, 'app_store', {
+			reviews: Array.from({ length: 45 }, (_, n) => review(n)),
+		})
+		await refreshStoreHealth(appId, { now: Date.UTC(2026, 0, 3) })
+		adapters.store.set(ids, 'app_store', {
+			reviews: Array.from({ length: 50 }, (_, n) => review(n)),
+		})
+		await refreshStoreHealth(appId, { now: Date.UTC(2026, 0, 4) })
+		const rows = await db
+			.select({ externalId: CustomerAppStoreReview.externalId })
+			.from(CustomerAppStoreReview)
+			.where(eq(CustomerAppStoreReview.appId, appId))
+		expect(rows).toHaveLength(50)
+		expect(new Set(rows.map((row) => row.externalId)).size).toBe(50)
+	})
+
 	it('keeps the last known state when a store cannot be reached; only lastError changes', async () => {
 		const { appId, ids } = await newApp()
 		adapters.store.set(ids, 'app_store', { version: '1.0.0', ratingX100: 400 })
@@ -139,6 +167,49 @@ describe('store health', () => {
 		})
 		expect(row.lastCheckedAt?.getTime()).toBe(second)
 		expect(row.lastSuccessAt?.getTime()).toBe(first)
+	})
+
+	it('asks the store country of the organization’s data region', async () => {
+		const us = await newApp()
+		await refreshStoreHealth(us.appId, { now: Date.UTC(2026, 0, 3) })
+		const ksa = await newApp()
+		await db
+			.update(Organization)
+			.set({ dataRegion: 'ksa' })
+			.where(eq(Organization.id, ksa.organization.id))
+		await refreshStoreHealth(ksa.appId, { now: Date.UTC(2026, 0, 3) })
+		expect(adapters.store.lookups.map((lookup) => lookup.country)).toEqual([
+			'us',
+			'us',
+			'sa',
+			'sa',
+		])
+	})
+
+	it('a store that stops listing the app keeps it live: the invitation stays', async () => {
+		const { appId, ids, organization } = await newApp({ app_store: APP_STORE })
+		await db.insert(ConfigFlag).values({
+			key: 'customer_app.enabled',
+			value: true,
+			level: 'organization',
+			organizationId: organization.id,
+		})
+		adapters.store.set(ids, 'app_store')
+		const first = Date.UTC(2026, 0, 3)
+		await refreshStoreHealth(appId, { now: first })
+		expect(
+			(await loadPublicCustomerAppInvite(organization.id))?.stores.app_store,
+		).toBe(APP_STORE)
+
+		adapters.store.unreachable('app_store', 'not_found')
+		for (let day = 1; day <= 4; day += 1) {
+			await refreshStoreHealth(appId, { now: first + day * 24 * HOUR })
+		}
+		const row = (await health(appId)).find((r) => r.store === 'app_store')!
+		expect(row).toMatchObject({ status: 'live', lastError: 'not_found' })
+		expect(
+			(await loadPublicCustomerAppInvite(organization.id))?.stores.app_store,
+		).toBe(APP_STORE)
 	})
 
 	it('reads each app at most once in the interval unless forced', async () => {

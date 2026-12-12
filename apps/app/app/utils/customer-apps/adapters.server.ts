@@ -63,16 +63,37 @@ export type StoreSnapshot = {
 	reviews: StoreReview[]
 }
 
+/**
+ * The store country catalog to read. Apps are often listed only in their home
+ * country, so a US-only lookup would miss an app listed only in Saudi Arabia.
+ */
+export type StoreCountry = 'us' | 'sa'
+
+/** The organization's data region decides the store country. */
+export function storeCountryForRegion(dataRegion: string | null): StoreCountry {
+	return dataRegion === 'ksa' ? 'sa' : 'us'
+}
+
 export type StoreLookup = {
 	iosBundleId: string
 	androidPackage: string
 	storeUrls: StoreUrls
+	country: StoreCountry
 }
 
-/** The store could not answer: the caller keeps the last known state. */
+export type StoreErrorCode = 'unreachable' | 'bad_response' | 'not_found'
+
+/**
+ * The store could not answer, or did not list the app: the caller keeps the
+ * last known state and records the code. A miss (`not_found`) is never turned
+ * into "removed": one country catalog, a regional listing or a short outage
+ * can all look the same from a public page, and "removed" would hide the
+ * store from the website. The platform team sees `not_found` in Admin and
+ * clears the store link if the app really left the store.
+ */
 export class StoreUnreachableError extends Error {
-	readonly code: 'unreachable' | 'bad_response'
-	constructor(code: 'unreachable' | 'bad_response') {
+	readonly code: StoreErrorCode
+	constructor(code: StoreErrorCode) {
 		super(code)
 		this.code = code
 		this.name = 'StoreUnreachableError'

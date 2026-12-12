@@ -6,6 +6,7 @@ import {
 	placementStores,
 	platformFromUserAgent,
 	readPlacement,
+	shouldCountTap,
 	requestedStore,
 	storeTapPath,
 } from './app-invite'
@@ -142,6 +143,37 @@ describe('placements and taps', () => {
 		expect(requestedStore('https://evil.example', IPHONE)).toBe('app_store')
 		expect(requestedStore(null, ANDROID)).toBe('play_store')
 		expect(requestedStore(null, DESKTOP)).toBeNull()
+	})
+})
+
+describe('which /get-app requests count as a tap', () => {
+	const phone =
+		'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15'
+	const request = (init: {
+		method?: string
+		headers?: Record<string, string>
+	}) => new Request('https://acme.example.test/get-app?p=print', init)
+
+	it('counts a person following the link', () => {
+		expect(shouldCountTap(request({ headers: { 'user-agent': phone } }))).toBe(
+			true,
+		)
+	})
+
+	it('does not count prefetches, HEAD requests, bots or link previews', () => {
+		const cases: Array<{ method?: string; headers: Record<string, string> }> = [
+			{ method: 'HEAD', headers: { 'user-agent': phone } },
+			{ headers: { 'user-agent': phone, 'sec-purpose': 'prefetch' } },
+			{ headers: { 'user-agent': phone, purpose: 'prefetch' } },
+			{ headers: { 'user-agent': 'Slackbot-LinkExpanding 1.0' } },
+			{ headers: { 'user-agent': 'Googlebot/2.1' } },
+			{ headers: { 'user-agent': 'facebookexternalhit/1.1' } },
+			{ headers: { 'user-agent': 'WhatsApp/2.23' } },
+			{ headers: {} },
+		]
+		for (const init of cases) {
+			expect(shouldCountTap(request(init))).toBe(false)
+		}
 	})
 })
 

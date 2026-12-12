@@ -161,10 +161,17 @@ function StoresCard() {
 										{store.lastError ? (
 											<>
 												{' '}
-												<Trans>
-													The store could not be reached; this is the last known
-													state.
-												</Trans>
+												{store.lastError === 'not_found' ? (
+													<Trans>
+														The store did not list the app at the last check;
+														this is the last known state.
+													</Trans>
+												) : (
+													<Trans>
+														The store could not be reached; this is the last
+														known state.
+													</Trans>
+												)}
 											</>
 										) : null}
 									</p>

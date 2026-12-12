@@ -2,7 +2,11 @@
 import { msg } from '@lingui/core/macro'
 import AppInviteSection from '~/components/AppInviteSection.astro'
 import SitePage from '~/components/SitePage.astro'
-import { readPlacement, requestedStore } from '~/lib/app-invite'
+import {
+	readPlacement,
+	requestedStore,
+	shouldCountTap,
+} from '~/lib/app-invite'
 import { siteContainer } from '~/lib/media'
 import { recordAppTap } from '~/lib/org'
 
@@ -26,12 +30,22 @@ const store = requestedStore(
 )
 const target = store ? app.stores[store] : undefined
 if (store && target) {
-	await recordAppTap({
-		slug: Astro.locals.orgSlug,
-		host: Astro.locals.customHost,
-		placement,
-		store,
-	})
+	// Counted after the response, so the visitor never waits for it; and only
+	// for a person (not a prefetch, crawler or link preview).
+	if (shouldCountTap(Astro.request)) {
+		const tap = recordAppTap({
+			slug: Astro.locals.orgSlug,
+			host: Astro.locals.customHost,
+			placement,
+			store,
+		})
+		const cfContext = (Astro.locals as any)?.cfContext
+		if (typeof cfContext?.waitUntil === 'function') {
+			cfContext.waitUntil(tap)
+		} else {
+			void tap
+		}
+	}
 	// Never cached: every tap is counted here.
 	return new Response(null, {
 		status: 302,
