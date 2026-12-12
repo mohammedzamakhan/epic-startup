@@ -184,6 +184,47 @@ describe('PhotoQualityWorkflow', () => {
 		expect(new Set(names).size).toBe(names.length)
 	})
 
+	it('keeps the last batch for the final pass, even when the last normal batch empties the queue', async () => {
+		const normal = PHOTO_QUALITY_MAX_BATCHES - 1
+		let call = 0
+		const fetchMock = vi.fn(async () => {
+			call += 1
+			// Every normal batch has work; the last one empties the queue.
+			if (call < normal)
+				return answer({ processed: 6, remaining: 6, limited: false })
+			if (call === normal)
+				return answer({ processed: 6, remaining: 0, limited: false })
+			// An upload landed after that batch, while the workflow slept: its
+			// start joined this instance, and the final pass scores it.
+			return answer({ processed: 1, remaining: 0, limited: false })
+		})
+		const { result, stepDo, stepSleepUntil } = run(fetchMock)
+		const outcome = await result
+		expect(fetchMock).toHaveBeenCalledTimes(PHOTO_QUALITY_MAX_BATCHES)
+		expect(stepSleepUntil).toHaveBeenCalledTimes(1)
+		// The final pass runs after the window closes.
+		const sleepIndex = stepSleepUntil.mock.invocationCallOrder[0]!
+		const lastBatch = stepDo.mock.invocationCallOrder.at(-1)!
+		expect(lastBatch).toBeGreaterThan(sleepIndex)
+		expect(outcome).toMatchObject({
+			batches: PHOTO_QUALITY_MAX_BATCHES,
+			processed: 1,
+			remaining: 0,
+		})
+	})
+
+	it('still runs the final pass when the normal batches stop at the cap', async () => {
+		const fetchMock = vi.fn(async () =>
+			answer({ processed: 1, remaining: 999, limited: false }),
+		)
+		const { result, stepSleepUntil } = run(fetchMock)
+		const outcome = await result
+		expect(stepSleepUntil).toHaveBeenCalledTimes(1)
+		expect(fetchMock).toHaveBeenCalledTimes(PHOTO_QUALITY_MAX_BATCHES)
+		// The rest of a big backlog is the hourly sweep's.
+		expect(outcome).toMatchObject({ stopped: 'batch_cap' })
+	})
+
 	it('retries each batch step with a backoff', async () => {
 		const { result, stepDo } = run(
 			vi

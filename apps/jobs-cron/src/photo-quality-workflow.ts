@@ -94,10 +94,9 @@ export class PhotoQualityWorkflow extends WorkflowEntrypoint<
 		const windowEnd =
 			(Math.floor(event.timestamp.getTime() / PHOTO_QUALITY_WINDOW_MS) + 1) *
 			PHOTO_QUALITY_WINDOW_MS
-		let finalPass = false
-		for (let index = 0; index < PHOTO_QUALITY_MAX_BATCHES; index += 1) {
-			const result = await step.do(
-				`batch-${index}`,
+		const runBatch = (name: string) =>
+			step.do(
+				name,
 				{ retries: { limit: 2, delay: '60 seconds', backoff: 'exponential' } },
 				async () => {
 					const response = await fetch(
@@ -122,18 +121,32 @@ export class PhotoQualityWorkflow extends WorkflowEntrypoint<
 					return readBatchResult(await response.json())
 				},
 			)
-			if (result.limited) return { batches: index + 1, ...result }
-			if (result.remaining === 0 || result.processed === 0) {
-				if (finalPass) return { batches: index + 1, ...result }
-				finalPass = true
-				await step.sleepUntil(
-					'final-pass',
-					new Date(windowEnd + PHOTO_QUALITY_FINAL_PASS_DELAY_MS),
-				)
-				continue
+
+		// The last allowed batch is always kept for the final pass, so a start
+		// that joins this instance while it sleeps is still served.
+		const mainBatches = PHOTO_QUALITY_MAX_BATCHES - 1
+		let batches = 0
+		for (let index = 0; index < mainBatches; index += 1) {
+			const result = await runBatch(`batch-${index}`)
+			batches += 1
+			if (result.limited) return { batches, ...result }
+			if (result.remaining === 0 || result.processed === 0) break
+			if (index < mainBatches - 1) {
+				await step.sleep(`pause-${index}`, PHOTO_QUALITY_PAUSE)
 			}
-			await step.sleep(`pause-${index}`, PHOTO_QUALITY_PAUSE)
 		}
-		return { batches: PHOTO_QUALITY_MAX_BATCHES, stopped: 'batch_cap' }
+
+		// The final pass: once this instance's window has closed, every start
+		// that joined it has happened. What is still left after it (a backlog
+		// beyond the batch cap) is the hourly sweep's.
+		await step.sleepUntil(
+			'final-pass',
+			new Date(windowEnd + PHOTO_QUALITY_FINAL_PASS_DELAY_MS),
+		)
+		const last = await runBatch(`batch-${batches}`)
+		batches += 1
+		return last.remaining > 0 && !last.limited
+			? { batches, ...last, stopped: 'batch_cap' }
+			: { batches, ...last }
 	}
 }

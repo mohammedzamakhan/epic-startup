@@ -87,9 +87,10 @@ seconds apart, at most 24 batches.
   nothing. A score is written only while the claim is still the batch's own and
   the file is the one it read; otherwise the claim is given back.
 - The workflow's instance id covers a 10-minute window, so a start inside the
-  window joins it even after its work ran out. When the work runs out the
-  workflow sleeps until the window closes and runs one final pass, so those
-  uploads are scored then instead of waiting for the hourly sweep.
+  window joins it even after its work ran out. When the work runs out (or after
+  23 batches) the workflow sleeps until the window closes and runs one final
+  pass, the 24th batch, which is always kept for it, so those uploads are scored
+  then instead of waiting for the hourly sweep.
 - The hourly `0 * * * *` trigger posts an empty body: the App wakes the workflow
   for up to 25 flagged organizations that have a photo that can progress now
   (not claimed, and either small or with a model and budget left), oldest first.
