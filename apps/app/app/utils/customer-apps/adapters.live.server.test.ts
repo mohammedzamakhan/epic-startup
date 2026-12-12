@@ -281,6 +281,8 @@ describe('the default transport', () => {
 				callbackUrl: 'https://app.example/cb',
 			} as never)
 			.catch(() => null)
-		expect(calls.some((url) => url.includes('api.github.com'))).toBe(true)
+		expect(
+			calls.some((url) => new URL(url).hostname === 'api.github.com'),
+		).toBe(true)
 	})
 })
