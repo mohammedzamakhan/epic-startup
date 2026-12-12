@@ -245,6 +245,40 @@ describe('website tenant database lifecycle', () => {
 		).toEqual([])
 	})
 
+	it('keeps customer app store health when the region stays the same', async () => {
+		// Not provisioned yet: saving the same region provisions it again.
+		const { organization, submit } = await setup(false)
+		const [app] = await db
+			.insert(CustomerApp)
+			.values({
+				organizationId: organization.id,
+				slug: `app-${organization.id}`,
+				displayName: 'App',
+			})
+			.returning({ id: CustomerApp.id })
+		await db
+			.insert(CustomerAppStoreHealth)
+			.values({ appId: app!.id, store: 'app_store', status: 'live' })
+		expect(
+			(
+				await submit({
+					intent: 'update-site-data-region',
+					dataRegion: 'us',
+					confirmWipe: 'true',
+				})
+			).status,
+		).toBe(302)
+		expect(provisionTenantDatabase).toHaveBeenCalledWith(
+			expect.objectContaining({ dataRegion: 'us' }),
+		)
+		expect(
+			await db
+				.select({ status: CustomerAppStoreHealth.status })
+				.from(CustomerAppStoreHealth)
+				.where(eq(CustomerAppStoreHealth.appId, app!.id)),
+		).toEqual([{ status: 'live' }])
+	})
+
 	it('wipes any database left in the current region before provisioning it again', async () => {
 		const { organization, submit } = await setup(false)
 

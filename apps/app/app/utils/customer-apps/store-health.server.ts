@@ -204,7 +204,13 @@ export function reviewInsert(
  * store country says nothing about the new one. Reads in flight for the old
  * region are refused by the write guard, so none comes back after this.
  */
-export async function forgetStoreHealthForRegionChange(organizationId: string) {
+export async function forgetStoreHealthForRegionChange(
+	organizationId: string,
+	regions: { from: string; to: string },
+) {
+	// The same region (a retry or a re-provision) reads the same store
+	// country: its health stays valid.
+	if (regions.from === regions.to) return
 	await db
 		.delete(CustomerAppStoreHealth)
 		.where(

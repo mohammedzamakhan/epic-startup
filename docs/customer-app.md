@@ -228,12 +228,12 @@ each gets an App bell notification (types `customer-app-expiring-30`,
 app) and an email. The notification row's unique key
 (`developer_account:<threshold>:<expiry date>`) makes each alert send once, and
 a renewed date starts over. Admin keeps its "Account needs attention" badge. One
-run claims at most 100 recipients (alerts nobody was told about yet go first);
-the rest wait for the next day. A failed email releases its claim, is counted as
-`sendFailed` (the job then reports `success: false`) and is sent again on the
-next run. Recipients are the first 20 members who can update settings, the same
-cap as the domain alerts. Apps the platform publishes get no alert: the platform
-team renews.
+run makes at most 100 new claims (alerts nobody was told about yet go first;
+members already told are skipped and do not count); the rest wait for the next
+day. A failed email releases its claim, is counted as `sendFailed` (the job then
+reports `success: false`) and is sent again on the next run. Recipients are the
+first 20 members who can update settings, the same cap as the domain alerts.
+Apps the platform publishes get no alert: the platform team renews.
 
 ## Website invitations and tap counts
 

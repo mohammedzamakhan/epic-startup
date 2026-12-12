@@ -5,7 +5,10 @@ import { action as healthJob } from '#app/routes/resources+/jobs.customer-app-he
 import { readLiveEnv } from '#app/utils/env.server.ts'
 import { insertTestUser } from '#tests/dashboard-utils.ts'
 import { consoleError } from '#tests/setup/setup-test-env.ts'
-import { createTestOrganization } from '#tests/test-utils.ts'
+import {
+	addOrganizationMember,
+	createTestOrganization,
+} from '#tests/test-utils.ts'
 import { createMockCustomerAppAdapters } from './adapters.mock.server.ts'
 import { setCustomerAppAdapters } from './adapters.select.server.ts'
 import {
@@ -138,6 +141,31 @@ describe('developer account expiry alerts', () => {
 		await notifyDueExpiryAlerts(NOW + 2 * DAY, { maxClaims: 10 })
 		expect(await mine()).toBe(2)
 		expect(sendEmail).toHaveBeenCalledTimes(2)
+	})
+
+	it('spends the budget only on new claims, not on members already told', async () => {
+		const apps = await Promise.all(
+			[1, 2, 3].map(() => appWithAccount({ expiresAt: NOW - DAY })),
+		)
+		// Everyone is told; the expired alerts stay due every day.
+		await notifyDueExpiryAlerts(NOW, { maxClaims: 1000 })
+		// A new member joins each organization.
+		const joined = await Promise.all(
+			apps.map(async ({ organization }) => {
+				const user = await insertTestUser()
+				await addOrganizationMember(user.id, organization.id, 'org_role_admin')
+				return user
+			}),
+		)
+		const newlyTold = async () =>
+			(await Promise.all(joined.map((user) => notificationsOf(user.id)))).flat()
+				.length
+		// Members already told cost nothing: the one claim of this run goes
+		// to a new member, whatever order the alerts come in.
+		await notifyDueExpiryAlerts(NOW + DAY, { maxClaims: 1 })
+		expect(await newlyTold()).toBe(1)
+		await notifyDueExpiryAlerts(NOW + 2 * DAY, { maxClaims: 2 })
+		expect(await newlyTold()).toBe(3)
 	})
 
 	it('sends the 7 day and the expired alerts as the date comes closer', async () => {

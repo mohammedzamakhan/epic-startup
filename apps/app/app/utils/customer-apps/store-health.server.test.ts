@@ -354,7 +354,10 @@ describe('store health', () => {
 					.update(Organization)
 					.set({ dataRegion: 'ksa' })
 					.where(eq(Organization.id, organization.id))
-				await forgetStoreHealthForRegionChange(organization.id)
+				await forgetStoreHealthForRegionChange(organization.id, {
+					from: 'us',
+					to: 'ksa',
+				})
 			}
 			return snapshot
 		})
@@ -371,7 +374,10 @@ describe('store health', () => {
 		adapters.store.set(ids, 'app_store')
 		await refreshStoreHealth(appId, { now: Date.UTC(2026, 0, 3) })
 		expect(await health(appId)).toHaveLength(2)
-		await forgetStoreHealthForRegionChange(organization.id)
+		await forgetStoreHealthForRegionChange(organization.id, {
+			from: 'us',
+			to: 'ksa',
+		})
 		expect(await health(appId)).toEqual([])
 	})
 

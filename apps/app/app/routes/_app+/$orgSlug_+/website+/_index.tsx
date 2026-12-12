@@ -482,8 +482,12 @@ export async function action({ request, params }: ActionFunctionArgs) {
 				)
 				.returning({ id: Organization.id })
 			if (!moved) return regionChangedConcurrently()
-			// Customer app store health was read in the old store country.
-			await forgetStoreHealthForRegionChange(organization.id)
+			// Customer app store health was read in the old store country
+			// (nothing to drop when this re-provisions the same region).
+			await forgetStoreHealthForRegionChange(organization.id, {
+				from: currentRegion,
+				to: dataRegion,
+			})
 
 			await provisionTenantDatabase({
 				orgId: organization.id,

@@ -5,6 +5,7 @@ import {
 	showsAccountChecks,
 } from '@repo/common/customer-app'
 import {
+	and,
 	CustomerApp,
 	db,
 	eq,
@@ -37,8 +38,9 @@ import { customerAppEnabled } from './invites.server.ts'
  * (`publisher = 'organization'`) and only while `customer_app.enabled` is on:
  * the platform's own account is the platform's to watch (Admin, Customer
  * apps shows it). One app's failure never stops the others. At most
- * `MAX_ALERT_CLAIMS_PER_RUN` recipients are claimed per run (alerts not yet
- * started first); the rest wait for the next daily run (`deferred`). Failed
+ * `MAX_ALERT_CLAIMS_PER_RUN` new claims are made per run (alerts not yet
+ * started first; members already told are skipped and do not count); the
+ * rest wait for the next daily run (`deferred`). Failed
  * sends are counted (`sendFailed`) and retried on the next run.
  */
 export async function notifyDueExpiryAlerts(
@@ -95,8 +97,9 @@ export async function notifyDueExpiryAlerts(
 		(a, b) => Number(started.has(a.entityId)) - Number(started.has(b.entityId)),
 	)
 
-	// The D1 work of one run is bounded: each recipient is a claim write
-	// (and an email). What is left waits for the next daily run.
+	// The sends of one run are bounded: each new claim is a write and an
+	// email (members already told are skipped and cost none). What is left
+	// waits for the next daily run.
 	let budget = options.maxClaims ?? MAX_ALERT_CLAIMS_PER_RUN
 	let told = 0
 	let failed = 0
@@ -152,18 +155,35 @@ async function notify(input: {
 	let told = 0
 	let sendFailed = 0
 	let claims = 0
-	const recipients = await resolveDomainAlertRecipients(input.organizationId)
+	const type = CUSTOMER_APP_ALERT_TYPES[input.kind]
+	// Members already told about this alert are skipped in one read, so an
+	// alert that stays due every day costs no claim per member it reached.
+	const already = new Set(
+		(
+			await db
+				.select({ userId: Notification.userId })
+				.from(Notification)
+				.where(
+					and(
+						eq(Notification.type, type),
+						eq(Notification.entityId, input.entityId),
+					),
+				)
+		).map((row) => row.userId),
+	)
+	const recipients = (
+		await resolveDomainAlertRecipients(input.organizationId)
+	).filter((recipient) => !already.has(recipient.userId))
 	for (const recipient of recipients) {
 		if (claims >= input.budget) {
 			return { told, sendFailed, claims, cut: true }
 		}
-		claims += 1
 		const inserted = await db
 			.insert(Notification)
 			.values({
 				userId: recipient.userId,
 				organizationId: input.organizationId,
-				type: CUSTOMER_APP_ALERT_TYPES[input.kind],
+				type,
 				entityId: input.entityId,
 				payload: JSON.stringify({
 					orgSlug: organization.slug,
@@ -172,9 +192,11 @@ async function notify(input: {
 			})
 			.onConflictDoNothing()
 			.returning({ id: Notification.id })
-		// Already told about this date: no second email either.
+		// Already told about this date (a race with another run): no second
+		// email either, and no claim spent.
 		const claim = inserted[0]
 		if (!claim) continue
+		claims += 1
 		let sent = false
 		try {
 			const result = await sendEmail({
