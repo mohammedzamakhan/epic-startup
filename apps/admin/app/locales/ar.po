@@ -59,6 +59,14 @@ msgstr "{activeSessions} جلسات نشطة"
 msgid "{asked} asked"
 msgstr "{asked} طلبوا"
 
+#: app/routes/_admin+/customer-apps_.$appId.tsx:850
+msgid "{checked} stores read; {unreachable} did not answer."
+msgstr "تمت قراءة {checked} متجر؛ لم يستجب {unreachable}."
+
+#: app/routes/_admin+/customer-apps_.$appId.tsx:851
+msgid "{checked} stores read."
+msgstr "تمت قراءة {checked} متجر."
+
 #: app/routes/_admin+/audit-logs.tsx:262
 msgid "{count} occurrences"
 msgstr "{count} حدوث"
@@ -76,7 +84,7 @@ msgstr "{currentSize} / {maxSize} كحد أقصى"
 msgid "{days} days"
 msgstr "{days} يومًا"
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:695
+#: app/routes/_admin+/customer-apps_.$appId.tsx:698
 msgid "{days} days left"
 msgstr "متبقٍ {days} يوم"
 
@@ -116,6 +124,14 @@ msgstr "{organizationCount} من المؤسسات"
 msgid "{providerName} identity provider configuration"
 msgstr "إعداد موفر الهوية {providerName}"
 
+#: app/routes/_admin+/customer-apps.tsx:206
+msgid "{rating} ({ratingCount})"
+msgstr "{rating} ({ratingCount})"
+
+#: app/routes/_admin+/customer-apps_.$appId.tsx:811
+msgid "{rating} stars from {ratingCount} ratings"
+msgstr "{rating} نجوم من {ratingCount} تقييم"
+
 #: ../../packages/marketing-workflow/src/node-inspector.tsx:752
 msgid "{remaining} characters left"
 msgstr "الأحرف المتبقية: {remaining}"
@@ -128,11 +144,15 @@ msgstr "{remainingMinutes, plural, zero {تنتهي الصلاحية خلال # 
 msgid "{selectedCount} selected"
 msgstr "{selectedCount} محدد"
 
+#: app/routes/_admin+/customer-apps_.$appId.tsx:871
+msgid "{stars} of 5"
+msgstr "{stars} من 5"
+
 #: ../../packages/marketing-workflow/src/workflow-labels.ts:374
 msgid "{status}"
 msgstr "{status}"
 
-#: app/routes/_admin+/customer-apps.tsx:268
+#: app/routes/_admin+/customer-apps.tsx:348
 msgid "{succeeded} of {total} apps started"
 msgstr "بدأ {succeeded} من {total} تطبيقات"
 
@@ -255,7 +275,7 @@ msgstr "قبل 30 يومًا"
 msgid "7 days before"
 msgstr "قبل 7 أيام"
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:503
+#: app/routes/_admin+/customer-apps_.$appId.tsx:506
 msgid "A build is a recorded job. The pipeline reports its progress back here, and nothing is submitted to a store from this page."
 msgstr "البناء مهمة مسجلة. يُبلغ مسار البناء عن تقدمه هنا، ولا يُرسل شيء إلى أي متجر من هذه الصفحة."
 
@@ -267,7 +287,7 @@ msgstr "عنوان كبير يفتح قسمًا."
 msgid "A link styled as a call to action."
 msgstr "رابط مُنسَّق كدعوة لاتخاذ إجراء."
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:513
+#: app/routes/_admin+/customer-apps_.$appId.tsx:516
 msgid "A new build is required"
 msgstr "يلزم بناء جديد"
 
@@ -324,7 +344,7 @@ msgstr "قبول السعر الجديد، {orderName}"
 msgid "Accept the new wholesale price?"
 msgstr "قبول سعر الجملة الجديد؟"
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:49
+#: app/routes/_admin+/customer-apps_.$appId.tsx:52
 msgid "Accept the paid applications and payment terms in the store’s agreements section."
 msgstr "اقبل شروط التطبيقات المدفوعة والدفع في قسم الاتفاقيات في المتجر."
 
@@ -350,7 +370,7 @@ msgstr "تم منح الوصول"
 msgid "Access Level"
 msgstr "مستوى الوصول"
 
-#: app/routes/_admin+/customer-apps.tsx:379
+#: app/routes/_admin+/customer-apps.tsx:460
 msgid "Account needs attention"
 msgstr "الحساب يحتاج إلى انتباه"
 
@@ -562,7 +582,7 @@ msgstr "المحاذاة"
 msgid "All"
 msgstr "الكل"
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:871
+#: app/routes/_admin+/customer-apps_.$appId.tsx:1004
 msgid "All apps"
 msgstr "كل التطبيقات"
 
@@ -646,11 +666,11 @@ msgstr "تم عرض عرض تفضيلي."
 msgid "Android"
 msgstr "أندرويد"
 
-#: app/routes/_admin+/customer-apps.tsx:45
+#: app/routes/_admin+/customer-apps.tsx:46
 msgid "Android did not start; iOS started."
 msgstr "لم يبدأ Android؛ بدأ iOS."
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:190
+#: app/routes/_admin+/customer-apps_.$appId.tsx:193
 #: app/routes/_admin+/organizations+/$organizationId_+/customer-app.tsx:163
 msgid "Android package"
 msgstr "حزمة Android"
@@ -659,7 +679,7 @@ msgstr "حزمة Android"
 msgid "Android signing certificate fingerprints"
 msgstr "بصمات شهادة توقيع Android"
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:211
+#: app/routes/_admin+/customer-apps_.$appId.tsx:214
 msgid "Android signing fingerprints (SHA-256)"
 msgstr "بصمات توقيع Android (SHA-256)"
 
@@ -692,7 +712,7 @@ msgstr "أي عضو (لنفسه فقط)"
 msgid "Any tier"
 msgstr "أي مستوى"
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:314
+#: app/routes/_admin+/customer-apps_.$appId.tsx:317
 msgid "APNs key (iOS)"
 msgstr "مفتاح APNs (iOS)"
 
@@ -700,7 +720,7 @@ msgstr "مفتاح APNs (iOS)"
 msgid "App link files"
 msgstr "ملفات روابط التطبيق"
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:246
+#: app/routes/_admin+/customer-apps_.$appId.tsx:249
 msgid "App Store link"
 msgstr "رابط App Store"
 
@@ -709,11 +729,11 @@ msgstr "رابط App Store"
 msgid "App versions"
 msgstr "إصدارات التطبيق"
 
-#: app/routes/_admin+/customer-apps.tsx:106
+#: app/routes/_admin+/customer-apps.tsx:119
 msgid "APP_URL or INTERNAL_COMMAND_TOKEN is not set."
 msgstr "لم يتم تعيين APP_URL أو INTERNAL_COMMAND_TOKEN."
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:201
+#: app/routes/_admin+/customer-apps_.$appId.tsx:204
 msgid "Apple team id"
 msgstr "معرّف فريق Apple"
 
@@ -737,7 +757,7 @@ msgstr "الطلبات حسب المصدر"
 msgid "Apply Preset"
 msgstr "تطبيق الإعداد المسبق"
 
-#: app/routes/_admin+/customer-apps.tsx:342
+#: app/routes/_admin+/customer-apps.tsx:422
 msgid "Apps"
 msgstr "التطبيقات"
 
@@ -745,7 +765,7 @@ msgstr "التطبيقات"
 msgid "Archive Old Logs"
 msgstr "أرشفة السجلات القديمة"
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:816
+#: app/routes/_admin+/customer-apps_.$appId.tsx:949
 msgid "Archive the app"
 msgstr "أرشفة التطبيق"
 
@@ -753,12 +773,12 @@ msgstr "أرشفة التطبيق"
 msgid "archived"
 msgstr "مؤرشف"
 
-#: app/routes/_admin+/customer-apps.tsx:373
+#: app/routes/_admin+/customer-apps.tsx:454
 #: app/routes/_admin+/marketing+/automations._index.tsx:54
 msgid "Archived"
 msgstr "مؤرشف"
 
-#: app/routes/_admin+/customer-apps.tsx:83
+#: app/routes/_admin+/customer-apps.tsx:84
 msgid "Archived apps cannot be built or published."
 msgstr "لا يمكن بناء التطبيقات المؤرشفة أو نشرها."
 
@@ -815,7 +835,7 @@ msgstr "النقاط التي ستنتهي صلاحيتها قريبًا لا ت
 msgid "At least this many points earned in total"
 msgstr "إجمالي النقاط المكتسبة لا يقل عن"
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:582
+#: app/routes/_admin+/customer-apps_.$appId.tsx:585
 msgid "attempt {attempt}"
 msgstr "المحاولة {attempt}"
 
@@ -1068,19 +1088,19 @@ msgstr "البثّات والأتمتة لمشغّلي المستأجرين."
 msgid "Build a branded HTML email with blocks."
 msgstr "أنشئ بريدًا HTML بعلامتك التجارية باستخدام الكتل."
 
-#: app/routes/_admin+/customer-apps.tsx:255
+#: app/routes/_admin+/customer-apps.tsx:335
 msgid "Build all apps"
 msgstr "بناء كل التطبيقات"
 
-#: app/routes/_admin+/customer-apps.tsx:226
+#: app/routes/_admin+/customer-apps.tsx:306
 msgid "Build every app for a release. Each app is built on its own: one failure does not stop the others, and a failed app is retried by itself."
 msgstr "ابنِ كل تطبيق لإصدار واحد. يُبنى كل تطبيق على حدة: لا يوقف فشلُ أحدها البقية، ويُعاد التطبيق الفاشل وحده."
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:594
+#: app/routes/_admin+/customer-apps_.$appId.tsx:597
 msgid "Build log"
 msgstr "سجل البناء"
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:500
+#: app/routes/_admin+/customer-apps_.$appId.tsx:503
 msgid "Builds"
 msgstr "عمليات البناء"
 
@@ -1088,15 +1108,15 @@ msgstr "عمليات البناء"
 msgid "Bulk Actions ({selectedCount})"
 msgstr "إجراءات جماعية ({selectedCount})"
 
-#: app/routes/_admin+/customer-apps.tsx:350
+#: app/routes/_admin+/customer-apps.tsx:430
 msgid "Bundle ids"
 msgstr "معرّفات الحزمة"
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:135
+#: app/routes/_admin+/customer-apps_.$appId.tsx:138
 msgid "Bundle ids are unique across all apps."
 msgstr "معرّفات الحزمة فريدة في جميع التطبيقات."
 
-#: app/routes/_admin+/customer-apps.tsx:65
+#: app/routes/_admin+/customer-apps.tsx:66
 msgid "Bundle ids cannot change after the app was published."
 msgstr "لا يمكن تغيير معرّفات الحزمة بعد نشر التطبيق."
 
@@ -1140,7 +1160,7 @@ msgstr "اسم الحملة"
 #: ../../packages/marketing/src/components/email/email-design-overlay.tsx:171
 #: app/components/admin-ban-user-dialog.tsx:166
 #: app/components/admin-cache-confirmation-dialog.tsx:111
-#: app/routes/_admin+/customer-apps_.$appId.tsx:839
+#: app/routes/_admin+/customer-apps_.$appId.tsx:972
 #: app/routes/_admin+/font-licences.tsx:88
 #: app/routes/_admin+/gdpr-requests.tsx:663
 #: app/routes/_admin+/print-shop.tsx:193
@@ -1154,7 +1174,7 @@ msgstr "إلغاء"
 msgid "Cancel and downgrade requests"
 msgstr "طلبات الإلغاء والتخفيض"
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:610
+#: app/routes/_admin+/customer-apps_.$appId.tsx:613
 msgid "Cancel build"
 msgstr "إلغاء البناء"
 
@@ -1167,7 +1187,7 @@ msgid "Canceled"
 msgstr "ملغي"
 
 #: ../../packages/marketing/src/i18n/campaign-labels.ts:11
-#: app/routes/_admin+/customer-apps.tsx:123
+#: app/routes/_admin+/customer-apps.tsx:136
 #: app/routes/_admin+/gdpr-requests.tsx:430
 #: app/routes/_admin+/print-shop.tsx:76
 msgid "Cancelled"
@@ -1202,7 +1222,7 @@ msgstr "تحقق قبل الإرسال"
 msgid "Check code"
 msgstr "التحقق من الرمز"
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:365
+#: app/routes/_admin+/customer-apps_.$appId.tsx:368
 msgid "Check it still works"
 msgstr "تحقق من أنه لا يزال يعمل"
 
@@ -1219,7 +1239,11 @@ msgstr "تحقق من الحقول وحاول مرة أخرى."
 msgid "Check the form values."
 msgstr "تحقق من قيم النموذج."
 
-#: app/routes/_admin+/customer-apps.tsx:100
+#: app/routes/_admin+/customer-apps_.$appId.tsx:840
+msgid "Check the stores now"
+msgstr "افحص المتاجر الآن"
+
+#: app/routes/_admin+/customer-apps.tsx:113
 msgid "Check the values and try again."
 msgstr "تحقق من القيم وحاول مرة أخرى."
 
@@ -1239,7 +1263,7 @@ msgstr "اختر شخصًا"
 msgid "Choose a valid retention period."
 msgstr "اختر فترة احتفاظ صالحة."
 
-#: app/routes/_admin+/customer-apps.tsx:174
+#: app/routes/_admin+/customer-apps.tsx:254
 msgid "Choose an organization"
 msgstr "اختر مؤسسة"
 
@@ -1442,7 +1466,7 @@ msgstr "إنشاء مؤشر ميزة جديد على مستوى النظام."
 msgid "Create a new role with custom permissions"
 msgstr "إنشاء دور جديد بصلاحيات مخصصة"
 
-#: app/routes/_admin+/customer-apps.tsx:151
+#: app/routes/_admin+/customer-apps.tsx:231
 msgid "Create an app"
 msgstr "إنشاء تطبيق"
 
@@ -1454,7 +1478,7 @@ msgstr "إنشاء تجاوز على مستوى المؤسسة."
 msgid "Create an override at user level."
 msgstr "إنشاء تجاوز على مستوى المستخدم."
 
-#: app/routes/_admin+/customer-apps.tsx:183
+#: app/routes/_admin+/customer-apps.tsx:263
 msgid "Create app"
 msgstr "إنشاء التطبيق"
 
@@ -1575,12 +1599,12 @@ msgstr "هاتف <0>العميل</0> {0}<1>موثّق</1>"
 msgid "Customer app"
 msgstr "تطبيق العميل"
 
-#: app/routes/_admin+/organizations+/$organizationId_+/customer-app.server.ts:190
+#: app/routes/_admin+/organizations+/$organizationId_+/customer-app.server.ts:193
 msgid "Customer app saved"
 msgstr "حُفظ تطبيق العملاء"
 
 #: app/components/admin-sidebar.tsx:171
-#: app/routes/_admin+/customer-apps.tsx:332
+#: app/routes/_admin+/customer-apps.tsx:412
 msgid "Customer apps"
 msgstr "تطبيقات العملاء"
 
@@ -1662,7 +1686,7 @@ msgid "Delay unit is required."
 msgstr "وحدة التأخير مطلوبة."
 
 #: app/components/admin/feature-flags.tsx:440
-#: app/routes/_admin+/customer-apps_.$appId.tsx:844
+#: app/routes/_admin+/customer-apps_.$appId.tsx:977
 #: app/routes/_admin+/marketing+/automations._index.tsx:289
 msgid "Delete"
 msgstr "حذف"
@@ -1697,11 +1721,11 @@ msgstr "حذف العقدة"
 msgid "Delete role"
 msgstr "حذف الدور"
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:824
+#: app/routes/_admin+/customer-apps_.$appId.tsx:957
 msgid "Delete the app"
 msgstr "حذف التطبيق"
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:829
+#: app/routes/_admin+/customer-apps_.$appId.tsx:962
 msgid "Delete this app?"
 msgstr "حذف هذا التطبيق؟"
 
@@ -1736,7 +1760,7 @@ msgstr "تصميم البريد"
 msgid "Detailed information for IP {ip}"
 msgstr "معلومات تفصيلية لعنوان IP {ip}"
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:127
+#: app/routes/_admin+/customer-apps_.$appId.tsx:130
 #: app/routes/_admin+/gdpr-requests.tsx:581
 #: app/routes/_admin+/sign-in-help.tsx:301
 msgid "Details"
@@ -1750,11 +1774,11 @@ msgstr "التفاصيل أو الإجراء"
 msgid "Detected"
 msgstr "مُكتشَف"
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:54
+#: app/routes/_admin+/customer-apps_.$appId.tsx:57
 msgid "Developer account"
 msgstr "حساب المطوّر"
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:715
+#: app/routes/_admin+/customer-apps_.$appId.tsx:718
 msgid "Developer account expires on"
 msgstr "ينتهي حساب المطوّر في"
 
@@ -1796,7 +1820,7 @@ msgstr "إرسال بريد إلكتروني مخصص مع وسوم الدمج"
 msgid "Dispatch text message with merge tags"
 msgstr "إرسال رسالة نصية مع وسوم الدمج"
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:159
+#: app/routes/_admin+/customer-apps_.$appId.tsx:162
 msgid "Display name"
 msgstr "الاسم المعروض"
 
@@ -2100,11 +2124,11 @@ msgstr "أدخل سبب إدراج عنوان IP هذا في القائمة ال
 msgid "Enter the 10-character Apple team ID."
 msgstr "أدخل معرّف فريق Apple المكوّن من 10 أحرف."
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:878
+#: app/routes/_admin+/customer-apps_.$appId.tsx:1011
 msgid "Enter the iOS bundle id and the Android package below before starting a build."
 msgstr "أدخل معرّف حزمة iOS وحزمة Android أدناه قبل بدء البناء."
 
-#: app/routes/_admin+/customer-apps.tsx:77
+#: app/routes/_admin+/customer-apps.tsx:78
 msgid "Enter the iOS bundle id and the Android package first."
 msgstr "أدخل معرّف حزمة iOS وحزمة Android أولاً."
 
@@ -2164,7 +2188,7 @@ msgstr "الحدث"
 msgid "Event-driven workflows for tenant operator lifecycle."
 msgstr "سير عمل قائم على الأحداث لدورة حياة مشغّل المستأجر."
 
-#: app/routes/_admin+/customer-apps.tsx:315
+#: app/routes/_admin+/customer-apps.tsx:395
 msgid "Every app was started."
 msgstr "بدأ كل تطبيق."
 
@@ -2188,7 +2212,7 @@ msgstr "تسريع الآن"
 msgid "Expiration Date"
 msgstr "تاريخ انتهاء الصلاحية"
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:692
+#: app/routes/_admin+/customer-apps_.$appId.tsx:695
 msgid "expired"
 msgstr "منتهي"
 
@@ -2216,12 +2240,12 @@ msgstr "تصدير CSV"
 msgid "Export JSON"
 msgstr "تصدير JSON"
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:684
+#: app/routes/_admin+/customer-apps_.$appId.tsx:687
 msgid "Fail"
 msgstr "فشل"
 
 #: ../../packages/marketing/src/i18n/campaign-labels.ts:10
-#: app/routes/_admin+/customer-apps.tsx:118
+#: app/routes/_admin+/customer-apps.tsx:131
 #: app/routes/_admin+/gdpr-requests.tsx:431
 #: app/routes/_admin+/marketing+/campaigns._index.tsx:33
 #: app/routes/_admin+/print-shop.tsx:75
@@ -2313,7 +2337,7 @@ msgstr "اعثر على طلب من المرجع الذي يقرؤه المال�
 msgid "Find and manage user accounts"
 msgstr "البحث عن حسابات المستخدمين وإدارتها"
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:315
+#: app/routes/_admin+/customer-apps_.$appId.tsx:318
 msgid "Firebase service account (Android)"
 msgstr "حساب خدمة Firebase (Android)"
 
@@ -2377,7 +2401,7 @@ msgstr "تراخيص الخطوط"
 msgid "For"
 msgstr "لأجل"
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:607
+#: app/routes/_admin+/customer-apps_.$appId.tsx:610
 msgid "For a build that will never report back, for example after the pipeline token was revoked. Retry starts it again."
 msgstr "لبناء لن يُبلغ عن حالته أبدًا، مثلًا بعد إلغاء رمز مسار البناء. تعيد إعادة المحاولة تشغيله."
 
@@ -2455,7 +2479,7 @@ msgstr "الانتقال إلى الصفحة السابقة"
 msgid "Goes to the phones of customers who turned on marketing notifications in your app. The text is sent exactly as written: notifications pass through Apple and Google, so merge tags such as names are not allowed."
 msgstr "يصل إلى هواتف العملاء الذين فعّلوا إشعارات التسويق في تطبيقك. يُرسل النص كما كُتب تمامًا: تمر الإشعارات عبر Apple وGoogle، لذلك لا يُسمح بوسوم الدمج مثل الأسماء."
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:256
+#: app/routes/_admin+/customer-apps_.$appId.tsx:259
 msgid "Google Play link"
 msgstr "رابط Google Play"
 
@@ -2596,7 +2620,7 @@ msgstr "https://your-domain.okta.com/oauth2/v1/userinfo"
 msgid "I found nothing, retry"
 msgstr "لم أجد شيئًا، أعد المحاولة"
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:220
+#: app/routes/_admin+/customer-apps_.$appId.tsx:223
 msgid "Icon background"
 msgstr "خلفية الأيقونة"
 
@@ -2678,7 +2702,7 @@ msgstr "التكاملات"
 msgid "Invalid graph format"
 msgstr "تنسيق الرسم البياني غير صالح"
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:50
+#: app/routes/_admin+/customer-apps_.$appId.tsx:53
 msgid "Invite our access user back to the developer account with the app manager role."
 msgstr "أعد دعوة مستخدم الوصول الخاص بنا إلى حساب المطوّر بدور مدير التطبيقات."
 
@@ -2686,15 +2710,15 @@ msgstr "أعد دعوة مستخدم الوصول الخاص بنا إلى حس�
 msgid "iOS"
 msgstr "iOS"
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:544
+#: app/routes/_admin+/customer-apps_.$appId.tsx:547
 msgid "iOS and Android"
 msgstr "iOS وAndroid"
 
-#: app/routes/_admin+/customer-apps.tsx:43
+#: app/routes/_admin+/customer-apps.tsx:44
 msgid "iOS and Android did not start."
 msgstr "لم يبدأ iOS ولا Android."
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:179
+#: app/routes/_admin+/customer-apps_.$appId.tsx:182
 msgid "iOS bundle id"
 msgstr "معرّف حزمة iOS"
 
@@ -2702,7 +2726,7 @@ msgstr "معرّف حزمة iOS"
 msgid "iOS bundle ID"
 msgstr "معرّف حزمة iOS"
 
-#: app/routes/_admin+/customer-apps.tsx:44
+#: app/routes/_admin+/customer-apps.tsx:45
 msgid "iOS did not start; Android started."
 msgstr "لم يبدأ iOS؛ بدأ Android."
 
@@ -2753,7 +2777,7 @@ msgstr "رابط المُصدر"
 msgid "Issuer URL:"
 msgstr "رابط المُصدر:"
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:832
+#: app/routes/_admin+/customer-apps_.$appId.tsx:965
 msgid "Its builds and credentials are deleted with it. The organization’s app identity stays. This cannot be undone."
 msgstr "تُحذف عمليات البناء وبيانات الاعتماد معه. تبقى هوية تطبيق المؤسسة. لا يمكن التراجع عن ذلك."
 
@@ -2782,11 +2806,11 @@ msgstr "الاحتفاظ للأبد"
 msgid "Key"
 msgstr "المفتاح"
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:410
+#: app/routes/_admin+/customer-apps_.$appId.tsx:413
 msgid "Key file (.p8)"
 msgstr "ملف المفتاح (.p8)"
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:387
+#: app/routes/_admin+/customer-apps_.$appId.tsx:390
 msgid "Key id"
 msgstr "معرّف المفتاح"
 
@@ -2842,6 +2866,10 @@ msgstr "آخر 30 يوم"
 msgid "Last 7 days"
 msgstr "آخر 7 أيام"
 
+#: app/routes/_admin+/customer-apps_.$appId.tsx:817
+msgid "Last checked: {checkedAt}. Last answer: {answeredAt}."
+msgstr "آخر فحص: {checkedAt}. آخر استجابة: {answeredAt}."
+
 #: app/routes/_admin+/sign-in-help.tsx:182
 msgid "Last code"
 msgstr "آخر رمز"
@@ -2883,9 +2911,13 @@ msgstr "آخر وكيل مستخدم"
 msgid "Late arrivals by employee"
 msgstr "حالات التأخر حسب الموظف"
 
-#: app/routes/_admin+/customer-apps.tsx:352
+#: app/routes/_admin+/customer-apps.tsx:433
 msgid "Latest build"
 msgstr "آخر بناء"
+
+#: app/routes/_admin+/customer-apps_.$appId.tsx:857
+msgid "Latest reviews"
+msgstr "أحدث المراجعات"
 
 #: ../../packages/marketing-workflow/src/workflow-toolbar.tsx:413
 msgid "Launch run"
@@ -2944,6 +2976,10 @@ msgstr "رابط النص الكامل"
 #: app/routes/_admin+/organizations+/$organizationId_+/customer-app.tsx:84
 msgid "Links to the {organizationName} site open its app when it is installed."
 msgstr "تفتح روابط موقع {organizationName} تطبيقه عند تثبيته."
+
+#: app/routes/_admin+/customer-apps.tsx:178
+msgid "Live"
+msgstr "متاح"
 
 #: app/components/admin-contacts-card.tsx:133
 #: app/routes/_admin+/feedback_.$requestId.tsx:171
@@ -3063,7 +3099,7 @@ msgstr "الهامش"
 msgid "Margin on the orders below: {total}"
 msgstr "الهامش على الطلبات أدناه: {total}"
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:800
+#: app/routes/_admin+/customer-apps_.$appId.tsx:933
 msgid "Mark as published"
 msgstr "وضع علامة منشور"
 
@@ -3071,7 +3107,7 @@ msgstr "وضع علامة منشور"
 msgid "Mark handled"
 msgstr "وضع علامة تمت المعالجة"
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:778
+#: app/routes/_admin+/customer-apps_.$appId.tsx:911
 msgid "Mark the app as published once it is live in a store: its bundle ids are then frozen. An app can be deleted only before it was published. After that it can be archived: it stops building."
 msgstr "ضع علامة منشور على التطبيق عندما يصبح متاحًا في متجر: تُجمَّد عندها معرّفات الحزمة. لا يمكن حذف التطبيق إلا قبل نشره. بعد ذلك يمكن أرشفته: فيتوقف بناؤه."
 
@@ -3200,6 +3236,10 @@ msgstr "الاسم أو البريد الإلكتروني أو اسم المست
 msgid "Name, slug or description"
 msgstr "الاسم أو المعرّف أو الوصف"
 
+#: app/routes/_admin+/customer-apps_.$appId.tsx:776
+msgid "never"
+msgstr "أبدًا"
+
 #: app/components/admin-users-table.tsx:189
 #: app/components/sso-configuration-overview.tsx:252
 #: app/components/sso-user-management.tsx:262
@@ -3247,7 +3287,7 @@ msgstr "أتمتة منصة جديدة"
 #~ msgstr "التالي"
 
 #: ../../packages/marketing-workflow/src/nodes/condition-node.tsx:71
-#: app/routes/_admin+/customer-apps_.$appId.tsx:750
+#: app/routes/_admin+/customer-apps_.$appId.tsx:753
 msgid "No"
 msgstr "لا"
 
@@ -3255,11 +3295,11 @@ msgstr "لا"
 msgid "No active sessions"
 msgstr "لا توجد جلسات نشطة"
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:876
+#: app/routes/_admin+/customer-apps_.$appId.tsx:1009
 msgid "No app identity"
 msgstr "لا توجد هوية للتطبيق"
 
-#: app/routes/_admin+/customer-apps.tsx:360
+#: app/routes/_admin+/customer-apps.tsx:441
 msgid "No apps yet."
 msgstr "لا توجد تطبيقات بعد."
 
@@ -3280,7 +3320,7 @@ msgstr "لم يتم العثور على أتمتة"
 msgid "No broadcasts found"
 msgstr "لم يتم العثور على بثّات"
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:562
+#: app/routes/_admin+/customer-apps_.$appId.tsx:565
 msgid "No builds yet."
 msgstr "لا توجد عمليات بناء بعد."
 
@@ -3330,7 +3370,7 @@ msgstr "لم يتم تكوين أي مؤشرات"
 msgid "No GDPR requests found"
 msgstr "لم يتم العثور على طلبات GDPR"
 
-#: app/routes/_admin+/customer-apps.tsx:393
+#: app/routes/_admin+/customer-apps.tsx:474
 msgid "No identity"
 msgstr "لا هوية"
 
@@ -3397,6 +3437,10 @@ msgstr "لا توجد تعليقات حديثة"
 #: app/routes/_admin+/subscription-requests.tsx:67
 msgid "No requests."
 msgstr "لا توجد طلبات."
+
+#: app/routes/_admin+/customer-apps_.$appId.tsx:861
+msgid "No reviews yet."
+msgstr "لا توجد مراجعات بعد."
 
 #: ../../packages/marketing/src/components/email/email-templates.tsx:281
 msgid "No saved templates yet. Design an email, then choose Save as template."
@@ -3483,7 +3527,7 @@ msgstr "بلا"
 msgid "Not accepted: {missingKey} version {missingVersion}"
 msgstr "غير مقبولة: {missingKey} الإصدار {missingVersion}"
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:748
+#: app/routes/_admin+/customer-apps_.$appId.tsx:751
 msgid "Not checked"
 msgstr "لم يُتحقق منه"
 
@@ -3495,15 +3539,23 @@ msgstr "ليس في الخطة"
 msgid "Not in the region yet"
 msgstr "غير متاح في المنطقة بعد"
 
+#: app/routes/_admin+/customer-apps.tsx:181
+msgid "Not live"
+msgstr "غير متاح"
+
 #: app/components/admin/feature-definitions.tsx:177
 msgid "Not on the plan"
 msgstr "ليس في الخطة"
 
-#: app/routes/_admin+/customer-apps.tsx:67
+#: app/routes/_admin+/customer-apps.tsx:210
+msgid "Not reached"
+msgstr "تعذر الوصول"
+
+#: app/routes/_admin+/customer-apps.tsx:68
 msgid "Not sent: the App refused this batch. Retry it."
 msgstr "لم يُرسَل: رفض التطبيق هذه الدفعة. أعد المحاولة."
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:352
+#: app/routes/_admin+/customer-apps_.$appId.tsx:355
 msgid "Not set"
 msgstr "غير معيّن"
 
@@ -3527,7 +3579,7 @@ msgstr "الملاحظات"
 msgid "Notes Created"
 msgstr "الملاحظات المنشأة"
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:660
+#: app/routes/_admin+/customer-apps_.$appId.tsx:663
 msgid "Nothing has been recorded yet."
 msgstr "لم يُسجل شيء بعد."
 
@@ -3660,7 +3712,7 @@ msgstr "لا يُسترد جزئيًا إلا الطلب الموقوف بعد �
 msgid "Only the customer ID is sent. Regional tenant-api resolves PII locally."
 msgstr "يُرسَل معرّف العميل فقط. يحلّ tenant-api الإقليمي بيانات التعريف الشخصية محلياً."
 
-#: app/routes/_admin+/customer-apps.tsx:428
+#: app/routes/_admin+/customer-apps.tsx:512
 #: app/routes/_admin+/subscription-requests.tsx:33
 #: app/routes/_admin+/subscription-requests.tsx:154
 msgid "Open"
@@ -3675,11 +3727,11 @@ msgstr "معدل الفتح"
 msgid "Open the app to see what's new."
 msgstr "افتح التطبيق لترى الجديد."
 
-#: app/routes/_admin+/customer-apps.tsx:197
+#: app/routes/_admin+/customer-apps.tsx:277
 msgid "Open the new app"
 msgstr "افتح التطبيق الجديد"
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:149
+#: app/routes/_admin+/customer-apps_.$appId.tsx:152
 msgid "Open the organization’s Customer app page"
 msgstr "افتح صفحة تطبيق العملاء الخاصة بالمؤسسة"
 
@@ -3730,8 +3782,8 @@ msgstr "org - موارد المؤسسة"
 #: app/components/admin-organizations-table.tsx:139
 #: app/components/admin-users-table.tsx:235
 #: app/components/admin/feature-flags.tsx:784
-#: app/routes/_admin+/customer-apps.tsx:166
-#: app/routes/_admin+/customer-apps.tsx:349
+#: app/routes/_admin+/customer-apps.tsx:246
+#: app/routes/_admin+/customer-apps.tsx:429
 #: app/routes/_admin+/font-licences.tsx:129
 #: app/routes/_admin+/legal-agreements.tsx:137
 #: app/routes/_admin+/phone-numbers.tsx:361
@@ -3787,15 +3839,15 @@ msgstr "المؤسسات"
 msgid "Organizations will appear here once they are created."
 msgstr "ستظهر المؤسسات هنا بمجرد إنشائها."
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:57
+#: app/routes/_admin+/customer-apps_.$appId.tsx:60
 msgid "Our access to the store account"
 msgstr "وصولنا إلى حساب المتجر"
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:737
+#: app/routes/_admin+/customer-apps_.$appId.tsx:740
 msgid "Our access works"
 msgstr "وصولنا يعمل"
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:238
+#: app/routes/_admin+/customer-apps_.$appId.tsx:241
 msgid "Our developer account"
 msgstr "حساب المطوّر الخاص بنا"
 
@@ -3896,7 +3948,7 @@ msgstr "نص فقرة"
 msgid "Part of this order was already printing. Refund what was cancelled."
 msgstr "كان جزء من هذا الطلب قيد الطباعة بالفعل. استرد قيمة ما أُلغي."
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:681
+#: app/routes/_admin+/customer-apps_.$appId.tsx:684
 msgid "Pass"
 msgstr "نجاح"
 
@@ -3925,15 +3977,15 @@ msgstr "متوقف مؤقتاً"
 msgid "Paused"
 msgstr "متوقف مؤقتاً"
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:47
+#: app/routes/_admin+/customer-apps_.$appId.tsx:50
 msgid "Pay the annual developer fee with a card that has not expired."
 msgstr "ادفع رسوم المطوّر السنوية ببطاقة غير منتهية الصلاحية."
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:56
+#: app/routes/_admin+/customer-apps_.$appId.tsx:59
 msgid "Payment terms"
 msgstr "شروط الدفع"
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:734
+#: app/routes/_admin+/customer-apps_.$appId.tsx:737
 msgid "Payment terms accepted"
 msgstr "تم قبول شروط الدفع"
 
@@ -4053,7 +4105,7 @@ msgstr "اسم الخطة"
 msgid "Plans (none: everyone)"
 msgstr "الخطط (بلا تحديد: الجميع)"
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:537
+#: app/routes/_admin+/customer-apps_.$appId.tsx:540
 msgid "Platform"
 msgstr "المنصة"
 
@@ -4191,7 +4243,7 @@ msgstr "انشر إصدارًا جديدًا من اتفاقية Menuza وشاه
 msgid "Publish and activate automation"
 msgstr "نشر وتفعيل الأتمتة"
 
-#: app/routes/_admin+/customer-apps.tsx:55
+#: app/routes/_admin+/customer-apps.tsx:56
 msgid "Publish the organization’s website first."
 msgstr "انشر موقع المؤسسة أولاً."
 
@@ -4199,23 +4251,23 @@ msgstr "انشر موقع المؤسسة أولاً."
 msgid "Publish version"
 msgstr "نشر الإصدار"
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:775
+#: app/routes/_admin+/customer-apps_.$appId.tsx:908
 msgid "Publish, archive or delete"
 msgstr "نشر أو أرشفة أو حذف"
 
-#: app/routes/_admin+/customer-apps.tsx:375
+#: app/routes/_admin+/customer-apps.tsx:456
 msgid "Published"
 msgstr "منشور"
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:792
+#: app/routes/_admin+/customer-apps_.$appId.tsx:925
 msgid "Published on {date}"
 msgstr "نُشر في {date}"
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:229
+#: app/routes/_admin+/customer-apps_.$appId.tsx:232
 msgid "Published under"
 msgstr "يُنشر باسم"
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:653
+#: app/routes/_admin+/customer-apps_.$appId.tsx:656
 msgid "Published under our developer account."
 msgstr "يُنشر عبر حساب المطوّر الخاص بنا."
 
@@ -4236,11 +4288,11 @@ msgstr "جارٍ النشر..."
 msgid "Push"
 msgstr "إشعار"
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:320
+#: app/routes/_admin+/customer-apps_.$appId.tsx:323
 msgid "Push credentials"
 msgstr "بيانات اعتماد الإشعارات"
 
-#: app/routes/_admin+/customer-apps.tsx:122
+#: app/routes/_admin+/customer-apps.tsx:135
 msgid "Queued"
 msgstr "في قائمة الانتظار"
 
@@ -4260,6 +4312,10 @@ msgstr "صلاحية عرض السعر (دقائق)"
 #: app/routes/_admin+/waitlist.tsx:344
 msgid "Rank"
 msgstr "الترتيب"
+
+#: app/routes/_admin+/customer-apps_.$appId.tsx:785
+msgid "Read once a day from the public store pages. A store that cannot be reached keeps its last known state. The first time a store whose link is on record lists the app, it is marked as published."
+msgstr "تُقرأ مرة يوميًا من صفحات المتاجر العامة. يحتفظ المتجر الذي يتعذر الوصول إليه بآخر حالة معروفة. عندما يعرض متجر رابطه مسجل التطبيق لأول مرة، يُعلَّم التطبيق كمنشور."
 
 #: app/components/admin-modules-card.tsx:25
 msgid "Read only"
@@ -4305,7 +4361,7 @@ msgstr "إعادة التعيين على أي حال"
 msgid "Reassign in bulk"
 msgstr "إعادة التعيين بالجملة"
 
-#: app/routes/_admin+/customer-apps.tsx:419
+#: app/routes/_admin+/customer-apps.tsx:503
 msgid "Rebuild needed"
 msgstr "يلزم إعادة البناء"
 
@@ -4366,7 +4422,7 @@ msgstr "الإصدار الموصى به"
 msgid "Record and track"
 msgstr "تسجيل ومتابعة"
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:757
+#: app/routes/_admin+/customer-apps_.$appId.tsx:760
 msgid "Record the account facts"
 msgstr "سجّل بيانات الحساب"
 
@@ -4462,17 +4518,17 @@ msgstr "المناطق (بلا تحديد: الجميع)"
 msgid "Reject"
 msgstr "رفض"
 
-#: app/routes/_admin+/customer-apps.tsx:223
+#: app/routes/_admin+/customer-apps.tsx:303
 msgid "Release"
 msgstr "الإصدار"
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:526
-#: app/routes/_admin+/customer-apps.tsx:242
+#: app/routes/_admin+/customer-apps_.$appId.tsx:529
+#: app/routes/_admin+/customer-apps.tsx:322
 msgid "Release name"
 msgstr "اسم الإصدار"
 
 #: app/components/admin-contacts-card.tsx:85
-#: app/routes/_admin+/customer-apps_.$appId.tsx:377
+#: app/routes/_admin+/customer-apps_.$appId.tsx:380
 msgid "Remove"
 msgstr "إزالة"
 
@@ -4510,6 +4566,7 @@ msgstr "إزالة هذا الخط؟"
 msgid "Remove variable"
 msgstr "إزالة المتغير"
 
+#: app/routes/_admin+/customer-apps.tsx:180
 #: app/routes/_admin+/font-licences.tsx:174
 msgid "Removed"
 msgstr "أُزيل"
@@ -4522,11 +4579,11 @@ msgstr "جارٍ العرض…"
 msgid "Reopen"
 msgstr "إعادة الفتح"
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:452
+#: app/routes/_admin+/customer-apps_.$appId.tsx:455
 msgid "Replace the file"
 msgstr "استبدال الملف"
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:426
+#: app/routes/_admin+/customer-apps_.$appId.tsx:429
 msgid "Replace the key"
 msgstr "استبدال المفتاح"
 
@@ -4623,7 +4680,7 @@ msgstr "المصدر"
 msgid "Restaurant"
 msgstr "المطعم"
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:814
+#: app/routes/_admin+/customer-apps_.$appId.tsx:947
 msgid "Restore the app"
 msgstr "استعادة التطبيق"
 
@@ -4663,17 +4720,17 @@ msgstr "إيقاف {e164} نهائيًا؟ لن يمكن تعيينه مرة أ�
 msgid "Retired"
 msgstr "موقوف نهائيًا"
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:620
+#: app/routes/_admin+/customer-apps_.$appId.tsx:623
 #: app/routes/_admin+/print-shop.tsx:607
 #: app/routes/_admin+/print-shop.tsx:678
 msgid "Retry"
 msgstr "إعادة المحاولة"
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:103
+#: app/routes/_admin+/customer-apps_.$appId.tsx:106
 msgid "Retry it from the list below."
 msgstr "أعد المحاولة من القائمة أدناه."
 
-#: app/routes/_admin+/customer-apps.tsx:310
+#: app/routes/_admin+/customer-apps.tsx:390
 msgid "Retry the failed apps"
 msgstr "إعادة محاولة التطبيقات الفاشلة"
 
@@ -4772,7 +4829,7 @@ msgstr "سجل التشغيل"
 msgid "Run maintenance tasks on audit logs"
 msgstr "تشغيل مهام الصيانة على سجلات المراجعة"
 
-#: app/routes/_admin+/customer-apps.tsx:120
+#: app/routes/_admin+/customer-apps.tsx:133
 msgid "Running"
 msgstr "قيد التشغيل"
 
@@ -4860,7 +4917,7 @@ msgstr "المبيعات لكل ساعة عمل"
 #: ../../packages/marketing/src/components/email/merge-tag-field.tsx:347
 #: app/components/admin/feature-definitions.tsx:202
 #: app/routes/_admin+/app-versions.tsx:122
-#: app/routes/_admin+/customer-apps_.$appId.tsx:291
+#: app/routes/_admin+/customer-apps_.$appId.tsx:294
 #: app/routes/_admin+/print-shop.tsx:330
 msgid "Save"
 msgstr "حفظ"
@@ -4919,7 +4976,7 @@ msgid "Saved: {item}"
 msgstr "تم الحفظ: {item}"
 
 #: app/routes/_admin+/app-versions.tsx:155
-#: app/routes/_admin+/customer-apps_.$appId.tsx:109
+#: app/routes/_admin+/customer-apps_.$appId.tsx:112
 #: app/routes/_admin+/print-shop.tsx:263
 msgid "Saved."
 msgstr "تم الحفظ."
@@ -5158,7 +5215,7 @@ msgstr "أُرسل إلى المورد مرة أخرى."
 msgid "Sent. The restaurant has been told."
 msgstr "تم الإرسال. تم إبلاغ المطعم."
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:438
+#: app/routes/_admin+/customer-apps_.$appId.tsx:441
 msgid "Service account file (JSON)"
 msgstr "ملف حساب الخدمة (JSON)"
 
@@ -5167,7 +5224,7 @@ msgid "Session {sessionId}..."
 msgstr "الجلسة {sessionId}..."
 
 #: app/components/admin-user-detail.tsx:695
-#: app/routes/_admin+/customer-apps_.$appId.tsx:349
+#: app/routes/_admin+/customer-apps_.$appId.tsx:352
 msgid "Set"
 msgstr "محدد"
 
@@ -5187,7 +5244,7 @@ msgstr "حدّدته منزا: مفعّل"
 msgid "Set expiration date (optional)"
 msgstr "تعيين تاريخ انتهاء الصلاحية (اختياري)"
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:347
+#: app/routes/_admin+/customer-apps_.$appId.tsx:350
 msgid "Set on {date}"
 msgstr "عُيّن في {date}"
 
@@ -5268,11 +5325,11 @@ msgstr "عرض {totalKeys} إدخال في ذاكرة التخزين المؤق�
 msgid "Shown to recipients who have no value for this field."
 msgstr "يُعرض للمستلمين الذين لا يملكون قيمة لهذا الحقل."
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:46
+#: app/routes/_admin+/customer-apps_.$appId.tsx:49
 msgid "Sign in to the developer account that publishes the app and renew the membership."
 msgstr "سجّل الدخول إلى حساب المطوّر الذي ينشر التطبيق وجدّد العضوية."
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:48
+#: app/routes/_admin+/customer-apps_.$appId.tsx:51
 msgid "Sign in to the store’s developer site and accept the new terms and agreements."
 msgstr "سجّل الدخول إلى موقع المطوّرين في المتجر واقبل الشروط والاتفاقيات الجديدة."
 
@@ -5406,7 +5463,7 @@ msgstr "مستخدمو SSO"
 msgid "SSO Users ({userCount})"
 msgstr "مستخدمو SSO ({userCount})"
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:554
+#: app/routes/_admin+/customer-apps_.$appId.tsx:557
 msgid "Start a build"
 msgstr "بدء بناء"
 
@@ -5489,11 +5546,11 @@ msgstr "إيقاف شحن {item}"
 msgid "Stop shipping this size?"
 msgstr "إيقاف شحن هذا المقاس؟"
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:645
+#: app/routes/_admin+/customer-apps_.$appId.tsx:648
 msgid "Store account checks"
 msgstr "فحوصات حساب المتجر"
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:277
+#: app/routes/_admin+/customer-apps_.$appId.tsx:280
 msgid "Store description"
 msgstr "وصف المتجر"
 
@@ -5501,17 +5558,22 @@ msgstr "وصف المتجر"
 msgid "Store link"
 msgstr "رابط المتجر"
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:266
+#: app/routes/_admin+/customer-apps_.$appId.tsx:269
 msgid "Store subtitle"
 msgstr "العنوان الفرعي في المتجر"
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:55
+#: app/routes/_admin+/customer-apps_.$appId.tsx:58
 msgid "Store terms"
 msgstr "شروط المتجر"
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:729
+#: app/routes/_admin+/customer-apps_.$appId.tsx:732
 msgid "Store terms accepted"
 msgstr "تم قبول شروط المتجر"
+
+#: app/routes/_admin+/customer-apps_.$appId.tsx:782
+#: app/routes/_admin+/customer-apps.tsx:432
+msgid "Stores"
+msgstr "المتاجر"
 
 #: app/components/admin/feature-flags.tsx:169
 msgid "String"
@@ -5553,7 +5615,7 @@ msgstr "بدأ الاشتراك"
 msgid "Subscription Status"
 msgstr "حالة الاشتراك"
 
-#: app/routes/_admin+/customer-apps.tsx:116
+#: app/routes/_admin+/customer-apps.tsx:129
 msgid "Succeeded"
 msgstr "نجح"
 
@@ -5676,7 +5738,7 @@ msgstr "القيمة المستهدفة"
 msgid "Team"
 msgstr "الفريق"
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:398
+#: app/routes/_admin+/customer-apps_.$appId.tsx:401
 msgid "Team id"
 msgstr "معرّف الفريق"
 
@@ -5724,7 +5786,7 @@ msgstr "هذا هو بريدهم الإلكتروني بالفعل."
 msgid "That is not a valid email address."
 msgstr "هذا ليس عنوان بريد إلكتروني صالحًا."
 
-#: app/routes/_admin+/customer-apps.tsx:85
+#: app/routes/_admin+/customer-apps.tsx:90
 msgid "That is not a valid store link."
 msgstr "هذا ليس رابط متجر صالحًا."
 
@@ -5756,7 +5818,7 @@ msgstr "طلب {organization} بقيمة {amount} المقدَّم في {placed}
 msgid "The admin page you're looking for doesn't exist."
 msgstr "صفحة المدير التي تبحث عنها غير موجودة."
 
-#: app/routes/_admin+/customer-apps.tsx:90
+#: app/routes/_admin+/customer-apps.tsx:103
 msgid "The App cannot read or write credentials: INTEGRATION_ENCRYPTION_KEY is missing or not valid."
 msgstr "لا يستطيع التطبيق App قراءة بيانات الاعتماد أو كتابتها: المتغير INTEGRATION_ENCRYPTION_KEY مفقود أو غير صالح."
 
@@ -5768,7 +5830,7 @@ msgstr "تعذّر الوصول إلى التطبيق. لم يُبلَّغ أح�
 msgid "The App could not do that. Try again."
 msgstr "تعذّر على التطبيق تنفيذ ذلك. حاول مرة أخرى."
 
-#: app/routes/_admin+/customer-apps.tsx:104
+#: app/routes/_admin+/customer-apps.tsx:117
 msgid "The App did not answer."
 msgstr "لم يستجب تطبيق App."
 
@@ -5776,7 +5838,7 @@ msgstr "لم يستجب تطبيق App."
 msgid "The App did not answer. Try again."
 msgstr "لم يستجب التطبيق. حاول مرة أخرى."
 
-#: app/routes/_admin+/customer-apps.tsx:70
+#: app/routes/_admin+/customer-apps.tsx:71
 msgid "The app identity changed while saving. Reload and try again."
 msgstr "تغيّرت هوية التطبيق أثناء الحفظ. أعد التحميل وحاول مرة أخرى."
 
@@ -5784,7 +5846,7 @@ msgstr "تغيّرت هوية التطبيق أثناء الحفظ. أعد ال�
 msgid "The App link is not set up (APP_URL or INTERNAL_COMMAND_TOKEN)."
 msgstr "لم يُضبط الربط بالتطبيق (APP_URL أو INTERNAL_COMMAND_TOKEN)."
 
-#: app/routes/_admin+/customer-apps.tsx:154
+#: app/routes/_admin+/customer-apps.tsx:234
 msgid "The app starts from the organization’s published website: its name, colors and site address. An app identity already entered on the organization is kept. You can adjust everything after."
 msgstr "يبدأ التطبيق من موقع المؤسسة المنشور: اسمه وألوانه وعنوان الموقع. تُحفظ هوية التطبيق المدخلة مسبقًا للمؤسسة. يمكنك تعديل كل شيء لاحقًا."
 
@@ -5796,11 +5858,11 @@ msgstr "نُشر التطبيق، لذا لم يعد بالإمكان تغيير
 msgid "The ban will be automatically lifted on this date. Leave empty for permanent ban."
 msgstr "سيتم رفع الحظر تلقائياً في هذا التاريخ. اترك فارغاً للحظر الدائم."
 
-#: app/routes/_admin+/customer-apps.tsx:334
+#: app/routes/_admin+/customer-apps.tsx:414
 msgid "The branded app of each organization: identity, builds and releases."
 msgstr "التطبيق ذو العلامة التجارية لكل مؤسسة: الهوية وعمليات البناء والإصدارات."
 
-#: app/routes/_admin+/customer-apps.tsx:74
+#: app/routes/_admin+/customer-apps.tsx:75
 msgid "The build was recorded but not released for the next start. Cancel it, then retry."
 msgstr "سُجّل البناء لكنه لم يُحرَّر للتشغيل التالي. ألغِه ثم أعد المحاولة."
 
@@ -5838,7 +5900,11 @@ msgstr "سينتظر محرك التنفيذ لمدة {0} {1} قبل الانت�
 msgid "The first notice (30 or 7 days before)"
 msgstr "أول تنبيه (قبل 30 أو 7 أيام)"
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:137
+#: app/routes/_admin+/customer-apps.tsx:97
+msgid "The Google Play link is for another package than this app's Android package."
+msgstr "رابط Google Play لحزمة غير حزمة Android الخاصة بهذا التطبيق."
+
+#: app/routes/_admin+/customer-apps_.$appId.tsx:140
 msgid "The identity fields are the organization’s app identity, also shown on its Customer app page; the website serves its app link files from them."
 msgstr "حقول الهوية هي هوية تطبيق المؤسسة، وتظهر أيضًا في صفحة تطبيق العملاء الخاصة بها؛ ويقدّم الموقع ملفات روابط التطبيق منها."
 
@@ -5849,6 +5915,10 @@ msgstr "توقفت المحاولة الأخيرة بعد إرسال الطلب�
 #: app/routes/_admin+/print-shop.tsx:617
 msgid "The last attempt stopped after the order was sent, so the vendor may already have it. Search the vendor dashboard for: {list}. If the vendor has it, do not retry (it would print twice): refund or wait for its status. Retry only if you find nothing."
 msgstr "توقفت المحاولة الأخيرة بعد إرسال الطلب، لذا قد يكون لدى المورد بالفعل. ابحث في لوحة المورد عن: {list}. إذا كان لدى المورد، فلا تُعد المحاولة (سيُطبع مرتين): استرد المبلغ أو انتظر حالته. أعد المحاولة فقط إن لم تجد شيئًا."
+
+#: app/routes/_admin+/customer-apps_.$appId.tsx:823
+msgid "The last read failed ({lastError}); the values above are the last known ones."
+msgstr "فشلت آخر قراءة ({lastError})؛ القيم أعلاه هي آخر القيم المعروفة."
 
 #: ../../packages/marketing-workflow/src/validation.ts:30
 msgid "The link must be a page of your site, starting with /."
@@ -5894,15 +5964,15 @@ msgstr "لم يفتح المشغّل الرمز بعد. اطلب منه فتح �
 msgid "The order goes to the vendor at today's price. The organization already paid {amount}; {platform} absorbs the difference."
 msgstr "يُرسل الطلب إلى المورّد بسعر اليوم. دفعت المؤسسة {amount} مسبقًا؛ ويتحمّل {platform} الفرق."
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:516
+#: app/routes/_admin+/customer-apps_.$appId.tsx:519
 msgid "The organization moved to another data region after the last build."
 msgstr "انتقلت المؤسسة إلى منطقة بيانات أخرى بعد آخر بناء."
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:649
+#: app/routes/_admin+/customer-apps_.$appId.tsx:652
 msgid "The organization publishes under its own developer account."
 msgstr "تنشر المؤسسة عبر حساب المطوّر الخاص بها."
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:241
+#: app/routes/_admin+/customer-apps_.$appId.tsx:244
 msgid "The organization’s developer account"
 msgstr "حساب المطوّر الخاص بالمؤسسة"
 
@@ -5946,19 +6016,23 @@ msgstr "تتعذر قراءة القيم المحفوظة، لذلك لا يقد
 msgid "The site serves apple-app-site-association and assetlinks.json from these values. Use the identity of the white-label build the platform publishes for this organization. Leave every field empty to stop serving the files. Once the app is published in Customer apps, its bundle ID and package can no longer be changed or cleared. Each file is still served only while its platform’s signing details are set: the Apple team ID for iOS, the signing fingerprints for Android."
 msgstr "يقدّم الموقع ملفي apple-app-site-association وassetlinks.json من هذه القيم. استخدم هوية نسخة العلامة البيضاء التي تنشرها المنصة لهذه المؤسسة. اترك كل الحقول فارغة لإيقاف تقديم الملفات. بعد نشر التطبيق في تطبيقات العملاء، لا يمكن تغيير معرّف حزمة iOS وحزمة Android أو مسحهما. ومع ذلك لا يُقدَّم كل ملف إلا ما دامت بيانات التوقيع الخاصة بمنصته محددة: معرّف فريق Apple لـ iOS، وبصمات التوقيع لـ Android."
 
-#: app/routes/_admin+/organizations+/$organizationId_+/customer-app.server.ts:192
+#: app/routes/_admin+/organizations+/$organizationId_+/customer-app.server.ts:195
 msgid "The site serves the new app link files within an hour."
 msgstr "يقدّم الموقع ملفات روابط التطبيق الجديدة خلال ساعة."
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:468
+#: app/routes/_admin+/customer-apps.tsx:87
+msgid "The store links changed while saving. Reload and try again."
+msgstr "تغيّرت روابط المتجر أثناء الحفظ. أعد تحميل الصفحة وحاول مرة أخرى."
+
+#: app/routes/_admin+/customer-apps_.$appId.tsx:471
 msgid "The stored credential decrypts and has the right shape."
 msgstr "يُفك تشفير بيانات الاعتماد المخزنة وشكلها صحيح."
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:472
+#: app/routes/_admin+/customer-apps_.$appId.tsx:475
 msgid "The stored credential is missing or damaged. Upload it again."
 msgstr "بيانات الاعتماد المخزنة مفقودة أو تالفة. ارفعها مرة أخرى."
 
-#: app/routes/_admin+/customer-apps.tsx:102
+#: app/routes/_admin+/customer-apps.tsx:115
 msgid "The upload is too large."
 msgstr "الملف المرفوع كبير جدًا."
 
@@ -6006,7 +6080,7 @@ msgstr "رفض المورّد الطلب"
 msgid "Theme"
 msgstr "المظهر"
 
-#: app/routes/_admin+/customer-apps.tsx:95
+#: app/routes/_admin+/customer-apps.tsx:108
 msgid "There are no apps to build."
 msgstr "لا توجد تطبيقات لبنائها."
 
@@ -6026,23 +6100,23 @@ msgstr "هذه المشكلات توقف هذا البث. أصلحها ثم حا
 msgid "These values changed while you were saving. Try again."
 msgstr "تغيّرت هذه القيم أثناء الحفظ. حاول مرة أخرى."
 
-#: app/routes/_admin+/customer-apps.tsx:59
+#: app/routes/_admin+/customer-apps.tsx:60
 msgid "This Android package is already used by another app."
 msgstr "حزمة Android هذه مستخدمة بالفعل في تطبيق آخر."
 
-#: app/routes/_admin+/customer-apps.tsx:97
+#: app/routes/_admin+/customer-apps.tsx:110
 msgid "This app no longer exists."
 msgstr "هذا التطبيق لم يعد موجودًا."
 
-#: app/routes/_admin+/customer-apps.tsx:61
+#: app/routes/_admin+/customer-apps.tsx:62
 msgid "This app slug is already used by another app."
 msgstr "هذا المعرّف المختصر مستخدم بالفعل في تطبيق آخر."
 
-#: app/routes/_admin+/customer-apps.tsx:80
+#: app/routes/_admin+/customer-apps.tsx:81
 msgid "This app was published, so it cannot be deleted. Archive it instead."
 msgstr "نُشر هذا التطبيق، لذا لا يمكن حذفه. أرشفه بدلاً من ذلك."
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:131
+#: app/routes/_admin+/customer-apps_.$appId.tsx:134
 msgid "This app was published, so its bundle ids can no longer change."
 msgstr "نُشر هذا التطبيق، لذا لم يعد بالإمكان تغيير معرّفات الحزمة."
 
@@ -6054,7 +6128,7 @@ msgstr "لم يتم اختيار عنصر لهذه الكتلة."
 msgid "This block still has the text a new block starts with."
 msgstr "ما زالت هذه الكتلة تحتوي على النص الافتراضي للكتلة الجديدة."
 
-#: app/routes/_admin+/customer-apps.tsx:87
+#: app/routes/_admin+/customer-apps.tsx:100
 msgid "This build already finished, so it cannot be cancelled."
 msgstr "انتهى هذا البناء بالفعل، لذا لا يمكن إلغاؤه."
 
@@ -6074,7 +6148,7 @@ msgstr "لا يمكن عرض هذه العلامة في المختبر أبدً�
 msgid "This image block has no picture."
 msgstr "كتلة الصورة هذه بلا صورة."
 
-#: app/routes/_admin+/customer-apps.tsx:57
+#: app/routes/_admin+/customer-apps.tsx:58
 msgid "This iOS bundle id is already used by another app."
 msgstr "معرّف حزمة iOS هذا مستخدم بالفعل في تطبيق آخر."
 
@@ -6102,7 +6176,7 @@ msgstr "لا يوجد رقم هاتف موثّق لهذا المشغّل."
 msgid "This order is changing right now. Refresh and try again."
 msgstr "يجري تغيير هذا الطلب الآن. حدّث الصفحة وحاول مرة أخرى."
 
-#: app/routes/_admin+/customer-apps.tsx:63
+#: app/routes/_admin+/customer-apps.tsx:64
 msgid "This organization already has an app."
 msgstr "لدى هذه المؤسسة تطبيق بالفعل."
 
@@ -6370,11 +6444,11 @@ msgstr "تحديث التجاوز"
 msgid "Updated:"
 msgstr "تم التحديث:"
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:454
+#: app/routes/_admin+/customer-apps_.$appId.tsx:457
 msgid "Upload the file"
 msgstr "رفع الملف"
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:428
+#: app/routes/_admin+/customer-apps_.$appId.tsx:431
 msgid "Upload the key"
 msgstr "رفع المفتاح"
 
@@ -6382,7 +6456,7 @@ msgstr "رفع المفتاح"
 msgid "Usage Statistics"
 msgstr "إحصائيات الاستخدام"
 
-#: app/routes/_admin+/customer-apps.tsx:93
+#: app/routes/_admin+/customer-apps.tsx:106
 msgid "Use a release name such as 1.2.0-1."
 msgstr "استخدم اسم إصدار مثل 1.2.0-1."
 
@@ -6393,6 +6467,10 @@ msgstr "استخدم أحرفاً صغيرة وأرقاماً وشرطات فق�
 #: app/components/sso-configuration-form.tsx:339
 msgid "Use Proof Key for Code Exchange for enhanced security"
 msgstr "استخدم مفتاح الإثبات لتبادل الرموز لأمان محسّن"
+
+#: app/routes/_admin+/customer-apps.tsx:93
+msgid "Use the App Store link that ends with the app's id, such as …/id123456789."
+msgstr "استخدم رابط App Store الذي ينتهي بمعرّف التطبيق، مثل …/id123456789."
 
 #: app/routes/_admin+/roles+/$roleId.tsx:817
 msgid "Use this in your codebase to refer to this feature."
@@ -6528,12 +6606,16 @@ msgstr "تحقق من المتصل أولًا:"
 msgid "Verify the caller first."
 msgstr "تحقق من المتصل أولًا."
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:170
-#: app/routes/_admin+/customer-apps.tsx:351
+#: app/routes/_admin+/customer-apps_.$appId.tsx:173
+#: app/routes/_admin+/customer-apps.tsx:431
 #: app/routes/_admin+/feedback_.$requestId.tsx:179
 #: app/routes/_admin+/legal-agreements.tsx:61
 msgid "Version"
 msgstr "الإصدار"
+
+#: app/routes/_admin+/customer-apps_.$appId.tsx:807
+msgid "Version {version}"
+msgstr "الإصدار {version}"
 
 #: app/routes/_admin+/marketing+/_index.tsx:186
 msgid "View all"
@@ -6614,7 +6696,7 @@ msgid "Waitlist Management"
 msgstr "إدارة قائمة الانتظار"
 
 #: app/routes/_admin+/audit-logs.tsx:157
-#: app/routes/_admin+/customer-apps_.$appId.tsx:683
+#: app/routes/_admin+/customer-apps_.$appId.tsx:686
 msgid "Warning"
 msgstr "تحذير"
 
@@ -6754,7 +6836,7 @@ msgstr "اكتب رسالتك النصية"
 #~ msgid "Write your text message. Max 160 characters."
 #~ msgstr "اكتب رسالتك النصية. بحد أقصى 160 حرفاً."
 
-#: app/routes/_admin+/customer-apps_.$appId.tsx:323
+#: app/routes/_admin+/customer-apps_.$appId.tsx:326
 msgid "Write-only. Once uploaded a credential is stored encrypted and can never be read again, only replaced or removed."
 msgstr "للكتابة فقط. بعد رفع بيانات الاعتماد تُخزَّن مشفّرة ولا يمكن قراءتها مرة أخرى، بل استبدالها أو إزالتها فقط."
 
@@ -6763,7 +6845,7 @@ msgid "Wrong code. {attemptsLeft} tries left."
 msgstr "الرمز خاطئ. بقيت {attemptsLeft} محاولات."
 
 #: ../../packages/marketing-workflow/src/nodes/condition-node.tsx:60
-#: app/routes/_admin+/customer-apps_.$appId.tsx:749
+#: app/routes/_admin+/customer-apps_.$appId.tsx:752
 msgid "Yes"
 msgstr "نعم"
 

@@ -1,6 +1,7 @@
 import { type MessageDescriptor } from '@lingui/core'
 import { Trans, msg } from '@lingui/macro'
 import { useLingui } from '@lingui/react'
+import { formatRating } from '@repo/common/customer-app'
 import { Alert, AlertDescription, AlertTitle } from '@repo/ui/alert'
 import { Badge } from '@repo/ui/badge'
 import { Button } from '@repo/ui/button'
@@ -81,8 +82,18 @@ export function resultMessage(
 			)
 		case 'archived':
 			return _(msg`Archived apps cannot be built or published.`)
+		case 'store_links_changed':
+			return _(msg`The store links changed while saving. Reload and try again.`)
 		case 'invalid_store_url':
 			return _(msg`That is not a valid store link.`)
+		case 'app_store_link_without_id':
+			return _(
+				msg`Use the App Store link that ends with the app's id, such as …/id123456789.`,
+			)
+		case 'store_url_mismatch':
+			return _(
+				msg`The Google Play link is for another package than this app's Android package.`,
+			)
 		case 'build_finished':
 			return _(msg`This build already finished, so it cannot be cancelled.`)
 		case 'encryption_unavailable':
@@ -133,6 +144,73 @@ export function BuildStatusBadge({ status }: { status: string }) {
 		>
 			{label}
 		</Badge>
+	)
+}
+
+type StoreHealth = {
+	store: string
+	status: string
+	version: string | null
+	ratingX100: number | null
+	ratingCount: number
+	lastError: string | null
+}
+
+export function storeLabel(store: string) {
+	return store === 'app_store' ? 'App Store' : 'Google Play'
+}
+
+export function StoreStatusBadge({ status }: { status: string }) {
+	const { _ } = useLingui()
+	return (
+		<Badge
+			variant={
+				status === 'live'
+					? 'success'
+					: status === 'removed'
+						? 'destructive'
+						: 'outline'
+			}
+		>
+			{status === 'live'
+				? _(msg`Live`)
+				: status === 'removed'
+					? _(msg`Removed`)
+					: _(msg`Not live`)}
+		</Badge>
+	)
+}
+
+/** One line per store: status, version and rating (the last known ones). */
+export function StoreHealthLines({ stores }: { stores: StoreHealth[] }) {
+	const { _ } = useLingui()
+	return (
+		<div className="flex flex-col gap-1" data-testid="store-health">
+			{stores.map((store) => {
+				const rating = formatRating(store.ratingX100)
+				const ratingCount = store.ratingCount
+				return (
+					<div
+						key={store.store}
+						className="flex flex-wrap items-center gap-1 text-xs"
+					>
+						<span className="text-muted-foreground">
+							{storeLabel(store.store)}
+						</span>
+						<StoreStatusBadge status={store.status} />
+						{store.version ? <span>{store.version}</span> : null}
+						{rating ? (
+							<span className="text-muted-foreground">
+								{_(msg`${rating} (${ratingCount})`)}
+							</span>
+						) : null}
+						{store.lastError ? (
+							<Badge variant="warning">{_(msg`Not reached`)}</Badge>
+						) : null}
+					</div>
+				)
+			})}
+		</div>
 	)
 }
 
@@ -349,6 +427,7 @@ export default function CustomerAppsRoute() {
 								<TableHead>{_(msg`Organization`)}</TableHead>
 								<TableHead>{_(msg`Bundle ids`)}</TableHead>
 								<TableHead>{_(msg`Version`)}</TableHead>
+								<TableHead>{_(msg`Stores`)}</TableHead>
 								<TableHead>{_(msg`Latest build`)}</TableHead>
 								<TableHead />
 							</TableRow>
@@ -356,7 +435,7 @@ export default function CustomerAppsRoute() {
 						<TableBody>
 							{apps.length === 0 ? (
 								<TableRow>
-									<TableCell colSpan={5} className="text-muted-foreground">
+									<TableCell colSpan={6} className="text-muted-foreground">
 										<Trans>No apps yet.</Trans>
 									</TableCell>
 								</TableRow>
@@ -394,6 +473,9 @@ export default function CustomerAppsRoute() {
 										)}
 									</TableCell>
 									<TableCell>{app.marketingVersion}</TableCell>
+									<TableCell>
+										<StoreHealthLines stores={app.stores} />
+									</TableCell>
 									<TableCell>
 										{app.latestRelease ? (
 											<div className="flex flex-col gap-1">

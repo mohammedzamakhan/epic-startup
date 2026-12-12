@@ -5830,10 +5830,119 @@ export const CustomerApp = sqliteTable(
 			.$defaultFn(() => new Date())
 			.$onUpdate(() => new Date())
 			.notNull(),
+		/**
+		 * JSON "Get the app" switches and banner text the organization sets
+		 * (`readInviteSettings`); null means the defaults.
+		 */
+		inviteSettings: text(),
 	},
 	(table) => [
 		uniqueIndex('CustomerApp_organizationId_key').on(table.organizationId),
 		uniqueIndex('CustomerApp_slug_key').on(table.slug),
+	],
+)
+
+/**
+ * The last known state of one app in one store: live, removed or unknown,
+ * version, rating. Read by the daily job (`refreshStoreHealth`). A store that
+ * cannot be reached keeps its last known values; only `lastCheckedAt` and
+ * `lastError` change.
+ */
+export const CustomerAppStoreHealth = sqliteTable(
+	'CustomerAppStoreHealth',
+	{
+		appId: text()
+			.notNull()
+			.references(() => CustomerApp.id, {
+				onDelete: 'cascade',
+				onUpdate: 'cascade',
+			}),
+		store: text({ enum: ['app_store', 'play_store'] }).notNull(),
+		/**
+		 * The store country this row was read in (`us`, `sa`, from the data
+		 * region). A row for another country than the organization's current
+		 * one says nothing about it: it is dropped and never read as live.
+		 */
+		country: text({ enum: ['us', 'sa'] }).notNull(),
+		status: text({ enum: ['live', 'removed', 'unknown'] })
+			.default('unknown')
+			.notNull(),
+		version: text(),
+		/** Stars times 100 (4.5 is 450); null when the store shows none. */
+		ratingX100: integer(),
+		ratingCount: integer().default(0).notNull(),
+		lastCheckedAt: integer({ mode: 'timestamp_ms' }),
+		lastSuccessAt: integer({ mode: 'timestamp_ms' }),
+		/** A short machine code from the last failed read; null after a success. */
+		lastError: text(),
+	},
+	(table) => [primaryKey({ columns: [table.appId, table.store] })],
+)
+
+/**
+ * Public store reviews of an app (the store's own feed), kept for Admin.
+ * Store users' public text only; nothing links a review to a customer.
+ */
+export const CustomerAppStoreReview = sqliteTable(
+	'CustomerAppStoreReview',
+	{
+		id: text()
+			.primaryKey()
+			.$defaultFn(() => createId())
+			.notNull(),
+		appId: text()
+			.notNull()
+			.references(() => CustomerApp.id, {
+				onDelete: 'cascade',
+				onUpdate: 'cascade',
+			}),
+		store: text({ enum: ['app_store', 'play_store'] }).notNull(),
+		externalId: text().notNull(),
+		rating: integer().notNull(),
+		title: text(),
+		body: text().notNull(),
+		appVersion: text(),
+		reviewedAt: integer({ mode: 'timestamp_ms' }).notNull(),
+	},
+	(table) => [
+		uniqueIndex('CustomerAppStoreReview_app_store_external_key').on(
+			table.appId,
+			table.store,
+			table.externalId,
+		),
+		index('CustomerAppStoreReview_appId_reviewedAt_idx').on(
+			table.appId,
+			table.reviewedAt,
+		),
+	],
+)
+
+/**
+ * "Get the app" taps from the organization's website, counted per app,
+ * placement, store and UTC day. Aggregate counts only: no visitor id,
+ * address or user agent.
+ */
+export const CustomerAppTap = sqliteTable(
+	'CustomerAppTap',
+	{
+		appId: text()
+			.notNull()
+			.references(() => CustomerApp.id, {
+				onDelete: 'cascade',
+				onUpdate: 'cascade',
+			}),
+		placement: text().notNull(),
+		store: text({ enum: ['app_store', 'play_store'] }).notNull(),
+		/** `YYYY-MM-DD` (UTC). */
+		day: text().notNull(),
+		count: integer().default(0).notNull(),
+	},
+	(table) => [
+		primaryKey({
+			columns: [table.appId, table.placement, table.store, table.day],
+		}),
+		// The daily prune deletes by day alone.
+		index('CustomerAppTap_day_idx').on(table.day),
 	],
 )
 

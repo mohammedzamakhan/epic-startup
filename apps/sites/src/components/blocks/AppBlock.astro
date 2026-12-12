@@ -1,0 +1,29 @@
+---
+import AppInviteSection from '~/components/AppInviteSection.astro'
+import { siteContainer } from '~/lib/media'
+
+/** Get the app section: renders nothing until a store is live. */
+interface Props {
+	config: Record<string, any>
+}
+
+const { config } = Astro.props
+const organization = Astro.locals.organization
+const heading = typeof config?.heading === 'string' ? config.heading : ''
+const body = typeof config?.body === 'string' ? config.body : ''
+---
+
+{
+	organization?.customerAppInvite && (
+		<div class:list={[siteContainer, 'py-10']}>
+			<AppInviteSection
+				organization={organization}
+				placement="block"
+				heading={heading}
+				body={body}
+				qr
+				class="rounded-lg border border-border p-6"
+			/>
+		</div>
+	)
+}

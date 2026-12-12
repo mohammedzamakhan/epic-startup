@@ -106,7 +106,7 @@ msgstr "Numéro de carte"
 msgid "Cards used on past shop purchases on this account."
 msgstr "Cartes utilisées pour des achats précédents dans la boutique avec ce compte."
 
-#: src/lib/seo-data.ts:76
+#: src/lib/seo-data.ts:79
 #: src/pages/careers/[slug].astro.ts:3
 #: src/pages/careers/index.astro.ts:3
 msgid "Careers"
@@ -215,6 +215,14 @@ msgstr "Dates"
 msgid "Day"
 msgstr "Jour"
 
+#: src/components/AppInviteBanner.astro.ts:3
+msgid "Dismiss"
+msgstr "Fermer"
+
+#: src/components/AppStoreButtons.astro.ts:3
+msgid "Download on the App Store"
+msgstr "Télécharger dans l’App Store"
+
 #: src/components/careers/ApplyPanel.astro.ts:3
 #: src/pages/profile.astro.ts:3
 msgid "Email"
@@ -240,10 +248,14 @@ msgstr "Saisissez votre numéro de téléphone. Nous enverrons un code."
 msgid "Essential storage (cart, sign-in, language) is always on."
 msgstr "Le stockage essentiel (panier, connexion, langue) est toujours actif."
 
-#: src/lib/seo-data.ts:97
+#: src/lib/seo-data.ts:106
 #: src/pages/events/index.astro.ts:3
 msgid "Events"
 msgstr "Événements"
+
+#: src/components/AppInviteSection.astro.ts:3
+msgid "Everything you need from {appName}, on your phone."
+msgstr "Tout ce dont vous avez besoin de {appName}, sur votre téléphone."
 
 #: src/pages/profile.astro.ts:3
 msgid "Expires"
@@ -272,6 +284,20 @@ msgstr "Nom complet"
 #: src/lib/careers/labels.ts:14
 msgid "Full time"
 msgstr "Temps plein"
+
+#: src/components/AppStoreButtons.astro.ts:3
+msgid "Get it on Google Play"
+msgstr "Disponible sur Google Play"
+
+#: src/components/AppInviteBanner.astro.ts:3
+#: src/components/AppInviteSection.astro.ts:3
+msgid "Get our app"
+msgstr "Téléchargez notre application"
+
+#: src/components/AppInviteBanner.astro.ts:3
+#: src/pages/get-app.astro.ts:3
+msgid "Get the app"
+msgstr "Télécharger l’application"
 
 #: src/components/careers/ApplyPanel.astro.ts:3
 msgid "Give us an email or a phone number."
@@ -611,6 +637,10 @@ msgstr "Enregistrer mes choix"
 #: src/pages/profile.astro.ts:3
 msgid "Saving..."
 msgstr "Enregistrement..."
+
+#: src/components/AppInviteSection.astro.ts:3
+msgid "Scan to get the app"
+msgstr "Scannez pour télécharger l’application"
 
 #: src/components/careers/ShareJob.astro.ts:3
 msgid "Scan to open this job on your phone."

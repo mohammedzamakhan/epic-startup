@@ -78,6 +78,19 @@ export const PUBLIC_SITE_RATE_LIMIT: RateLimitConfig = {
 }
 
 /**
+ * "Get the app" tap counter (`/resources/sites/app-tap`), keyed by the
+ * resolved organization id. The caller is the Sites server, so the client
+ * address is the same for every visitor of every site: an address-keyed
+ * bucket would make all organizations share one limit and drop real taps.
+ * Abuse can only inflate that organization's own aggregate counts.
+ */
+export const SITES_APP_TAP_RATE_LIMIT: RateLimitConfig = {
+	scope: 'sites-app-tap',
+	maxRequests: isDev ? 5000 : 600,
+	windowMs: 60 * 1000,
+}
+
+/**
  * Shop checkout creation, separate from the shared public-page IP bucket and
  * keyed by the resolved organization id. The per-IP bucket stays the tight
  * control. This ceiling is high enough that one client cannot lock the shop

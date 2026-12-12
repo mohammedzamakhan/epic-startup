@@ -53,6 +53,7 @@ const PIPELINE: Array<[string, 'loader' | 'action', string]> = [
 const INTERNAL: Array<[string, 'loader' | 'action']> = [
 	['customer-app.summary.ts', 'loader'],
 	['customer-apps.command.ts', 'action'],
+	['jobs.customer-app-health.ts', 'action'],
 ]
 
 describe('customer app guards', () => {
@@ -92,6 +93,44 @@ describe('customer app guards', () => {
 			expect(route).not.toMatch(/from '@repo\/database'/)
 			expect(route).toMatch(/export \{ action, loader \}/)
 		}
+	})
+
+	it.each(['loader', 'action'] as const)(
+		'Marketing, Customer app %s starts with requireCustomerAppAccess',
+		(kind) => {
+			const body = exportedFunctionBody(
+				read(APP, 'routes/_app+/$orgSlug_+/marketing+', 'customer-app.tsx'),
+				kind,
+			)
+			expect(body).not.toBeNull()
+			expect(firstStatement(body!)).toMatch(
+				/^const access = await requireCustomerAppAccess\(request, params\.orgSlug/,
+			)
+		},
+	)
+
+	it('the public tap counter caps the body and rate limits per organization before it counts', () => {
+		const body = exportedFunctionBody(
+			read(APP, 'routes/resources+', 'sites.app-tap.ts'),
+			'action',
+		)
+		expect(body).not.toBeNull()
+		// The caller is the Sites server: an address-keyed limit would be one
+		// bucket for every site.
+		expect(body).not.toContain('getClientIp')
+		expect(body).toContain('MAX_BODY_BYTES')
+		// Formatting-independent: the size cap itself is tested in the route test.
+		const limit = body!.search(
+			/checkRateLimit\(\s*\{ type: 'org', value: organization\.id \},\s*SITES_APP_TAP_RATE_LIMIT,/,
+		)
+		expect(limit).toBeGreaterThan(-1)
+		expect(body!.indexOf('MAX_BODY_BYTES')).toBeLessThan(limit)
+		expect(limit).toBeLessThan(body!.indexOf('recordTap('))
+		// Aggregate counts only: nothing about the visitor is stored.
+		const invites = read(APP, 'utils/customer-apps/invites.server.ts')
+		const recordTap = exportedFunctionBody(invites, 'recordTap')
+		expect(recordTap).not.toBeNull()
+		expect(recordTap).not.toMatch(/\bip\b|userAgent|user-agent|referer|cookie/i)
 	})
 
 	it('no file but credentials.server.ts reads a credential ciphertext', () => {

@@ -77,6 +77,8 @@ describe('isSitesAppRoute', () => {
 		expect(isSitesAppRoute('/careers/line-cook')).toBe(true)
 		expect(isSitesAppRoute('/careers-and-more')).toBe(false)
 		expect(isSitesAppRoute('/robots.txt')).toBe(true)
+		// The page answers by device and needs no CMS page lookup.
+		expect(isSitesAppRoute('/get-app')).toBe(true)
 		expect(isSitesAppRoute('/sitemap.xml')).toBe(true)
 		expect(isSitesAppRoute('/llms.txt')).toBe(true)
 		expect(isSitesAppRoute('/')).toBe(false)
@@ -101,6 +103,23 @@ describe('isSeoFilePath', () => {
 })
 
 describe('shouldCachePublishedHtml', () => {
+	it('never caches /get-app: it answers by device and counts each tap', () => {
+		for (const path of [
+			'/get-app',
+			'/get-app?p=print',
+			'/ar/get-app?p=footer',
+		]) {
+			const url = new URL(`https://acme.example${path}`)
+			expect(
+				shouldCachePublishedHtml(
+					new Request(url, { method: 'GET' }),
+					url,
+					true,
+				),
+			).toBe(false)
+		}
+	})
+
 	it('caches published GET HTML in production', () => {
 		const request = new Request('https://acme.example/', { method: 'GET' })
 		expect(

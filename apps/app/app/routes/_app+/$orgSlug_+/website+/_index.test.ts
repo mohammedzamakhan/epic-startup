@@ -1,4 +1,10 @@
-import { db, eq, Organization } from '@repo/database'
+import {
+	CustomerApp,
+	CustomerAppStoreHealth,
+	db,
+	eq,
+	Organization,
+} from '@repo/database'
 import { RouterContextProvider } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -7,6 +13,7 @@ import {
 } from '#app/utils/sites/tenant-api.server.ts'
 import { fetchStaffSummary } from '#app/utils/staffing/region-guard.server.ts'
 import type * as regionGuard from '#app/utils/staffing/region-guard.server.ts'
+import { consoleError } from '#tests/setup/setup-test-env.ts'
 import {
 	createAuthenticatedRequest,
 	createTestOrganization,
@@ -41,6 +48,27 @@ vi.mock('@repo/database', async (importOriginal) => {
 		}),
 	}
 })
+
+// Lets a test make the store health cleanup fail once.
+const healthCleanup = vi.hoisted(() => ({ failNext: false }))
+vi.mock(
+	'#app/utils/customer-apps/store-health.server.ts',
+	async (importOriginal) => {
+		const actual = await importOriginal<{
+			forgetStoreHealthForRegionChange: (id: string) => Promise<void>
+		}>()
+		return {
+			...actual,
+			forgetStoreHealthForRegionChange: async (id: string) => {
+				if (healthCleanup.failNext) {
+					healthCleanup.failNext = false
+					throw new Error('D1_ERROR: cleanup failed')
+				}
+				return actual.forgetStoreHealthForRegionChange(id)
+			},
+		}
+	},
+)
 
 vi.mock('#app/utils/sites/tenant-api.server.ts', () => ({
 	provisionTenantDatabase: vi.fn(),
@@ -206,6 +234,127 @@ describe('website tenant database lifecycle', () => {
 			hasProvisionedDb: true,
 			sitePublished: false,
 		})
+	})
+
+	it('drops customer app store health read in the old store country', async () => {
+		const { organization, submit } = await setup()
+		vi.mocked(provisionTenantDatabase).mockResolvedValue({ region: 'ksa' })
+		const [app] = await db
+			.insert(CustomerApp)
+			.values({
+				organizationId: organization.id,
+				slug: `app-${organization.id}`,
+				displayName: 'App',
+			})
+			.returning({ id: CustomerApp.id })
+		await db.insert(CustomerAppStoreHealth).values({
+			appId: app!.id,
+			store: 'app_store',
+			country: 'us',
+			status: 'live',
+		})
+		expect(
+			(
+				await submit({
+					intent: 'update-site-data-region',
+					dataRegion: 'ksa',
+					confirmWipe: 'true',
+				})
+			).status,
+		).toBe(302)
+		expect(
+			await db
+				.select()
+				.from(CustomerAppStoreHealth)
+				.where(eq(CustomerAppStoreHealth.appId, app!.id)),
+		).toEqual([])
+	})
+
+	it('a retry after the move committed still drops the old-country health', async () => {
+		const { organization, submit } = await setup()
+		vi.mocked(provisionTenantDatabase).mockResolvedValue({ region: 'ksa' })
+		const [app] = await db
+			.insert(CustomerApp)
+			.values({
+				organizationId: organization.id,
+				slug: `app-${organization.id}`,
+				displayName: 'App',
+			})
+			.returning({ id: CustomerApp.id })
+		await db.insert(CustomerAppStoreHealth).values({
+			appId: app!.id,
+			store: 'app_store',
+			country: 'us',
+			status: 'live',
+		})
+		// The move commits, then the cleanup fails.
+		healthCleanup.failNext = true
+		consoleError.mockImplementationOnce(() => {})
+		const failed = await submit({
+			intent: 'update-site-data-region',
+			dataRegion: 'ksa',
+			confirmWipe: 'true',
+		})
+		expect(failed.status).not.toBe(302)
+		expect(consoleError).toHaveBeenCalledTimes(1)
+		expect(
+			await db.query.Organization.findFirst({
+				where: eq(Organization.id, organization.id),
+			}),
+		).toMatchObject({ dataRegion: 'ksa', hasProvisionedDb: false })
+		// The retry saves the region it is already in: from and to are equal.
+		expect(
+			(
+				await submit({
+					intent: 'update-site-data-region',
+					dataRegion: 'ksa',
+					confirmWipe: 'true',
+				})
+			).status,
+		).toBe(302)
+		expect(
+			await db
+				.select()
+				.from(CustomerAppStoreHealth)
+				.where(eq(CustomerAppStoreHealth.appId, app!.id)),
+		).toEqual([])
+	})
+
+	it('keeps customer app store health when the region stays the same', async () => {
+		// Not provisioned yet: saving the same region provisions it again.
+		const { organization, submit } = await setup(false)
+		const [app] = await db
+			.insert(CustomerApp)
+			.values({
+				organizationId: organization.id,
+				slug: `app-${organization.id}`,
+				displayName: 'App',
+			})
+			.returning({ id: CustomerApp.id })
+		await db.insert(CustomerAppStoreHealth).values({
+			appId: app!.id,
+			store: 'app_store',
+			country: 'us',
+			status: 'live',
+		})
+		expect(
+			(
+				await submit({
+					intent: 'update-site-data-region',
+					dataRegion: 'us',
+					confirmWipe: 'true',
+				})
+			).status,
+		).toBe(302)
+		expect(provisionTenantDatabase).toHaveBeenCalledWith(
+			expect.objectContaining({ dataRegion: 'us' }),
+		)
+		expect(
+			await db
+				.select({ status: CustomerAppStoreHealth.status })
+				.from(CustomerAppStoreHealth)
+				.where(eq(CustomerAppStoreHealth.appId, app!.id)),
+		).toEqual([{ status: 'live' }])
 	})
 
 	it('wipes any database left in the current region before provisioning it again', async () => {

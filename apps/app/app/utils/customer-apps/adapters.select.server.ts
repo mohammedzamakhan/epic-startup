@@ -1,12 +1,12 @@
 import { isLocalUrl } from '@repo/security/local-host'
 import { readLiveEnv } from '#app/utils/env.server.ts'
-import { liveBuildAdapter } from './adapters.live.server.ts'
+import { liveBuildAdapter, PublicStoreAdapter } from './adapters.live.server.ts'
 import { createMockCustomerAppAdapters } from './adapters.mock.server.ts'
 import { type CustomerAppAdapters } from './adapters.server.ts'
 
 const ON = new Set(['1', 'true', 'yes', 'on'])
 
-/** The emulator runs only on a local deployment: a stray flag with a public BASE_URL is ignored. */
+/** The emulators run only on a local deployment: a stray flag with a public BASE_URL is ignored. */
 export function isCustomerAppMock(): boolean {
 	const requested =
 		ON.has(readLiveEnv('CUSTOMER_APP_MOCK').toLowerCase()) ||
@@ -29,5 +29,5 @@ export function getCustomerAppAdapters(): CustomerAppAdapters {
 		return mockSet
 	}
 	// Read per call so a rotated pipeline setting applies without a redeploy.
-	return { build: liveBuildAdapter() }
+	return { build: liveBuildAdapter(), store: new PublicStoreAdapter() }
 }

@@ -7,10 +7,10 @@ import {
 	type CustomerAppBinding,
 } from '@repo/common/customer-app'
 import {
+	bindingUpdateBatch,
 	changesIdentifiers,
 	customerAppIdentifiersLocked,
 	findIdentityConflict,
-	guardedBindingUpdate,
 } from '@repo/common/customer-app-server'
 import { redirectWithToast } from '@repo/common/toast'
 import { db, eq, Organization } from '@repo/database'
@@ -144,13 +144,19 @@ export async function action({ request, params }: ActionFunctionArgs) {
 	// The checks above give early answers; this write re-checks both rules at
 	// commit time, so a publish or another organization's save that lands in
 	// between cannot slip past them.
-	const guarded = guardedBindingUpdate({
+	// The store health and reviews read for ids this changes go in the same
+	// commit, so a store read for the old ids never counts for the new ones.
+	const write = bindingUpdateBatch({
 		organizationId: params.organizationId,
 		binding: result.binding,
+		read: current.customerApp,
 	})
-	const [updated] = await guarded.statement
+	// The binding write is the last statement of the batch.
+	const [updated] = (await db.batch(write.statements)).at(-1) as Array<{
+		id: string
+	}>
 	if (!updated) {
-		const reason = await guarded.explain()
+		const reason = await write.explain()
 		if (reason === 'not_found') {
 			throw new Response('Organization not found', { status: 404 })
 		}

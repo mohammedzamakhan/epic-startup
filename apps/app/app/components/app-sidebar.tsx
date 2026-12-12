@@ -39,6 +39,7 @@ import { useChatUnreadCount } from '#app/hooks/use-chat-unread.ts'
 import { useMailboxUnreadCount } from '#app/hooks/use-mailbox.ts'
 
 import { type loader as rootLoader } from '#app/root.tsx'
+import { marketingNav } from '#app/utils/marketing-nav.ts'
 import {
 	HIDDEN_PRINT_SHOP_NAV,
 	type PrintShopNavAccess,
@@ -259,6 +260,7 @@ function OrganizationSidebar({
 		rootData?.staffingNav ?? HIDDEN_STAFFING_NAV
 	const printShopNav: PrintShopNavAccess =
 		rootData?.printShopNav ?? HIDDEN_PRINT_SHOP_NAV
+	const customerAppNav = rootData?.customerAppNav === true
 
 	useEffect(() => {
 		if (!extensionId) return
@@ -370,6 +372,13 @@ function OrganizationSidebar({
 					title: _(msg`Print shop`),
 					url: `/${orgSlug}/marketing/print`,
 					isActive: location.pathname.includes(`/${orgSlug}/marketing/print`),
+				},
+				{
+					title: _(msg`Customer app`),
+					url: `/${orgSlug}/marketing/customer-app`,
+					isActive: location.pathname.includes(
+						`/${orgSlug}/marketing/customer-app`,
+					),
 				},
 			],
 		},
@@ -571,7 +580,12 @@ function OrganizationSidebar({
 				return canReadWebsite || canReadPhoneCalls
 			}
 			if (item.url === `/${orgSlug}/marketing`) {
-				return canReadCampaigns || canReadAutomations || printShopNav.visible
+				return (
+					canReadCampaigns ||
+					canReadAutomations ||
+					printShopNav.visible ||
+					customerAppNav
+				)
 			}
 			if (item.url === `/${orgSlug}/website`) {
 				return canReadWebsite || canReadAnnouncements
@@ -589,23 +603,11 @@ function OrganizationSidebar({
 			if (item.url === `/${orgSlug}/marketing`) {
 				return {
 					...item,
-					items: item.items.filter((subItem) => {
-						if (subItem.url.includes('/marketing/campaigns')) {
-							return canReadCampaigns
-						}
-						if (subItem.url.includes('/marketing/automations')) {
-							return canReadAutomations
-						}
-						if (subItem.url.includes('/marketing/templates')) {
-							return canReadCampaigns || canReadAutomations
-						}
-						if (subItem.url.includes('/marketing/social')) {
-							return canReadCampaigns
-						}
-						if (subItem.url.includes('/marketing/print')) {
-							return printShopNav.visible
-						}
-						return true
+					...marketingNav(orgSlug ?? '', item.items, {
+						canReadCampaigns,
+						canReadAutomations,
+						printShop: printShopNav.visible,
+						customerApp: customerAppNav,
 					}),
 				}
 			}

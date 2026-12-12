@@ -1,4 +1,9 @@
-import { type CustomerAppBinding } from '@repo/common/customer-app'
+import {
+	type CustomerAppBinding,
+	type CustomerAppStore,
+	type InvitePlacement,
+	type PublicCustomerAppInvite,
+} from '@repo/common/customer-app'
 import {
 	type PublicJobPosting,
 	type PublicJobPostingListItem,
@@ -81,6 +86,11 @@ export type PublicOrganization = {
 	indexNowKey?: string | null
 	/** The white-label app's public identity, for the app association files. */
 	customerApp?: CustomerAppBinding | null
+	/**
+	 * "Get the app": the app's name, its live stores and the invite switches.
+	 * Null (or absent on older cached payloads) when it is live nowhere.
+	 */
+	customerAppInvite?: PublicCustomerAppInvite | null
 }
 
 function getAppUrl(): string {
@@ -183,6 +193,24 @@ export async function recordSiteNotFound(options: {
 	userAgent?: string | null
 }): Promise<boolean> {
 	return postAppJson(`${getAppUrl()}/resources/sites/not-found`, options)
+}
+
+/**
+ * Counts one "Get the app" tap (placement and store only; nothing about the
+ * visitor). Best effort: a failure never stops the redirect.
+ */
+export async function recordAppTap(options: {
+	slug?: string | null
+	host?: string | null
+	placement: InvitePlacement
+	store: CustomerAppStore
+}): Promise<boolean> {
+	return postAppJson(`${getAppUrl()}/resources/sites/app-tap`, {
+		...(options.slug ? { slug: options.slug } : {}),
+		...(options.host ? { host: options.host } : {}),
+		placement: options.placement,
+		store: options.store,
+	})
 }
 
 export type PublishedOrganizationResult = {

@@ -1,0 +1,64 @@
+---
+import { msg } from '@lingui/core/macro'
+import { getLocaleHref } from '@repo/common/site-locales'
+import { placementStores } from '~/lib/app-invite'
+import { type PublicOrganization } from '~/lib/org'
+
+/**
+ * The phone banner. Rendered hidden; a script in the visitor's browser shows
+ * it from the second visit on a phone with a live store for it, never inside
+ * the app, and hides it for 30 days when dismissed. All state stays in the
+ * browser.
+ */
+interface Props {
+	organization: Pick<PublicOrganization, 'defaultLocale' | 'customerAppInvite'>
+}
+
+const { organization } = Astro.props
+const i18n = Astro.locals.i18n
+const defaultLocale = organization.defaultLocale || Astro.locals.defaultLocale || 'en'
+const locale = Astro.locals.requestedLocale || defaultLocale
+const prefix = getLocaleHref('/', locale, locale, defaultLocale).replace(/\/$/, '')
+const stores = placementStores(organization.customerAppInvite, 'banner', prefix)
+const ios = stores.find((store) => store.store === 'app_store')
+const android = stores.find((store) => store.store === 'play_store')
+const own = organization.customerAppInvite?.invite.bannerText?.trim()
+const text = own || i18n._(msg`Get our app`)
+const cta = i18n._(msg`Get the app`)
+const dismiss = i18n._(msg`Dismiss`)
+---
+
+{
+	(ios || android) && (
+		<div
+			data-app-invite
+			data-ios-href={ios?.href ?? ''}
+			data-android-href={android?.href ?? ''}
+			hidden
+			role="region"
+			aria-label={cta}
+			class="border-b border-border bg-muted text-foreground"
+		>
+			<div class="mx-auto flex w-full max-w-6xl items-center gap-3 px-4 py-2 text-sm">
+				<p class="min-w-0 flex-1">{text}</p>
+				<a data-app-invite-link href="#" class="btn-cta min-h-9 shrink-0 px-4 py-1.5 text-sm" rel="nofollow">
+					{cta}
+				</a>
+				<button
+					type="button"
+					data-app-invite-dismiss
+					class="min-h-9 shrink-0 px-2 text-sm text-muted-foreground hover:text-foreground"
+					aria-label={dismiss}
+				>
+					<span aria-hidden="true">×</span>
+				</button>
+			</div>
+		</div>
+		<script>
+			import { runAppInviteBanner } from '~/lib/app-invite-client'
+
+			const root = document.querySelector<HTMLElement>('[data-app-invite]')
+			if (root) runAppInviteBanner(root)
+		</script>
+	)
+}

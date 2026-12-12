@@ -7,6 +7,7 @@ import {
 	CUSTOMER_APP_PERMISSION,
 	CUSTOMER_APP_PLATFORMS,
 	CUSTOMER_APP_PUBLISHERS,
+	CUSTOMER_APP_STORES,
 	credentialStatuses,
 	evaluateAccountChecks,
 	identifiersLocked,
@@ -17,12 +18,15 @@ import {
 	showsAccountChecks,
 	summarizeRelease,
 } from '@repo/common/customer-app'
+import { healthInCurrentCountry } from '@repo/common/customer-app-server'
 import {
 	and,
 	asc,
 	CustomerApp,
 	CustomerAppBuild,
 	CustomerAppCredential,
+	CustomerAppStoreHealth,
+	CustomerAppStoreReview,
 	db,
 	desc,
 	eq,
@@ -61,6 +65,9 @@ export type CustomerAppAdminResult =
 			release?: string
 			/** A single-app build where some platforms did not start. */
 			failedPlatforms?: string[]
+			/** "Check the stores now": stores read, and stores that did not answer. */
+			storesChecked?: number
+			storesUnreachable?: number
 	  }
 	| {
 			ok: false
@@ -133,6 +140,24 @@ export async function listLoader({ request }: LoaderFunctionArgs) {
 				.orderBy(desc(CustomerAppBuild.createdAt))),
 		)
 	}
+	const health: Array<typeof CustomerAppStoreHealth.$inferSelect> = []
+	for (let start = 0; start < ids.length; start += CHUNK) {
+		health.push(
+			...(await db
+				.select()
+				.from(CustomerAppStoreHealth)
+				.where(
+					and(
+						inArray(
+							CustomerAppStoreHealth.appId,
+							ids.slice(start, start + CHUNK),
+						),
+						// A row from the old store country is not this app now.
+						healthInCurrentCountry,
+					),
+				)),
+		)
+	}
 	// Organizations that could get an app: site published, active, none yet.
 	// The exclusion is in SQL, before the limit, so organizations that already
 	// have an app never crowd the eligible ones out of the list.
@@ -183,10 +208,33 @@ export async function listLoader({ request }: LoaderFunctionArgs) {
 							(check) => check.status !== 'pass',
 						).length
 					: 0,
+				stores: storeHealthView(health.filter((row) => row.appId === app.id)),
 			}
 		}),
 	}
 }
+
+/** Per store: last known status, version and rating, and whether the last read failed. */
+function storeHealthView(
+	rows: Array<typeof CustomerAppStoreHealth.$inferSelect>,
+) {
+	return CUSTOMER_APP_STORES.map((store) => {
+		const row = rows.find((entry) => entry.store === store)
+		return {
+			store,
+			status: row?.status ?? 'unknown',
+			version: row?.version ?? null,
+			ratingX100: row?.ratingX100 ?? null,
+			ratingCount: row?.ratingCount ?? 0,
+			lastCheckedAt: row?.lastCheckedAt?.toISOString() ?? null,
+			lastSuccessAt: row?.lastSuccessAt?.toISOString() ?? null,
+			lastError: row?.lastError ?? null,
+		}
+	})
+}
+
+/** Reviews shown on an app's page, newest first. */
+export const REVIEWS_SHOWN = 20
 
 export async function detailLoader({ request, params }: LoaderFunctionArgs) {
 	await requireUserWithPermission(request, CUSTOMER_APP_PERMISSION)
@@ -220,7 +268,7 @@ export async function detailLoader({ request, params }: LoaderFunctionArgs) {
 		.from(Organization)
 		.where(eq(Organization.id, app.organizationId))
 		.limit(1)
-	const [credentialRows, builds] = await Promise.all([
+	const [credentialRows, builds, healthRows, reviews] = await Promise.all([
 		// Names its columns: the ciphertext is never selected.
 		db
 			.select({
@@ -246,6 +294,26 @@ export async function detailLoader({ request, params }: LoaderFunctionArgs) {
 			.where(eq(CustomerAppBuild.appId, app.id))
 			.orderBy(desc(CustomerAppBuild.createdAt))
 			.limit(60),
+		db
+			.select()
+			.from(CustomerAppStoreHealth)
+			.where(
+				and(eq(CustomerAppStoreHealth.appId, app.id), healthInCurrentCountry),
+			),
+		db
+			.select({
+				id: CustomerAppStoreReview.id,
+				store: CustomerAppStoreReview.store,
+				rating: CustomerAppStoreReview.rating,
+				title: CustomerAppStoreReview.title,
+				body: CustomerAppStoreReview.body,
+				appVersion: CustomerAppStoreReview.appVersion,
+				reviewedAt: CustomerAppStoreReview.reviewedAt,
+			})
+			.from(CustomerAppStoreReview)
+			.where(eq(CustomerAppStoreReview.appId, app.id))
+			.orderBy(desc(CustomerAppStoreReview.reviewedAt))
+			.limit(REVIEWS_SHOWN),
 	])
 	// The rebuild warning needs each platform's latest successful build,
 	// however old: the history above is only the most recent 60.
@@ -334,6 +402,11 @@ export async function detailLoader({ request, params }: LoaderFunctionArgs) {
 		snapshot,
 		checks,
 		accountChecksVisibleToOrganization: showsAccountChecks(app.publisher),
+		stores: storeHealthView(healthRows),
+		reviews: reviews.map((review) => ({
+			...review,
+			reviewedAt: review.reviewedAt.toISOString(),
+		})),
 	}
 }
 
@@ -369,6 +442,7 @@ const ActionSchema = z.discriminatedUnion('_action', [
 		playStoreUrl: z.string().trim().max(500).optional(),
 	}),
 	z.object({ _action: z.literal('publish'), appId }),
+	z.object({ _action: z.literal('store-health'), appId }),
 	z.object({ _action: z.literal('delete'), appId }),
 	z.object({
 		_action: z.literal('archive'),
@@ -596,6 +670,23 @@ export async function action({
 				'Customer app marked as published by a platform admin.',
 				{ appId: input.appId },
 			)
+		case 'store-health': {
+			// A read of public store pages: nothing changes but the health
+			// rows (and the app may be published), so it is audited too.
+			const result = await command({
+				intent: 'store-health',
+				appId: input.appId,
+			})
+			if (!result.ok) return result
+			await audit('Customer app stores checked by a platform admin.', {
+				appId: input.appId,
+			})
+			return {
+				ok: true,
+				storesChecked: Number(result.body.checked ?? 0),
+				storesUnreachable: Number(result.body.unreachable ?? 0),
+			}
+		}
 		case 'delete': {
 			const result = await run(
 				{ intent: 'delete', appId: input.appId },

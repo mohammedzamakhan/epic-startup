@@ -7,6 +7,8 @@ import {
 	getSiteLocaleNativeLabel,
 } from '@repo/common/site-locales'
 import AnnouncementBanners from '~/components/AnnouncementBanners.astro'
+import AppInviteBanner from '~/components/AppInviteBanner.astro'
+import AppInviteSection from '~/components/AppInviteSection.astro'
 import SitePopup from '~/components/SitePopup.astro'
 import ConsentBanner from '~/components/ConsentBanner.astro'
 import SiteFooter from '~/components/SiteFooter.astro'
@@ -16,6 +18,7 @@ import SiteLayout from '~/layouts/SiteLayout.astro'
 import type { PublicOrganization, PublicWebsitePage } from '~/lib/org'
 import type { SiteLocaleLink } from '~/lib/media'
 import { bannerApplies } from '~/lib/legal-links'
+import { placementStores } from '~/lib/app-invite'
 import { getTenantApiUrl } from '~/lib/tenant-api'
 import { ENV } from 'varlock/env'
 
@@ -64,6 +67,8 @@ const showConsentBanner = bannerApplies(organization, {
 	hasEmbeds: embedProvidersOf(sections).length > 0,
 })
 const consentMode = organization.consent?.mode ?? 'off'
+const showAppFooter =
+	placementStores(organization.customerAppInvite, 'footer').length > 0
 const header = sections.find((section) => section.type === 'header')
 const footer = sections.find((section) => section.type === 'footer')
 const isPreview = Astro.url.searchParams.get('preview') === 'true'
@@ -126,6 +131,7 @@ const alternateLinks = [
 	<div class="bg-background text-foreground flex min-h-dvh flex-col">
 		{showConsentBanner ? <ConsentBanner /> : null}
 		<AnnouncementBanners announcements={announcements} />
+		{isPreview ? null : <AppInviteBanner organization={organization} />}
 		<SiteHeader
 			config={header?.config}
 			organization={organization}
@@ -143,6 +149,11 @@ const alternateLinks = [
 			customHost={Astro.locals.customHost}
 			locale={Astro.locals.requestedLocale || defaultLocale}
 		/>
+		{showAppFooter ? (
+			<div class="mx-auto w-full max-w-6xl px-5 pb-8 sm:px-8">
+				<AppInviteSection organization={organization} placement="footer" qr />
+			</div>
+		) : null}
 		<SiteFooter
 			config={footer?.config}
 			organization={organization}

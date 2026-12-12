@@ -139,4 +139,18 @@ describe('website block types', () => {
 		})
 		expect(LOCALIZED_FIELDS.events).toEqual(['heading'])
 	})
+
+	it('offers Get the app only while customer_app.enabled is on', () => {
+		const has = (customerAppEnabled: boolean) =>
+			addableBlockTypes({ customerAppEnabled }).some(
+				(block) => block.type === 'app',
+			)
+		expect(has(false)).toBe(false)
+		expect(has(true)).toBe(true)
+		expect(ADDABLE_BLOCK_TYPES.some((block) => block.type === 'app')).toBe(
+			false,
+		)
+		expect(getDefaultConfig('app')).toEqual({ heading: '', body: '' })
+		expect(LOCALIZED_FIELDS.app).toEqual(['heading', 'body'])
+	})
 })

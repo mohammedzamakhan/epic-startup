@@ -19,6 +19,7 @@ import {
 	iconBackgroundSchema,
 	identifiersLocked,
 	iosBundleIdSchema,
+	isAppStoreLinkWithoutId,
 	marketingVersionSchema,
 	readCustomerAppBinding,
 	readStoreUrls,
@@ -30,6 +31,7 @@ import {
 import {
 	findIdentityConflict,
 	guardedBindingUpdate,
+	staleStoreHealthDeletes,
 } from '@repo/common/customer-app-server'
 import { resolveEmailTheme } from '@repo/common/email-theme'
 import { getBrandDomain, getLocalDomain } from '@repo/config/brand'
@@ -201,6 +203,13 @@ const identityChanged = () =>
 	)
 
 /** A refused guarded write, as a service failure. */
+function linksChanged(): ServiceFailure {
+	return fail(
+		'store_links_changed',
+		'The store links changed while saving. Reload and try again.',
+	)
+}
+
 async function refusedBinding(
 	guarded: ReturnType<typeof guardedBindingUpdate>,
 ): Promise<ServiceFailure> {
@@ -343,6 +352,7 @@ export async function createCustomerApp(
 		input.actorId, // createdById
 		now, // createdAt
 		now, // updatedAt
+		null, // inviteSettings (the defaults)
 	]
 	const insert = db.insert(CustomerApp).select(
 		sql`select ${sql.join(
@@ -479,47 +489,143 @@ export async function updateCustomerApp(
 			...input.storeUrls,
 		})
 		if (!parsed.success) {
-			return fail('invalid_store_url', 'Not a valid store link.')
+			return isAppStoreLinkWithoutId(input.storeUrls.app_store)
+				? fail(
+						'app_store_link_without_id',
+						'Use the App Store link with the app id (…/id123456789).',
+					)
+				: fail('invalid_store_url', 'Not a valid store link.')
 		}
 		set.storeUrls = JSON.stringify(parsed.data)
 	}
+	const previousUrls = readStoreUrls(app.storeUrls)
+	const nextUrls = set.storeUrls ? readStoreUrls(set.storeUrls) : previousUrls
+	const finalIos = nextBinding?.iosBundleId ?? current?.iosBundleId
+	const finalAndroid = nextBinding?.androidPackage ?? current?.androidPackage
+	// The website links to the Play listing and health reads the bound
+	// package: they must be the same app.
+	if (
+		(set.storeUrls !== undefined || nextBinding) &&
+		nextUrls.play_store &&
+		finalAndroid &&
+		new URL(nextUrls.play_store).searchParams.get('id') !== finalAndroid
+	) {
+		return fail(
+			'store_url_mismatch',
+			'The Google Play link is for another package.',
+		)
+	}
+
+	// Health and reviews read for the old id or link are dropped in the same
+	// commit as the change, so no reader sees a new link beside old health.
+	// A save that sets links commits only while the stored links are the
+	// ones it compared with (another save may have replaced them meanwhile).
+	const linksRead =
+		set.storeUrls !== undefined
+			? sql`EXISTS (SELECT 1 FROM "CustomerApp" WHERE "CustomerApp"."id" = ${app.id} AND "CustomerApp"."storeUrls" IS ${app.storeUrls})`
+			: undefined
+	const changed = {
+		app_store: {
+			identity: Boolean(current) && finalIos !== current?.iosBundleId,
+			link: nextUrls.app_store !== previousUrls.app_store,
+		},
+		play_store: {
+			identity: Boolean(current) && finalAndroid !== current?.androidPackage,
+			link: nextUrls.play_store !== previousUrls.play_store,
+		},
+	}
 
 	if (nextBinding) {
-		// The identity and the registry fields commit together. The binding
-		// write re-checks the publication lock and uniqueness at commit time;
-		// the registry update applies only if that write went through.
+		// The identity, the registry fields and the stale health commit
+		// together. The binding write re-checks the publication lock and
+		// uniqueness at commit time; the rest applies only if it went through.
 		const binding = nextBinding
+		const linksSet = set.storeUrls !== undefined
 		const guarded = guardedBindingUpdate({
 			organizationId: organization.id,
 			binding,
 			// A draft deleted meanwhile takes no identity with it.
 			appId: app.id,
+			// The binding the deletes were computed from must still be stored.
+			read: { binding: organization.customerApp },
+			// Runs after the registry update below: the links are this save's
+			// only if that update applied (see `linksOk`).
+			also: linksSet
+				? sql`EXISTS (SELECT 1 FROM "CustomerApp" WHERE "CustomerApp"."id" = ${app.id} AND "CustomerApp"."storeUrls" IS ${set.storeUrls})`
+				: undefined,
 		})
-		const results =
-			Object.keys(set).length > 0
-				? await db.batch([
-						guarded.statement,
+		// Everything before the binding write carries its conditions and sees
+		// the state it is checked against (nothing here changes the
+		// organization row or the publish lock), so all of it applies exactly
+		// when the write does. Never "the stored ids are ours" after the
+		// write: another save of the same ids matches that while this one was
+		// refused.
+		const pre = guarded.precondition
+		// Links: unchanged since the read, or already exactly this save's
+		// (another save wrote the same links: nothing of theirs is lost).
+		const linksOk = linksSet
+			? sql`EXISTS (SELECT 1 FROM "CustomerApp" WHERE "CustomerApp"."id" = ${app.id} AND ("CustomerApp"."storeUrls" IS ${app.storeUrls} OR "CustomerApp"."storeUrls" IS ${set.storeUrls}))`
+			: undefined
+		const onlyIdentity = {
+			app_store: { identity: changed.app_store.identity, link: false },
+			play_store: { identity: changed.play_store.identity, link: false },
+		}
+		const onlyLinks = {
+			app_store: { identity: false, link: changed.app_store.link },
+			play_store: { identity: false, link: changed.play_store.link },
+		}
+		const [first, ...rest] = [
+			// Health read for the links this save replaces: only while they
+			// are still stored (another save's links keep their health).
+			...staleStoreHealthDeletes({
+				app: { appId: app.id },
+				changed: onlyLinks,
+				applied: and(pre, linksRead),
+			}),
+			...staleStoreHealthDeletes({
+				app: { appId: app.id },
+				changed: onlyIdentity,
+				applied: and(pre, linksOk),
+			}),
+			...(Object.keys(set).length > 0
+				? [
 						db
 							.update(CustomerApp)
 							.set(set)
-							.where(
-								and(
-									eq(CustomerApp.id, app.id),
-									bindingIs(organization.id, binding),
-								),
-							),
-					])
-				: [await guarded.statement]
-		if (results[0].length === 0) return refusedBinding(guarded)
+							.where(and(eq(CustomerApp.id, app.id), pre, linksOk)),
+					]
+				: []),
+			guarded.statement,
+		]
+		const results = await db.batch([first!, ...rest])
+		const written = results.at(-1) as Array<{ id: string }>
+		if (written.length === 0) return refusedBinding(guarded)
 	} else if (Object.keys(set).length > 0) {
-		const [updated] = await db
-			.update(CustomerApp)
-			.set(set)
-			.where(eq(CustomerApp.id, app.id))
-			.returning({ id: CustomerApp.id })
-		if (!updated) return fail('not_found', 'App not found.')
+		// The deletes run first and both check the links this save read: in
+		// one batch they see the same state, so they apply together or not.
+		const [first, ...rest] = [
+			...staleStoreHealthDeletes({
+				app: { appId: app.id },
+				changed,
+				applied: linksRead,
+			}),
+			db
+				.update(CustomerApp)
+				.set(set)
+				.where(and(eq(CustomerApp.id, app.id), linksRead))
+				.returning({ id: CustomerApp.id }),
+		]
+		const results = await db.batch([first!, ...rest])
+		const updated = results.at(-1) as Array<{ id: string }>
+		if (updated.length === 0) {
+			return (await loadApp(app.id))
+				? linksChanged()
+				: fail('not_found', 'App not found.')
+		}
 	}
-	if (identityTouched) await purgeSite(organization)
+	if (identityTouched || set.storeUrls !== undefined) {
+		await purgeSite(organization)
+	}
 	return { ok: true, appId: app.id }
 }
 
@@ -530,6 +636,19 @@ export async function updateCustomerApp(
 export async function markCustomerAppPublished(
 	appId: string,
 	now = Date.now(),
+	options: {
+		/**
+		 * Automatic publishing: commit only while the organization's binding
+		 * and data region and the app's store links are exactly these stored
+		 * values (what the store read used). Admin's manual publish leaves it
+		 * out.
+		 */
+		expect?: {
+			binding: string | null
+			storeUrls: string | null
+			dataRegion: string
+		}
+	} = {},
 ): Promise<ServiceResult<{ appId: string }>> {
 	const app = await loadApp(appId)
 	if (!app) return fail('not_found', 'App not found.')
@@ -547,6 +666,12 @@ export async function markCustomerAppPublished(
 				isNull(CustomerApp.publishedAt),
 				sql`${CustomerApp.status} <> 'archived'`,
 				sql`EXISTS (SELECT 1 FROM "Organization" WHERE "Organization"."id" = ${CustomerApp.organizationId} AND "Organization"."customerApp" IS NOT NULL AND json_valid("Organization"."customerApp") AND json_extract("Organization"."customerApp", '$.iosBundleId') IS NOT NULL AND json_extract("Organization"."customerApp", '$.androidPackage') IS NOT NULL)`,
+				...(options.expect
+					? [
+							sql`${CustomerApp.storeUrls} IS ${options.expect.storeUrls}`,
+							sql`EXISTS (SELECT 1 FROM "Organization" WHERE "Organization"."id" = ${CustomerApp.organizationId} AND "Organization"."customerApp" IS ${options.expect.binding} AND "Organization"."dataRegion" IS ${options.expect.dataRegion})`,
+						]
+					: []),
 			),
 		)
 		.returning({ id: CustomerApp.id })
@@ -556,6 +681,12 @@ export async function markCustomerAppPublished(
 	if (latest.publishedAt) return { ok: true, appId }
 	if (latest.status === 'archived') {
 		return fail('archived', 'Restore the app before publishing it.')
+	}
+	if (options.expect) {
+		return fail(
+			'identity_changed',
+			'The app ids or store links changed; the next store read decides.',
+		)
 	}
 	return fail(
 		'identity_missing',

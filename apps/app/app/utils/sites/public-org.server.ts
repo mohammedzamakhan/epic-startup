@@ -1,6 +1,7 @@
 import {
 	readCustomerAppBinding,
 	type CustomerAppBinding,
+	type PublicCustomerAppInvite,
 } from '@repo/common/customer-app'
 import {
 	customFontsOf,
@@ -39,6 +40,7 @@ import {
 	WebsitePage,
 	WebsiteRedirect,
 } from '@repo/database'
+import { loadPublicCustomerAppInvite } from '#app/utils/customer-apps/invites.server.ts'
 import {
 	consentBannerEnabled,
 	effectiveConsentMode,
@@ -91,6 +93,8 @@ export type PublicSiteOrganization = {
 	indexNowKey?: string | null
 	/** `customerAppBindingSchema` JSON, for the universal-link files. */
 	customerApp?: string | null
+	/** "Get the app": live stores and the invite switches; null without a live app. */
+	customerAppInvite?: PublicCustomerAppInvite | null
 	/** The Search Console verification token, when connected. */
 	searchConsoleVerification?: string | null
 	/** Published generated legal pages: kind and address. */
@@ -158,6 +162,12 @@ export type PublicSitePayload = {
 	 * and `assetlinks.json`. Null when none is set (or it cannot be read).
 	 */
 	customerApp: CustomerAppBinding | null
+	/**
+	 * "Get the app" placements: the app's name, the stores where it is live
+	 * (never one that is not) and the organization's switches. Null when the
+	 * app is not live anywhere or `customer_app.enabled` is off.
+	 */
+	customerAppInvite: PublicCustomerAppInvite | null
 }
 
 const ANNOUNCEMENT_TYPES = ['info', 'warning', 'error', 'success'] as const
@@ -289,6 +299,7 @@ export function toPublicSitePayload(
 			? organization.indexNowKey
 			: null,
 		customerApp: readCustomerAppBinding(organization.customerApp),
+		customerAppInvite: organization.customerAppInvite ?? null,
 	}
 }
 
@@ -449,10 +460,12 @@ export async function findPublishedSiteOrganization(options: {
 				),
 			)
 	).flatMap((row) => (row.kind ? [{ kind: row.kind, slug: row.slug }] : []))
-	const [consentBanner, searchConsoleVerification] = await Promise.all([
-		consentBannerEnabled(organization.id),
-		readSearchConsoleVerificationToken(organization.id),
-	])
+	const [consentBanner, searchConsoleVerification, customerAppInvite] =
+		await Promise.all([
+			consentBannerEnabled(organization.id),
+			readSearchConsoleVerificationToken(organization.id),
+			loadPublicCustomerAppInvite(organization.id),
+		])
 	return {
 		...organization,
 		// A font taken off the site never reaches a visitor, whichever
@@ -466,6 +479,7 @@ export async function findPublishedSiteOrganization(options: {
 		legalPages,
 		consentBanner,
 		searchConsoleVerification,
+		customerAppInvite,
 	}
 }
 
@@ -506,6 +520,27 @@ export type PublicSitePage = {
 	sections: PublicSitePageSection[]
 }
 
+function isEmptyLanguageMap(value: string): boolean {
+	try {
+		const parsed: unknown = JSON.parse(value)
+		if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+			return false
+		}
+		const entries = Object.entries(parsed)
+		return (
+			entries.length > 0 &&
+			entries.every(
+				([key, text]) =>
+					/^[a-z]{2}(-[A-Z]{2})?$/.test(key) &&
+					typeof text === 'string' &&
+					text.trim() === '',
+			)
+		)
+	} catch {
+		return false
+	}
+}
+
 /**
  * Recursively walk a parsed config value and resolve every localized JSON
  * string `{"en":"…","fr":"…"}` to the appropriate locale string.
@@ -519,9 +554,11 @@ export function deepLocalize(
 		// Only attempt to resolve strings that look like JSON objects
 		if (value.startsWith('{')) {
 			const resolved = pickLocalized(value, locale, defaultLocale)
-			// If resolution produced a non-empty result, return it.
-			// Otherwise fall back to the original string so callers can handle it.
-			return resolved !== '' ? resolved : value
+			if (resolved !== '') return resolved
+			// A language map whose values are all empty (a cleared field) is
+			// empty text, so the block shows its default. Anything else falls
+			// back to the original string so callers can handle it.
+			return isEmptyLanguageMap(value) ? '' : value
 		}
 		return value
 	}

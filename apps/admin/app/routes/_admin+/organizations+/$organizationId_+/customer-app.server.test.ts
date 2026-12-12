@@ -8,6 +8,8 @@ import {
 import type * as CustomerAppServer from '@repo/common/customer-app-server'
 import {
 	CustomerApp,
+	CustomerAppStoreHealth,
+	CustomerAppStoreReview,
 	db,
 	eq,
 	Organization,
@@ -25,7 +27,11 @@ import { action, loader, readCustomerAppForm } from './customer-app.server.ts'
  * Simulates a check that ran before a competing write committed: the early
  * lock and uniqueness checks answer "free" while the database says otherwise.
  */
-const staleChecks = vi.hoisted(() => ({ on: false }))
+const staleChecks = vi.hoisted(() => ({
+	on: false,
+	/** Runs once inside the save, after it read the binding. */
+	during: null as null | (() => Promise<void>),
+}))
 vi.mock('@repo/common/customer-app-server', async (importOriginal) => {
 	const actual = await importOriginal<typeof CustomerAppServer>()
 	return {
@@ -36,7 +42,12 @@ vi.mock('@repo/common/customer-app-server', async (importOriginal) => {
 				: actual.customerAppIdentifiersLocked(organizationId),
 		findIdentityConflict: async (
 			input: Parameters<typeof actual.findIdentityConflict>[0],
-		) => (staleChecks.on ? null : actual.findIdentityConflict(input)),
+		) => {
+			const during = staleChecks.during
+			staleChecks.during = null
+			if (during) await during()
+			return staleChecks.on ? null : actual.findIdentityConflict(input)
+		},
 	}
 })
 
@@ -305,6 +316,206 @@ describe('platform admin customer app', () => {
 		)
 		expect(mine?.customerApp).toContain(ids.iosBundleId)
 		expect(theirs?.customerApp).toBeNull()
+	})
+
+	it('drops the store health and reviews of ids it changes, in the same write', async () => {
+		const { organization, args } = await setup()
+		const id = randomUUID().replace(/-/g, '').slice(0, 10)
+		const ids = {
+			iosBundleId: `com.health.a${id}`,
+			androidPackage: `com.health.p${id}`,
+		}
+		expect(((await action(args(ids))) as Response).status).toBe(302)
+		const [app] = await db
+			.insert(CustomerApp)
+			.values({
+				organizationId: organization.id,
+				slug: `app-${randomUUID()}`,
+				displayName: 'Draft',
+			})
+			.returning({ id: CustomerApp.id })
+		const appId = app!.id
+		// A store read for the current ids found both stores live.
+		await db.insert(CustomerAppStoreHealth).values([
+			{ appId, store: 'app_store', country: 'us', status: 'live' },
+			{ appId, store: 'play_store', country: 'us', status: 'live' },
+		])
+		await db.insert(CustomerAppStoreReview).values(
+			(['app_store', 'play_store'] as const).map((store) => ({
+				appId,
+				store,
+				externalId: `${store}-1`,
+				rating: 5,
+				body: 'Good',
+				reviewedAt: new Date(),
+			})),
+		)
+		const stores = async () => ({
+			health: (
+				await db
+					.select({ store: CustomerAppStoreHealth.store })
+					.from(CustomerAppStoreHealth)
+					.where(eq(CustomerAppStoreHealth.appId, appId))
+			).map((row) => row.store),
+			reviews: (
+				await db
+					.select({ store: CustomerAppStoreReview.store })
+					.from(CustomerAppStoreReview)
+					.where(eq(CustomerAppStoreReview.appId, appId))
+			).map((row) => row.store),
+		})
+
+		// The team id is not a store key: health stays.
+		expect(
+			((await action(args({ ...ids, appleTeamId: 'ABCDE12345' }))) as Response)
+				.status,
+		).toBe(302)
+		expect(await stores()).toEqual({
+			health: ['app_store', 'play_store'],
+			reviews: ['app_store', 'play_store'],
+		})
+
+		// A new bundle id: the App Store health and reviews were another app's.
+		expect(
+			(
+				(await action(
+					args({ ...ids, iosBundleId: `com.health.b${id}` }),
+				)) as Response
+			).status,
+		).toBe(302)
+		expect(await stores()).toEqual({
+			health: ['play_store'],
+			reviews: ['play_store'],
+		})
+
+		// Clearing the identity drops the rest.
+		expect(((await action(args({}))) as Response).status).toBe(302)
+		expect(await stores()).toEqual({ health: [], reviews: [] })
+	})
+
+	it('drops no health when the identity write is refused', async () => {
+		const { organization, args } = await setup()
+		const id = randomUUID().replace(/-/g, '').slice(0, 10)
+		const ids = { iosBundleId: `com.keep.a${id}` }
+		expect(((await action(args(ids))) as Response).status).toBe(302)
+		const [app] = await db
+			.insert(CustomerApp)
+			.values({
+				organizationId: organization.id,
+				slug: `app-${randomUUID()}`,
+				displayName: 'Published',
+				status: 'published',
+				publishedAt: new Date(),
+			})
+			.returning({ id: CustomerApp.id })
+		await db.insert(CustomerAppStoreHealth).values({
+			appId: app!.id,
+			store: 'app_store',
+			country: 'us',
+			status: 'live',
+		})
+		staleChecks.on = true
+		try {
+			expect(
+				await action(args({ iosBundleId: `com.keep.b${id}` })),
+			).toMatchObject({ data: { reason: 'locked' } })
+		} finally {
+			staleChecks.on = false
+		}
+		expect(
+			await db
+				.select({ status: CustomerAppStoreHealth.status })
+				.from(CustomerAppStoreHealth)
+				.where(eq(CustomerAppStoreHealth.appId, app!.id)),
+		).toEqual([{ status: 'live' }])
+	})
+
+	it('refuses a save computed from a binding another save replaced meanwhile', async () => {
+		const { organization, args } = await setup()
+		const id = randomUUID().replace(/-/g, '').slice(0, 10)
+		const x = {
+			iosBundleId: `com.cas.x${id}`,
+			androidPackage: `com.cas.x${id}`,
+		}
+		const y = {
+			iosBundleId: `com.cas.y${id}`,
+			androidPackage: `com.cas.y${id}`,
+		}
+		expect(((await action(args(x))) as Response).status).toBe(302)
+		const [app] = await db
+			.insert(CustomerApp)
+			.values({
+				organizationId: organization.id,
+				slug: `app-${randomUUID()}`,
+				displayName: 'Draft',
+			})
+			.returning({ id: CustomerApp.id })
+		// Save A (team id only) read X. Before it writes, save B moves the ids
+		// to Y and a store read records Y live.
+		staleChecks.during = async () => {
+			expect(((await action(args(y))) as Response).status).toBe(302)
+			await db.insert(CustomerAppStoreHealth).values({
+				appId: app!.id,
+				store: 'app_store',
+				country: 'us',
+				status: 'live',
+			})
+		}
+		expect(
+			await action(args({ ...x, appleTeamId: 'ABCDE12345' })),
+		).toMatchObject({ data: { reason: 'changed' }, init: { status: 400 } })
+		expect(staleChecks.during).toBeNull()
+		// Y stands with its own health: A did not restore X beside it.
+		const stored = await db.query.Organization.findFirst({
+			where: eq(Organization.id, organization.id),
+		})
+		expect(stored?.customerApp).toContain(y.iosBundleId)
+		expect(
+			await db
+				.select({ status: CustomerAppStoreHealth.status })
+				.from(CustomerAppStoreHealth)
+				.where(eq(CustomerAppStoreHealth.appId, app!.id)),
+		).toEqual([{ status: 'live' }])
+	})
+
+	it('a save that lost the race to the same new ids deletes nothing', async () => {
+		const { organization, args } = await setup()
+		const id = randomUUID().replace(/-/g, '').slice(0, 10)
+		const x = {
+			iosBundleId: `com.same.x${id}`,
+			androidPackage: `com.same.x${id}`,
+		}
+		const y = { ...x, iosBundleId: `com.same.y${id}` }
+		expect(((await action(args(x))) as Response).status).toBe(302)
+		const [app] = await db
+			.insert(CustomerApp)
+			.values({
+				organizationId: organization.id,
+				slug: `app-${randomUUID()}`,
+				displayName: 'Draft',
+			})
+			.returning({ id: CustomerApp.id })
+		// Both saves read X and ask for Y: save 1 commits and Y is read live
+		// before save 2 commits.
+		staleChecks.during = async () => {
+			expect(((await action(args(y))) as Response).status).toBe(302)
+			await db.insert(CustomerAppStoreHealth).values({
+				appId: app!.id,
+				store: 'app_store',
+				country: 'us',
+				status: 'live',
+			})
+		}
+		expect(await action(args(y))).toMatchObject({
+			data: { reason: 'changed' },
+			init: { status: 400 },
+		})
+		expect(
+			await db
+				.select({ status: CustomerAppStoreHealth.status })
+				.from(CustomerAppStoreHealth)
+				.where(eq(CustomerAppStoreHealth.appId, app!.id)),
+		).toEqual([{ status: 'live' }])
 	})
 
 	it('denies tenant admins without the platform admin role', async () => {

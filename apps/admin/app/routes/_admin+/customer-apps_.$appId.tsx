@@ -1,6 +1,7 @@
 import { type MessageDescriptor } from '@lingui/core'
 import { Trans, msg } from '@lingui/macro'
 import { useLingui } from '@lingui/react'
+import { formatRating } from '@repo/common/customer-app'
 import { Alert, AlertDescription, AlertTitle } from '@repo/ui/alert'
 import {
 	AlertDialog,
@@ -36,6 +37,8 @@ import {
 	BuildStatusBadge,
 	platformsNotStarted,
 	resultMessage,
+	storeLabel,
+	StoreStatusBadge,
 } from './customer-apps.tsx'
 
 export { action, loader }
@@ -249,7 +252,7 @@ function DetailsCard({
 								id={id}
 								name="appStoreUrl"
 								defaultValue={app.storeUrls.app_store ?? ''}
-								placeholder="https://apps.apple.com/…"
+								placeholder="https://apps.apple.com/app/…/id123456789"
 							/>
 						)}
 					</Field>
@@ -764,6 +767,136 @@ function AccountCard({ data }: { data: Data }) {
 	)
 }
 
+function StoresCard({ data }: { data: Data }) {
+	const { _, i18n } = useLingui()
+	const fetcher = useFetcher<CustomerAppAdminResult>()
+	const when = (iso: string | null) =>
+		iso
+			? i18n.date(new Date(iso), { dateStyle: 'medium', timeStyle: 'short' })
+			: _(msg`never`)
+	const result = fetcher.data
+	return (
+		<Card>
+			<CardHeader>
+				<CardTitle>
+					<Trans>Stores</Trans>
+				</CardTitle>
+				<CardDescription>
+					<Trans>
+						Read once a day from the public store pages. A store that cannot be
+						reached keeps its last known state. The first time a store whose
+						link is on record lists the app, it is marked as published.
+					</Trans>
+				</CardDescription>
+			</CardHeader>
+			<CardContent className="flex flex-col gap-4">
+				<ul className="flex flex-col gap-3" data-testid="stores">
+					{data.stores.map((store) => {
+						const rating = formatRating(store.ratingX100)
+						const version = store.version ?? ''
+						const ratingCount = store.ratingCount
+						const checkedAt = when(store.lastCheckedAt)
+						const answeredAt = when(store.lastSuccessAt)
+						const lastError = store.lastError ?? ''
+						return (
+							<li key={store.store} className="flex flex-col gap-1 text-sm">
+								<div className="flex flex-wrap items-center gap-2">
+									<span className="font-medium">{storeLabel(store.store)}</span>
+									<StoreStatusBadge status={store.status} />
+									{store.version ? (
+										<span>{_(msg`Version ${version}`)}</span>
+									) : null}
+									{rating ? (
+										<span className="text-muted-foreground">
+											{_(msg`${rating} stars from ${ratingCount} ratings`)}
+										</span>
+									) : null}
+								</div>
+								<span className="text-muted-foreground text-xs">
+									{_(
+										msg`Last checked: ${checkedAt}. Last answer: ${answeredAt}.`,
+									)}
+								</span>
+								{store.lastError ? (
+									<span className="text-destructive text-xs">
+										{_(
+											msg`The last read failed (${lastError}); the values above are the last known ones.`,
+										)}
+									</span>
+								) : null}
+							</li>
+						)
+					})}
+				</ul>
+				<fetcher.Form method="post">
+					<input type="hidden" name="_action" value="store-health" />
+					<input type="hidden" name="appId" value={data.app.id} />
+					<Button
+						type="submit"
+						size="sm"
+						variant="outline"
+						disabled={fetcher.state !== 'idle' || !data.app.hasIdentity}
+					>
+						<Trans>Check the stores now</Trans>
+					</Button>
+				</fetcher.Form>
+				{result && !result.ok ? <Result result={result} /> : null}
+				{result?.ok && result.storesChecked !== undefined ? (
+					<p className="text-muted-foreground text-sm" role="status">
+						{(() => {
+							const checked = result.storesChecked
+							const unreachable = result.storesUnreachable ?? 0
+							return unreachable > 0
+								? _(msg`${checked} stores read; ${unreachable} did not answer.`)
+								: _(msg`${checked} stores read.`)
+						})()}
+					</p>
+				) : null}
+				<div className="flex flex-col gap-2">
+					<h3 className="text-sm font-medium">
+						<Trans>Latest reviews</Trans>
+					</h3>
+					{data.reviews.length === 0 ? (
+						<p className="text-muted-foreground text-sm">
+							<Trans>No reviews yet.</Trans>
+						</p>
+					) : (
+						<ul className="flex flex-col gap-3" data-testid="reviews">
+							{data.reviews.map((review) => {
+								const stars = review.rating
+								return (
+									<li key={review.id} className="flex flex-col gap-1 text-sm">
+										<div className="text-muted-foreground flex flex-wrap gap-2 text-xs">
+											<span>{storeLabel(review.store)}</span>
+											<span>{_(msg`${stars} of 5`)}</span>
+											{review.appVersion ? (
+												<span>{review.appVersion}</span>
+											) : null}
+											<span>
+												{i18n.date(new Date(review.reviewedAt), {
+													dateStyle: 'medium',
+												})}
+											</span>
+										</div>
+										{review.title ? (
+											<span className="font-medium wrap-anywhere">
+												{review.title}
+											</span>
+										) : null}
+										<p className="wrap-anywhere whitespace-pre-line">
+											{review.body}
+										</p>
+									</li>
+								)
+							})}
+						</ul>
+					)}
+				</div>
+			</CardContent>
+		</Card>
+	)
+}
+
 function LifecycleCard({ app }: { app: Data['app'] }) {
 	const { _, i18n } = useLingui()
 	const fetcher = useFetcher<CustomerAppAdminResult>()
@@ -889,6 +1022,7 @@ export default function CustomerAppDetailRoute() {
 				builds={data.builds}
 				rebuildRequired={data.rebuildRequired}
 			/>
+			<StoresCard data={data} />
 			<AccountCard data={data} />
 			<LifecycleCard app={data.app} />
 		</div>

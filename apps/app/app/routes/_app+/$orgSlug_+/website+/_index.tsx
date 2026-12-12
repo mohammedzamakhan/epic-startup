@@ -34,6 +34,7 @@ import {
 	SiteLocalesSchema,
 	siteLocalesActionIntent,
 } from '#app/components/settings/cards/organization/site-locales-card.tsx'
+import { forgetStoreHealthForRegionChange } from '#app/utils/customer-apps/store-health.server.ts'
 import { requireUserOrganization } from '#app/utils/organization/loader.server.ts'
 import {
 	requireUserWithOrganizationPermission,
@@ -481,6 +482,11 @@ export async function action({ request, params }: ActionFunctionArgs) {
 				)
 				.returning({ id: Organization.id })
 			if (!moved) return regionChangedConcurrently()
+			// Customer app store health read in another store country than the
+			// stored region's. Decided per row, so a retry after a failure here
+			// (when the move already committed) still drops it, and a
+			// same-region save keeps valid health.
+			await forgetStoreHealthForRegionChange(organization.id)
 
 			await provisionTenantDatabase({
 				orgId: organization.id,

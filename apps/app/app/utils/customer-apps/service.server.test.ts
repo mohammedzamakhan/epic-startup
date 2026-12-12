@@ -6,6 +6,8 @@ import {
 	CustomerApp,
 	CustomerAppBuild,
 	CustomerAppCredential,
+	CustomerAppStoreHealth,
+	CustomerAppStoreReview,
 	db,
 	eq,
 	Organization,
@@ -229,6 +231,125 @@ describe('lifecycle', () => {
 		expect(await bindingOf(organization.id)).not.toBeNull()
 	})
 
+	it('refuses a Google Play link for another package, either way round', async () => {
+		const { appId, organization } = await newApp()
+		const binding = await bindingOf(organization.id)
+		const pkg = binding!.androidPackage
+		expect(
+			await updateCustomerApp({
+				appId,
+				storeUrls: {
+					play_store:
+						'https://play.google.com/store/apps/details?id=com.someone.else',
+				},
+			}),
+		).toMatchObject({ ok: false, code: 'store_url_mismatch' })
+		expect(
+			await updateCustomerApp({
+				appId,
+				storeUrls: {
+					play_store: `https://play.google.com/store/apps/details?id=${pkg}`,
+				},
+			}),
+		).toMatchObject({ ok: true })
+		expect(
+			await updateCustomerApp({ appId, androidPackage: 'com.acme.renamed' }),
+		).toMatchObject({ ok: false, code: 'store_url_mismatch' })
+	})
+
+	it('forgets store health and reviews read for an identity or a link that changed', async () => {
+		const { appId, organization } = await newApp()
+		const pkg = (await bindingOf(organization.id))!.androidPackage
+		const seed = async () => {
+			await db
+				.delete(CustomerAppStoreHealth)
+				.where(eq(CustomerAppStoreHealth.appId, appId))
+			await db
+				.delete(CustomerAppStoreReview)
+				.where(eq(CustomerAppStoreReview.appId, appId))
+			await db.insert(CustomerAppStoreHealth).values([
+				{ appId, store: 'app_store', country: 'us', status: 'live' },
+				{ appId, store: 'play_store', country: 'us', status: 'live' },
+			])
+			await db.insert(CustomerAppStoreReview).values([
+				{
+					appId,
+					store: 'app_store',
+					externalId: 'a',
+					rating: 5,
+					body: 'x',
+					reviewedAt: new Date(),
+				},
+				{
+					appId,
+					store: 'play_store',
+					externalId: 'p',
+					rating: 5,
+					body: 'x',
+					reviewedAt: new Date(),
+				},
+			])
+		}
+		const stores = async () => ({
+			health: (
+				await db
+					.select({ store: CustomerAppStoreHealth.store })
+					.from(CustomerAppStoreHealth)
+					.where(eq(CustomerAppStoreHealth.appId, appId))
+			)
+				.map((row) => row.store)
+				.sort(),
+			reviews: (
+				await db
+					.select({ store: CustomerAppStoreReview.store })
+					.from(CustomerAppStoreReview)
+					.where(eq(CustomerAppStoreReview.appId, appId))
+			)
+				.map((row) => row.store)
+				.sort(),
+		})
+
+		await seed()
+		// A new App Store link: that store must be read again.
+		expect(
+			await updateCustomerApp({
+				appId,
+				storeUrls: { app_store: 'https://apps.apple.com/app/acme/id1' },
+			}),
+		).toMatchObject({ ok: true })
+		expect(await stores()).toEqual({
+			health: ['play_store'],
+			reviews: ['app_store', 'play_store'],
+		})
+
+		await seed()
+		// The same link again changes nothing.
+		await updateCustomerApp({
+			appId,
+			storeUrls: { app_store: 'https://apps.apple.com/app/acme/id1' },
+		})
+		expect((await stores()).health).toEqual(['app_store', 'play_store'])
+
+		await seed()
+		// A new bundle id: the App Store health and reviews were another app's.
+		expect(
+			await updateCustomerApp({ appId, iosBundleId: 'com.acme.newios' }),
+		).toMatchObject({ ok: true })
+		expect(await stores()).toEqual({
+			health: ['play_store'],
+			reviews: ['play_store'],
+		})
+
+		await seed()
+		expect(
+			await updateCustomerApp({ appId, androidPackage: `${pkg}.v2` }),
+		).toMatchObject({ ok: true })
+		expect(await stores()).toEqual({
+			health: ['app_store'],
+			reviews: ['app_store'],
+		})
+	})
+
 	it('rejects a store link that is not a store', async () => {
 		const { appId } = await newApp()
 		expect(
@@ -237,6 +358,40 @@ describe('lifecycle', () => {
 				storeUrls: { app_store: 'https://evil.example/app' },
 			}),
 		).toMatchObject({ ok: false, code: 'invalid_store_url' })
+	})
+
+	it('rejects an App Store link without the numeric listing id', async () => {
+		const { appId } = await newApp()
+		expect(
+			await updateCustomerApp({
+				appId,
+				storeUrls: { app_store: 'https://apps.apple.com/us/app/acme' },
+			}),
+		).toMatchObject({ ok: false, code: 'app_store_link_without_id' })
+	})
+
+	it('drops a stored App Store link without an id and saves around it', async () => {
+		const { appId } = await newApp()
+		// A row saved before ids were required.
+		await db
+			.update(CustomerApp)
+			.set({
+				storeUrls: JSON.stringify({
+					app_store: 'https://apps.apple.com/us/app/acme',
+				}),
+			})
+			.where(eq(CustomerApp.id, appId))
+		expect(
+			await updateCustomerApp({
+				appId,
+				storeUrls: { play_store: null },
+			}),
+		).toMatchObject({ ok: true })
+		const [row] = await db
+			.select({ storeUrls: CustomerApp.storeUrls })
+			.from(CustomerApp)
+			.where(eq(CustomerApp.id, appId))
+		expect(JSON.parse(row!.storeUrls!)).toEqual({})
 	})
 })
 
@@ -1094,7 +1249,15 @@ describe('second full review', () => {
 		const { appId, organization } = await newApp()
 		const before = await bindingOf(organization.id)
 		vi.mocked(purgeOrganizationSiteCache).mockClear()
-		beforeNextWrite('update', Organization, () => deleteCustomerApp(appId))
+		// The identity write commits in a batch with the stale health deletes.
+		const realBatch = drizzleInstance().batch.bind(drizzleInstance())
+		const spy = vi.spyOn(drizzleInstance(), 'batch').mockImplementation((async (
+			statements: never,
+		) => {
+			spy.mockRestore()
+			await deleteCustomerApp(appId)
+			return realBatch(statements)
+		}) as unknown as typeof db.batch)
 		expect(
 			await updateCustomerApp({
 				appId,
@@ -1374,5 +1537,176 @@ describe('second full review', () => {
 			}),
 		).toMatchObject({ ok: true })
 		expect(await checkStoredCredential(appId, 'apns')).toBe(true)
+	})
+})
+
+describe('saves computed from a stale read', () => {
+	/** Runs `between` after the save read the app, just before it commits. */
+	function beforeNextBatch(between: () => Promise<unknown>) {
+		const realBatch = drizzleInstance().batch.bind(drizzleInstance())
+		const spy = vi.spyOn(drizzleInstance(), 'batch').mockImplementation((async (
+			statements: never,
+		) => {
+			spy.mockRestore()
+			await between()
+			return realBatch(statements)
+		}) as unknown as typeof db.batch)
+	}
+
+	async function healthOf(appId: string) {
+		return db
+			.select({
+				store: CustomerAppStoreHealth.store,
+				status: CustomerAppStoreHealth.status,
+			})
+			.from(CustomerAppStoreHealth)
+			.where(eq(CustomerAppStoreHealth.appId, appId))
+	}
+
+	it('refuses an identity save whose binding another save replaced meanwhile', async () => {
+		const { appId, organization } = await newApp()
+		const before = await bindingOf(organization.id)
+		const moved = `${before!.iosBundleId}.y`
+		// Save A changes only the team id. Before it commits, save B moves the
+		// bundle id and a store read records the new id live.
+		beforeNextBatch(async () => {
+			expect(
+				await updateCustomerApp({ appId, iosBundleId: moved }),
+			).toMatchObject({ ok: true })
+			await db
+				.insert(CustomerAppStoreHealth)
+				.values({ appId, store: 'app_store', country: 'us', status: 'live' })
+		})
+		expect(
+			await updateCustomerApp({ appId, appleTeamId: 'ABCDE12345' }),
+		).toMatchObject({ ok: false, code: 'identity_changed' })
+		expect((await bindingOf(organization.id))?.iosBundleId).toBe(moved)
+		expect(await healthOf(appId)).toEqual([
+			{ store: 'app_store', status: 'live' },
+		])
+		// Uncontended, the same save keeps the health.
+		expect(
+			await updateCustomerApp({ appId, appleTeamId: 'ABCDE12345' }),
+		).toMatchObject({ ok: true })
+		expect(await healthOf(appId)).toHaveLength(1)
+	})
+
+	it('refuses a save that lost the race to another save of the same new ids with other links', async () => {
+		const X = 'https://apps.apple.com/app/acme/id1'
+		const Y = 'https://apps.apple.com/app/acme/id2'
+		const { appId, organization } = await newApp()
+		const moved = `${(await bindingOf(organization.id))!.iosBundleId}.n`
+		// Save A asks for the new bundle id with link X. Before it commits,
+		// save B commits the same new bundle id with link Y, and a store read
+		// records Y live.
+		beforeNextBatch(async () => {
+			expect(
+				await updateCustomerApp({
+					appId,
+					iosBundleId: moved,
+					storeUrls: { app_store: Y },
+				}),
+			).toMatchObject({ ok: true })
+			await db
+				.insert(CustomerAppStoreHealth)
+				.values({ appId, store: 'app_store', country: 'us', status: 'live' })
+		})
+		const result = await updateCustomerApp({
+			appId,
+			iosBundleId: moved,
+			displayName: 'From A',
+			storeUrls: { app_store: X },
+		})
+		expect(result.ok).toBe(false)
+		expect(['identity_changed', 'store_links_changed']).toContain(
+			!result.ok && result.code,
+		)
+		// Nothing of A applied: B's link, its health and the name stay.
+		const [row] = await db
+			.select({
+				storeUrls: CustomerApp.storeUrls,
+				displayName: CustomerApp.displayName,
+			})
+			.from(CustomerApp)
+			.where(eq(CustomerApp.id, appId))
+		expect(JSON.parse(row!.storeUrls!)).toEqual({ app_store: Y })
+		expect(row!.displayName).not.toBe('From A')
+		expect(await healthOf(appId)).toEqual([
+			{ store: 'app_store', status: 'live' },
+		])
+	})
+
+	it('a save that lost the race to the same new ids deletes nothing', async () => {
+		const { appId, organization } = await newApp()
+		const moved = `${(await bindingOf(organization.id))!.iosBundleId}.same`
+		// Both saves read X and ask for Y. Save 1 commits Y and a store read
+		// records Y live; save 2 commits last.
+		beforeNextBatch(async () => {
+			expect(
+				await updateCustomerApp({ appId, iosBundleId: moved }),
+			).toMatchObject({ ok: true })
+			await db
+				.insert(CustomerAppStoreHealth)
+				.values({ appId, store: 'app_store', country: 'us', status: 'live' })
+		})
+		expect(
+			await updateCustomerApp({
+				appId,
+				iosBundleId: moved,
+				displayName: 'Second',
+			}),
+		).toMatchObject({ ok: false, code: 'identity_changed' })
+		expect((await bindingOf(organization.id))?.iosBundleId).toBe(moved)
+		expect(await healthOf(appId)).toEqual([
+			{ store: 'app_store', status: 'live' },
+		])
+		const [row] = await db
+			.select({ displayName: CustomerApp.displayName })
+			.from(CustomerApp)
+			.where(eq(CustomerApp.id, appId))
+		expect(row!.displayName).not.toBe('Second')
+	})
+
+	it('refuses a link save whose links another save replaced meanwhile', async () => {
+		const X = 'https://apps.apple.com/app/acme/id1'
+		const Y = 'https://apps.apple.com/app/acme/id2'
+		const { appId } = await newApp()
+		expect(
+			await updateCustomerApp({ appId, storeUrls: { app_store: X } }),
+		).toMatchObject({ ok: true })
+		// Save A re-sends X (no change seen, so nothing to drop). Before it
+		// commits, save B sets Y and a store read records Y live.
+		beforeNextBatch(async () => {
+			expect(
+				await updateCustomerApp({ appId, storeUrls: { app_store: Y } }),
+			).toMatchObject({ ok: true })
+			await db
+				.insert(CustomerAppStoreHealth)
+				.values({ appId, store: 'app_store', country: 'us', status: 'live' })
+		})
+		expect(
+			await updateCustomerApp({
+				appId,
+				displayName: 'Renamed',
+				storeUrls: { app_store: X },
+			}),
+		).toMatchObject({ ok: false, code: 'store_links_changed' })
+		const [row] = await db
+			.select({
+				storeUrls: CustomerApp.storeUrls,
+				displayName: CustomerApp.displayName,
+			})
+			.from(CustomerApp)
+			.where(eq(CustomerApp.id, appId))
+		expect(JSON.parse(row!.storeUrls!)).toEqual({ app_store: Y })
+		expect(row!.displayName).not.toBe('Renamed')
+		expect(await healthOf(appId)).toEqual([
+			{ store: 'app_store', status: 'live' },
+		])
+		// Uncontended, re-sending the same link keeps its health.
+		expect(
+			await updateCustomerApp({ appId, storeUrls: { app_store: Y } }),
+		).toMatchObject({ ok: true })
+		expect(await healthOf(appId)).toHaveLength(1)
 	})
 })

@@ -26,6 +26,7 @@ import {
 	startRelease,
 	updateCustomerApp,
 } from '#app/utils/customer-apps/service.server.ts'
+import { refreshStoreHealth } from '#app/utils/customer-apps/store-health.server.ts'
 import { requireInternalCommandAuth } from '#app/utils/internal-command-auth.server.ts'
 
 const id = z.string().min(1).max(64)
@@ -117,6 +118,7 @@ const CommandSchema = z.discriminatedUnion('intent', [
 		appId: id,
 		snapshot: accountSnapshotSchema,
 	}),
+	z.object({ intent: z.literal('store-health'), appId: id }),
 ])
 
 /**
@@ -246,5 +248,19 @@ async function run(
 			})
 		case 'account':
 			return respond(await saveAccountSnapshot(command.appId, command.snapshot))
+		case 'store-health': {
+			// Admin's "Check the stores now": reads the stores even when the
+			// daily job already did today.
+			const result = await refreshStoreHealth(command.appId, { force: true })
+			return result.ok
+				? answer({
+						ok: true,
+						checked: result.checked,
+						unreachable: result.unreachable,
+						skipped: result.skipped,
+						published: result.published,
+					})
+				: respond(result)
+		}
 	}
 }

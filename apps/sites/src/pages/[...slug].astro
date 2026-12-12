@@ -5,6 +5,7 @@ import SitePage from '~/components/SitePage.astro'
 import RenderBlocks from '~/components/blocks/RenderBlocks.astro'
 import { fetchPublishedSitePage, recordSiteNotFound } from '~/lib/org'
 import { applyVerifiedPreview, resolveSeoImageUrl } from '~/lib/page-preview'
+import { runAfterResponse } from '~/lib/wait-until'
 
 const orgSlug = Astro.locals.orgSlug
 const customHost = Astro.locals.customHost
@@ -38,12 +39,7 @@ if (!page) {
 		referrer: Astro.request.headers.get('referer'),
 		userAgent: Astro.request.headers.get('user-agent'),
 	})
-	const cfContext = (Astro.locals as any)?.cfContext
-	if (typeof cfContext?.waitUntil === 'function') {
-		cfContext.waitUntil(logPromise)
-	} else {
-		void logPromise
-	}
+	runAfterResponse(Astro.locals, logPromise)
 	Astro.response.status = 404
 	Astro.response.statusText = 'Not Found'
 }

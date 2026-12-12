@@ -7,10 +7,14 @@
  * through drizzle's D1 driver, as on Cloudflare.
  */
 import { createClient } from '@libsql/client'
+import { type CustomerAppBinding } from '@repo/common/customer-app'
+import { bindingUpdateBatch } from '@repo/common/customer-app-server'
 import {
 	bindCloudflareD1,
 	CustomerApp,
 	CustomerAppBuild,
+	CustomerAppStoreHealth,
+	CustomerAppStoreReview,
 	db,
 	eq,
 	Organization,
@@ -290,5 +294,203 @@ describe('customer app registry on the D1 driver', () => {
 		})
 		const retry = await retryFailedBuilds({ release: '1.0.0-1', actorId: null })
 		expect(retry.summary).toMatchObject({ total: 1, succeeded: 1 })
+	})
+
+	describe('store links and stale health commit together', () => {
+		const LINK_A = 'https://apps.apple.com/app/acme/id1'
+		const LINK_B = 'https://apps.apple.com/app/acme/id2'
+
+		async function appWithHealth() {
+			const { user, organization } = await publishedOrg()
+			const id = suffix()
+			const created = await createCustomerApp({
+				organizationId: organization.id,
+				actorId: user.id,
+				iosBundleId: `com.d1.h${id}`,
+				androidPackage: `com.d1.h${id}`,
+			})
+			if (!created.ok) throw new Error('create failed')
+			const appId = created.appId
+			expect(
+				await updateCustomerApp({ appId, storeUrls: { app_store: LINK_A } }),
+			).toMatchObject({ ok: true })
+			await db.insert(CustomerAppStoreHealth).values({
+				appId,
+				store: 'app_store',
+				country: 'us',
+				status: 'live',
+				ratingCount: 0,
+			})
+			await db.insert(CustomerAppStoreReview).values({
+				appId,
+				store: 'app_store',
+				externalId: `r${id}`,
+				rating: 5,
+				body: 'Great',
+				reviewedAt: new Date(),
+			})
+			return { appId, organization, id }
+		}
+
+		async function state(appId: string, organizationId: string) {
+			const [app] = await db
+				.select({ storeUrls: CustomerApp.storeUrls })
+				.from(CustomerApp)
+				.where(eq(CustomerApp.id, appId))
+			const health = await db
+				.select({ status: CustomerAppStoreHealth.status })
+				.from(CustomerAppStoreHealth)
+				.where(eq(CustomerAppStoreHealth.appId, appId))
+			const reviews = await db
+				.select({ id: CustomerAppStoreReview.id })
+				.from(CustomerAppStoreReview)
+				.where(eq(CustomerAppStoreReview.appId, appId))
+			return {
+				link: (JSON.parse(app!.storeUrls ?? '{}') as { app_store?: string })
+					.app_store,
+				ios: (await bindingOf(organizationId))?.iosBundleId,
+				health: health.map((row) => row.status),
+				reviews: reviews.length,
+			}
+		}
+
+		/** Makes every health delete fail, so a write that is not atomic shows. */
+		async function withFailingHealthDelete(run: () => Promise<unknown>) {
+			await d1!.exec(
+				`CREATE TRIGGER "test_health_delete_fails" BEFORE DELETE ON "CustomerAppStoreHealth" BEGIN SELECT RAISE(ABORT, 'health delete failed'); END`,
+			)
+			try {
+				await expect(run()).rejects.toThrow()
+			} finally {
+				await d1!.exec(`DROP TRIGGER "test_health_delete_fails"`)
+			}
+		}
+
+		it('drops the old health in the same commit as a new link', async () => {
+			const { appId, organization } = await appWithHealth()
+			expect(
+				await updateCustomerApp({ appId, storeUrls: { app_store: LINK_B } }),
+			).toMatchObject({ ok: true })
+			expect(await state(appId, organization.id)).toMatchObject({
+				link: LINK_B,
+				health: [],
+				reviews: 1,
+			})
+		})
+
+		it('never leaves a new link beside the old health', async () => {
+			const { appId, organization } = await appWithHealth()
+			await withFailingHealthDelete(() =>
+				updateCustomerApp({ appId, storeUrls: { app_store: LINK_B } }),
+			)
+			expect(await state(appId, organization.id)).toMatchObject({
+				link: LINK_A,
+				health: ['live'],
+			})
+		})
+
+		it('the organization page drops old health with its identity write, or nothing when refused', async () => {
+			const { appId, organization, id } = await appWithHealth()
+			const current = await bindingOf(organization.id)
+			const next = { ...current!, iosBundleId: `com.d1.o${id}` }
+			const write = bindingUpdateBatch({
+				organizationId: organization.id,
+				binding: next as CustomerAppBinding,
+				read: JSON.stringify(current),
+			})
+			const [updated] = (await db.batch(write.statements)).at(-1) as unknown[]
+			expect(updated).toBeTruthy()
+			expect(await state(appId, organization.id)).toMatchObject({
+				ios: `com.d1.o${id}`,
+				health: [],
+				reviews: 0,
+			})
+
+			// Published: the write is refused, and the health stays.
+			await db.insert(CustomerAppStoreHealth).values({
+				appId,
+				store: 'app_store',
+				country: 'us',
+				status: 'live',
+			})
+			await markCustomerAppPublished(appId)
+			const refused = bindingUpdateBatch({
+				organizationId: organization.id,
+				binding: {
+					...next,
+					iosBundleId: `com.d1.r${id}`,
+				} as CustomerAppBinding,
+				read: JSON.stringify(next),
+			})
+			const rows = (await db.batch(refused.statements)).at(-1)
+			expect(rows).toHaveLength(0)
+			expect(await refused.explain()).toBe('identifiers_locked')
+			expect(await state(appId, organization.id)).toMatchObject({
+				ios: `com.d1.o${id}`,
+				health: ['live'],
+			})
+		})
+
+		it('two organization page saves of the same new ids: the second deletes nothing', async () => {
+			const { appId, organization, id } = await appWithHealth()
+			const read = JSON.stringify(await bindingOf(organization.id))
+			const y = {
+				...(JSON.parse(read) as CustomerAppBinding),
+				iosBundleId: `com.d1.y${id}`,
+			}
+			const first = bindingUpdateBatch({
+				organizationId: organization.id,
+				binding: y,
+				read,
+			})
+			const second = bindingUpdateBatch({
+				organizationId: organization.id,
+				binding: y,
+				read,
+			})
+			expect((await db.batch(first.statements)).at(-1)).toHaveLength(1)
+			// A store read records Y live (and a review) before save 2 commits.
+			await db.insert(CustomerAppStoreHealth).values({
+				appId,
+				store: 'app_store',
+				country: 'us',
+				status: 'live',
+			})
+			await db.insert(CustomerAppStoreReview).values({
+				appId,
+				store: 'app_store',
+				externalId: `y${id}`,
+				rating: 4,
+				body: 'New',
+				reviewedAt: new Date(),
+			})
+			expect((await db.batch(second.statements)).at(-1)).toHaveLength(0)
+			expect(await second.explain()).toBe('conflict')
+			expect(await state(appId, organization.id)).toMatchObject({
+				ios: `com.d1.y${id}`,
+				health: ['live'],
+				reviews: 1,
+			})
+		})
+
+		it('drops health and reviews in the same commit as a new bundle id', async () => {
+			const { appId, organization, id } = await appWithHealth()
+			await withFailingHealthDelete(() =>
+				updateCustomerApp({ appId, iosBundleId: `com.d1.n${id}` }),
+			)
+			expect(await state(appId, organization.id)).toMatchObject({
+				ios: `com.d1.h${id}`,
+				health: ['live'],
+				reviews: 1,
+			})
+			expect(
+				await updateCustomerApp({ appId, iosBundleId: `com.d1.n${id}` }),
+			).toMatchObject({ ok: true })
+			expect(await state(appId, organization.id)).toMatchObject({
+				ios: `com.d1.n${id}`,
+				health: [],
+				reviews: 0,
+			})
+		})
 	})
 })
