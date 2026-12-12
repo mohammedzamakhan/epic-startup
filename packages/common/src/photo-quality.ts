@@ -101,6 +101,23 @@ export function hasLowResolution(
 	return Math.min(width, height) < PHOTO_MIN_SHORT_SIDE
 }
 
+/** Why a photo without a score is still waiting (see the details panel). */
+export type PhotoWaitReason = 'queued' | 'no_model' | 'limited'
+
+/**
+ * The wait reason of one photo. The organization's reason (no model set up,
+ * or today's budget used up) only holds a photo that needs the model: a small
+ * one is judged without it, so it is simply in the queue.
+ */
+export function photoWaitReason(
+	organizationReason: PhotoWaitReason,
+	size: { width: number | null; height: number | null },
+): PhotoWaitReason {
+	return hasLowResolution(size.width, size.height)
+		? 'queued'
+		: organizationReason
+}
+
 const ModelOutputSchema = z.object({
 	score: z.number().finite(),
 	issues: z.array(z.string()).max(20).default([]),

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+	photoWaitReason,
 	combinePhotoQuality,
 	formatStudioIssues,
 	hasLowResolution,
@@ -135,5 +136,28 @@ describe('studioInstructionsForIssues', () => {
 		expect(
 			studioInstructionsForIssues([...PHOTO_QUALITY_ISSUE_KEYS]).length,
 		).toBeLessThanOrEqual(500)
+	})
+})
+
+describe('photoWaitReason', () => {
+	it('a small photo is judged without the model, so it is only queued', () => {
+		expect(photoWaitReason('limited', { width: 640, height: 480 })).toBe(
+			'queued',
+		)
+		expect(photoWaitReason('no_model', { width: 640, height: 480 })).toBe(
+			'queued',
+		)
+	})
+
+	it('a big or unmeasured photo keeps the reason of its organization', () => {
+		expect(photoWaitReason('limited', { width: 1600, height: 1200 })).toBe(
+			'limited',
+		)
+		expect(photoWaitReason('no_model', { width: null, height: null })).toBe(
+			'no_model',
+		)
+		expect(photoWaitReason('queued', { width: 1600, height: 1200 })).toBe(
+			'queued',
+		)
 	})
 })

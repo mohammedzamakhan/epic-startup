@@ -1,6 +1,10 @@
 import { msg, Trans } from '@lingui/macro'
 import { useLingui } from '@lingui/react'
-import { isWeakPhoto, type PhotoQualityIssue } from '@repo/common/photo-quality'
+import {
+	isWeakPhoto,
+	type PhotoQualityIssue,
+	type PhotoWaitReason,
+} from '@repo/common/photo-quality'
 import { Badge } from '@repo/ui/badge'
 import { Button } from '@repo/ui/button'
 import { Label } from '@repo/ui/label'
@@ -22,7 +26,7 @@ export type PhotoQuality = {
  * Why a photo without a score is still waiting: in the queue, no model is
  * set up (only small photos are judged), or today's checks are used up.
  */
-export type PhotoQualityWaitReason = 'queued' | 'no_model' | 'limited'
+export type PhotoQualityWaitReason = PhotoWaitReason
 
 /** Whether the library should flag this photo as needing a better one. */
 export function needsBetterPhoto(photo: PhotoQuality) {

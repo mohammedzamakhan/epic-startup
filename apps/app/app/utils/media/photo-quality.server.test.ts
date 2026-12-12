@@ -4,6 +4,7 @@
  */
 import {
 	PHOTO_QUALITY_BATCH_SIZE,
+	PHOTO_QUALITY_CLAIM_TTL_MS,
 	PHOTO_QUALITY_CONCURRENCY,
 	PHOTO_QUALITY_DAILY_LIMIT,
 	PHOTO_QUALITY_READ_TIMEOUT_MS,
@@ -328,6 +329,44 @@ describe('photo quality job', () => {
 		expect(row.qualityClaimedAt?.getTime()).toBe(otherClaim.getTime())
 	})
 
+	it('a batch whose claim expired mid-run never overwrites the newer batch that took the photo over', async () => {
+		const { organization } = await setup()
+		const asset = await photo(organization.id)
+		let resume!: () => void
+		const stalled = new Promise<void>((resolve) => (resume = resolve))
+		let started!: () => void
+		const inModel = new Promise<void>((resolve) => (started = resolve))
+		// The first batch stalls in its model call past the claim's lease.
+		const slow: PhotoQualityAnalyzer = {
+			name: 'mock',
+			async analyze() {
+				started()
+				await stalled
+				return { score: 20, issues: ['blurry'] }
+			},
+		}
+		const first = processPhotoQualityForOrganization(organization.id, {
+			analyzer: slow,
+			readImage: readImage as never,
+			spend: async () => true,
+		})
+		await inModel
+		// A later batch finds the lease expired, claims the photo and scores it.
+		const later = new Date(Date.now() + PHOTO_QUALITY_CLAIM_TTL_MS + 1000)
+		const second = await processPhotoQualityForOrganization(organization.id, {
+			analyzer: createMockPhotoQualityAnalyzer({ score: 90 }),
+			readImage: readImage as never,
+			spend: async () => true,
+			now: () => later,
+		})
+		expect(second.processed).toBe(1)
+		resume()
+		expect((await first).processed).toBe(0)
+		const row = await reload(asset.id)
+		expect(row.qualityScore).toBe(90)
+		expect(JSON.parse(row.qualityIssues!)).toEqual([])
+	})
+
 	it('spends nothing on a file replaced between the read and the claim', async () => {
 		const { organization } = await setup()
 		const asset = await photo(organization.id)
@@ -435,7 +474,8 @@ describe('photo quality job', () => {
 			readImage: readImage as never,
 			spend,
 		})
-		expect(limited).toEqual({ processed: 0, remaining: 1, limited: true })
+		// Nothing else can make progress today: the big photo needs the model.
+		expect(limited).toEqual({ processed: 0, remaining: 0, limited: true })
 		expect((await reload(asset.id)).analyzedAt).toBeNull()
 		const resumed = await processPhotoQualityForOrganization(organization.id, {
 			analyzer,
@@ -443,6 +483,96 @@ describe('photo quality job', () => {
 			spend: async () => true,
 		})
 		expect(resumed.processed).toBe(1)
+	})
+
+	it('with the daily budget used up, scores every small photo and leaves the big ones waiting', async () => {
+		const { organization } = await setup()
+		// The big photos are the oldest, so they would fill the batch first.
+		const big = []
+		for (let i = 0; i < 4; i += 1) {
+			big.push(
+				await photo(organization.id, {
+					createdAt: new Date(Date.now() - (60 - i) * 1000),
+				}),
+			)
+		}
+		const small = []
+		for (let i = 0; i < 4; i += 1) {
+			small.push(
+				await photo(organization.id, {
+					width: 640,
+					height: 480,
+					createdAt: new Date(Date.now() - (30 - i) * 1000),
+				}),
+			)
+		}
+		const analyzer = createMockPhotoQualityAnalyzer({ score: 70 })
+		const spend = vi.fn(async () => false)
+		const result = await processPhotoQualityForOrganization(organization.id, {
+			analyzer,
+			readImage: readImage as never,
+			spend,
+			peek: async () => false,
+		})
+		expect(result).toEqual({ processed: 4, remaining: 0, limited: true })
+		expect(analyzer.calls).toBe(0)
+		expect(spend).not.toHaveBeenCalled()
+		for (const asset of small) {
+			const row = await reload(asset.id)
+			expect(row.analyzedAt).not.toBeNull()
+			expect(JSON.parse(row.qualityIssues!)).toContain('low_resolution')
+		}
+		for (const asset of big) {
+			const row = await reload(asset.id)
+			expect(row.analyzedAt).toBeNull()
+			expect(row.qualityClaimedAt).toBeNull()
+			expect(row.qualityAttempts).toBe(0)
+		}
+	})
+
+	it('a spend that fails on one big photo does not stop the small photos in the batch', async () => {
+		const { organization } = await setup()
+		const at = (second: number) => new Date(Date.now() - (60 - second) * 1000)
+		const big = [
+			await photo(organization.id, { createdAt: at(0) }),
+			await photo(organization.id, { createdAt: at(2) }),
+			await photo(organization.id, { createdAt: at(4) }),
+		]
+		const small = [
+			await photo(organization.id, {
+				width: 640,
+				height: 480,
+				createdAt: at(1),
+			}),
+			await photo(organization.id, {
+				width: 500,
+				height: 900,
+				createdAt: at(3),
+			}),
+			await photo(organization.id, {
+				width: 300,
+				height: 300,
+				createdAt: at(5),
+			}),
+		]
+		const analyzer = createMockPhotoQualityAnalyzer({ score: 70 })
+		const result = await processPhotoQualityForOrganization(organization.id, {
+			analyzer,
+			readImage: readImage as never,
+			spend: async () => false,
+			peek: async () => true,
+		})
+		expect(result).toEqual({ processed: 3, remaining: 0, limited: true })
+		expect(analyzer.calls).toBe(0)
+		for (const asset of small) {
+			expect((await reload(asset.id)).analyzedAt).not.toBeNull()
+		}
+		for (const asset of big) {
+			const row = await reload(asset.id)
+			expect(row.analyzedAt).toBeNull()
+			expect(row.qualityClaimedAt).toBeNull()
+			expect(row.qualityAttempts).toBe(0)
+		}
 	})
 
 	it('paces a backfill: one batch of six photos per call', async () => {
@@ -574,6 +704,74 @@ describe('photo quality job', () => {
 					),
 				)
 		}
+	})
+
+	it('without a model, photos whose reads keep failing stop holding sweep slots', async () => {
+		const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+		try {
+			// More than a sweep's window of organizations, older than anything
+			// else waiting, each with an unmeasured photo that can never be read.
+			const stuck: string[] = []
+			for (let i = 0; i < 26; i += 1) {
+				const ctx = await setup()
+				await photo(ctx.organization.id, {
+					width: null,
+					height: null,
+					createdAt: new Date('2018-01-01'),
+				})
+				stuck.push(ctx.organization.id)
+			}
+			const ready = await setup()
+			const small = await photo(ready.organization.id, {
+				width: 640,
+				height: 480,
+				createdAt: new Date('2018-06-01'),
+			})
+			const unreadable = vi.fn(async () => {
+				throw new Error('gone')
+			})
+			const deps = { analyzer: null, readImage: unreadable as never }
+			// The workflow a wake starts, run in place.
+			const wake = vi.fn(async (id: string) => {
+				await processPhotoQualityForOrganization(id, deps)
+				return true
+			})
+			for (let run = 0; run < 4; run += 1) {
+				await sweepPhotoQuality({ ...deps, wake })
+				if ((await reload(small.id)).analyzedAt) break
+			}
+			expect(wake.mock.calls.map((call) => call[0])).toContain(
+				ready.organization.id,
+			)
+			expect((await reload(small.id)).analyzedAt).not.toBeNull()
+		} finally {
+			consoleError.mockRestore()
+		}
+	})
+
+	it('without a model, a big photo that was read stays waiting for a key', async () => {
+		const { organization } = await setup()
+		const asset = await photo(organization.id, { width: null, height: null })
+		const big = vi.fn(async () => ({
+			data: new Uint8Array(1234),
+			mediaType: 'image/jpeg' as const,
+		}))
+		for (let i = 0; i < 3; i += 1) {
+			await processPhotoQualityForOrganization(organization.id, {
+				analyzer: null,
+				readImage: big as never,
+			})
+		}
+		const row = await reload(asset.id)
+		expect(row.qualityAttempts).toBe(0)
+		expect(row.analyzedAt).toBeNull()
+		const scored = await processPhotoQualityForOrganization(organization.id, {
+			analyzer: createMockPhotoQualityAnalyzer({ score: 80 }),
+			readImage: big as never,
+			spend: async () => true,
+		})
+		expect(scored.processed).toBe(1)
+		expect((await reload(asset.id)).qualityScore).toBe(80)
 	})
 
 	it('without a model, the sweep leaves out organizations with only big photos', async () => {

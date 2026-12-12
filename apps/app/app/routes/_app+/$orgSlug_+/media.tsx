@@ -12,6 +12,7 @@ import { normalizeTag, parseTagList } from '@repo/common/media-library'
 import {
 	parsePhotoQualityIssues,
 	parseStudioIssues,
+	photoWaitReason,
 	studioInstructionsForIssues,
 	WEAK_PHOTO_SCORE,
 	type PhotoQualityIssue,
@@ -2265,7 +2266,10 @@ function MediaDetailsDialog({
 									{qualityEnabled && !isVideo ? (
 										<PhotoQualityInfo
 											photo={asset}
-											waitReason={qualityWaitReason ?? 'queued'}
+											waitReason={photoWaitReason(
+												qualityWaitReason ?? 'queued',
+												asset,
+											)}
 											canFix={Boolean(
 												!readOnly &&
 												onFixQuality &&

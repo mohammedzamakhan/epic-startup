@@ -256,9 +256,19 @@ export type PhotoQualityDeps = {
 	now?: () => Date
 	/** Spends one of the organization's daily analyses; false when used up. */
 	spend?: (organizationId: string) => Promise<boolean>
+	/** Whether a daily analysis is left, without spending one. */
+	peek?: (organizationId: string) => Promise<boolean>
 	flagOn?: (organizationId: string) => Promise<boolean>
 	/** Runs between the candidate read and the claim (tests: a race there). */
 	beforeClaim?: () => Promise<void>
+}
+
+async function peekAnalysis(organizationId: string) {
+	const limit = await peekRateLimit(
+		{ type: 'org', value: organizationId },
+		PHOTO_QUALITY_RATE_LIMIT,
+	)
+	return limit.allowed
 }
 
 async function spendAnalysis(organizationId: string) {
@@ -278,11 +288,7 @@ export async function photoQualityWaitReason(
 	organizationId: string,
 ): Promise<'queued' | 'no_model' | 'limited'> {
 	if (!getPhotoQualityAnalyzer()) return 'no_model'
-	const peek = await peekRateLimit(
-		{ type: 'org', value: organizationId },
-		PHOTO_QUALITY_RATE_LIMIT,
-	)
-	return peek.allowed ? 'queued' : 'limited'
+	return (await peekAnalysis(organizationId)) ? 'queued' : 'limited'
 }
 
 export type PhotoQualityBatch = {
@@ -318,7 +324,12 @@ export async function processPhotoQualityForOrganization(
 		deps.analyzer === undefined ? getPhotoQualityAnalyzer() : deps.analyzer
 	const readImage = deps.readImage ?? readStoredMediaImage
 	const spend = deps.spend ?? spendAnalysis
-	const withoutModel = !analyzer
+	const peek = deps.peek ?? peekAnalysis
+	// With today's budget already used up the model is as good as missing:
+	// claim only the photos that can be judged without it, so the small ones
+	// are scored instead of waiting behind big ones that cannot be.
+	let budgetGone = Boolean(analyzer) && !(await peek(organizationId))
+	const withoutModel = !analyzer || budgetGone
 
 	const startedAt = now()
 	const candidates = await db
@@ -391,7 +402,6 @@ export async function processPhotoQualityForOrganization(
 		)
 
 	let processed = 0
-	let limited = false
 
 	async function processRow(row: (typeof rows)[number]) {
 		let width = row.width
@@ -400,6 +410,11 @@ export async function processPhotoQualityForOrganization(
 		let failed = false
 
 		const knownSmall = hasLowResolution(width, height)
+		// A photo whose stored size already says it needs the model, once the
+		// budget ran out in this batch: not even read, its claim goes back.
+		if (budgetGone && !knownSmall && width !== null && height !== null) {
+			return
+		}
 		let image: Awaited<ReturnType<typeof readStoredMediaImage>> | null = null
 		if (!knownSmall || width === null || height === null) {
 			try {
@@ -430,10 +445,12 @@ export async function processPhotoQualityForOrganization(
 		}
 
 		const small = hasLowResolution(width, height)
-		// Without a model only the resolution can be judged: a photo that is not
-		// small stays waiting (a key added later scores it) instead of being
-		// closed as "analyzed" with no score.
-		if (!analyzer && !small) {
+		// A photo that needs the model when there is none (no key, or today's
+		// budget is used up) stays waiting: a key added later, or tomorrow's
+		// budget, scores it, instead of it being closed as "analyzed" with no
+		// score. A failed read is not deferred: it counts as a failed attempt
+		// below, so a file that cannot be read stops being picked after the cap.
+		if ((!analyzer || budgetGone) && !small && !failed) {
 			// Remember the size we just learned, so this photo drops out of the
 			// next batch instead of being read again. The claim goes back too.
 			const remembered = await db
@@ -447,8 +464,16 @@ export async function processPhotoQualityForOrganization(
 		// A small photo is flagged without the model; spend a daily analysis only
 		// on a photo the model will actually see.
 		if (image && analyzer && !small && isModelImageType(image.mediaType)) {
-			if (limited || !(await spend(organizationId))) {
-				limited = true
+			if (budgetGone || !(await spend(organizationId))) {
+				// Out of budget: this photo waits for tomorrow, but the rest of the
+				// batch goes on, since a small photo needs no model.
+				budgetGone = true
+				const remembered = await db
+					.update(OrganizationMediaAsset)
+					.set({ width, height, qualityClaimedAt: null })
+					.where(stillOurs(row))
+					.returning({ id: OrganizationMediaAsset.id })
+				if (remembered.length > 0) settled.add(row.id)
 				return
 			}
 			// The analyzer has its own timeout; this one only guards a mock or a
@@ -486,14 +511,14 @@ export async function processPhotoQualityForOrganization(
 		}
 	}
 
-	// A small pool: at most `PHOTO_QUALITY_CONCURRENCY` photos at once; once the
-	// daily budget runs out no worker starts another photo.
+	// A small pool: at most `PHOTO_QUALITY_CONCURRENCY` photos at once. Running
+	// out of budget does not stop it: the small photos left are still judged.
 	let next = 0
 	await Promise.all(
 		Array.from(
 			{ length: Math.min(PHOTO_QUALITY_CONCURRENCY, rows.length) },
 			async () => {
-				while (!limited && next < rows.length) {
+				while (next < rows.length) {
 					const row = rows[next]!
 					next += 1
 					await processRow(row)
@@ -503,7 +528,7 @@ export async function processPhotoQualityForOrganization(
 	)
 
 	// Give back the claims of rows this batch did not settle: the daily limit
-	// stopped it, or a guarded write matched nothing because the file was
+	// left them for tomorrow, or a guarded write matched nothing because the file was
 	// replaced (a replace that landed between the select and the claim leaves
 	// the new file under this batch's claim). Only claims this run still holds,
 	// so another run's claim is never cleared.
@@ -527,11 +552,18 @@ export async function processPhotoQualityForOrganization(
 	const [remaining] = await db
 		.select({ n: sql<number>`count(*)` })
 		.from(OrganizationMediaAsset)
-		.where(PENDING(organizationId, { now: now(), withoutModel }))
+		// What is left that can make progress now: once the budget is gone,
+		// only the photos judged without the model.
+		.where(
+			PENDING(organizationId, {
+				now: now(),
+				withoutModel: !analyzer || budgetGone,
+			}),
+		)
 	return {
 		processed,
 		remaining: Number(remaining?.n ?? 0),
-		limited,
+		limited: Boolean(analyzer) && budgetGone,
 	}
 }
 

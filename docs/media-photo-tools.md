@@ -55,12 +55,18 @@ blocks saving or publishing.
   `photo-quality`). One analysis is spent before each model request, so a failed
   request (a timeout, a provider error, an answer that does not parse) still
   uses it, and its retry spends another. The SDK's own retries are off
-  (`maxRetries: 0`), so one analysis is never more than one request. At the
-  limit the job answers `limited: true` and the hourly sweep resumes later.
+  (`maxRetries: 0`), so one analysis is never more than one request. Once the
+  limit is reached a batch claims only small photos (judged without the model)
+  and still scores them; a big photo whose spend fails gives its claim back and
+  the rest of the batch goes on. The job answers `limited: true`, and big photos
+  wait for the next day's budget.
 - While a photo waits, its details say why: in the queue, scoring not set up (no
-  model key, so only small photos are checked), or today's checks used up.
+  model key, so only small photos are checked), or today's checks used up. A
+  small photo always says "in the queue": it needs no model.
 - Without `GOOGLE_GENERATIVE_AI_API_KEY` only small photos are flagged; bigger
-  ones stay waiting, so adding a key later scores them.
+  ones stay waiting, so adding a key later scores them. A file that cannot be
+  read counts as a failed attempt either way, so after two it stops being
+  picked.
 - Replacing or editing an image resets its score.
 - Media shows a score badge on each card, a **Needs a better photo** filter
   (`?quality=weak`: under 50, or too small), and the score and issues in photo
