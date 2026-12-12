@@ -7,6 +7,7 @@
 import { experimental_AstroContainer as AstroContainer } from 'astro/container'
 import { describe, expect, it, vi } from 'vitest'
 import { createSiteI18n } from '~/lib/i18n'
+import { REWARDS_PLACEHOLDERS } from '~/lib/loyalty-wallet'
 
 vi.mock('varlock/env', () => ({ ENV: {} }))
 
@@ -61,4 +62,20 @@ describe('/profile/rewards', () => {
 		const labels = labelsOf(await response.text())
 		expect(labels.tierCurrent).toBe('مستواك: {tier}')
 	})
+
+	it.each(['en', 'ar'] as const)(
+		'leaves only known placeholders in every %s label',
+		async (locale) => {
+			const labels = labelsOf(await (await render(locale)).text())
+			const allowed = new Set<string>(REWARDS_PLACEHOLDERS)
+			const problems = Object.entries(labels).flatMap(([key, text]) => [
+				...(text.includes('undefined') ? [`${key}: undefined`] : []),
+				...[...text.matchAll(/\{([A-Za-z]+)\}/g)]
+					.map((match) => match[1]!)
+					.filter((name) => !allowed.has(name))
+					.map((name) => `${key}: {${name}}`),
+			])
+			expect(problems).toEqual([])
+		},
+	)
 })

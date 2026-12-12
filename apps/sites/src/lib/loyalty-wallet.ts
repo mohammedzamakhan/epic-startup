@@ -314,6 +314,25 @@ export function isDefinitive(result: WalletResult<unknown>): boolean {
 	)
 }
 
+/**
+ * The `{name}` placeholders the rewards page's messages may use. The page
+ * passes each back as its literal `{name}` so `fillTemplate` can fill it in
+ * the browser; a name outside this list would reach the visitor as written.
+ */
+export const REWARDS_PLACEHOLDERS = [
+	'tier',
+	'count',
+	'unit',
+	'referrer',
+	'referee',
+	'credited',
+	'pending',
+	'points',
+	'multiplier',
+	'months',
+	'date',
+] as const
+
 /** Replaces `{name}` tokens in a translated template. Unknown tokens stay as written. */
 export function fillTemplate(
 	template: string,
