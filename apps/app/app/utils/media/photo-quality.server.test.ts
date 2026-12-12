@@ -250,6 +250,67 @@ describe('photo quality job', () => {
 		expect(result.remaining).toBe(1)
 	})
 
+	it('a replace that lands before the claim leaves the new file free for the run it woke', async () => {
+		const { organization } = await setup()
+		const asset = await photo(organization.id)
+		const newKey = `orgs/${organization.id}/media/images/replaced.jpg`
+		// The replace commits after this batch selected the old file but before
+		// it claimed the row: the row now holds the new file and this batch's
+		// claim. The batch still reads the old file it selected.
+		const raceReader = vi.fn(async () => {
+			await db
+				.update(OrganizationMediaAsset)
+				.set({ objectKey: newKey, analyzedAt: null })
+				.where(eq(OrganizationMediaAsset.id, asset.id))
+			return { data: new Uint8Array(1234), mediaType: 'image/jpeg' as const }
+		})
+		const first = await processPhotoQualityForOrganization(organization.id, {
+			analyzer: createMockPhotoQualityAnalyzer({ score: 12 }),
+			readImage: raceReader as never,
+			spend: async () => true,
+		})
+		expect(first.processed).toBe(0)
+		const after = await reload(asset.id)
+		expect(after.qualityScore).toBeNull()
+		// The batch gave its claim back instead of holding the new file for ten
+		// minutes.
+		expect(after.qualityClaimedAt).toBeNull()
+
+		// The workflow the replace woke scores the new file at once.
+		const woken = await processPhotoQualityForOrganization(organization.id, {
+			analyzer: createMockPhotoQualityAnalyzer({ score: 77 }),
+			readImage: readImage as never,
+			spend: async () => true,
+		})
+		expect(woken.processed).toBe(1)
+		const scored = await reload(asset.id)
+		expect(scored.objectKey).toBe(newKey)
+		expect(scored.qualityScore).toBe(77)
+	})
+
+	it("never clears another run's claim", async () => {
+		const { organization } = await setup()
+		const asset = await photo(organization.id)
+		const otherClaim = new Date(Date.now() + 1)
+		// Another run takes the row over (its own claim) while this one works.
+		const takeover = vi.fn(async () => {
+			await db
+				.update(OrganizationMediaAsset)
+				.set({ qualityClaimedAt: otherClaim })
+				.where(eq(OrganizationMediaAsset.id, asset.id))
+			return { data: new Uint8Array(1234), mediaType: 'image/jpeg' as const }
+		})
+		const result = await processPhotoQualityForOrganization(organization.id, {
+			analyzer: createMockPhotoQualityAnalyzer({ score: 50 }),
+			readImage: takeover as never,
+			spend: async () => true,
+		})
+		expect(result.processed).toBe(0)
+		const row = await reload(asset.id)
+		expect(row.qualityScore).toBeNull()
+		expect(row.qualityClaimedAt?.getTime()).toBe(otherClaim.getTime())
+	})
+
 	it('skips archived, draft and non-image media', async () => {
 		const { organization } = await setup()
 		await photo(organization.id, { archivedAt: new Date() })

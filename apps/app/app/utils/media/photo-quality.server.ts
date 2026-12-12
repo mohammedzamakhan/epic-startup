@@ -375,11 +375,12 @@ export async function processPhotoQualityForOrganization(
 		if (!analyzer && !small) {
 			// Remember the size we just learned, so this photo drops out of the
 			// next batch instead of being read again. The claim goes back too.
-			await db
+			const remembered = await db
 				.update(OrganizationMediaAsset)
 				.set({ width, height, qualityClaimedAt: null })
 				.where(stillOurs(row))
-			settled.add(row.id)
+				.returning({ id: OrganizationMediaAsset.id })
+			if (remembered.length > 0) settled.add(row.id)
 			continue
 		}
 		// A small photo is flagged without the model; spend a daily analysis only
@@ -414,13 +415,19 @@ export async function processPhotoQualityForOrganization(
 			})
 			.where(stillOurs(row))
 			.returning({ id: OrganizationMediaAsset.id })
-		settled.add(row.id)
-		// A row replaced or taken over in between was not written: not counted.
-		if (written.length > 0) processed += 1
+		// A row replaced or taken over in between was not written: not counted,
+		// and its claim (if still ours) is given back below.
+		if (written.length > 0) {
+			settled.add(row.id)
+			processed += 1
+		}
 	}
 
-	// Give back the claims of rows this batch did not reach (the daily limit),
-	// so the next batch can take them. Only our own claims.
+	// Give back the claims of rows this batch did not settle: the daily limit
+	// stopped it, or a guarded write matched nothing because the file was
+	// replaced (a replace that landed between the select and the claim leaves
+	// the new file under this batch's claim). Only claims this run still holds,
+	// so another run's claim is never cleared.
 	const unfinished = rows.filter((row) => !settled.has(row.id))
 	if (unfinished.length > 0) {
 		await db
