@@ -161,9 +161,13 @@ package name. No store account credentials are used.
 - **Store country.** The organization's data region picks the catalog: `ksa`
   reads the Saudi App Store (`country=sa`) and Google Play with `gl=SA`; every
   other region reads `us`. Apps are often listed only in their home country.
-  Changing the data region drops the app's store health (it was read in the old
-  country), and a read in flight for the old region writes nothing and cannot
-  publish (the health, review and publish writes check the region).
+  Each health row records the country it was read in (`country`). A row for
+  another country than the organization's current region is never read (invite,
+  Marketing, Admin, auto-publish) and is dropped after a region change and at
+  the start of every refresh, decided per row, so a failed cleanup is finished
+  by the retry or the next refresh. A read in flight for the old region writes
+  nothing and cannot publish (the health, review and publish writes check the
+  region).
 - A store that cannot be reached, answers with a page we cannot read (for
   example a consent page), or does not list the app (`not_found`) keeps its last
   known state: only `lastCheckedAt` and `lastError` change. A miss is **never**
@@ -189,7 +193,10 @@ package name. No store account credentials are used.
   (and, when it sets links, the stored links) are still the ones it read: what
   it drops is computed from them, so a save that raced another is refused
   (`identity_changed`, `store_links_changed`, or "changed" on Admin's
-  organization page) instead of restoring old values beside new health.
+  organization page) instead of restoring old values beside new health. In that
+  batch the deletes and the registry update come before the binding write and
+  carry its conditions, so they apply exactly when it does (never "the stored
+  ids are now ours", which another save of the same ids also matches).
 - A saved App Store link must be this app's listing: it needs the numeric
   `id<digits>` (`app_store_link_without_id` on save otherwise), and when that id
   differs from the lookup's `trackId`, or a link reaching the adapter has none,

@@ -8,6 +8,7 @@ import {
 	STORE_HEALTH_INTERVAL_MS,
 	type StoreUrls,
 } from '@repo/common/customer-app'
+import { healthInCurrentCountry } from '@repo/common/customer-app-server'
 import {
 	and,
 	CustomerApp,
@@ -113,6 +114,7 @@ function guardedHealthWrite(
 			.select({
 				appId: value(read.appId, 'appId'),
 				store: value(store, 'store'),
+				country: value(storeCountryForRegion(read.dataRegion), 'country'),
 				status: value(row.status, 'status'),
 				version: value(row.version, 'version'),
 				ratingX100: value(row.ratingX100, 'ratingX100'),
@@ -130,8 +132,10 @@ function guardedHealthWrite(
 	)
 	return insert.onConflictDoUpdate({
 		target: [CustomerAppStoreHealth.appId, CustomerAppStoreHealth.store],
-		// An older attempt that finishes after a newer one changes nothing.
-		setWhere: sql`${CustomerAppStoreHealth.lastCheckedAt} IS NULL OR ${CustomerAppStoreHealth.lastCheckedAt} <= excluded."lastCheckedAt"`,
+		// An older attempt that finishes after a newer one changes nothing,
+		// and a row from another store country is never carried over (it is
+		// dropped at the start of the refresh; readers ignore it meanwhile).
+		setWhere: sql`${CustomerAppStoreHealth.country} = excluded."country" AND (${CustomerAppStoreHealth.lastCheckedAt} IS NULL OR ${CustomerAppStoreHealth.lastCheckedAt} <= excluded."lastCheckedAt")`,
 		set: onlyCheck
 			? {
 					lastCheckedAt: sql`excluded."lastCheckedAt"`,
@@ -158,11 +162,12 @@ function sameLive(a: StoreUrls, b: StoreUrls) {
 	return a.app_store === b.app_store && a.play_store === b.play_store
 }
 
+/** The app's health rows for its current store country only. */
 async function healthRows(appId: string): Promise<HealthRow[]> {
 	return db
 		.select()
 		.from(CustomerAppStoreHealth)
-		.where(eq(CustomerAppStoreHealth.appId, appId))
+		.where(and(eq(CustomerAppStoreHealth.appId, appId), healthInCurrentCountry))
 }
 
 /** This store was read within the interval. */
@@ -200,21 +205,21 @@ export function reviewInsert(
 }
 
 /**
- * After the organization's data region changed: health read in the old
- * store country says nothing about the new one. Reads in flight for the old
- * region are refused by the write guard, so none comes back after this.
+ * Drops the organization's store health read in another store country than
+ * its current data region's (after a region change). It decides from the
+ * country stored on each row, not from the request that changed the region,
+ * so a retry (or the next refresh, which calls it too) finishes the job if
+ * an earlier attempt failed. Reads in flight for the old region are refused
+ * by the write guard, and every reader ignores such rows meanwhile.
  */
-export async function forgetStoreHealthForRegionChange(
-	organizationId: string,
-	regions: { from: string; to: string },
-) {
-	// The same region (a retry or a re-provision) reads the same store
-	// country: its health stays valid.
-	if (regions.from === regions.to) return
+export async function forgetStoreHealthForRegionChange(organizationId: string) {
 	await db
 		.delete(CustomerAppStoreHealth)
 		.where(
-			sql`${CustomerAppStoreHealth.appId} IN (SELECT "id" FROM "CustomerApp" WHERE "organizationId" = ${organizationId})`,
+			and(
+				sql`${CustomerAppStoreHealth.appId} IN (SELECT "id" FROM "CustomerApp" WHERE "organizationId" = ${organizationId})`,
+				sql`NOT ${healthInCurrentCountry}`,
+			),
 		)
 }
 
@@ -257,6 +262,9 @@ export async function refreshStoreHealth(
 		dataRegion: app.dataRegion,
 	}
 
+	// Health from an earlier store country (a region change whose cleanup
+	// did not finish) goes first.
+	await forgetStoreHealthForRegionChange(app.organizationId)
 	const before = await healthRows(appId)
 	const stores = CUSTOMER_APP_STORES.filter(
 		(store) => options.force || !storeCheckedRecently(before, store, now),
@@ -383,8 +391,8 @@ export async function refreshDueStoreHealth(now = Date.now()) {
 			id: CustomerApp.id,
 			lastCheckedAt: sql<
 				number | null
-			>`(SELECT min(coalesce("lastCheckedAt", 0)) FROM "CustomerAppStoreHealth" WHERE "CustomerAppStoreHealth"."appId" = ${CustomerApp.id})`,
-			stores: sql<number>`(SELECT count(*) FROM "CustomerAppStoreHealth" WHERE "CustomerAppStoreHealth"."appId" = ${CustomerApp.id})`,
+			>`(SELECT min(coalesce("lastCheckedAt", 0)) FROM "CustomerAppStoreHealth" WHERE "CustomerAppStoreHealth"."appId" = ${CustomerApp.id} AND ${healthInCurrentCountry})`,
+			stores: sql<number>`(SELECT count(*) FROM "CustomerAppStoreHealth" WHERE "CustomerAppStoreHealth"."appId" = ${CustomerApp.id} AND ${healthInCurrentCountry})`,
 		})
 		.from(CustomerApp)
 		.innerJoin(Organization, eq(Organization.id, CustomerApp.organizationId))

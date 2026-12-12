@@ -268,8 +268,8 @@ describe('lifecycle', () => {
 				.delete(CustomerAppStoreReview)
 				.where(eq(CustomerAppStoreReview.appId, appId))
 			await db.insert(CustomerAppStoreHealth).values([
-				{ appId, store: 'app_store', status: 'live' },
-				{ appId, store: 'play_store', status: 'live' },
+				{ appId, store: 'app_store', country: 'us', status: 'live' },
+				{ appId, store: 'play_store', country: 'us', status: 'live' },
 			])
 			await db.insert(CustomerAppStoreReview).values([
 				{
@@ -1575,7 +1575,7 @@ describe('saves computed from a stale read', () => {
 			).toMatchObject({ ok: true })
 			await db
 				.insert(CustomerAppStoreHealth)
-				.values({ appId, store: 'app_store', status: 'live' })
+				.values({ appId, store: 'app_store', country: 'us', status: 'live' })
 		})
 		expect(
 			await updateCustomerApp({ appId, appleTeamId: 'ABCDE12345' }),
@@ -1589,6 +1589,82 @@ describe('saves computed from a stale read', () => {
 			await updateCustomerApp({ appId, appleTeamId: 'ABCDE12345' }),
 		).toMatchObject({ ok: true })
 		expect(await healthOf(appId)).toHaveLength(1)
+	})
+
+	it('refuses a save that lost the race to another save of the same new ids with other links', async () => {
+		const X = 'https://apps.apple.com/app/acme/id1'
+		const Y = 'https://apps.apple.com/app/acme/id2'
+		const { appId, organization } = await newApp()
+		const moved = `${(await bindingOf(organization.id))!.iosBundleId}.n`
+		// Save A asks for the new bundle id with link X. Before it commits,
+		// save B commits the same new bundle id with link Y, and a store read
+		// records Y live.
+		beforeNextBatch(async () => {
+			expect(
+				await updateCustomerApp({
+					appId,
+					iosBundleId: moved,
+					storeUrls: { app_store: Y },
+				}),
+			).toMatchObject({ ok: true })
+			await db
+				.insert(CustomerAppStoreHealth)
+				.values({ appId, store: 'app_store', country: 'us', status: 'live' })
+		})
+		const result = await updateCustomerApp({
+			appId,
+			iosBundleId: moved,
+			displayName: 'From A',
+			storeUrls: { app_store: X },
+		})
+		expect(result.ok).toBe(false)
+		expect(['identity_changed', 'store_links_changed']).toContain(
+			!result.ok && result.code,
+		)
+		// Nothing of A applied: B's link, its health and the name stay.
+		const [row] = await db
+			.select({
+				storeUrls: CustomerApp.storeUrls,
+				displayName: CustomerApp.displayName,
+			})
+			.from(CustomerApp)
+			.where(eq(CustomerApp.id, appId))
+		expect(JSON.parse(row!.storeUrls!)).toEqual({ app_store: Y })
+		expect(row!.displayName).not.toBe('From A')
+		expect(await healthOf(appId)).toEqual([
+			{ store: 'app_store', status: 'live' },
+		])
+	})
+
+	it('a save that lost the race to the same new ids deletes nothing', async () => {
+		const { appId, organization } = await newApp()
+		const moved = `${(await bindingOf(organization.id))!.iosBundleId}.same`
+		// Both saves read X and ask for Y. Save 1 commits Y and a store read
+		// records Y live; save 2 commits last.
+		beforeNextBatch(async () => {
+			expect(
+				await updateCustomerApp({ appId, iosBundleId: moved }),
+			).toMatchObject({ ok: true })
+			await db
+				.insert(CustomerAppStoreHealth)
+				.values({ appId, store: 'app_store', country: 'us', status: 'live' })
+		})
+		expect(
+			await updateCustomerApp({
+				appId,
+				iosBundleId: moved,
+				displayName: 'Second',
+			}),
+		).toMatchObject({ ok: false, code: 'identity_changed' })
+		expect((await bindingOf(organization.id))?.iosBundleId).toBe(moved)
+		expect(await healthOf(appId)).toEqual([
+			{ store: 'app_store', status: 'live' },
+		])
+		const [row] = await db
+			.select({ displayName: CustomerApp.displayName })
+			.from(CustomerApp)
+			.where(eq(CustomerApp.id, appId))
+		expect(row!.displayName).not.toBe('Second')
 	})
 
 	it('refuses a link save whose links another save replaced meanwhile', async () => {
@@ -1606,7 +1682,7 @@ describe('saves computed from a stale read', () => {
 			).toMatchObject({ ok: true })
 			await db
 				.insert(CustomerAppStoreHealth)
-				.values({ appId, store: 'app_store', status: 'live' })
+				.values({ appId, store: 'app_store', country: 'us', status: 'live' })
 		})
 		expect(
 			await updateCustomerApp({

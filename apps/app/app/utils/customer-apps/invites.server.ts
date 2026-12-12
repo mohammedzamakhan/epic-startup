@@ -9,6 +9,7 @@ import {
 	readStoreUrls,
 	type CustomerAppStore,
 } from '@repo/common/customer-app'
+import { healthInCurrentCountry } from '@repo/common/customer-app-server'
 import { getFeatureFlag } from '@repo/common/feature-flags'
 import {
 	and,
@@ -68,7 +69,11 @@ export async function loadLiveCustomerApp(organizationId: string): Promise<
 		.from(CustomerApp)
 		.leftJoin(
 			CustomerAppStoreHealth,
-			eq(CustomerAppStoreHealth.appId, CustomerApp.id),
+			// A row from another store country than the current one is ignored.
+			and(
+				eq(CustomerAppStoreHealth.appId, CustomerApp.id),
+				healthInCurrentCountry,
+			),
 		)
 		// One app per organization (unique index), so at most one row per store.
 		.where(eq(CustomerApp.organizationId, organizationId))

@@ -540,30 +540,66 @@ export async function updateCustomerApp(
 		// together. The binding write re-checks the publication lock and
 		// uniqueness at commit time; the rest applies only if it went through.
 		const binding = nextBinding
+		const linksSet = set.storeUrls !== undefined
 		const guarded = guardedBindingUpdate({
 			organizationId: organization.id,
 			binding,
 			// A draft deleted meanwhile takes no identity with it.
 			appId: app.id,
-			// What the deletes were computed from must still be stored: the
-			// binding and, when this save sets them, the links.
+			// The binding the deletes were computed from must still be stored.
 			read: { binding: organization.customerApp },
-			also: linksRead,
+			// Runs after the registry update below: the links are this save's
+			// only if that update applied (see `linksOk`).
+			also: linksSet
+				? sql`EXISTS (SELECT 1 FROM "CustomerApp" WHERE "CustomerApp"."id" = ${app.id} AND "CustomerApp"."storeUrls" IS ${set.storeUrls})`
+				: undefined,
 		})
-		const applied = bindingIs(organization.id, binding)
-		const results = await db.batch([
-			guarded.statement,
+		// Everything before the binding write carries its conditions and sees
+		// the state it is checked against (nothing here changes the
+		// organization row or the publish lock), so all of it applies exactly
+		// when the write does. Never "the stored ids are ours" after the
+		// write: another save of the same ids matches that while this one was
+		// refused.
+		const pre = guarded.precondition
+		// Links: unchanged since the read, or already exactly this save's
+		// (another save wrote the same links: nothing of theirs is lost).
+		const linksOk = linksSet
+			? sql`EXISTS (SELECT 1 FROM "CustomerApp" WHERE "CustomerApp"."id" = ${app.id} AND ("CustomerApp"."storeUrls" IS ${app.storeUrls} OR "CustomerApp"."storeUrls" IS ${set.storeUrls}))`
+			: undefined
+		const onlyIdentity = {
+			app_store: { identity: changed.app_store.identity, link: false },
+			play_store: { identity: changed.play_store.identity, link: false },
+		}
+		const onlyLinks = {
+			app_store: { identity: false, link: changed.app_store.link },
+			play_store: { identity: false, link: changed.play_store.link },
+		}
+		const [first, ...rest] = [
+			// Health read for the links this save replaces: only while they
+			// are still stored (another save's links keep their health).
+			...staleStoreHealthDeletes({
+				app: { appId: app.id },
+				changed: onlyLinks,
+				applied: and(pre, linksRead),
+			}),
+			...staleStoreHealthDeletes({
+				app: { appId: app.id },
+				changed: onlyIdentity,
+				applied: and(pre, linksOk),
+			}),
 			...(Object.keys(set).length > 0
 				? [
 						db
 							.update(CustomerApp)
 							.set(set)
-							.where(and(eq(CustomerApp.id, app.id), applied)),
+							.where(and(eq(CustomerApp.id, app.id), pre, linksOk)),
 					]
 				: []),
-			...staleStoreHealthDeletes({ app: { appId: app.id }, changed, applied }),
-		])
-		if (results[0].length === 0) return refusedBinding(guarded)
+			guarded.statement,
+		]
+		const results = await db.batch([first!, ...rest])
+		const written = results.at(-1) as Array<{ id: string }>
+		if (written.length === 0) return refusedBinding(guarded)
 	} else if (Object.keys(set).length > 0) {
 		// The deletes run first and both check the links this save read: in
 		// one batch they see the same state, so they apply together or not.

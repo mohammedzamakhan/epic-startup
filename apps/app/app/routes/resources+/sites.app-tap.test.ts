@@ -68,8 +68,8 @@ async function liveApp(options: { flag?: boolean; banner?: boolean } = {}) {
 		})
 		.returning()
 	await db.insert(CustomerAppStoreHealth).values([
-		{ appId: app!.id, store: 'app_store', status: 'live' },
-		{ appId: app!.id, store: 'play_store', status: 'live' },
+		{ appId: app!.id, store: 'app_store', country: 'us', status: 'live' },
+		{ appId: app!.id, store: 'play_store', country: 'us', status: 'live' },
 	])
 	if (options.flag ?? true) {
 		await db.insert(ConfigFlag).values({

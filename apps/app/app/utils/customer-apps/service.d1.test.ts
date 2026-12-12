@@ -317,6 +317,7 @@ describe('customer app registry on the D1 driver', () => {
 			await db.insert(CustomerAppStoreHealth).values({
 				appId,
 				store: 'app_store',
+				country: 'us',
 				status: 'live',
 				ratingCount: 0,
 			})
@@ -397,7 +398,7 @@ describe('customer app registry on the D1 driver', () => {
 				binding: next as CustomerAppBinding,
 				read: JSON.stringify(current),
 			})
-			const [[updated]] = await db.batch(write.statements)
+			const [updated] = (await db.batch(write.statements)).at(-1) as unknown[]
 			expect(updated).toBeTruthy()
 			expect(await state(appId, organization.id)).toMatchObject({
 				ios: `com.d1.o${id}`,
@@ -409,6 +410,7 @@ describe('customer app registry on the D1 driver', () => {
 			await db.insert(CustomerAppStoreHealth).values({
 				appId,
 				store: 'app_store',
+				country: 'us',
 				status: 'live',
 			})
 			await markCustomerAppPublished(appId)
@@ -420,12 +422,54 @@ describe('customer app registry on the D1 driver', () => {
 				} as CustomerAppBinding,
 				read: JSON.stringify(next),
 			})
-			const [rows] = await db.batch(refused.statements)
+			const rows = (await db.batch(refused.statements)).at(-1)
 			expect(rows).toHaveLength(0)
 			expect(await refused.explain()).toBe('identifiers_locked')
 			expect(await state(appId, organization.id)).toMatchObject({
 				ios: `com.d1.o${id}`,
 				health: ['live'],
+			})
+		})
+
+		it('two organization page saves of the same new ids: the second deletes nothing', async () => {
+			const { appId, organization, id } = await appWithHealth()
+			const read = JSON.stringify(await bindingOf(organization.id))
+			const y = {
+				...(JSON.parse(read) as CustomerAppBinding),
+				iosBundleId: `com.d1.y${id}`,
+			}
+			const first = bindingUpdateBatch({
+				organizationId: organization.id,
+				binding: y,
+				read,
+			})
+			const second = bindingUpdateBatch({
+				organizationId: organization.id,
+				binding: y,
+				read,
+			})
+			expect((await db.batch(first.statements)).at(-1)).toHaveLength(1)
+			// A store read records Y live (and a review) before save 2 commits.
+			await db.insert(CustomerAppStoreHealth).values({
+				appId,
+				store: 'app_store',
+				country: 'us',
+				status: 'live',
+			})
+			await db.insert(CustomerAppStoreReview).values({
+				appId,
+				store: 'app_store',
+				externalId: `y${id}`,
+				rating: 4,
+				body: 'New',
+				reviewedAt: new Date(),
+			})
+			expect((await db.batch(second.statements)).at(-1)).toHaveLength(0)
+			expect(await second.explain()).toBe('conflict')
+			expect(await state(appId, organization.id)).toMatchObject({
+				ios: `com.d1.y${id}`,
+				health: ['live'],
+				reviews: 1,
 			})
 		})
 

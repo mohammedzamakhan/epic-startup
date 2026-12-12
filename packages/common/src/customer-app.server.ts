@@ -133,27 +133,34 @@ export function guardedBindingUpdate(input: {
 	const unique = binding
 		? sql`NOT EXISTS (SELECT 1 FROM "Organization" AS "other" WHERE "other"."id" <> ${organizationId} AND "other"."customerApp" IS NOT NULL AND (${sql.raw(iosOf(other))} = ${binding.iosBundleId} OR ${sql.raw(androidOf(other))} = ${binding.androidPackage}))`
 		: sql`1 = 1`
+	const guards = and(
+		eq(Organization.id, organizationId),
+		lock,
+		unique,
+		appId
+			? sql`EXISTS (SELECT 1 FROM "CustomerApp" WHERE "CustomerApp"."id" = ${appId})`
+			: undefined,
+		read ? sql`${Organization.customerApp} IS ${read.binding}` : undefined,
+	)
 	const statement = db
 		.update(Organization)
 		.set({
 			customerApp: binding ? JSON.stringify(binding) : null,
 			updatedAt: new Date(),
 		})
-		.where(
-			and(
-				eq(Organization.id, organizationId),
-				lock,
-				unique,
-				appId
-					? sql`EXISTS (SELECT 1 FROM "CustomerApp" WHERE "CustomerApp"."id" = ${appId})`
-					: undefined,
-				read ? sql`${Organization.customerApp} IS ${read.binding}` : undefined,
-				also,
-			),
-		)
+		.where(and(guards, also))
 		.returning({ id: Organization.id })
 	return {
 		statement,
+		/**
+		 * The write's own conditions (without `also`), for statements that
+		 * must apply with it in the same batch. Put them BEFORE the write:
+		 * they see the state it is checked against, and nothing but the
+		 * write itself changes that state. Never "the stored binding is now
+		 * ours" after it: another save that wrote the same ids matches that
+		 * while this write was refused.
+		 */
+		precondition: sql`EXISTS (SELECT 1 FROM "Organization" WHERE ${guards})`,
 		/** Why the write was refused, read after it was. */
 		async explain(): Promise<
 			IdentityConflict | 'identifiers_locked' | 'not_found' | 'conflict'
@@ -220,13 +227,15 @@ export function identityChanges(
 	}
 }
 
-/** True while the organization's stored binding is exactly `binding`. */
-export function bindingIs(
-	organizationId: string,
-	binding: CustomerAppBinding | null,
-) {
-	return sql`EXISTS (SELECT 1 FROM "Organization" WHERE "Organization"."id" = ${organizationId} AND "Organization"."customerApp" IS ${binding ? JSON.stringify(binding) : null})`
-}
+/**
+ * True for a `CustomerAppStoreHealth` row read in the store country of its
+ * organization's current data region (`ksa` reads `sa`, every other region
+ * `us`, as `storeCountryForRegion`). A row from another country says nothing
+ * about the app now: every reader filters with this, and the region change
+ * and each refresh drop the rest. Use where `"CustomerAppStoreHealth"` is
+ * in scope under its own name.
+ */
+export const healthInCurrentCountry = sql`"CustomerAppStoreHealth"."country" = (SELECT CASE WHEN "hco"."dataRegion" = 'ksa' THEN 'sa' ELSE 'us' END FROM "CustomerApp" AS "hca" JOIN "Organization" AS "hco" ON "hco"."id" = "hca"."organizationId" WHERE "hca"."id" = "CustomerAppStoreHealth"."appId")`
 
 /**
  * Store health describes one app at one listing. When an id or a store link
@@ -286,11 +295,12 @@ export function staleStoreHealthDeletes(input: {
 }
 
 /**
- * The organization page's identity write, for one `db.batch`: the guarded
- * binding update, then the deletes of the health and reviews read for the
- * ids it changes (compared with `read`, the binding the page read), which
- * apply only if the update did. A binding changed since the read refuses
- * the whole write (`conflict`).
+ * The organization page's identity write, for one `db.batch`: the deletes of
+ * the health and reviews read for the ids it changes (compared with `read`,
+ * the binding the page read), then the guarded binding update, which is the
+ * LAST statement (its result says whether the save applied). Both carry the
+ * same conditions, so the deletes apply exactly when the update does. A
+ * binding changed since the read refuses the whole write (`conflict`).
  */
 export function bindingUpdateBatch(input: {
 	organizationId: string
@@ -307,16 +317,16 @@ export function bindingUpdateBatch(input: {
 		binding,
 		read: { binding: read },
 	})
-	const statements: [
-		typeof guarded.statement,
-		...ReturnType<typeof staleStoreHealthDeletes>,
-	] = [
-		guarded.statement,
-		...staleStoreHealthDeletes({
-			app: { organizationId },
-			changed: identityChanges(current, binding),
-			applied: bindingIs(organizationId, binding),
-		}),
-	]
+	// The deletes come first, under the write's own conditions: they and
+	// the write see one state, so they apply together or not at all. The
+	// write is the last statement.
+	const deletes = staleStoreHealthDeletes({
+		app: { organizationId },
+		changed: identityChanges(current, binding),
+		applied: guarded.precondition,
+	})
+	type Item = (typeof deletes)[number] | typeof guarded.statement
+	const [first, ...rest]: Item[] = [...deletes, guarded.statement]
+	const statements: [Item, ...Item[]] = [first!, ...rest]
 	return { statements, explain: guarded.explain }
 }

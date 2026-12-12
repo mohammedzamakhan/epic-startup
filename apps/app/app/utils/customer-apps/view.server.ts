@@ -13,7 +13,14 @@ import {
 	readStoreUrls,
 	showsAccountChecks,
 } from '@repo/common/customer-app'
-import { CustomerApp, CustomerAppStoreHealth, db, eq } from '@repo/database'
+import { healthInCurrentCountry } from '@repo/common/customer-app-server'
+import {
+	and,
+	CustomerApp,
+	CustomerAppStoreHealth,
+	db,
+	eq,
+} from '@repo/database'
 import { tapDay, tapTotals } from './invites.server.ts'
 
 export type CustomerAppStoreView = {
@@ -76,7 +83,11 @@ export async function loadCustomerAppView(
 		.from(CustomerApp)
 		.leftJoin(
 			CustomerAppStoreHealth,
-			eq(CustomerAppStoreHealth.appId, CustomerApp.id),
+			// A row from another store country than the current one is ignored.
+			and(
+				eq(CustomerAppStoreHealth.appId, CustomerApp.id),
+				healthInCurrentCountry,
+			),
 		)
 		.where(eq(CustomerApp.organizationId, organizationId))
 	const app = rows[0]?.app

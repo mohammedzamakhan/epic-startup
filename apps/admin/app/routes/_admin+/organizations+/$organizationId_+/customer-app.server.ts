@@ -151,7 +151,10 @@ export async function action({ request, params }: ActionFunctionArgs) {
 		binding: result.binding,
 		read: current.customerApp,
 	})
-	const [[updated]] = await db.batch(write.statements)
+	// The binding write is the last statement of the batch.
+	const [updated] = (await db.batch(write.statements)).at(-1) as Array<{
+		id: string
+	}>
 	if (!updated) {
 		const reason = await write.explain()
 		if (reason === 'not_found') {

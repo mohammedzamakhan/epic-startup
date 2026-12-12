@@ -41,9 +41,12 @@ async function setup(options: { flag?: boolean } = {}) {
 			storeUrls: JSON.stringify({ app_store: APP_STORE }),
 		})
 		.returning()
-	await db
-		.insert(CustomerAppStoreHealth)
-		.values({ appId: app!.id, store: 'app_store', status: 'live' })
+	await db.insert(CustomerAppStoreHealth).values({
+		appId: app!.id,
+		store: 'app_store',
+		country: 'us',
+		status: 'live',
+	})
 	await db.insert(CustomerAppTap).values({
 		appId: app!.id,
 		placement: 'footer',

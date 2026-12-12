@@ -337,8 +337,8 @@ describe('platform admin customer app', () => {
 		const appId = app!.id
 		// A store read for the current ids found both stores live.
 		await db.insert(CustomerAppStoreHealth).values([
-			{ appId, store: 'app_store', status: 'live' },
-			{ appId, store: 'play_store', status: 'live' },
+			{ appId, store: 'app_store', country: 'us', status: 'live' },
+			{ appId, store: 'play_store', country: 'us', status: 'live' },
 		])
 		await db.insert(CustomerAppStoreReview).values(
 			(['app_store', 'play_store'] as const).map((store) => ({
@@ -408,9 +408,12 @@ describe('platform admin customer app', () => {
 				publishedAt: new Date(),
 			})
 			.returning({ id: CustomerApp.id })
-		await db
-			.insert(CustomerAppStoreHealth)
-			.values({ appId: app!.id, store: 'app_store', status: 'live' })
+		await db.insert(CustomerAppStoreHealth).values({
+			appId: app!.id,
+			store: 'app_store',
+			country: 'us',
+			status: 'live',
+		})
 		staleChecks.on = true
 		try {
 			expect(
@@ -451,9 +454,12 @@ describe('platform admin customer app', () => {
 		// to Y and a store read records Y live.
 		staleChecks.during = async () => {
 			expect(((await action(args(y))) as Response).status).toBe(302)
-			await db
-				.insert(CustomerAppStoreHealth)
-				.values({ appId: app!.id, store: 'app_store', status: 'live' })
+			await db.insert(CustomerAppStoreHealth).values({
+				appId: app!.id,
+				store: 'app_store',
+				country: 'us',
+				status: 'live',
+			})
 		}
 		expect(
 			await action(args({ ...x, appleTeamId: 'ABCDE12345' })),
@@ -464,6 +470,46 @@ describe('platform admin customer app', () => {
 			where: eq(Organization.id, organization.id),
 		})
 		expect(stored?.customerApp).toContain(y.iosBundleId)
+		expect(
+			await db
+				.select({ status: CustomerAppStoreHealth.status })
+				.from(CustomerAppStoreHealth)
+				.where(eq(CustomerAppStoreHealth.appId, app!.id)),
+		).toEqual([{ status: 'live' }])
+	})
+
+	it('a save that lost the race to the same new ids deletes nothing', async () => {
+		const { organization, args } = await setup()
+		const id = randomUUID().replace(/-/g, '').slice(0, 10)
+		const x = {
+			iosBundleId: `com.same.x${id}`,
+			androidPackage: `com.same.x${id}`,
+		}
+		const y = { ...x, iosBundleId: `com.same.y${id}` }
+		expect(((await action(args(x))) as Response).status).toBe(302)
+		const [app] = await db
+			.insert(CustomerApp)
+			.values({
+				organizationId: organization.id,
+				slug: `app-${randomUUID()}`,
+				displayName: 'Draft',
+			})
+			.returning({ id: CustomerApp.id })
+		// Both saves read X and ask for Y: save 1 commits and Y is read live
+		// before save 2 commits.
+		staleChecks.during = async () => {
+			expect(((await action(args(y))) as Response).status).toBe(302)
+			await db.insert(CustomerAppStoreHealth).values({
+				appId: app!.id,
+				store: 'app_store',
+				country: 'us',
+				status: 'live',
+			})
+		}
+		expect(await action(args(y))).toMatchObject({
+			data: { reason: 'changed' },
+			init: { status: 400 },
+		})
 		expect(
 			await db
 				.select({ status: CustomerAppStoreHealth.status })

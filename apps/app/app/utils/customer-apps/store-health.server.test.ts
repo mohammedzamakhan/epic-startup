@@ -354,10 +354,7 @@ describe('store health', () => {
 					.update(Organization)
 					.set({ dataRegion: 'ksa' })
 					.where(eq(Organization.id, organization.id))
-				await forgetStoreHealthForRegionChange(organization.id, {
-					from: 'us',
-					to: 'ksa',
-				})
+				await forgetStoreHealthForRegionChange(organization.id)
 			}
 			return snapshot
 		})
@@ -374,11 +371,55 @@ describe('store health', () => {
 		adapters.store.set(ids, 'app_store')
 		await refreshStoreHealth(appId, { now: Date.UTC(2026, 0, 3) })
 		expect(await health(appId)).toHaveLength(2)
-		await forgetStoreHealthForRegionChange(organization.id, {
-			from: 'us',
-			to: 'ksa',
-		})
+		// The same region keeps valid health.
+		await forgetStoreHealthForRegionChange(organization.id)
+		expect(await health(appId)).toHaveLength(2)
+		await db
+			.update(Organization)
+			.set({ dataRegion: 'ksa' })
+			.where(eq(Organization.id, organization.id))
+		await forgetStoreHealthForRegionChange(organization.id)
 		expect(await health(appId)).toEqual([])
+	})
+
+	it('health from the old store country never counts, even if its cleanup failed', async () => {
+		const { appId, organization } = await newApp({ app_store: APP_STORE })
+		await db.insert(ConfigFlag).values({
+			key: 'customer_app.enabled',
+			value: true,
+			level: 'organization',
+			organizationId: organization.id,
+		})
+		// The region moved to KSA; the US row was not dropped.
+		await db
+			.update(Organization)
+			.set({ dataRegion: 'ksa' })
+			.where(eq(Organization.id, organization.id))
+		await db.insert(CustomerAppStoreHealth).values({
+			appId,
+			store: 'app_store',
+			country: 'us',
+			status: 'live',
+		})
+		expect(await loadPublicCustomerAppInvite(organization.id)).toBeNull()
+		expect(
+			(await loadCustomerAppView(organization.id))!.stores.find(
+				(entry) => entry.store === 'app_store',
+			),
+		).toMatchObject({ live: false, status: 'unknown' })
+		// The Saudi store does not list it: the US row neither publishes the
+		// app nor survives the refresh.
+		adapters.store.unreachable('app_store', 'not_found')
+		const result = await refreshStoreHealth(appId, {
+			now: Date.UTC(2026, 0, 3),
+		})
+		expect(result).toMatchObject({ ok: true, published: false })
+		expect((await appRow(appId)).status).toBe('draft')
+		const rows = await health(appId)
+		expect(rows.find((row) => row.store === 'app_store')).toMatchObject({
+			country: 'sa',
+			status: 'unknown',
+		})
 	})
 
 	it('an older attempt finishing last does not replace a newer one', async () => {
@@ -650,7 +691,7 @@ describe('store health', () => {
 			binding: y,
 			read: readByA,
 		})
-		expect((await db.batch(b.statements))[0]).toHaveLength(1)
+		expect((await db.batch(b.statements)).at(-1)).toHaveLength(1)
 		// A store read for Y finds it live.
 		adapters.store.set({ ...ids, iosBundleId: y.iosBundleId }, 'app_store')
 		await refreshStoreHealth(appId, { now: Date.UTC(2026, 0, 3) })
@@ -664,7 +705,7 @@ describe('store health', () => {
 			binding: { ...x, appleTeamId: 'ABCDE12345' },
 			read: readByA,
 		})
-		expect((await db.batch(a.statements))[0]).toHaveLength(0)
+		expect((await db.batch(a.statements)).at(-1)).toHaveLength(0)
 		expect(await a.explain()).toBe('conflict')
 		expect(JSON.parse((await appBinding(organization.id))!)).toMatchObject({
 			iosBundleId: y.iosBundleId,
@@ -694,7 +735,7 @@ describe('store health', () => {
 			binding: next,
 			read: (await appBinding(organization.id)) ?? null,
 		})
-		const [[updated]] = await db.batch(write.statements)
+		const [updated] = (await db.batch(write.statements)).at(-1) as unknown[]
 		expect(updated).toBeTruthy()
 		expect(
 			(await health(appId)).find((row) => row.store === 'app_store'),

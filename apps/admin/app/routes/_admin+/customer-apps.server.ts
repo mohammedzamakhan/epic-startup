@@ -18,6 +18,7 @@ import {
 	showsAccountChecks,
 	summarizeRelease,
 } from '@repo/common/customer-app'
+import { healthInCurrentCountry } from '@repo/common/customer-app-server'
 import {
 	and,
 	asc,
@@ -146,9 +147,13 @@ export async function listLoader({ request }: LoaderFunctionArgs) {
 				.select()
 				.from(CustomerAppStoreHealth)
 				.where(
-					inArray(
-						CustomerAppStoreHealth.appId,
-						ids.slice(start, start + CHUNK),
+					and(
+						inArray(
+							CustomerAppStoreHealth.appId,
+							ids.slice(start, start + CHUNK),
+						),
+						// A row from the old store country is not this app now.
+						healthInCurrentCountry,
 					),
 				)),
 		)
@@ -292,7 +297,9 @@ export async function detailLoader({ request, params }: LoaderFunctionArgs) {
 		db
 			.select()
 			.from(CustomerAppStoreHealth)
-			.where(eq(CustomerAppStoreHealth.appId, app.id)),
+			.where(
+				and(eq(CustomerAppStoreHealth.appId, app.id), healthInCurrentCountry),
+			),
 		db
 			.select({
 				id: CustomerAppStoreReview.id,

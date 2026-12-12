@@ -5858,6 +5858,12 @@ export const CustomerAppStoreHealth = sqliteTable(
 				onUpdate: 'cascade',
 			}),
 		store: text({ enum: ['app_store', 'play_store'] }).notNull(),
+		/**
+		 * The store country this row was read in (`us`, `sa`, from the data
+		 * region). A row for another country than the organization's current
+		 * one says nothing about it: it is dropped and never read as live.
+		 */
+		country: text({ enum: ['us', 'sa'] }).notNull(),
 		status: text({ enum: ['live', 'removed', 'unknown'] })
 			.default('unknown')
 			.notNull(),

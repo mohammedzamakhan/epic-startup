@@ -1,6 +1,7 @@
 CREATE TABLE `CustomerAppStoreHealth` (
 	`appId` text NOT NULL,
 	`store` text NOT NULL,
+	`country` text NOT NULL,
 	`status` text DEFAULT 'unknown' NOT NULL,
 	`version` text,
 	`ratingX100` integer,
