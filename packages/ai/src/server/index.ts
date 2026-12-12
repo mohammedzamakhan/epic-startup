@@ -5,7 +5,12 @@ export { createChatStream, type ChatStreamOptions } from './chat.js'
 export {
 	generateContent,
 	generateNoteContent,
+	generateStructured,
+	GENERATE_OBJECT_FILE_MEDIA_TYPES,
 	type GenerateContentOptions,
+	type GenerateObjectFileMediaType,
+	type GenerateObjectFilePart,
+	type GenerateStructuredOptions,
 } from './generate.js'
 
 // Image generation and editing

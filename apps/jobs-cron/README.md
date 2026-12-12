@@ -35,6 +35,28 @@ job is still a separate request with its own error logging.
 The workflow fetches presigned URLs from the App and stream-copies org media in
 batches. Triggered by the App when an org admin starts migration from settings.
 
+## Photo quality workflow
+
+| HTTP                                  | Body                 | Job route the App serves             |
+| ------------------------------------- | -------------------- | ------------------------------------ |
+| `POST /workflows/photo-quality/start` | `{ organizationId }` | `POST /resources/jobs/photo-quality` |
+
+Needs the internal token and also answers under `/api/workflows/...`. The id
+must match `[A-Za-z0-9_-]{8,64}`. The instance id is
+`photo-quality-<id>-<10-minute bucket>`; starting one that already exists counts
+as success, and a missing `PHOTO_QUALITY_WORKFLOW` binding answers 503 (staging
+declares its own binding: workflows are not inherited by named environments).
+`PhotoQualityWorkflow` scores one organization's library photos in at most 24
+batches, 20 seconds apart, each a retried step (2 retries, exponential from 60
+seconds); an answer that is not valid counts fails the step. Reaching the daily
+limit (`limited`) does not stop it on its own: `remaining` then counts only
+photos judged without the model. When nothing remains, a batch processes nothing
+or 23 batches have run, it sleeps until its 10-minute bucket closes and runs one
+final pass (the 24th batch is always kept for it), so a start that joined the
+instance is still served. It adds no cron slot: the hourly `0 * * * *` trigger
+also posts an empty body to the job route (`Photo quality sweep`). The payload
+is an id only.
+
 ## Secrets
 
 Set via Wrangler (must match `INTERNAL_COMMAND_TOKEN` on the App):

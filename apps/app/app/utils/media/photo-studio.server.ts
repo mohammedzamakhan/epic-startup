@@ -31,10 +31,7 @@ export function isPhotoStudioConfigured() {
 }
 
 export type PhotoStudioError =
-	| 'rate_limited'
-	| 'unavailable'
-	| 'unsupported_image'
-	| 'not_configured'
+	'rate_limited' | 'unavailable' | 'unsupported_image' | 'not_configured'
 
 export class PhotoStudioInputError extends Error {}
 
@@ -50,16 +47,19 @@ export function toModelImage(buffer: ArrayBuffer): ImageInput {
 	return { data: new Uint8Array(buffer), mediaType: detected.mimeType }
 }
 
-export async function readStoredMediaImage(asset: {
-	objectKey: string
-	storageScope: string
-	organizationId: string
-}): Promise<ImageInput> {
+export async function readStoredMediaImage(
+	asset: {
+		objectKey: string
+		storageScope: string
+		organizationId: string
+	},
+	options: { signal?: AbortSignal } = {},
+): Promise<ImageInput> {
 	const { url, headers } = await getSignedGetRequestInfoAsync(
 		asset.objectKey,
 		asset.storageScope === 'organization' ? asset.organizationId : undefined,
 	)
-	const response = await fetch(url, { headers })
+	const response = await fetch(url, { headers, signal: options.signal })
 	if (!response.ok) {
 		throw new Error(`Could not read stored image (${response.status}).`)
 	}

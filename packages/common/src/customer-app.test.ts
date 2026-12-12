@@ -10,6 +10,8 @@ import {
 	customerAppAssetLinks,
 	customerAppBindingSchema,
 	customerAppLinkPaths,
+	CUSTOMER_APP_SLUG,
+	defaultCustomerAppSlug,
 	evaluateAccountChecks,
 	rebuildRequiredForBuilds,
 	identifiersLocked,
@@ -634,5 +636,30 @@ describe('release summary', () => {
 				},
 			]),
 		).toEqual({ total: 1, succeeded: 0, failed: 1, failedAppIds: ['a'] })
+	})
+})
+
+describe('defaultCustomerAppSlug', () => {
+	it('keeps a short organization slug as it is', () => {
+		expect(defaultCustomerAppSlug('acme-corp')).toBe('acme-corp')
+	})
+
+	it('always yields a slug the app slug rule accepts', () => {
+		for (const input of [
+			`${'a'.repeat(62)}-tail`,
+			'x'.repeat(200),
+			'--Old Slug!!',
+			'---',
+			'',
+		]) {
+			const slug = defaultCustomerAppSlug(input)
+			expect(slug).toMatch(CUSTOMER_APP_SLUG)
+			expect(slug.endsWith('-')).toBe(false)
+		}
+		expect(defaultCustomerAppSlug(`${'a'.repeat(62)}-tail`)).toBe(
+			'a'.repeat(62),
+		)
+		expect(defaultCustomerAppSlug('--Old Slug!!')).toBe('old-slug')
+		expect(defaultCustomerAppSlug('---')).toBe('app')
 	})
 })

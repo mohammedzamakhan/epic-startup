@@ -28,6 +28,7 @@
     "./support-assignments": "./src/support-assignments.ts",
     "./cancel-request": "./src/cancel-request.ts",
     "./image-focal": "./src/image-focal.ts",
+    "./photo-quality": "./src/photo-quality.ts",
     "./sms-compliance": "./src/sms-compliance.ts",
     "./payout-reconciliation": "./src/payout-reconciliation.ts",
     "./ascii-digits": "./src/ascii-digits.ts",

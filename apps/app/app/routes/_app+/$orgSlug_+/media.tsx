@@ -2,8 +2,21 @@ import { msg, Plural, Trans } from '@lingui/macro'
 import { useLingui } from '@lingui/react'
 import { parseFormData } from '@mjackson/form-data-parser'
 import { requireUserId, userHasOrganizationPermission } from '@repo/auth'
-import { focalPointOf, normalizeFocalPoint } from '@repo/common/image-focal'
+import { getFeatureFlag } from '@repo/common/feature-flags'
+import {
+	focalObjectPosition,
+	focalPointOf,
+	normalizeFocalPoint,
+} from '@repo/common/image-focal'
 import { normalizeTag, parseTagList } from '@repo/common/media-library'
+import {
+	parsePhotoQualityIssues,
+	parseStudioIssues,
+	photoWaitReason,
+	studioInstructionsForIssues,
+	WEAK_PHOTO_SCORE,
+	type PhotoQualityIssue,
+} from '@repo/common/photo-quality'
 import {
 	and,
 	db,
@@ -13,6 +26,7 @@ import {
 	isNotNull,
 	isNull,
 	like,
+	lt,
 	ne,
 	or,
 	sql,
@@ -46,16 +60,28 @@ import { Label } from '@repo/ui/label'
 import { PageHeader } from '@repo/ui/page-header'
 import { Textarea } from '@repo/ui/textarea'
 import { format, formatDistanceToNow } from 'date-fns'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import {
+	useCallback,
+	useEffect,
+	useRef,
+	useState,
+	type CSSProperties,
+} from 'react'
 import { Form, Link, useFetcher, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { z } from 'zod'
 import { EmptyState } from '#app/components/empty-state.tsx'
 import { GeneralErrorBoundary } from '#app/components/error-boundary.tsx'
+import { FocalPointEditor } from '#app/components/media-library/focal-point-editor.tsx'
+import {
+	PhotoQualityInfo,
+	QualityBadge,
+} from '#app/components/media-library/photo-quality-info.tsx'
 import {
 	isPhotoStudioCompatible,
 	PhotoStudioDialog,
 } from '#app/components/media-library/photo-studio-dialog.tsx'
+import { runAfterResponse } from '#app/utils/after-response.server.ts'
 import {
 	addTagsToAssets,
 	archiveAssets,
@@ -71,6 +97,12 @@ import {
 	tagsByAsset,
 	type OrganizeFailure,
 } from '#app/utils/media/library-organize.server.ts'
+import { isMediaFlagOn, MEDIA_FLAG_KEYS } from '#app/utils/media/media-flags.ts'
+import {
+	photoQualityWaitReason,
+	RESET_PHOTO_QUALITY,
+	wakePhotoQualityWorkflow,
+} from '#app/utils/media/photo-quality.server.ts'
 import { isPhotoStudioConfigured } from '#app/utils/media/photo-studio.server.ts'
 import {
 	findMediaReferences,
@@ -190,8 +222,12 @@ function serializeAsset(
 		status: asset.status,
 		archived: asset.archivedAt !== null,
 		parentAssetId: asset.parentAssetId,
-		/** Focal point (#394); null is the centre. */
+		/** Focal point; null is the centre. */
 		focal: focalPointOf(asset),
+		/** Photo quality; a null score is unscored, never a penalty. */
+		qualityScore: asset.qualityScore,
+		qualityIssues: parsePhotoQualityIssues(asset.qualityIssues),
+		analyzed: asset.analyzedAt !== null,
 		createdAt: asset.createdAt.toISOString(),
 		updatedAt: asset.updatedAt.toISOString(),
 	}
@@ -203,7 +239,7 @@ type MediaActionData = {
 	asset?: SerializedMediaAsset
 	error?: string
 	updated?: boolean
-	/** The focal point was saved (#394). */
+	/** The focal point was saved. */
 	focalSet?: boolean
 	replaced?: boolean
 	deleted?: boolean
@@ -410,13 +446,16 @@ async function deleteMediaObjectIfUnreferenced({
 }
 
 /**
- * A new or replaced image is scored in the background (#145). The job picks
- * up every unscored image, so this is only a nudge: best effort, never blocks
- * the upload, and the hourly sweep follows if it cannot be reached.
+ * A new or replaced image is scored in the background. The job picks up every
+ * unscored image, so this is only a nudge: best effort, never blocks the
+ * upload, and the hourly sweep follows if it cannot be reached.
  */
 async function wakeQualityIfEnabled(organizationId: string) {
 	try {
-		void organizationId
+		const on = isMediaFlagOn(
+			await getFeatureFlag(MEDIA_FLAG_KEYS.photoQuality, { organizationId }),
+		)
+		if (on) await wakePhotoQualityWorkflow(organizationId)
 	} catch (error) {
 		console.error('Could not start photo quality scoring:', error)
 	}
@@ -437,8 +476,14 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 	const view = searchParams.get('view') === 'archived' ? 'archived' : 'active'
 	const picker = searchParams.get('picker') === '1'
 	const tagFilter = normalizeTag(searchParams.get('tag'))
-	// "Needs a better photo" (#145): scored under 50, or too small.
-	const qualityFilter = searchParams.get('quality') === 'weak'
+	const qualityEnabled = isMediaFlagOn(
+		await getFeatureFlag(MEDIA_FLAG_KEYS.photoQuality, {
+			organizationId: organization.id,
+		}),
+	)
+	// "Needs a better photo": scored under 50, or too small. Only while the
+	// flag is on: stored scores are never shown or filtered on otherwise.
+	const qualityFilter = qualityEnabled && searchParams.get('quality') === 'weak'
 
 	const whereConditions = [
 		eq(OrganizationMediaAsset.organizationId, organization.id),
@@ -459,6 +504,14 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 			or(
 				ne(OrganizationMediaAsset.source, 'restyle'),
 				ne(OrganizationMediaAsset.status, 'draft'),
+			)!,
+		)
+	}
+	if (qualityFilter) {
+		whereConditions.push(
+			or(
+				lt(OrganizationMediaAsset.qualityScore, WEAK_PHOTO_SCORE),
+				sql`instr(coalesce(${OrganizationMediaAsset.qualityIssues}, ''), '"low_resolution"') > 0`,
 			)!,
 		)
 	}
@@ -502,10 +555,13 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 					.then((rows) => Number(rows[0]?.count) || 0),
 			])
 
-	const qualityEnabled = false
+	// Why an unscored photo is still waiting, for the details panel.
+	const qualityWaitReason = qualityEnabled
+		? await photoQualityWaitReason(organization.id)
+		: null
 	const restyleEnabled = false
-	// The photo studio opens on one photo with its issues filled in (#145):
-	// `?studio=<assetId>&issues=too_dark,blurry`, from Menu health.
+	// The photo studio opens on one photo with its issues filled in:
+	// `?studio=<assetId>&issues=too_dark,blurry`, from a link elsewhere.
 	const studioId = searchParams.get('studio')
 	const studioAsset =
 		studioId && /^[A-Za-z0-9_-]{8,64}$/.test(studioId)
@@ -548,11 +604,12 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 		archivedCount,
 		canManageMedia,
 		canBulkUpload: false,
+		qualityWaitReason,
 		restyleEnabled,
 		studioPrefill: studioAsset
 			? {
 					assetId: studioAsset.id,
-					issues: [] as string[],
+					issues: parseStudioIssues(searchParams.get('issues')),
 				}
 			: null,
 		// The studio saves its results to the shared library, so using it also
@@ -689,7 +746,7 @@ async function organizeIntent(input: {
 	return Response.json({ organized: 'updated', updatedCount: assetIds.length })
 }
 
-export async function action({ request, params }: Route.ActionArgs) {
+export async function action({ request, params, context }: Route.ActionArgs) {
 	const userId = await requireUserId(request)
 	const organization = await requireUserOrganization(request, params.orgSlug, {
 		id: true,
@@ -913,9 +970,10 @@ export async function action({ request, params }: Route.ActionArgs) {
 					width: uploaded.width,
 					height: uploaded.height,
 					// A replaced or edited image is a different picture: its old
-					// crop point and quality score start over (#394, #145).
+					// crop point and quality score start over.
 					focalX: null,
 					focalY: null,
+					...RESET_PHOTO_QUALITY,
 					updatedAt: new Date(),
 				})
 				.where(
@@ -930,7 +988,8 @@ export async function action({ request, params }: Route.ActionArgs) {
 				return Response.json({ error: 'Media not found.' }, { status: 404 })
 			}
 			replacementCommitted = true
-			await wakeQualityIfEnabled(organization.id)
+			// After the response: an upload never waits on jobs-cron.
+			runAfterResponse(context, () => wakeQualityIfEnabled(organization.id))
 			await purgeOrganizationSiteCache(organization.id, params.orgSlug)
 			if (existingAsset.objectKey !== newObjectKey) {
 				await deleteMediaObjectIfUnreferenced({
@@ -1057,7 +1116,8 @@ export async function action({ request, params }: Route.ActionArgs) {
 			.limit(1)
 
 		if (!asset) throw new Error('Uploaded media could not be registered.')
-		await wakeQualityIfEnabled(organization.id)
+		// After the response: an upload never waits on jobs-cron.
+		runAfterResponse(context, () => wakeQualityIfEnabled(organization.id))
 		if (result.data.parentAssetId) {
 			// The asset is new, so it cannot loop; the original was checked above.
 			await db
@@ -1089,7 +1149,7 @@ export default function MediaLibraryRoute({
 	const [studio, setStudio] = useState<{
 		open: boolean
 		assetIds?: string[]
-		issues?: string[]
+		issues?: PhotoQualityIssue[]
 	}>({ open: false })
 	const {
 		assets,
@@ -1101,6 +1161,7 @@ export default function MediaLibraryRoute({
 		tag: activeTag,
 		quality: qualityFilter,
 		qualityEnabled,
+		qualityWaitReason,
 		canBulkUpload,
 		restyleEnabled,
 		studioPrefill,
@@ -1132,8 +1193,8 @@ export default function MediaLibraryRoute({
 		return query ? `?${query}` : '?'
 	}
 
-	// Menu health's "Fix in photo studio" opens the studio on that photo with the
-	// issues filled in (#145); the link's parameters are dropped once used so a
+	// A "Fix in photo studio" link opens the studio on that photo with the
+	// issues filled in; the link's parameters are dropped once used so a
 	// refresh does not open it again.
 	const openedPrefill = useRef<string | null>(null)
 	useEffect(() => {
@@ -1601,12 +1662,22 @@ export default function MediaLibraryRoute({
 										<img
 											src={asset.url}
 											alt={asset.altText ?? ''}
-											className="size-full object-cover motion-safe:transition-transform motion-safe:duration-240 motion-safe:group-hover:scale-[1.02]"
+											className="size-full object-cover object-(--focal-position) motion-safe:transition-transform motion-safe:duration-240 motion-safe:group-hover:scale-[1.02]"
+											style={
+												{
+													'--focal-position': focalObjectPosition(asset.focal),
+												} as CSSProperties
+											}
 											loading="lazy"
 											width={360}
 											height={360}
 										/>
 									)}
+									{qualityEnabled && asset.mimeType.startsWith('image/') ? (
+										<span className="pointer-events-none absolute start-2 top-2 z-10">
+											<QualityBadge photo={asset} />
+										</span>
+									) : null}
 									<div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex justify-end p-2 opacity-0 focus-within:opacity-100 motion-safe:transition-opacity motion-safe:group-hover:opacity-100">
 										<Button
 											type="button"
@@ -1692,6 +1763,7 @@ export default function MediaLibraryRoute({
 				suggestedTags={allTags.map((entry) => entry.tag)}
 				readOnly={!canManageMedia}
 				qualityEnabled={qualityEnabled}
+				qualityWaitReason={qualityWaitReason}
 				onSetFocal={handleSetFocal}
 				onFixQuality={
 					photoStudioEnabled
@@ -1739,6 +1811,12 @@ export default function MediaLibraryRoute({
 					orgSlug={organization.slug}
 					assets={assets}
 					initialAssetIds={studio.assetIds}
+					initialIssues={studio.issues}
+					initialInstructions={
+						studio.issues?.length
+							? studioInstructionsForIssues(studio.issues)
+							: undefined
+					}
 				/>
 			) : null}
 		</main>
@@ -1756,17 +1834,20 @@ function MediaDetailsDialog({
 	organizing,
 	suggestedTags,
 	onEnhance,
-	onFixQuality: _onFixQuality,
-	onSetFocal: _onSetFocal,
-	qualityEnabled: _qualityEnabled,
+	onFixQuality,
+	onSetFocal,
+	qualityEnabled,
+	qualityWaitReason,
 	isUpdating,
 	readOnly = false,
 }: {
-	/** Show the photo's quality score and issues (#145). */
+	/** Show the photo's quality score and issues. */
 	qualityEnabled: boolean
+	/** Why an unscored photo is still waiting. */
+	qualityWaitReason: 'queued' | 'no_model' | 'limited' | null
 	onSetFocal: (id: string, point: { x: number; y: number } | null) => void
 	/** Opens the photo studio on this photo with its issues filled in. */
-	onFixQuality?: (id: string, issues: string[]) => void
+	onFixQuality?: (id: string, issues: PhotoQualityIssue[]) => void
 	onOrganize: (fields: Record<string, string | string[]>) => void
 	organizing: boolean
 	suggestedTags: string[]
@@ -1831,21 +1912,39 @@ function MediaDetailsDialog({
 		setActivePreset('normal')
 	}, [])
 
+	// Reset the form from the stored values only when another photo opens or
+	// the stored file or text really changed. A save that changes neither (the
+	// crop focus) hands back a new asset object, and must keep unsaved edits.
+	const assetId = asset?.id ?? null
+	const storedFileName = asset?.fileName ?? ''
+	const storedAltText = asset?.altText ?? ''
+	const storedCaption = asset?.caption ?? ''
+	const storedWidth = asset?.width ?? null
+	const storedHeight = asset?.height ?? null
+	const storedObjectKey = asset?.objectKey ?? null
 	useEffect(() => {
-		if (asset) {
-			setIsEditing(false)
-			setFileName(asset.fileName ?? '')
-			setAltText(asset.altText ?? '')
-			setCaption(asset.caption ?? '')
-			setDimensions(
-				asset.width && asset.height
-					? { width: asset.width, height: asset.height }
-					: null,
-			)
-			resetEditor()
-			lastFetchedAssetId.current = null
-		}
-	}, [asset, resetEditor])
+		if (!assetId) return
+		setIsEditing(false)
+		setFileName(storedFileName)
+		setAltText(storedAltText)
+		setCaption(storedCaption)
+		setDimensions(
+			storedWidth && storedHeight
+				? { width: storedWidth, height: storedHeight }
+				: null,
+		)
+		resetEditor()
+		lastFetchedAssetId.current = null
+	}, [
+		assetId,
+		storedObjectKey,
+		storedFileName,
+		storedAltText,
+		storedCaption,
+		storedWidth,
+		storedHeight,
+		resetEditor,
+	])
 
 	// Automatically fetch references when asset is opened
 	useEffect(() => {
@@ -2154,6 +2253,33 @@ function MediaDetailsDialog({
 											</Button>
 										) : null}
 									</div>
+
+									{isVideo ? null : (
+										<FocalPointEditor
+											url={asset.url}
+											focal={asset.focal}
+											readOnly={readOnly}
+											saving={isUpdating}
+											onSave={(point) => onSetFocal(asset.id, point)}
+										/>
+									)}
+									{qualityEnabled && !isVideo ? (
+										<PhotoQualityInfo
+											photo={asset}
+											waitReason={photoWaitReason(
+												qualityWaitReason ?? 'queued',
+												asset,
+											)}
+											canFix={Boolean(
+												!readOnly &&
+												onFixQuality &&
+												isPhotoStudioCompatible(asset.mimeType),
+											)}
+											onFix={() =>
+												onFixQuality?.(asset.id, asset.qualityIssues)
+											}
+										/>
+									) : null}
 
 									{/* Metadata Grid */}
 									<div className="space-y-3 pt-1">

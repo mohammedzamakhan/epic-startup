@@ -10,6 +10,12 @@ import {
 } from './hero-video-workflow'
 import { MarketingJourneyWorkflow } from './marketing-journey-workflow'
 import {
+	PHOTO_QUALITY_JOB_PATH,
+	PHOTO_QUALITY_WINDOW_MS,
+	PhotoQualityWorkflow,
+	type PhotoQualityWorkflowParams,
+} from './photo-quality-workflow'
+import {
 	SOCIAL_PUBLISH_PATH,
 	SocialPostWorkflow,
 	type SocialPostWorkflowParams,
@@ -33,6 +39,7 @@ export interface Env {
 	WEBSITE_PUBLISH_WORKFLOW?: Workflow<WebsitePublishWorkflowParams>
 	HERO_VIDEO_WORKFLOW?: Workflow<HeroVideoWorkflowParams>
 	CALENDAR_SYNC_WORKFLOW?: Workflow<CalendarSyncWorkflowParams>
+	PHOTO_QUALITY_WORKFLOW?: Workflow<PhotoQualityWorkflowParams>
 }
 
 // The Workers free plan allows five cron triggers per Worker, so daily jobs
@@ -574,6 +581,58 @@ export default {
 		}
 
 		// =========================================================================
+		// Photo quality: score one organization's library photos —
+		// POST /workflows/photo-quality/start { organizationId }
+		// =========================================================================
+		if (
+			(pathname === '/workflows/photo-quality/start' ||
+				pathname === '/api/workflows/photo-quality/start') &&
+			request.method === 'POST'
+		) {
+			const unauthorized = await requireInternalAuth(request, env)
+			if (unauthorized) return unauthorized
+
+			if (!env.PHOTO_QUALITY_WORKFLOW) {
+				return Response.json(
+					{ error: 'Photo quality workflow is not configured' },
+					{ status: 503 },
+				)
+			}
+
+			const body = ((await request.json().catch(() => ({}))) || {}) as {
+				organizationId?: unknown
+			}
+			const organizationId =
+				typeof body.organizationId === 'string' ? body.organizationId : ''
+			if (!/^[A-Za-z0-9_-]{8,64}$/.test(organizationId)) {
+				return Response.json(
+					{ error: 'organizationId is required' },
+					{ status: 400 },
+				)
+			}
+			// One instance per id and 10-minute window: a start inside the window
+			// joins that instance (which runs a final pass when its window
+			// closes), a later one starts a fresh instance.
+			const instanceId = `photo-quality-${organizationId}-${Math.floor(Date.now() / PHOTO_QUALITY_WINDOW_MS)}`
+			try {
+				const instance = await env.PHOTO_QUALITY_WORKFLOW.create({
+					id: instanceId,
+					params: { organizationId },
+				})
+				return Response.json({ success: true, instanceId: instance.id })
+			} catch (err) {
+				const message = err instanceof Error ? err.message : String(err)
+				if (/already[ _]exists/i.test(message)) {
+					return Response.json({ success: true, instanceId })
+				}
+				return Response.json(
+					{ error: 'Failed to start photo quality workflow', message },
+					{ status: 500 },
+				)
+			}
+		}
+
+		// =========================================================================
 		// Website Publish Workflow: wake the App when a scheduled publish is due
 		// POST /workflows/website-publish/start  { scheduleId, runAt }
 		// =========================================================================
@@ -752,6 +811,13 @@ export default {
 					'Calendar sync sweep',
 					(jobEnv: Env) => invokeJob(jobEnv, CALENDAR_SYNC_JOB_PATH),
 				],
+				// Photo scoring is woken per organization by PhotoQualityWorkflow;
+				// this hourly sweep scores flagged organizations that were never
+				// woken and resumes one that hit its daily limit.
+				[
+					'Photo quality sweep',
+					(jobEnv: Env) => invokeJob(jobEnv, PHOTO_QUALITY_JOB_PATH),
+				],
 			] as const) {
 				ctx.waitUntil(
 					run(env).catch((error) => {
@@ -794,4 +860,5 @@ export {
 	WebsitePublishWorkflow,
 	HeroVideoWorkflow,
 	CalendarSyncWorkflow,
+	PhotoQualityWorkflow,
 }
