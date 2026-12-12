@@ -149,7 +149,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
 	const write = bindingUpdateBatch({
 		organizationId: params.organizationId,
 		binding: result.binding,
-		current: readCustomerAppBinding(current.customerApp),
+		read: current.customerApp,
 	})
 	const [[updated]] = await db.batch(write.statements)
 	if (!updated) {

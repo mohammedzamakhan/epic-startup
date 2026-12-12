@@ -165,6 +165,13 @@ describe('which /get-app requests count as a tap', () => {
 			{ method: 'HEAD', headers: { 'user-agent': phone } },
 			{ headers: { 'user-agent': phone, 'sec-purpose': 'prefetch' } },
 			{ headers: { 'user-agent': phone, purpose: 'prefetch' } },
+			{
+				headers: {
+					'user-agent': phone,
+					'sec-purpose': '',
+					purpose: 'prefetch',
+				},
+			},
 			{ headers: { 'user-agent': 'Slackbot-LinkExpanding 1.0' } },
 			{ headers: { 'user-agent': 'Googlebot/2.1' } },
 			{ headers: { 'user-agent': 'facebookexternalhit/1.1' } },

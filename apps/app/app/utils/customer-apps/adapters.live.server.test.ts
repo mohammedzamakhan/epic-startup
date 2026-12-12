@@ -231,6 +231,36 @@ describe('PublicStoreAdapter, Google Play', () => {
 		}
 	})
 
+	it('a saved Play link for another package is not proof the app is live', async () => {
+		const adapter = new PublicStoreAdapter(async () => new Response(LISTING))
+		await expect(
+			adapter.fetch(
+				{
+					...lookup,
+					storeUrls: {
+						play_store:
+							'https://play.google.com/store/apps/details?id=com.acme.old',
+					},
+				},
+				'play_store',
+			),
+		).rejects.toMatchObject({ code: 'not_found' })
+		expect(
+			(
+				await adapter.fetch(
+					{
+						...lookup,
+						storeUrls: {
+							play_store:
+								'https://play.google.com/store/apps/details?id=com.acme.app&hl=en',
+						},
+					},
+					'play_store',
+				)
+			).status,
+		).toBe('live')
+	})
+
 	it('cannot tell from a page without the package id (a consent page): last state stays', async () => {
 		const adapter = new PublicStoreAdapter(
 			async () => new Response('<html>Before you continue</html>'),

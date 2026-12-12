@@ -56,31 +56,36 @@ export async function loadCustomerAppView(
 	organizationId: string,
 	now = Date.now(),
 ): Promise<CustomerAppView | null> {
-	const [app] = await db
+	// The app, its links and their health in one statement: a link change
+	// or a store read between two reads could pair a link with another
+	// listing's health. One app per organization (unique index).
+	const rows = await db
 		.select({
-			id: CustomerApp.id,
-			displayName: CustomerApp.displayName,
-			status: CustomerApp.status,
-			publisher: CustomerApp.publisher,
-			marketingVersion: CustomerApp.marketingVersion,
-			storeUrls: CustomerApp.storeUrls,
-			accountSnapshot: CustomerApp.accountSnapshot,
-			inviteSettings: CustomerApp.inviteSettings,
+			app: {
+				id: CustomerApp.id,
+				displayName: CustomerApp.displayName,
+				status: CustomerApp.status,
+				publisher: CustomerApp.publisher,
+				marketingVersion: CustomerApp.marketingVersion,
+				storeUrls: CustomerApp.storeUrls,
+				accountSnapshot: CustomerApp.accountSnapshot,
+				inviteSettings: CustomerApp.inviteSettings,
+			},
+			health: CustomerAppStoreHealth,
 		})
 		.from(CustomerApp)
+		.leftJoin(
+			CustomerAppStoreHealth,
+			eq(CustomerAppStoreHealth.appId, CustomerApp.id),
+		)
 		.where(eq(CustomerApp.organizationId, organizationId))
-		.limit(1)
+	const app = rows[0]?.app
 	if (!app || app.status === 'archived') return null
-	const [health, taps] = await Promise.all([
-		db
-			.select()
-			.from(CustomerAppStoreHealth)
-			.where(eq(CustomerAppStoreHealth.appId, app.id)),
-		tapTotals(
-			app.id,
-			tapDay(now - (TAP_WINDOW_DAYS - 1) * 24 * 60 * 60 * 1000),
-		),
-	])
+	const health = rows.flatMap((row) => (row.health ? [row.health] : []))
+	const taps = await tapTotals(
+		app.id,
+		tapDay(now - (TAP_WINDOW_DAYS - 1) * 24 * 60 * 60 * 1000),
+	)
 	const urls = readStoreUrls(app.storeUrls)
 	const live = liveStores({ status: app.status, storeUrls: urls, health })
 	const snapshot = readAccountSnapshot(app.accountSnapshot)

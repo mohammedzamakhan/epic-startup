@@ -183,6 +183,58 @@ describe('POST /resources/sites/app-tap', () => {
 		expect(checkRateLimit).not.toHaveBeenCalled()
 	})
 
+	it('caps the body at 2,048 UTF-8 bytes, not string length', async () => {
+		const sized = (bytes: number) => {
+			const base = JSON.stringify({
+				slug: 'no-such-site',
+				placement: 'footer',
+				store: 'app_store',
+				padding: '',
+			})
+			// "é" is two bytes in UTF-8 and one UTF-16 code unit.
+			const room = bytes - new TextEncoder().encode(base).length
+			const padding = 'é'.repeat(Math.floor(room / 2)) + 'x'.repeat(room % 2)
+			const text = base.replace('"padding":""', `"padding":"${padding}"`)
+			expect(new TextEncoder().encode(text)).toHaveLength(bytes)
+			return action({
+				request: new Request('http://localhost/resources/sites/app-tap', {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: text,
+				}),
+				params: {},
+				context: {},
+			} as never) as Promise<Response>
+		}
+		// At the cap: read and answered (unknown site).
+		expect((await sized(2048)).status).toBe(404)
+		// One byte over, though fewer than 2,048 characters: refused.
+		expect((await sized(2049)).status).toBe(413)
+		expect(checkRateLimit).not.toHaveBeenCalled()
+	})
+
+	it('stops reading a body without a length once it passes the cap', async () => {
+		let pulled = 0
+		const endless = new ReadableStream<Uint8Array>({
+			pull(controller) {
+				pulled += 1
+				controller.enqueue(new Uint8Array(512).fill(32))
+			},
+		})
+		const response = (await action({
+			request: new Request('http://localhost/resources/sites/app-tap', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: endless,
+				duplex: 'half',
+			} as RequestInit),
+			params: {},
+			context: {},
+		} as never)) as Response
+		expect(response.status).toBe(413)
+		expect(pulled).toBeLessThan(10)
+	})
+
 	it('does not count, or touch a limit, for an unknown site', async () => {
 		const response = await post({
 			slug: 'no-such-site',

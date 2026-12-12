@@ -77,6 +77,8 @@ describe('isSitesAppRoute', () => {
 		expect(isSitesAppRoute('/careers/line-cook')).toBe(true)
 		expect(isSitesAppRoute('/careers-and-more')).toBe(false)
 		expect(isSitesAppRoute('/robots.txt')).toBe(true)
+		// The page answers by device and needs no CMS page lookup.
+		expect(isSitesAppRoute('/get-app')).toBe(true)
 		expect(isSitesAppRoute('/sitemap.xml')).toBe(true)
 		expect(isSitesAppRoute('/llms.txt')).toBe(true)
 		expect(isSitesAppRoute('/')).toBe(false)

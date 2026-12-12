@@ -1539,3 +1539,98 @@ describe('second full review', () => {
 		expect(await checkStoredCredential(appId, 'apns')).toBe(true)
 	})
 })
+
+describe('saves computed from a stale read', () => {
+	/** Runs `between` after the save read the app, just before it commits. */
+	function beforeNextBatch(between: () => Promise<unknown>) {
+		const realBatch = drizzleInstance().batch.bind(drizzleInstance())
+		const spy = vi.spyOn(drizzleInstance(), 'batch').mockImplementation((async (
+			statements: never,
+		) => {
+			spy.mockRestore()
+			await between()
+			return realBatch(statements)
+		}) as unknown as typeof db.batch)
+	}
+
+	async function healthOf(appId: string) {
+		return db
+			.select({
+				store: CustomerAppStoreHealth.store,
+				status: CustomerAppStoreHealth.status,
+			})
+			.from(CustomerAppStoreHealth)
+			.where(eq(CustomerAppStoreHealth.appId, appId))
+	}
+
+	it('refuses an identity save whose binding another save replaced meanwhile', async () => {
+		const { appId, organization } = await newApp()
+		const before = await bindingOf(organization.id)
+		const moved = `${before!.iosBundleId}.y`
+		// Save A changes only the team id. Before it commits, save B moves the
+		// bundle id and a store read records the new id live.
+		beforeNextBatch(async () => {
+			expect(
+				await updateCustomerApp({ appId, iosBundleId: moved }),
+			).toMatchObject({ ok: true })
+			await db
+				.insert(CustomerAppStoreHealth)
+				.values({ appId, store: 'app_store', status: 'live' })
+		})
+		expect(
+			await updateCustomerApp({ appId, appleTeamId: 'ABCDE12345' }),
+		).toMatchObject({ ok: false, code: 'identity_changed' })
+		expect((await bindingOf(organization.id))?.iosBundleId).toBe(moved)
+		expect(await healthOf(appId)).toEqual([
+			{ store: 'app_store', status: 'live' },
+		])
+		// Uncontended, the same save keeps the health.
+		expect(
+			await updateCustomerApp({ appId, appleTeamId: 'ABCDE12345' }),
+		).toMatchObject({ ok: true })
+		expect(await healthOf(appId)).toHaveLength(1)
+	})
+
+	it('refuses a link save whose links another save replaced meanwhile', async () => {
+		const X = 'https://apps.apple.com/app/acme/id1'
+		const Y = 'https://apps.apple.com/app/acme/id2'
+		const { appId } = await newApp()
+		expect(
+			await updateCustomerApp({ appId, storeUrls: { app_store: X } }),
+		).toMatchObject({ ok: true })
+		// Save A re-sends X (no change seen, so nothing to drop). Before it
+		// commits, save B sets Y and a store read records Y live.
+		beforeNextBatch(async () => {
+			expect(
+				await updateCustomerApp({ appId, storeUrls: { app_store: Y } }),
+			).toMatchObject({ ok: true })
+			await db
+				.insert(CustomerAppStoreHealth)
+				.values({ appId, store: 'app_store', status: 'live' })
+		})
+		expect(
+			await updateCustomerApp({
+				appId,
+				displayName: 'Renamed',
+				storeUrls: { app_store: X },
+			}),
+		).toMatchObject({ ok: false, code: 'store_links_changed' })
+		const [row] = await db
+			.select({
+				storeUrls: CustomerApp.storeUrls,
+				displayName: CustomerApp.displayName,
+			})
+			.from(CustomerApp)
+			.where(eq(CustomerApp.id, appId))
+		expect(JSON.parse(row!.storeUrls!)).toEqual({ app_store: Y })
+		expect(row!.displayName).not.toBe('Renamed')
+		expect(await healthOf(appId)).toEqual([
+			{ store: 'app_store', status: 'live' },
+		])
+		// Uncontended, re-sending the same link keeps its health.
+		expect(
+			await updateCustomerApp({ appId, storeUrls: { app_store: Y } }),
+		).toMatchObject({ ok: true })
+		expect(await healthOf(appId)).toHaveLength(1)
+	})
+})

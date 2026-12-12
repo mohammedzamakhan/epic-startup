@@ -27,7 +27,11 @@ import { action, loader, readCustomerAppForm } from './customer-app.server.ts'
  * Simulates a check that ran before a competing write committed: the early
  * lock and uniqueness checks answer "free" while the database says otherwise.
  */
-const staleChecks = vi.hoisted(() => ({ on: false }))
+const staleChecks = vi.hoisted(() => ({
+	on: false,
+	/** Runs once inside the save, after it read the binding. */
+	during: null as null | (() => Promise<void>),
+}))
 vi.mock('@repo/common/customer-app-server', async (importOriginal) => {
 	const actual = await importOriginal<typeof CustomerAppServer>()
 	return {
@@ -38,7 +42,12 @@ vi.mock('@repo/common/customer-app-server', async (importOriginal) => {
 				: actual.customerAppIdentifiersLocked(organizationId),
 		findIdentityConflict: async (
 			input: Parameters<typeof actual.findIdentityConflict>[0],
-		) => (staleChecks.on ? null : actual.findIdentityConflict(input)),
+		) => {
+			const during = staleChecks.during
+			staleChecks.during = null
+			if (during) await during()
+			return staleChecks.on ? null : actual.findIdentityConflict(input)
+		},
 	}
 })
 
@@ -410,6 +419,51 @@ describe('platform admin customer app', () => {
 		} finally {
 			staleChecks.on = false
 		}
+		expect(
+			await db
+				.select({ status: CustomerAppStoreHealth.status })
+				.from(CustomerAppStoreHealth)
+				.where(eq(CustomerAppStoreHealth.appId, app!.id)),
+		).toEqual([{ status: 'live' }])
+	})
+
+	it('refuses a save computed from a binding another save replaced meanwhile', async () => {
+		const { organization, args } = await setup()
+		const id = randomUUID().replace(/-/g, '').slice(0, 10)
+		const x = {
+			iosBundleId: `com.cas.x${id}`,
+			androidPackage: `com.cas.x${id}`,
+		}
+		const y = {
+			iosBundleId: `com.cas.y${id}`,
+			androidPackage: `com.cas.y${id}`,
+		}
+		expect(((await action(args(x))) as Response).status).toBe(302)
+		const [app] = await db
+			.insert(CustomerApp)
+			.values({
+				organizationId: organization.id,
+				slug: `app-${randomUUID()}`,
+				displayName: 'Draft',
+			})
+			.returning({ id: CustomerApp.id })
+		// Save A (team id only) read X. Before it writes, save B moves the ids
+		// to Y and a store read records Y live.
+		staleChecks.during = async () => {
+			expect(((await action(args(y))) as Response).status).toBe(302)
+			await db
+				.insert(CustomerAppStoreHealth)
+				.values({ appId: app!.id, store: 'app_store', status: 'live' })
+		}
+		expect(
+			await action(args({ ...x, appleTeamId: 'ABCDE12345' })),
+		).toMatchObject({ data: { reason: 'changed' }, init: { status: 400 } })
+		expect(staleChecks.during).toBeNull()
+		// Y stands with its own health: A did not restore X beside it.
+		const stored = await db.query.Organization.findFirst({
+			where: eq(Organization.id, organization.id),
+		})
+		expect(stored?.customerApp).toContain(y.iosBundleId)
 		expect(
 			await db
 				.select({ status: CustomerAppStoreHealth.status })

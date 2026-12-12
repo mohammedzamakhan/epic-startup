@@ -395,7 +395,7 @@ describe('customer app registry on the D1 driver', () => {
 			const write = bindingUpdateBatch({
 				organizationId: organization.id,
 				binding: next as CustomerAppBinding,
-				current: current as CustomerAppBinding,
+				read: JSON.stringify(current),
 			})
 			const [[updated]] = await db.batch(write.statements)
 			expect(updated).toBeTruthy()
@@ -418,7 +418,7 @@ describe('customer app registry on the D1 driver', () => {
 					...next,
 					iosBundleId: `com.d1.r${id}`,
 				} as CustomerAppBinding,
-				current: next as CustomerAppBinding,
+				read: JSON.stringify(next),
 			})
 			const [rows] = await db.batch(refused.statements)
 			expect(rows).toHaveLength(0)

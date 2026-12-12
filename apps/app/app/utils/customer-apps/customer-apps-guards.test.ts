@@ -119,8 +119,9 @@ describe('customer app guards', () => {
 		// bucket for every site.
 		expect(body).not.toContain('getClientIp')
 		expect(body).toContain('MAX_BODY_BYTES')
-		const limit = body!.indexOf(
-			"checkRateLimit(\n\t\t{ type: 'org', value: organization.id },\n\t\tSITES_APP_TAP_RATE_LIMIT,",
+		// Formatting-independent: the size cap itself is tested in the route test.
+		const limit = body!.search(
+			/checkRateLimit\(\s*\{ type: 'org', value: organization\.id \},\s*SITES_APP_TAP_RATE_LIMIT,/,
 		)
 		expect(limit).toBeGreaterThan(-1)
 		expect(body!.indexOf('MAX_BODY_BYTES')).toBeLessThan(limit)

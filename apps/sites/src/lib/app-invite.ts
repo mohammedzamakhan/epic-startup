@@ -177,11 +177,12 @@ const NOT_A_PERSON = [
  */
 export function shouldCountTap(request: Request): boolean {
 	if (request.method !== 'GET') return false
-	const purpose = (
-		request.headers.get('sec-purpose') ??
-		request.headers.get('purpose') ??
-		''
-	).toLowerCase()
+	const purpose = // `||`: an empty Sec-Purpose must not hide a Purpose header.
+		(
+			request.headers.get('sec-purpose') ||
+			request.headers.get('purpose') ||
+			''
+		).toLowerCase()
 	if (purpose.includes('prefetch') || purpose.includes('prerender')) {
 		return false
 	}

@@ -1,4 +1,10 @@
-import { db, eq, Organization } from '@repo/database'
+import {
+	CustomerApp,
+	CustomerAppStoreHealth,
+	db,
+	eq,
+	Organization,
+} from '@repo/database'
 import { RouterContextProvider } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -206,6 +212,37 @@ describe('website tenant database lifecycle', () => {
 			hasProvisionedDb: true,
 			sitePublished: false,
 		})
+	})
+
+	it('drops customer app store health read in the old store country', async () => {
+		const { organization, submit } = await setup()
+		vi.mocked(provisionTenantDatabase).mockResolvedValue({ region: 'ksa' })
+		const [app] = await db
+			.insert(CustomerApp)
+			.values({
+				organizationId: organization.id,
+				slug: `app-${organization.id}`,
+				displayName: 'App',
+			})
+			.returning({ id: CustomerApp.id })
+		await db
+			.insert(CustomerAppStoreHealth)
+			.values({ appId: app!.id, store: 'app_store', status: 'live' })
+		expect(
+			(
+				await submit({
+					intent: 'update-site-data-region',
+					dataRegion: 'ksa',
+					confirmWipe: 'true',
+				})
+			).status,
+		).toBe(302)
+		expect(
+			await db
+				.select()
+				.from(CustomerAppStoreHealth)
+				.where(eq(CustomerAppStoreHealth.appId, app!.id)),
+		).toEqual([])
 	})
 
 	it('wipes any database left in the current region before provisioning it again', async () => {

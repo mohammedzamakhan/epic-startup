@@ -82,6 +82,8 @@ export function resultMessage(
 			)
 		case 'archived':
 			return _(msg`Archived apps cannot be built or published.`)
+		case 'store_links_changed':
+			return _(msg`The store links changed while saving. Reload and try again.`)
 		case 'invalid_store_url':
 			return _(msg`That is not a valid store link.`)
 		case 'app_store_link_without_id':

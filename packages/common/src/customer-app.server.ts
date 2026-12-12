@@ -111,8 +111,16 @@ export function guardedBindingUpdate(input: {
 	organizationId: string
 	binding: CustomerAppBinding | null
 	appId?: string
+	/**
+	 * The stored binding (raw column) the caller read: with it, the write
+	 * applies only while that is still the stored value, so a save computed
+	 * from a binding another save replaced meanwhile is refused (`conflict`).
+	 */
+	read?: { binding: string | null }
+	/** A further condition the write needs, such as the app's links read. */
+	also?: ReturnType<typeof sql>
 }) {
-	const { organizationId, binding, appId } = input
+	const { organizationId, binding, appId, read, also } = input
 	const self = '"Organization"."customerApp"'
 	const published = sql`EXISTS (SELECT 1 FROM "CustomerApp" WHERE "CustomerApp"."organizationId" = ${organizationId} AND "CustomerApp"."publishedAt" IS NOT NULL)`
 	const unreadable = sql.raw(
@@ -139,6 +147,8 @@ export function guardedBindingUpdate(input: {
 				appId
 					? sql`EXISTS (SELECT 1 FROM "CustomerApp" WHERE "CustomerApp"."id" = ${appId})`
 					: undefined,
+				read ? sql`${Organization.customerApp} IS ${read.binding}` : undefined,
+				also,
 			),
 		)
 		.returning({ id: Organization.id })
@@ -278,16 +288,25 @@ export function staleStoreHealthDeletes(input: {
 /**
  * The organization page's identity write, for one `db.batch`: the guarded
  * binding update, then the deletes of the health and reviews read for the
- * ids it changes (compared with `current`, the binding the page read), which
- * apply only if the update did.
+ * ids it changes (compared with `read`, the binding the page read), which
+ * apply only if the update did. A binding changed since the read refuses
+ * the whole write (`conflict`).
  */
 export function bindingUpdateBatch(input: {
 	organizationId: string
 	binding: CustomerAppBinding | null
-	current: CustomerAppBinding | null
+	/** The stored binding (raw column) the page read. */
+	read: string | null
 }) {
-	const { organizationId, binding, current } = input
-	const guarded = guardedBindingUpdate({ organizationId, binding })
+	const { organizationId, binding, read } = input
+	const current = readCustomerAppBinding(read)
+	// The deletes are computed from `read`: the write applies only while it
+	// is still the stored binding, so they are never computed from a stale one.
+	const guarded = guardedBindingUpdate({
+		organizationId,
+		binding,
+		read: { binding: read },
+	})
 	const statements: [
 		typeof guarded.statement,
 		...ReturnType<typeof staleStoreHealthDeletes>,

@@ -51,14 +51,14 @@ export const MAX_APPS_PER_RUN = 50
 /** D1 rejects a statement that binds more than 100 parameters. */
 const D1_MAX_BOUND_PARAMETERS = 100
 /**
- * A review row binds all 9 columns, and the identity guard binds 3 more per
- * statement (app id, binding, store links). The test builds a full chunk with
+ * A review row binds all 9 columns, and the identity guard binds 4 more per
+ * statement (app id, binding, store links, data region). The test builds a full chunk with
  * `toSQL()` and fails if this count goes stale. LibSQL in tests allows far
  * more.
  */
 const REVIEW_INSERT_PARAMS_PER_ROW = 9
-const GUARD_PARAMS = 3
-/** 10 rows, 93 parameters. */
+const GUARD_PARAMS = 4
+/** 10 rows, 94 parameters. */
 export const REVIEW_INSERT_CHUNK = Math.floor(
 	(D1_MAX_BOUND_PARAMETERS - GUARD_PARAMS) / REVIEW_INSERT_PARAMS_PER_ROW,
 )
@@ -74,6 +74,8 @@ export type ReadIdentity = {
 	appId: string
 	binding: string | null
 	storeUrls: string | null
+	/** The data region, which picks the store country the read used. */
+	dataRegion: string
 }
 
 function identityUnchanged(read: ReadIdentity) {
@@ -82,6 +84,7 @@ function identityUnchanged(read: ReadIdentity) {
 		sql`${CustomerApp.status} <> 'archived'`,
 		sql`${Organization.customerApp} IS ${read.binding}`,
 		sql`${CustomerApp.storeUrls} IS ${read.storeUrls}`,
+		sql`${Organization.dataRegion} IS ${read.dataRegion}`,
 	)
 }
 
@@ -127,6 +130,8 @@ function guardedHealthWrite(
 	)
 	return insert.onConflictDoUpdate({
 		target: [CustomerAppStoreHealth.appId, CustomerAppStoreHealth.store],
+		// An older attempt that finishes after a newer one changes nothing.
+		setWhere: sql`${CustomerAppStoreHealth.lastCheckedAt} IS NULL OR ${CustomerAppStoreHealth.lastCheckedAt} <= excluded."lastCheckedAt"`,
 		set: onlyCheck
 			? {
 					lastCheckedAt: sql`excluded."lastCheckedAt"`,
@@ -194,6 +199,19 @@ export function reviewInsert(
 		.onConflictDoNothing()
 }
 
+/**
+ * After the organization's data region changed: health read in the old
+ * store country says nothing about the new one. Reads in flight for the old
+ * region are refused by the write guard, so none comes back after this.
+ */
+export async function forgetStoreHealthForRegionChange(organizationId: string) {
+	await db
+		.delete(CustomerAppStoreHealth)
+		.where(
+			sql`${CustomerAppStoreHealth.appId} IN (SELECT "id" FROM "CustomerApp" WHERE "organizationId" = ${organizationId})`,
+		)
+}
+
 export async function refreshStoreHealth(
 	appId: string,
 	options: { now?: number; force?: boolean } = {},
@@ -230,6 +248,7 @@ export async function refreshStoreHealth(
 		appId,
 		binding: app.binding,
 		storeUrls: app.storeUrls,
+		dataRegion: app.dataRegion,
 	}
 
 	const before = await healthRows(appId)
@@ -330,7 +349,11 @@ export async function refreshStoreHealth(
 		// the stores were read with, checked in the publish write itself, so a
 		// change at any point before the commit leaves the app in draft.
 		const result = await markCustomerAppPublished(appId, now, {
-			expect: { binding: read.binding, storeUrls: read.storeUrls },
+			expect: {
+				binding: read.binding,
+				storeUrls: read.storeUrls,
+				dataRegion: read.dataRegion,
+			},
 		})
 		published = result.ok
 	}

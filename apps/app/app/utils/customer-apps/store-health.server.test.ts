@@ -22,12 +22,14 @@ import {
 	updateCustomerApp,
 } from './service.server.ts'
 import {
+	forgetStoreHealthForRegionChange,
 	MAX_APPS_PER_RUN,
 	refreshDueStoreHealth,
 	refreshStoreHealth,
 	REVIEW_INSERT_CHUNK,
 	reviewInsert,
 } from './store-health.server.ts'
+import { loadCustomerAppView } from './view.server.ts'
 
 // Runs just before the publish write, after the refresh re-checked the
 // identity: the interleaving a commit-time check must catch.
@@ -126,6 +128,24 @@ async function newApp(storeUrls?: { app_store?: string; play_store?: string }) {
 	return { appId: created.appId, organization, ids }
 }
 
+/** The drizzle instance behind the `db` proxy, to spy on its methods. */
+function drizzleInstance(): typeof db {
+	void db.select
+	const store = (globalThis as { __remember_epic_web?: Map<string, unknown> })
+		.__remember_epic_web
+	const instance = store?.get('drizzle')
+	if (!instance) throw new Error('no drizzle instance')
+	return instance as typeof db
+}
+
+async function appBinding(organizationId: string) {
+	const [row] = await db
+		.select({ customerApp: Organization.customerApp })
+		.from(Organization)
+		.where(eq(Organization.id, organizationId))
+	return row?.customerApp
+}
+
 async function health(appId: string) {
 	return db
 		.select()
@@ -196,6 +216,7 @@ describe('store health', () => {
 				appId: 'app_1',
 				binding: '{"iosBundleId":"a"}',
 				storeUrls: null,
+				dataRegion: 'us',
 			},
 			'app_store',
 			Array.from({ length: REVIEW_INSERT_CHUNK }, () => review),
@@ -320,6 +341,59 @@ describe('store health', () => {
 			expect((await appRow(appId)).status).toBe('draft')
 		},
 	)
+
+	it('a region change during the store read leaves no health and does not publish', async () => {
+		const { appId, ids, organization } = await newApp({ app_store: APP_STORE })
+		adapters.store.set(ids, 'app_store')
+		const original = adapters.store.fetch.bind(adapters.store)
+		vi.spyOn(adapters.store, 'fetch').mockImplementation(async (app, store) => {
+			const snapshot = await original(app, store)
+			if (store === 'app_store') {
+				// The organization moves to KSA while the US store answers.
+				await db
+					.update(Organization)
+					.set({ dataRegion: 'ksa' })
+					.where(eq(Organization.id, organization.id))
+				await forgetStoreHealthForRegionChange(organization.id)
+			}
+			return snapshot
+		})
+		const result = await refreshStoreHealth(appId, {
+			now: Date.UTC(2026, 0, 3),
+		})
+		expect(result).toMatchObject({ ok: true, published: false })
+		expect(await health(appId)).toEqual([])
+		expect((await appRow(appId)).status).toBe('draft')
+	})
+
+	it('a region change drops the health read in the old country', async () => {
+		const { appId, ids, organization } = await newApp()
+		adapters.store.set(ids, 'app_store')
+		await refreshStoreHealth(appId, { now: Date.UTC(2026, 0, 3) })
+		expect(await health(appId)).toHaveLength(2)
+		await forgetStoreHealthForRegionChange(organization.id)
+		expect(await health(appId)).toEqual([])
+	})
+
+	it('an older attempt finishing last does not replace a newer one', async () => {
+		const { appId, ids } = await newApp()
+		adapters.store.set(ids, 'app_store', { version: '2.0.0' })
+		const newer = Date.UTC(2026, 0, 4)
+		await refreshStoreHealth(appId, { now: newer, force: true })
+		// An earlier attempt that fails, then one that saw an older version.
+		adapters.store.unreachable('app_store')
+		await refreshStoreHealth(appId, { now: newer - HOUR, force: true })
+		adapters.store.reachable('app_store')
+		adapters.store.set(ids, 'app_store', { version: '1.0.0' })
+		await refreshStoreHealth(appId, { now: newer - 2 * HOUR, force: true })
+		const row = (await health(appId)).find((r) => r.store === 'app_store')!
+		expect(row).toMatchObject({
+			status: 'live',
+			version: '2.0.0',
+			lastError: null,
+		})
+		expect(row.lastCheckedAt?.getTime()).toBe(newer)
+	})
 
 	it('does not publish when the identity changes between the re-check and the publish write', async () => {
 		const { appId, ids } = await newApp({ app_store: APP_STORE })
@@ -486,6 +560,114 @@ describe('store health', () => {
 		).toBe(NEW_LINK)
 	})
 
+	it('Marketing reads the links and their health in one read', async () => {
+		const { appId, ids, organization } = await newApp({ app_store: APP_STORE })
+		const NEW_LINK = 'https://apps.apple.com/app/acme/id456'
+		// Before the view's second query: the link changes and a store read
+		// for the new link finds it live.
+		const instance = drizzleInstance()
+		const real = instance.select.bind(instance) as (
+			...args: unknown[]
+		) => unknown
+		let selects = 0
+		const spy = vi.spyOn(instance, 'select').mockImplementation(((
+			...args: never[]
+		) => {
+			selects += 1
+			if (selects !== 2) return real(...args)
+			spy.mockRestore()
+			const calls: Array<[string | symbol, unknown[]]> = []
+			const chain: unknown = new Proxy(
+				{},
+				{
+					get(_target, prop) {
+						if (prop === 'then') {
+							return (
+								resolve: (value: unknown) => void,
+								reject: (error: unknown) => void,
+							) =>
+								(async () => {
+									expect(
+										await updateCustomerApp({
+											appId,
+											storeUrls: { app_store: NEW_LINK },
+										}),
+									).toMatchObject({ ok: true })
+									adapters.store.set(ids, 'app_store')
+									await refreshStoreHealth(appId, {
+										now: Date.UTC(2026, 0, 3),
+									})
+									let builder = real(...args) as Record<
+										string | symbol,
+										(...a: unknown[]) => unknown
+									>
+									for (const [name, callArgs] of calls) {
+										builder = builder[name]!(...callArgs) as typeof builder
+									}
+									return builder
+								})().then(resolve, reject)
+						}
+						return (...callArgs: unknown[]) => {
+							calls.push([prop, callArgs])
+							return chain
+						}
+					},
+				},
+			)
+			return chain
+		}) as never)
+		const view = await loadCustomerAppView(organization.id)
+		const store = view!.stores.find((entry) => entry.store === 'app_store')!
+		// One state: the old link, not yet read (never the old link marked
+		// live by the new link's read).
+		expect(store).toMatchObject({ url: APP_STORE, live: false })
+		expect(store.status).not.toBe('live')
+		const after = await loadCustomerAppView(organization.id)
+		expect(
+			after!.stores.find((entry) => entry.store === 'app_store'),
+		).toMatchObject({ url: NEW_LINK, live: true })
+	})
+
+	it('two concurrent organization page saves with a store read between: the stale one is refused', async () => {
+		const { appId, ids, organization } = await newApp()
+		const readByA = (await appBinding(organization.id)) ?? null
+		const x = JSON.parse(readByA!) as {
+			appleTeamId: string | null
+			iosBundleId: string
+			androidPackage: string
+			androidSha256: string[]
+		}
+		const y = { ...x, iosBundleId: `${x.iosBundleId}.y` }
+		// Save B (read the same X) moves the bundle id to Y and commits.
+		const b = bindingUpdateBatch({
+			organizationId: organization.id,
+			binding: y,
+			read: readByA,
+		})
+		expect((await db.batch(b.statements))[0]).toHaveLength(1)
+		// A store read for Y finds it live.
+		adapters.store.set({ ...ids, iosBundleId: y.iosBundleId }, 'app_store')
+		await refreshStoreHealth(appId, { now: Date.UTC(2026, 0, 3) })
+		expect(
+			(await health(appId)).find((row) => row.store === 'app_store')?.status,
+		).toBe('live')
+		// Save A (team id only, computed from X) commits last: refused, so X
+		// is not restored beside Y's health.
+		const a = bindingUpdateBatch({
+			organizationId: organization.id,
+			binding: { ...x, appleTeamId: 'ABCDE12345' },
+			read: readByA,
+		})
+		expect((await db.batch(a.statements))[0]).toHaveLength(0)
+		expect(await a.explain()).toBe('conflict')
+		expect(JSON.parse((await appBinding(organization.id))!)).toMatchObject({
+			iosBundleId: y.iosBundleId,
+		})
+		expect(
+			(await health(appId)).find((row) => row.store === 'app_store')?.status,
+		).toBe('live')
+	})
+
 	it('an identity change from the organization page drops the old live health', async () => {
 		// Live for the current ids, but not published: no link on record yet.
 		const { appId, ids, organization } = await newApp()
@@ -504,7 +686,7 @@ describe('store health', () => {
 		const write = bindingUpdateBatch({
 			organizationId: organization.id,
 			binding: next,
-			current: { ...next, iosBundleId: ids.iosBundleId },
+			read: (await appBinding(organization.id)) ?? null,
 		})
 		const [[updated]] = await db.batch(write.statements)
 		expect(updated).toBeTruthy()

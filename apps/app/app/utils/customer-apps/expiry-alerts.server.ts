@@ -36,9 +36,15 @@ import { customerAppEnabled } from './invites.server.ts'
  * Only apps the organization publishes under its own developer account
  * (`publisher = 'organization'`) and only while `customer_app.enabled` is on:
  * the platform's own account is the platform's to watch (Admin, Customer
- * apps shows it). One app's failure never stops the others.
+ * apps shows it). One app's failure never stops the others. At most
+ * `MAX_ALERT_CLAIMS_PER_RUN` recipients are claimed per run (alerts not yet
+ * started first); the rest wait for the next daily run (`deferred`). Failed
+ * sends are counted (`sendFailed`) and retried on the next run.
  */
-export async function notifyDueExpiryAlerts(now = Date.now()) {
+export async function notifyDueExpiryAlerts(
+	now = Date.now(),
+	options: { maxClaims?: number } = {},
+) {
 	const apps = await db
 		.select({
 			id: CustomerApp.id,
@@ -48,48 +54,110 @@ export async function notifyDueExpiryAlerts(now = Date.now()) {
 		})
 		.from(CustomerApp)
 		.where(inArray(CustomerApp.status, ['draft', 'published']))
+	// What is due, worked out without the database.
+	const due: Array<{
+		appId: string
+		organizationId: string
+		entityId: string
+		kind: keyof typeof CUSTOMER_APP_ALERT_TYPES
+	}> = []
+	for (const app of apps) {
+		if (!showsAccountChecks(app.publisher)) continue
+		const expiresAt = readAccountSnapshot(
+			app.accountSnapshot,
+		)?.developerAccountExpiresAt
+		if (typeof expiresAt !== 'number') continue
+		const threshold = dueExpiryAlert(expiresAt, now)
+		if (threshold === null) continue
+		due.push({
+			appId: app.id,
+			organizationId: app.organizationId,
+			entityId: `${app.id}:${expiryAlertKey(threshold, expiresAt)}`,
+			kind: CUSTOMER_APP_ALERT_KIND_FOR_THRESHOLD[threshold],
+		})
+	}
+	// Alerts nobody was told about yet go first: an expired account stays
+	// due every day, and its repeat checks must not starve new alerts.
+	const started = new Set<string>()
+	for (let i = 0; i < due.length; i += CLAIM_LOOKUP_CHUNK) {
+		const rows = await db
+			.selectDistinct({ entityId: Notification.entityId })
+			.from(Notification)
+			.where(
+				inArray(
+					Notification.entityId,
+					due.slice(i, i + CLAIM_LOOKUP_CHUNK).map((alert) => alert.entityId),
+				),
+			)
+		for (const row of rows) if (row.entityId) started.add(row.entityId)
+	}
+	due.sort(
+		(a, b) => Number(started.has(a.entityId)) - Number(started.has(b.entityId)),
+	)
+
+	// The D1 work of one run is bounded: each recipient is a claim write
+	// (and an email). What is left waits for the next daily run.
+	let budget = options.maxClaims ?? MAX_ALERT_CLAIMS_PER_RUN
 	let told = 0
 	let failed = 0
-	for (const app of apps) {
+	let sendFailed = 0
+	let deferred = false
+	for (const alert of due) {
+		if (budget <= 0) {
+			deferred = true
+			break
+		}
 		try {
-			if (!showsAccountChecks(app.publisher)) continue
-			const expiresAt = readAccountSnapshot(
-				app.accountSnapshot,
-			)?.developerAccountExpiresAt
-			if (typeof expiresAt !== 'number') continue
-			const threshold = dueExpiryAlert(expiresAt, now)
-			if (threshold === null) continue
-			if (!(await customerAppEnabled(app.organizationId))) continue
-			told += await notify({
-				organizationId: app.organizationId,
-				entityId: `${app.id}:${expiryAlertKey(threshold, expiresAt)}`,
-				kind: CUSTOMER_APP_ALERT_KIND_FOR_THRESHOLD[threshold],
-			})
+			if (!(await customerAppEnabled(alert.organizationId))) continue
+			const outcome = await notify({ ...alert, budget })
+			budget -= outcome.claims
+			told += outcome.told
+			sendFailed += outcome.sendFailed
+			if (outcome.cut) deferred = true
 		} catch {
 			failed += 1
-			console.error('customer-app: expiry alert failed', { appId: app.id })
+			console.error('customer-app: expiry alert failed', {
+				appId: alert.appId,
+			})
 		}
 	}
-	return { apps: apps.length, told, failed }
+	return { apps: apps.length, told, failed, sendFailed, deferred }
 }
+
+/** Claim attempts (one per recipient) per daily run. */
+export const MAX_ALERT_CLAIMS_PER_RUN = 100
+/** Entity ids per lookup, under D1's 100 bound parameters. */
+const CLAIM_LOOKUP_CHUNK = 90
 
 async function notify(input: {
 	organizationId: string
 	entityId: string
 	kind: keyof typeof CUSTOMER_APP_ALERT_TYPES
-}): Promise<number> {
+	budget: number
+}): Promise<{
+	told: number
+	sendFailed: number
+	claims: number
+	/** The budget ran out before every recipient was claimed. */
+	cut: boolean
+}> {
 	const [organization] = await db
 		.select({ slug: Organization.slug })
 		.from(Organization)
 		.where(eq(Organization.id, input.organizationId))
 		.limit(1)
-	if (!organization) return 0
+	if (!organization) return { told: 0, sendFailed: 0, claims: 0, cut: false }
 	const email = customerAppAlertEmail(input.kind)
 	const url = `${readLiveEnv('BASE_URL').replace(/\/$/u, '')}/${organization.slug}${customerAppAlertPath()}`
 	let told = 0
-	for (const recipient of await resolveDomainAlertRecipients(
-		input.organizationId,
-	)) {
+	let sendFailed = 0
+	let claims = 0
+	const recipients = await resolveDomainAlertRecipients(input.organizationId)
+	for (const recipient of recipients) {
+		if (claims >= input.budget) {
+			return { told, sendFailed, claims, cut: true }
+		}
+		claims += 1
 		const inserted = await db
 			.insert(Notification)
 			.values({
@@ -131,9 +199,10 @@ async function notify(input: {
 				entityId: input.entityId,
 				userId: recipient.userId,
 			})
+			sendFailed += 1
 			continue
 		}
 		told += 1
 	}
-	return told
+	return { told, sendFailed, claims, cut: false }
 }

@@ -203,6 +203,13 @@ const identityChanged = () =>
 	)
 
 /** A refused guarded write, as a service failure. */
+function linksChanged(): ServiceFailure {
+	return fail(
+		'store_links_changed',
+		'The store links changed while saving. Reload and try again.',
+	)
+}
+
 async function refusedBinding(
 	guarded: ReturnType<typeof guardedBindingUpdate>,
 ): Promise<ServiceFailure> {
@@ -511,6 +518,12 @@ export async function updateCustomerApp(
 
 	// Health and reviews read for the old id or link are dropped in the same
 	// commit as the change, so no reader sees a new link beside old health.
+	// A save that sets links commits only while the stored links are the
+	// ones it compared with (another save may have replaced them meanwhile).
+	const linksRead =
+		set.storeUrls !== undefined
+			? sql`EXISTS (SELECT 1 FROM "CustomerApp" WHERE "CustomerApp"."id" = ${app.id} AND "CustomerApp"."storeUrls" IS ${app.storeUrls})`
+			: undefined
 	const changed = {
 		app_store: {
 			identity: Boolean(current) && finalIos !== current?.iosBundleId,
@@ -532,6 +545,10 @@ export async function updateCustomerApp(
 			binding,
 			// A draft deleted meanwhile takes no identity with it.
 			appId: app.id,
+			// What the deletes were computed from must still be stored: the
+			// binding and, when this save sets them, the links.
+			read: { binding: organization.customerApp },
+			also: linksRead,
 		})
 		const applied = bindingIs(organization.id, binding)
 		const results = await db.batch([
@@ -548,15 +565,27 @@ export async function updateCustomerApp(
 		])
 		if (results[0].length === 0) return refusedBinding(guarded)
 	} else if (Object.keys(set).length > 0) {
-		const [updated] = await db.batch([
+		// The deletes run first and both check the links this save read: in
+		// one batch they see the same state, so they apply together or not.
+		const [first, ...rest] = [
+			...staleStoreHealthDeletes({
+				app: { appId: app.id },
+				changed,
+				applied: linksRead,
+			}),
 			db
 				.update(CustomerApp)
 				.set(set)
-				.where(eq(CustomerApp.id, app.id))
+				.where(and(eq(CustomerApp.id, app.id), linksRead))
 				.returning({ id: CustomerApp.id }),
-			...staleStoreHealthDeletes({ app: { appId: app.id }, changed }),
-		])
-		if (updated.length === 0) return fail('not_found', 'App not found.')
+		]
+		const results = await db.batch([first!, ...rest])
+		const updated = results.at(-1) as Array<{ id: string }>
+		if (updated.length === 0) {
+			return (await loadApp(app.id))
+				? linksChanged()
+				: fail('not_found', 'App not found.')
+		}
 	}
 	if (identityTouched || set.storeUrls !== undefined) {
 		await purgeSite(organization)
@@ -574,10 +603,15 @@ export async function markCustomerAppPublished(
 	options: {
 		/**
 		 * Automatic publishing: commit only while the organization's binding
-		 * and the app's store links are exactly these stored values (what the
-		 * store read used). Admin's manual publish leaves it out.
+		 * and data region and the app's store links are exactly these stored
+		 * values (what the store read used). Admin's manual publish leaves it
+		 * out.
 		 */
-		expect?: { binding: string | null; storeUrls: string | null }
+		expect?: {
+			binding: string | null
+			storeUrls: string | null
+			dataRegion: string
+		}
 	} = {},
 ): Promise<ServiceResult<{ appId: string }>> {
 	const app = await loadApp(appId)
@@ -599,7 +633,7 @@ export async function markCustomerAppPublished(
 				...(options.expect
 					? [
 							sql`${CustomerApp.storeUrls} IS ${options.expect.storeUrls}`,
-							sql`EXISTS (SELECT 1 FROM "Organization" WHERE "Organization"."id" = ${CustomerApp.organizationId} AND "Organization"."customerApp" IS ${options.expect.binding})`,
+							sql`EXISTS (SELECT 1 FROM "Organization" WHERE "Organization"."id" = ${CustomerApp.organizationId} AND "Organization"."customerApp" IS ${options.expect.binding} AND "Organization"."dataRegion" IS ${options.expect.dataRegion})`,
 						]
 					: []),
 			),

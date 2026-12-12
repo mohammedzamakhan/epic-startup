@@ -241,6 +241,12 @@ export class PublicStoreAdapter implements StoreAdapter {
 	}
 
 	private async play(app: StoreLookup): Promise<StoreSnapshot> {
+		// The saved link must be this package's listing, as for the App Store:
+		// a link to another package never makes this one live.
+		const link = app.storeUrls.play_store
+		if (link !== undefined && playLinkPackage(link) !== app.androidPackage) {
+			throw new StoreUnreachableError('not_found')
+		}
 		const response = await this.request(
 			`https://play.google.com/store/apps/details?id=${encodeURIComponent(app.androidPackage)}&gl=${app.country.toUpperCase()}&hl=en`,
 			'text/html',
@@ -256,6 +262,15 @@ export class PublicStoreAdapter implements StoreAdapter {
 			throw new StoreUnreachableError('bad_response')
 		}
 		return empty('play_store', 'live')
+	}
+}
+
+/** The package a saved Play link opens (`?id=`), or null. */
+function playLinkPackage(link: string): string | null {
+	try {
+		return new URL(link).searchParams.get('id')
+	} catch {
+		return null
 	}
 }
 

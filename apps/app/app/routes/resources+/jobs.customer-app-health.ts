@@ -8,8 +8,8 @@ import { requireInternalCommandAuth } from '#app/utils/internal-command-auth.ser
  * Daily (jobs-cron, shares the `0 3 * * *` trigger): reads the stores of each
  * customer app that is due (at most once a day per app; a store that cannot
  * be reached keeps its last known state), then sends the developer account
- * expiry alerts (30 and 7 days before, and on expiry, once each) and drops
- * tap counts older than the retention window. `INTERNAL_COMMAND_TOKEN`.
+ * expiry alerts (30 and 7 days before, and on expiry, once each; a bounded
+ * number per run) and drops tap counts older than the retention window. `INTERNAL_COMMAND_TOKEN`.
  * Counts only.
  */
 export async function action({ request }: ActionFunctionArgs) {
@@ -18,10 +18,15 @@ export async function action({ request }: ActionFunctionArgs) {
 		return new Response('Method Not Allowed', { status: 405 })
 	}
 	const health = await refreshDueStoreHealth()
-	const alerts = await notifyDueExpiryAlerts()
+	// Pruning is one statement: before the alerts, whose work is bounded per
+	// run, so it never waits behind them.
 	const taps = await pruneOldTaps()
+	const alerts = await notifyDueExpiryAlerts()
 	return Response.json({
-		success: health.failed === 0 && alerts.failed === 0,
+		// A failed email is retried on the next run, but this run did not
+		// deliver it: not a success.
+		success:
+			health.failed === 0 && alerts.failed === 0 && alerts.sendFailed === 0,
 		health,
 		alerts,
 		taps,

@@ -183,6 +183,8 @@ const APP_ROUTE_SLUGS = new Set([
 	'complete-name',
 	'profile',
 	'shop',
+	// Answers by device from the site payload: no CMS page lookup.
+	'get-app',
 	// Generated per site (src/pages): never a CMS page.
 	'robots.txt',
 	'sitemap.xml',

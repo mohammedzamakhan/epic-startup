@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { action as healthJob } from '#app/routes/resources+/jobs.customer-app-health.ts'
 import { readLiveEnv } from '#app/utils/env.server.ts'
 import { insertTestUser } from '#tests/dashboard-utils.ts'
+import { consoleError } from '#tests/setup/setup-test-env.ts'
 import { createTestOrganization } from '#tests/test-utils.ts'
 import { createMockCustomerAppAdapters } from './adapters.mock.server.ts'
 import { setCustomerAppAdapters } from './adapters.select.server.ts'
@@ -89,24 +90,54 @@ describe('developer account expiry alerts', () => {
 	it('retries a failed email on the next run instead of losing it', async () => {
 		const { user } = await appWithAccount({ expiresAt: NOW + 6 * DAY })
 		vi.mocked(sendEmail).mockRejectedValueOnce(new Error('provider down'))
-		const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
-		expect((await notifyDueExpiryAlerts(NOW)).told).toBe(0)
+		// The shared guard stays on: only the expected log is let through.
+		consoleError.mockImplementationOnce(() => {})
+		expect(await notifyDueExpiryAlerts(NOW)).toMatchObject({
+			told: 0,
+			sendFailed: 1,
+		})
 		expect(await notificationsOf(user.id)).toHaveLength(0)
+		expect(consoleError).toHaveBeenCalledTimes(1)
 		// Logged with ids only, never the address.
-		expect(JSON.stringify(errors.mock.calls)).toContain(user.id)
-		expect(JSON.stringify(errors.mock.calls)).not.toContain(user.email)
-		errors.mockRestore()
+		expect(JSON.stringify(consoleError.mock.calls)).toContain(user.id)
+		expect(JSON.stringify(consoleError.mock.calls)).not.toContain(user.email)
 
 		vi.mocked(sendEmail).mockResolvedValueOnce({
 			status: 'error',
 			error: { name: 'rate_limit', message: 'slow down' },
 		} as never)
-		expect((await notifyDueExpiryAlerts(NOW + DAY)).told).toBe(0)
+		consoleError.mockImplementationOnce(() => {})
+		expect(await notifyDueExpiryAlerts(NOW + DAY)).toMatchObject({
+			told: 0,
+			sendFailed: 1,
+		})
 		expect(await notificationsOf(user.id)).toHaveLength(0)
+		expect(consoleError).toHaveBeenCalledTimes(2)
 
-		expect((await notifyDueExpiryAlerts(NOW + 2 * DAY)).told).toBe(1)
+		expect(await notifyDueExpiryAlerts(NOW + 2 * DAY)).toMatchObject({
+			told: 1,
+			sendFailed: 0,
+		})
 		expect(await notificationsOf(user.id)).toHaveLength(1)
 		expect(sendEmail).toHaveBeenCalledTimes(3)
+	})
+
+	it('claims at most a budget of alerts per run and continues on the next', async () => {
+		const first = await appWithAccount({ expiresAt: NOW + 6 * DAY })
+		const second = await appWithAccount({ expiresAt: NOW + 6 * DAY })
+		const mine = async () =>
+			(await notificationsOf(first.user.id)).length +
+			(await notificationsOf(second.user.id)).length
+		expect(await notifyDueExpiryAlerts(NOW, { maxClaims: 1 })).toMatchObject({
+			deferred: true,
+		})
+		expect(await mine()).toBe(1)
+		await notifyDueExpiryAlerts(NOW + DAY, { maxClaims: 1 })
+		expect(await mine()).toBe(2)
+		// Alerts already sent are checked again but never repeated.
+		await notifyDueExpiryAlerts(NOW + 2 * DAY, { maxClaims: 10 })
+		expect(await mine()).toBe(2)
+		expect(sendEmail).toHaveBeenCalledTimes(2)
 	})
 
 	it('sends the 7 day and the expired alerts as the date comes closer', async () => {

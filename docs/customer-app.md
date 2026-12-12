@@ -161,6 +161,9 @@ package name. No store account credentials are used.
 - **Store country.** The organization's data region picks the catalog: `ksa`
   reads the Saudi App Store (`country=sa`) and Google Play with `gl=SA`; every
   other region reads `us`. Apps are often listed only in their home country.
+  Changing the data region drops the app's store health (it was read in the old
+  country), and a read in flight for the old region writes nothing and cannot
+  publish (the health, review and publish writes check the region).
 - A store that cannot be reached, answers with a page we cannot read (for
   example a consent page), or does not list the app (`not_found`) keeps its last
   known state: only `lastCheckedAt` and `lastError` change. A miss is **never**
@@ -178,8 +181,15 @@ package name. No store account credentials are used.
   links are still the ones the stores were read with; otherwise the app stays a
   draft and the next read decides. Admin's "Mark as published" has no such
   check. Every health and review write is an `INSERT ... SELECT ... WHERE` that
-  applies only while the binding and the store links are what the read used, so
-  a read that was in flight during a change never writes stale health back.
+  applies only while the binding, the store links and the data region are what
+  the read used, so a read that was in flight during a change never writes stale
+  health back. An older read that finishes after a newer one changes nothing
+  (`lastCheckedAt` only moves forward).
+- A save that changes the ids or the links commits only while the stored binding
+  (and, when it sets links, the stored links) are still the ones it read: what
+  it drops is computed from them, so a save that raced another is refused
+  (`identity_changed`, `store_links_changed`, or "changed" on Admin's
+  organization page) instead of restoring old values beside new health.
 - A saved App Store link must be this app's listing: it needs the numeric
   `id<digits>` (`app_store_link_without_id` on save otherwise), and when that id
   differs from the lookup's `trackId`, or a link reaching the adapter has none,
@@ -188,7 +198,8 @@ package name. No store account credentials are used.
   website hides the App Store, and no stored health counts for it) until a link
   with an id is saved.
 - Play counts as live only when the page's `<link rel="canonical">` href is the
-  package's own details URL. Apple result rows that are not results are a
+  package's own details URL, and a saved Play link must open that package
+  (`not_found` otherwise). Apple result rows that are not results are a
   `bad_response`; reviews without a date are skipped.
 - Only a store read failure is an outage (`lastError`). A database error while
   saving reaches the job, which counts the app as failed.
@@ -216,8 +227,13 @@ each gets an App bell notification (types `customer-app-expiring-30`,
 `customer-app-expiring-7`, `customer-app-expired`, opening Marketing, Customer
 app) and an email. The notification row's unique key
 (`developer_account:<threshold>:<expiry date>`) makes each alert send once, and
-a renewed date starts over. Admin keeps its "Account needs attention" badge.
-Apps the platform publishes get no alert: the platform team renews.
+a renewed date starts over. Admin keeps its "Account needs attention" badge. One
+run claims at most 100 recipients (alerts nobody was told about yet go first);
+the rest wait for the next day. A failed email releases its claim, is counted as
+`sendFailed` (the job then reports `success: false`) and is sent again on the
+next run. Recipients are the first 20 members who can update settings, the same
+cap as the domain alerts. Apps the platform publishes get no alert: the platform
+team renews.
 
 ## Website invitations and tap counts
 
