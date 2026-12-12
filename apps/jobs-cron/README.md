@@ -48,13 +48,14 @@ as success, and a missing `PHOTO_QUALITY_WORKFLOW` binding answers 503 (staging
 declares its own binding: workflows are not inherited by named environments).
 `PhotoQualityWorkflow` scores one organization's library photos in at most 24
 batches, 20 seconds apart, each a retried step (2 retries, exponential from 60
-seconds); an answer that is not valid counts fails the step. It stops when the
-daily limit is reached (`limited`). Otherwise, when nothing remains, a batch
-processes nothing or 23 batches have run, it sleeps until its 10-minute bucket
-closes and runs one final pass (the 24th batch is always kept for it), so a
-start that joined the instance is still served. It adds no cron slot: the hourly
-`0 * * * *` trigger also posts an empty body to the job route
-(`Photo quality sweep`). The payload is an id only.
+seconds); an answer that is not valid counts fails the step. Reaching the daily
+limit (`limited`) does not stop it on its own: `remaining` then counts only
+photos judged without the model. When nothing remains, a batch processes nothing
+or 23 batches have run, it sleeps until its 10-minute bucket closes and runs one
+final pass (the 24th batch is always kept for it), so a start that joined the
+instance is still served. It adds no cron slot: the hourly `0 * * * *` trigger
+also posts an empty body to the job route (`Photo quality sweep`). The payload
+is an id only.
 
 ## Secrets
 

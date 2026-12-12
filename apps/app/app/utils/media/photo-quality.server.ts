@@ -418,7 +418,22 @@ export async function processPhotoQualityForOrganization(
 		let image: Awaited<ReturnType<typeof readStoredMediaImage>> | null = null
 		if (!knownSmall || width === null || height === null) {
 			try {
-				image = await withTimeout(readImage(row), PHOTO_QUALITY_READ_TIMEOUT_MS)
+				// Abort the read at the deadline, so a hung request does not keep
+				// running past the pool's limit; the race still ends a reader
+				// that ignores the signal.
+				const controller = new AbortController()
+				const deadline = setTimeout(
+					() => controller.abort(new Error('Image read timed out.')),
+					PHOTO_QUALITY_READ_TIMEOUT_MS,
+				)
+				try {
+					image = await withTimeout(
+						readImage(row, { signal: controller.signal }),
+						PHOTO_QUALITY_READ_TIMEOUT_MS,
+					)
+				} finally {
+					clearTimeout(deadline)
+				}
 				if (width === null || height === null) {
 					const bytes = image.data
 					const detected = detectRasterImage(

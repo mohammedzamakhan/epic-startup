@@ -625,7 +625,13 @@ describe('photo quality job', () => {
 		try {
 			const { organization } = await setup()
 			const asset = await photo(organization.id)
-			const hanging = vi.fn(() => new Promise<never>(() => {}))
+			let signal: AbortSignal | undefined
+			const hanging = vi.fn(
+				(_asset: unknown, options?: { signal?: AbortSignal }) => {
+					signal = options?.signal
+					return new Promise<never>(() => {})
+				},
+			)
 			const pending = processPhotoQualityForOrganization(organization.id, {
 				analyzer: createMockPhotoQualityAnalyzer({ score: 70 }),
 				readImage: hanging as never,
@@ -633,6 +639,8 @@ describe('photo quality job', () => {
 			})
 			await vi.advanceTimersByTimeAsync(PHOTO_QUALITY_READ_TIMEOUT_MS + 1)
 			const result = await pending
+			// The read itself is cancelled at the deadline, not just abandoned.
+			expect(signal?.aborted).toBe(true)
 			expect(result.processed).toBe(1)
 			const row = await reload(asset.id)
 			expect(row.qualityAttempts).toBe(1)

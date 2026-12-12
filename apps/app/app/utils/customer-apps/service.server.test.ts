@@ -986,6 +986,49 @@ describe('review fixes', () => {
 })
 
 describe('create failures', () => {
+	it('gives two organizations whose long slugs share a 63-character prefix distinct app slugs', async () => {
+		const prefix = `${'b'.repeat(55)}-${crypto.randomUUID().slice(0, 7)}`
+		const slugs: string[] = []
+		for (const tail of ['north', 'south']) {
+			const { user, organization } = await publishedOrg()
+			await db
+				.update(Organization)
+				.set({ slug: `${prefix}-${tail}` })
+				.where(eq(Organization.id, organization.id))
+			const created = await createCustomerApp({
+				organizationId: organization.id,
+				actorId: user.id,
+			})
+			expect(created).toMatchObject({ ok: true })
+			const [app] = await db
+				.select({ slug: CustomerApp.slug })
+				.from(CustomerApp)
+				.where(eq(CustomerApp.organizationId, organization.id))
+			slugs.push(app!.slug)
+		}
+		expect(slugs).toEqual([prefix, `${prefix.slice(0, 61)}-2`])
+	})
+
+	it('a slug the operator typed is never changed: a taken one is refused', async () => {
+		const first = await publishedOrg()
+		const slug = `typed-${crypto.randomUUID().slice(0, 8)}`
+		expect(
+			await createCustomerApp({
+				organizationId: first.organization.id,
+				actorId: first.user.id,
+				slug,
+			}),
+		).toMatchObject({ ok: true })
+		const second = await publishedOrg()
+		expect(
+			await createCustomerApp({
+				organizationId: second.organization.id,
+				actorId: second.user.id,
+				slug,
+			}),
+		).toMatchObject({ ok: false, code: 'slug_taken' })
+	})
+
 	it('derives a valid app slug from an organization slug longer than an app slug may be', async () => {
 		const { user, organization } = await publishedOrg()
 		// Organization slugs have no length limit; app slugs stop at 63.

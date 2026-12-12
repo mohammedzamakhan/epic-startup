@@ -102,18 +102,43 @@ describe('PhotoQualityWorkflow', () => {
 		])
 	})
 
-	it('stops when the daily limit is reached, leaving the rest to the sweep', async () => {
+	it('keeps going past the daily limit while photos that need no model remain', async () => {
+		// The budget is used up, but `remaining` counts only photos judged
+		// without the model: the workflow drains them.
+		const fetchMock = vi
+			.fn()
+			.mockImplementationOnce(async () =>
+				answer({ processed: 6, remaining: 7, limited: true }),
+			)
+			.mockImplementationOnce(async () =>
+				answer({ processed: 6, remaining: 1, limited: true }),
+			)
+			.mockImplementationOnce(async () =>
+				answer({ processed: 1, remaining: 0, limited: true }),
+			)
+			.mockImplementation(async () =>
+				answer({ processed: 0, remaining: 0, limited: true }),
+			)
+		const { result, stepSleep, stepSleepUntil } = run(fetchMock)
+		const outcome = await result
+		// Three batches drain the queue, then the final pass.
+		expect(fetchMock).toHaveBeenCalledTimes(4)
+		expect(stepSleep).toHaveBeenCalledTimes(2)
+		expect(stepSleepUntil).toHaveBeenCalledTimes(1)
+		expect(outcome).not.toHaveProperty('stopped')
+	})
+
+	it('at the daily limit with nothing left that needs no model, goes straight to the final pass', async () => {
 		const fetchMock = vi
 			.fn()
 			.mockImplementation(async () =>
-				answer({ processed: 4, remaining: 30, limited: true }),
+				answer({ processed: 4, remaining: 0, limited: true }),
 			)
 		const { result, stepSleep, stepSleepUntil } = run(fetchMock)
 		await result
-		expect(fetchMock).toHaveBeenCalledTimes(1)
+		expect(fetchMock).toHaveBeenCalledTimes(2)
 		expect(stepSleep).not.toHaveBeenCalled()
-		// The hourly sweep resumes it; no final pass.
-		expect(stepSleepUntil).not.toHaveBeenCalled()
+		expect(stepSleepUntil).toHaveBeenCalledTimes(1)
 	})
 
 	it('stops when a batch makes no progress, after one final pass', async () => {

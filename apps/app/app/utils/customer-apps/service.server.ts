@@ -263,6 +263,33 @@ export type CreateAppInput = {
 	listingText?: { subtitle?: string; description?: string }
 }
 
+/** Whether no app uses this slug yet. */
+async function appSlugFree(slug: string) {
+	const [taken] = await db
+		.select({ id: CustomerApp.id })
+		.from(CustomerApp)
+		.where(eq(CustomerApp.slug, slug))
+		.limit(1)
+	return !taken
+}
+
+/** Suggested slugs tried before giving up (`slug`, then `-2` to `-10`). */
+const SUGGESTED_SLUG_TRIES = 10
+
+/**
+ * The suggested slug, or the first free `<slug>-2`, `<slug>-3`, ... cut to
+ * fit the 63-character rule; null when every try is taken.
+ */
+async function firstFreeAppSlug(suggested: string) {
+	for (let n = 1; n <= SUGGESTED_SLUG_TRIES; n += 1) {
+		const suffix = n === 1 ? '' : `-${n}`
+		const base = suggested.slice(0, 63 - suffix.length).replace(/-+$/, '')
+		const candidate = `${base || 'app'}${suffix}`
+		if (await appSlugFree(candidate)) return candidate
+	}
+	return null
+}
+
 export async function createCustomerApp(
 	input: CreateAppInput,
 ): Promise<ServiceResult<{ appId: string }>> {
@@ -307,12 +334,16 @@ export async function createCustomerApp(
 	})
 	if (!identity.ok) return identity
 
-	const [slugTaken] = await db
-		.select({ id: CustomerApp.id })
-		.from(CustomerApp)
-		.where(eq(CustomerApp.slug, slug.data))
-		.limit(1)
-	if (slugTaken) {
+	// A slug the operator typed is theirs to change. The suggested one is cut
+	// from the organization slug, so two long organization slugs can share
+	// it: then the next free `-2`, `-3`, ... is used instead.
+	const appSlug =
+		input.slug === undefined
+			? await firstFreeAppSlug(slug.data)
+			: (await appSlugFree(slug.data))
+				? slug.data
+				: null
+	if (!appSlug) {
 		return fail('slug_taken', 'This app slug is already used by another app.')
 	}
 
@@ -338,7 +369,7 @@ export async function createCustomerApp(
 	const values = [
 		appId, // id
 		organization.id, // organizationId
-		slug.data, // slug
+		appSlug, // slug
 		displayName.data, // displayName
 		'1.0.0', // marketingVersion
 		'draft', // status

@@ -70,9 +70,10 @@ export function readBatchResult(value: unknown): PhotoQualityBatchResult {
  * (flag `media.photo_quality`). The App does the work (it holds the photos
  * and the vision model) in small batches; this Workflow only wakes it with
  * the organization id, pauses between batches and retries when it is
- * unreachable. It stops when nothing is left,
- * when the organization's daily limit is reached (the hourly sweep resumes it
- * the next day) or when a batch makes no progress. No cron slot is used. The
+ * unreachable. It stops when nothing is left that can progress (once the
+ * daily limit is reached, only photos judged without the model count; the
+ * hourly sweep resumes the rest the next day) or when a batch makes no
+ * progress. No cron slot is used. The
  * payload is an id: no photo, no organization data.
  *
  * A start inside the same window is absorbed by this instance, even once it
@@ -129,7 +130,9 @@ export class PhotoQualityWorkflow extends WorkflowEntrypoint<
 		for (let index = 0; index < mainBatches; index += 1) {
 			const result = await runBatch(`batch-${index}`)
 			batches += 1
-			if (result.limited) return { batches, ...result }
+			// `limited` alone never stops it: once the daily budget is used up,
+			// `remaining` counts only photos judged without the model, so a
+			// batch that made progress with more of those left keeps going.
 			if (result.remaining === 0 || result.processed === 0) break
 			if (index < mainBatches - 1) {
 				await step.sleep(`pause-${index}`, PHOTO_QUALITY_PAUSE)
@@ -145,7 +148,7 @@ export class PhotoQualityWorkflow extends WorkflowEntrypoint<
 		)
 		const last = await runBatch(`batch-${batches}`)
 		batches += 1
-		return last.remaining > 0 && !last.limited
+		return last.remaining > 0
 			? { batches, ...last, stopped: 'batch_cap' }
 			: { batches, ...last }
 	}
