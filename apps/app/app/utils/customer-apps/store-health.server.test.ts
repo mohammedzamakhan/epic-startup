@@ -14,7 +14,11 @@ import { createTestOrganization } from '#tests/test-utils.ts'
 import { createMockCustomerAppAdapters } from './adapters.mock.server.ts'
 import { setCustomerAppAdapters } from './adapters.select.server.ts'
 import { loadPublicCustomerAppInvite } from './invites.server.ts'
-import { createCustomerApp, updateCustomerApp } from './service.server.ts'
+import {
+	createCustomerApp,
+	type markCustomerAppPublished,
+	updateCustomerApp,
+} from './service.server.ts'
 import {
 	MAX_APPS_PER_RUN,
 	refreshDueStoreHealth,
@@ -22,6 +26,28 @@ import {
 	REVIEW_INSERT_CHUNK,
 	reviewInsert,
 } from './store-health.server.ts'
+
+// Runs just before the publish write, after the refresh re-checked the
+// identity: the interleaving a commit-time check must catch.
+const beforePublish = vi.hoisted(() => ({
+	hook: null as null | (() => Promise<void>),
+}))
+vi.mock('./service.server.ts', async (importOriginal) => {
+	const actual = await importOriginal<{
+		markCustomerAppPublished: typeof markCustomerAppPublished
+	}>()
+	return {
+		...actual,
+		markCustomerAppPublished: async (
+			...args: Parameters<typeof actual.markCustomerAppPublished>
+		) => {
+			const hook = beforePublish.hook
+			beforePublish.hook = null
+			if (hook) await hook()
+			return actual.markCustomerAppPublished(...args)
+		},
+	}
+})
 
 vi.mock('#app/utils/sites/kv-cache.server.ts', () => ({
 	purgeOrganizationSiteCache: vi.fn(async () => true),
@@ -274,6 +300,27 @@ describe('store health', () => {
 		},
 	)
 
+	it('does not publish when the identity changes between the re-check and the publish write', async () => {
+		const { appId, ids } = await newApp({ app_store: APP_STORE })
+		adapters.store.set(ids, 'app_store')
+		beforePublish.hook = async () => {
+			const updated = await updateCustomerApp({
+				appId,
+				iosBundleId: 'com.other.late',
+			})
+			if (!updated.ok) throw new Error(updated.message)
+		}
+		const result = await refreshStoreHealth(appId, {
+			now: Date.UTC(2026, 0, 3),
+		})
+		expect(result).toMatchObject({ ok: true, published: false })
+		expect((await appRow(appId)).status).toBe('draft')
+		// The draft keeps its new ids: nothing froze the old ones.
+		expect(
+			await updateCustomerApp({ appId, iosBundleId: 'com.other.later' }),
+		).toMatchObject({ ok: true })
+	})
+
 	it('stores many reviews across insert chunks, each once', async () => {
 		const { appId, ids } = await newApp()
 		const review = (n: number) => ({
@@ -361,6 +408,34 @@ describe('store health', () => {
 		expect(
 			(await loadPublicCustomerAppInvite(organization.id))?.stores.app_store,
 		).toBe(APP_STORE)
+	})
+
+	it('ignores a live row whose stored App Store link has no id', async () => {
+		const { appId, ids, organization } = await newApp({ app_store: APP_STORE })
+		await db.insert(ConfigFlag).values({
+			key: 'customer_app.enabled',
+			value: true,
+			level: 'organization',
+			organizationId: organization.id,
+		})
+		adapters.store.set(ids, 'app_store')
+		await refreshStoreHealth(appId, { now: Date.UTC(2026, 0, 3) })
+		expect(
+			(await loadPublicCustomerAppInvite(organization.id))?.stores.app_store,
+		).toBe(APP_STORE)
+		// A link saved before ids were required: it cannot be verified, so the
+		// stored live row no longer puts it on the website.
+		await db
+			.update(CustomerApp)
+			.set({
+				storeUrls: JSON.stringify({
+					app_store: 'https://apps.apple.com/app/acme',
+				}),
+			})
+			.where(eq(CustomerApp.id, appId))
+		expect(
+			(await loadPublicCustomerAppInvite(organization.id))?.stores.app_store,
+		).toBeUndefined()
 	})
 
 	it('reads each app at most once in the interval unless forced', async () => {

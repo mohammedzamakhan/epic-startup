@@ -11,6 +11,8 @@ import {
 	bindCloudflareD1,
 	CustomerApp,
 	CustomerAppBuild,
+	CustomerAppStoreHealth,
+	CustomerAppStoreReview,
 	db,
 	eq,
 	Organization,
@@ -290,5 +292,118 @@ describe('customer app registry on the D1 driver', () => {
 		})
 		const retry = await retryFailedBuilds({ release: '1.0.0-1', actorId: null })
 		expect(retry.summary).toMatchObject({ total: 1, succeeded: 1 })
+	})
+
+	describe('store links and stale health commit together', () => {
+		const LINK_A = 'https://apps.apple.com/app/acme/id1'
+		const LINK_B = 'https://apps.apple.com/app/acme/id2'
+
+		async function appWithHealth() {
+			const { user, organization } = await publishedOrg()
+			const id = suffix()
+			const created = await createCustomerApp({
+				organizationId: organization.id,
+				actorId: user.id,
+				iosBundleId: `com.d1.h${id}`,
+				androidPackage: `com.d1.h${id}`,
+			})
+			if (!created.ok) throw new Error('create failed')
+			const appId = created.appId
+			expect(
+				await updateCustomerApp({ appId, storeUrls: { app_store: LINK_A } }),
+			).toMatchObject({ ok: true })
+			await db.insert(CustomerAppStoreHealth).values({
+				appId,
+				store: 'app_store',
+				status: 'live',
+				ratingCount: 0,
+			})
+			await db.insert(CustomerAppStoreReview).values({
+				appId,
+				store: 'app_store',
+				externalId: `r${id}`,
+				rating: 5,
+				body: 'Great',
+				reviewedAt: new Date(),
+			})
+			return { appId, organization, id }
+		}
+
+		async function state(appId: string, organizationId: string) {
+			const [app] = await db
+				.select({ storeUrls: CustomerApp.storeUrls })
+				.from(CustomerApp)
+				.where(eq(CustomerApp.id, appId))
+			const health = await db
+				.select({ status: CustomerAppStoreHealth.status })
+				.from(CustomerAppStoreHealth)
+				.where(eq(CustomerAppStoreHealth.appId, appId))
+			const reviews = await db
+				.select({ id: CustomerAppStoreReview.id })
+				.from(CustomerAppStoreReview)
+				.where(eq(CustomerAppStoreReview.appId, appId))
+			return {
+				link: (JSON.parse(app!.storeUrls ?? '{}') as { app_store?: string })
+					.app_store,
+				ios: (await bindingOf(organizationId))?.iosBundleId,
+				health: health.map((row) => row.status),
+				reviews: reviews.length,
+			}
+		}
+
+		/** Makes every health delete fail, so a write that is not atomic shows. */
+		async function withFailingHealthDelete(run: () => Promise<unknown>) {
+			await d1!.exec(
+				`CREATE TRIGGER "test_health_delete_fails" BEFORE DELETE ON "CustomerAppStoreHealth" BEGIN SELECT RAISE(ABORT, 'health delete failed'); END`,
+			)
+			try {
+				await expect(run()).rejects.toThrow()
+			} finally {
+				await d1!.exec(`DROP TRIGGER "test_health_delete_fails"`)
+			}
+		}
+
+		it('drops the old health in the same commit as a new link', async () => {
+			const { appId, organization } = await appWithHealth()
+			expect(
+				await updateCustomerApp({ appId, storeUrls: { app_store: LINK_B } }),
+			).toMatchObject({ ok: true })
+			expect(await state(appId, organization.id)).toMatchObject({
+				link: LINK_B,
+				health: [],
+				reviews: 1,
+			})
+		})
+
+		it('never leaves a new link beside the old health', async () => {
+			const { appId, organization } = await appWithHealth()
+			await withFailingHealthDelete(() =>
+				updateCustomerApp({ appId, storeUrls: { app_store: LINK_B } }),
+			)
+			expect(await state(appId, organization.id)).toMatchObject({
+				link: LINK_A,
+				health: ['live'],
+			})
+		})
+
+		it('drops health and reviews in the same commit as a new bundle id', async () => {
+			const { appId, organization, id } = await appWithHealth()
+			await withFailingHealthDelete(() =>
+				updateCustomerApp({ appId, iosBundleId: `com.d1.n${id}` }),
+			)
+			expect(await state(appId, organization.id)).toMatchObject({
+				ios: `com.d1.h${id}`,
+				health: ['live'],
+				reviews: 1,
+			})
+			expect(
+				await updateCustomerApp({ appId, iosBundleId: `com.d1.n${id}` }),
+			).toMatchObject({ ok: true })
+			expect(await state(appId, organization.id)).toMatchObject({
+				ios: `com.d1.n${id}`,
+				health: [],
+				reviews: 0,
+			})
+		})
 	})
 })

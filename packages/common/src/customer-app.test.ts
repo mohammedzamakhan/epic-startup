@@ -1,6 +1,7 @@
 import { generateKeyPairSync } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import {
+	appStoreLinkId,
 	buildCustomerAppConfig,
 	canBuildApp,
 	canDeleteApp,
@@ -12,6 +13,7 @@ import {
 	evaluateAccountChecks,
 	rebuildRequiredForBuilds,
 	identifiersLocked,
+	isAppStoreLinkWithoutId,
 	parseCredentialUpload,
 	parseStoreUrl,
 	pkcs8PrivateKeySize,
@@ -209,6 +211,34 @@ describe('store links', () => {
 		).toBe(false)
 		expect(readStoreUrls('{"app_store":"https://evil.example/x"}')).toEqual({})
 		expect(readStoreUrls('not json')).toEqual({})
+	})
+
+	it('needs the numeric listing id in an App Store link', () => {
+		// Without the id the listing cannot be matched to the bundle id, so
+		// the link is refused on save and ignored when read back.
+		for (const url of [
+			'https://apps.apple.com/us/app/acme',
+			'https://apps.apple.com/us/developer/acme',
+			'https://apps.apple.com/us/app/acme/idabc',
+			'https://apps.apple.com/us/app/acme/id',
+		]) {
+			expect(parseStoreUrl('app_store', url)).toBeNull()
+			expect(isAppStoreLinkWithoutId(url)).toBe(true)
+		}
+		expect(
+			readStoreUrls('{"app_store":"https://apps.apple.com/us/app/acme"}'),
+		).toEqual({})
+		expect(
+			storeUrlsSchema.safeParse({
+				app_store: 'https://apps.apple.com/us/app/acme',
+			}).success,
+		).toBe(false)
+		expect(appStoreLinkId('https://apps.apple.com/us/app/acme/id123')).toBe(123)
+		expect(appStoreLinkId('https://apps.apple.com/us/app/acme')).toBeNull()
+		expect(
+			isAppStoreLinkWithoutId('https://apps.apple.com/us/app/acme/id123'),
+		).toBe(false)
+		expect(isAppStoreLinkWithoutId('https://evil.example/x')).toBe(false)
 	})
 })
 

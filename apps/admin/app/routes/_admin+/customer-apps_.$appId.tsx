@@ -252,7 +252,7 @@ function DetailsCard({
 								id={id}
 								name="appStoreUrl"
 								defaultValue={app.storeUrls.app_store ?? ''}
-								placeholder="https://apps.apple.com/…"
+								placeholder="https://apps.apple.com/app/…/id123456789"
 							/>
 						)}
 					</Field>

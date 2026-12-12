@@ -137,6 +137,20 @@ describe('PublicStoreAdapter, App Store', () => {
 				'app_store',
 			),
 		).rejects.toMatchObject({ code: 'not_found' })
+		// A stored link without the numeric id (saved before ids were
+		// required) cannot be matched, so it never proves the app live.
+		for (const link of [
+			'https://apps.apple.com/us/app/acme',
+			'https://apps.apple.com/us/developer/acme',
+		]) {
+			const unverifiable = new PublicStoreAdapter(routed(routes).fetchImpl)
+			await expect(
+				unverifiable.fetch(
+					{ ...lookup, storeUrls: { app_store: link } },
+					'app_store',
+				),
+			).rejects.toMatchObject({ code: 'not_found' })
+		}
 		const same = new PublicStoreAdapter(routed(routes).fetchImpl)
 		for (const link of [
 			'https://apps.apple.com/us/app/acme/id42',

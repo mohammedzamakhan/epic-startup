@@ -1,4 +1,7 @@
-import { type CustomerAppStore } from '@repo/common/customer-app'
+import {
+	appStoreLinkId,
+	type CustomerAppStore,
+} from '@repo/common/customer-app'
 import { readLiveEnv } from '#app/utils/env.server.ts'
 import {
 	type BuildAdapter,
@@ -208,8 +211,9 @@ export class PublicStoreAdapter implements StoreAdapter {
 		if (!hit) throw new StoreUnreachableError('not_found')
 		// The saved link must be this app's listing: a link to another app
 		// never makes this one live (the website would open the wrong app).
-		const linked = appStoreLinkId(app.storeUrls.app_store)
-		if (linked !== null && linked !== hit.trackId) {
+		// A link without the numeric id cannot be matched, so it proves nothing.
+		const link = app.storeUrls.app_store
+		if (link !== undefined && appStoreLinkId(link) !== hit.trackId) {
 			throw new StoreUnreachableError('not_found')
 		}
 		let reviews: StoreReview[] = []
@@ -253,27 +257,6 @@ export class PublicStoreAdapter implements StoreAdapter {
 		}
 		return empty('play_store', 'live')
 	}
-}
-
-/**
- * The numeric App Store id of a saved link (`.../app/<name>/id123`), from
- * the path segment that is `id` followed by digits; null without one.
- */
-export function appStoreLinkId(link: string | undefined): number | null {
-	if (!link) return null
-	let path: string
-	try {
-		path = new URL(link).pathname
-	} catch {
-		return null
-	}
-	for (const segment of path.split('/')) {
-		const digits = segment.startsWith('id') ? segment.slice(2) : ''
-		if (digits && [...digits].every((c) => c >= '0' && c <= '9')) {
-			return Number(digits)
-		}
-	}
-	return null
 }
 
 /**

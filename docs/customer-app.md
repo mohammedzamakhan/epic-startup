@@ -170,16 +170,23 @@ package name. No store account credentials are used.
   clear its store link in Admin, which hides it from the website.
 - Health describes one app at one listing. Changing a draft's bundle id or
   package drops that store's health and reviews; changing a store link drops
-  that store's health. The store is read again and shows on the website only
-  once it is live. A Google Play link must name the app's own package
-  (`store_url_mismatch` otherwise). Automatic publishing also re-reads the
-  identity and skips an app whose ids changed during the read. Every health and
-  review write is an `INSERT ... SELECT ... WHERE` that applies only while the
-  binding and the store links are what the read used, so a read that was in
-  flight during a change never writes stale health back.
-- A saved App Store link must be this app's listing: when its `id<digits>`
-  differs from the lookup's `trackId`, the read is `not_found` (last state
-  kept), never live.
+  that store's health. The deletes commit in the same batch as the new ids or
+  link, so no reader sees a new link beside the old health. The store is read
+  again and shows on the website only once it is live. A Google Play link must
+  name the app's own package (`store_url_mismatch` otherwise). Automatic
+  publishing checks, in the publish write itself, that the binding and store
+  links are still the ones the stores were read with; otherwise the app stays a
+  draft and the next read decides. Admin's "Mark as published" has no such
+  check. Every health and review write is an `INSERT ... SELECT ... WHERE` that
+  applies only while the binding and the store links are what the read used, so
+  a read that was in flight during a change never writes stale health back.
+- A saved App Store link must be this app's listing: it needs the numeric
+  `id<digits>` (`app_store_link_without_id` on save otherwise), and when that id
+  differs from the lookup's `trackId`, or a link reaching the adapter has none,
+  the read is `not_found` (last state kept), never live. A link saved before ids
+  were required is ignored when read back (Admin shows the field empty, the
+  website hides the App Store, and no stored health counts for it) until a link
+  with an id is saved.
 - Play counts as live only when the page's `<link rel="canonical">` href is the
   package's own details URL. Apple result rows that are not results are a
   `bad_response`; reviews without a date are skipped.

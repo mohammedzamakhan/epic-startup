@@ -84,6 +84,10 @@ export function resultMessage(
 			return _(msg`Archived apps cannot be built or published.`)
 		case 'invalid_store_url':
 			return _(msg`That is not a valid store link.`)
+		case 'app_store_link_without_id':
+			return _(
+				msg`Use the App Store link that ends with the app's id, such as …/id123456789.`,
+			)
 		case 'store_url_mismatch':
 			return _(
 				msg`The Google Play link is for another package than this app's Android package.`,

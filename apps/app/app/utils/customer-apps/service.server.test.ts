@@ -359,6 +359,40 @@ describe('lifecycle', () => {
 			}),
 		).toMatchObject({ ok: false, code: 'invalid_store_url' })
 	})
+
+	it('rejects an App Store link without the numeric listing id', async () => {
+		const { appId } = await newApp()
+		expect(
+			await updateCustomerApp({
+				appId,
+				storeUrls: { app_store: 'https://apps.apple.com/us/app/acme' },
+			}),
+		).toMatchObject({ ok: false, code: 'app_store_link_without_id' })
+	})
+
+	it('drops a stored App Store link without an id and saves around it', async () => {
+		const { appId } = await newApp()
+		// A row saved before ids were required.
+		await db
+			.update(CustomerApp)
+			.set({
+				storeUrls: JSON.stringify({
+					app_store: 'https://apps.apple.com/us/app/acme',
+				}),
+			})
+			.where(eq(CustomerApp.id, appId))
+		expect(
+			await updateCustomerApp({
+				appId,
+				storeUrls: { play_store: null },
+			}),
+		).toMatchObject({ ok: true })
+		const [row] = await db
+			.select({ storeUrls: CustomerApp.storeUrls })
+			.from(CustomerApp)
+			.where(eq(CustomerApp.id, appId))
+		expect(JSON.parse(row!.storeUrls!)).toEqual({})
+	})
 })
 
 describe('credentials are write-only', () => {
@@ -1215,7 +1249,15 @@ describe('second full review', () => {
 		const { appId, organization } = await newApp()
 		const before = await bindingOf(organization.id)
 		vi.mocked(purgeOrganizationSiteCache).mockClear()
-		beforeNextWrite('update', Organization, () => deleteCustomerApp(appId))
+		// The identity write commits in a batch with the stale health deletes.
+		const realBatch = drizzleInstance().batch.bind(drizzleInstance())
+		const spy = vi.spyOn(drizzleInstance(), 'batch').mockImplementation((async (
+			statements: never,
+		) => {
+			spy.mockRestore()
+			await deleteCustomerApp(appId)
+			return realBatch(statements)
+		}) as unknown as typeof db.batch)
 		expect(
 			await updateCustomerApp({
 				appId,

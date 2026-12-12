@@ -277,7 +277,10 @@ export function parseStoreUrl(
 	}
 	if (url.protocol !== 'https:' || url.username || url.password) return null
 	if (store === 'app_store') {
-		return APP_STORE_HOSTS.has(url.hostname) && url.pathname.length > 1
+		// The numeric listing id is what ties the link to the bundle id the
+		// stores are read by: a link without one cannot be verified.
+		return APP_STORE_HOSTS.has(url.hostname) &&
+			pathListingId(url.pathname) !== null
 			? url.toString()
 			: null
 	}
@@ -286,6 +289,50 @@ export function parseStoreUrl(
 		/^[A-Za-z0-9._]+$/.test(url.searchParams.get('id') ?? '')
 		? url.toString()
 		: null
+}
+
+/** The numeric id of an App Store path (`.../app/<name>/id123`), else null. */
+function pathListingId(path: string): number | null {
+	for (const segment of path.split('/')) {
+		const digits = segment.startsWith('id') ? segment.slice(2) : ''
+		if (
+			digits.length > 0 &&
+			digits.length <= 15 &&
+			[...digits].every((c) => c >= '0' && c <= '9')
+		) {
+			return Number(digits)
+		}
+	}
+	return null
+}
+
+/** The numeric App Store id of a saved link; null without one. */
+export function appStoreLinkId(link: string | undefined): number | null {
+	if (!link) return null
+	try {
+		return pathListingId(new URL(link).pathname)
+	} catch {
+		return null
+	}
+}
+
+/**
+ * An https App Store link that only lacks the numeric listing id, so the
+ * form can say what is missing instead of "not a valid link".
+ */
+export function isAppStoreLinkWithoutId(raw: unknown): boolean {
+	if (typeof raw !== 'string') return false
+	let url: URL
+	try {
+		url = new URL(raw.trim())
+	} catch {
+		return false
+	}
+	return (
+		url.protocol === 'https:' &&
+		APP_STORE_HOSTS.has(url.hostname) &&
+		pathListingId(url.pathname) === null
+	)
 }
 
 export type StoreUrls = Partial<Record<CustomerAppStore, string>>

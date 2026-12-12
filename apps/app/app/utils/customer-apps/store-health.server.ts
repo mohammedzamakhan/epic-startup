@@ -194,20 +194,6 @@ export function reviewInsert(
 		.onConflictDoNothing()
 }
 
-/** The identity and links as stored now. */
-async function readIdentityNow(appId: string): Promise<ReadIdentity | null> {
-	const [row] = await db
-		.select({
-			binding: Organization.customerApp,
-			storeUrls: CustomerApp.storeUrls,
-		})
-		.from(CustomerApp)
-		.innerJoin(Organization, eq(Organization.id, CustomerApp.organizationId))
-		.where(eq(CustomerApp.id, appId))
-		.limit(1)
-	return row ? { appId, binding: row.binding, storeUrls: row.storeUrls } : null
-}
-
 export async function refreshStoreHealth(
 	appId: string,
 	options: { now?: number; force?: boolean } = {},
@@ -340,18 +326,13 @@ export async function refreshStoreHealth(
 	// Only a store whose link is on record counts: a lookup by bundle id alone
 	// never freezes the ids of an app nobody linked yet.
 	if (app.status === 'draft' && (liveAfter.app_store || liveAfter.play_store)) {
-		// Publishing freezes the ids: only for the identity the stores were
-		// read with. A draft whose ids changed meanwhile waits for its own read.
-		// After the writes: the same identity and links as the read, or the
-		// health above was never written and is not for this app.
-		const current = await readIdentityNow(appId)
-		if (
-			current?.binding === read.binding &&
-			current.storeUrls === read.storeUrls
-		) {
-			const result = await markCustomerAppPublished(appId, now)
-			published = result.ok
-		}
+		// Publishing freezes the ids: only for the identity and store links
+		// the stores were read with, checked in the publish write itself, so a
+		// change at any point before the commit leaves the app in draft.
+		const result = await markCustomerAppPublished(appId, now, {
+			expect: { binding: read.binding, storeUrls: read.storeUrls },
+		})
+		published = result.ok
 	}
 	if (!sameLive(liveBefore, liveAfter) || published) {
 		// The site's "Get the app" placements show live stores only.
