@@ -14,10 +14,11 @@ import {
 	ConfigFlag,
 	db,
 	eq,
+	inArray,
 	OrganizationMediaAsset,
 	RateLimitEntry,
 } from '@repo/database'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { setOrgFlag, setupSeoOrganization } from '#tests/seo-utils.ts'
 import {
 	createMockPhotoQualityAnalyzer,
@@ -31,6 +32,22 @@ async function setup(flag = true) {
 	if (flag) await setOrgFlag(ctx.organization.id, 'media.photo_quality', true)
 	return ctx
 }
+
+/** Every photo a test made: archived after it, so none is left waiting. */
+const madePhotos: string[] = []
+
+afterEach(async () => {
+	// The sweep reads every organization in the worker's database: a photo
+	// one test leaves waiting (or the system flag a test turns on) would take
+	// a slot in the next test's sweep.
+	const ids = madePhotos.splice(0)
+	for (let i = 0; i < ids.length; i += 90) {
+		await db
+			.update(OrganizationMediaAsset)
+			.set({ archivedAt: new Date() })
+			.where(inArray(OrganizationMediaAsset.id, ids.slice(i, i + 90)))
+	}
+})
 
 async function photo(
 	organizationId: string,
@@ -48,6 +65,7 @@ async function photo(
 			...values,
 		})
 		.returning()
+	madePhotos.push(row!.id)
 	return row!
 }
 
@@ -208,10 +226,10 @@ describe('photo quality job', () => {
 			Array.from({ length: 30 }, () => setup(false)),
 		)
 		for (const ctx of unflagged) {
-			await photo(ctx.organization.id, { createdAt: new Date('2020-01-01') })
+			await photo(ctx.organization.id, { createdAt: new Date('1990-01-01') })
 		}
 		const flagged = await setup(true)
-		await photo(flagged.organization.id)
+		await photo(flagged.organization.id, { createdAt: new Date('1995-01-01') })
 		const wake = vi.fn(async (_id: string) => true)
 		await sweepPhotoQuality({
 			wake,
@@ -654,7 +672,7 @@ describe('photo quality job', () => {
 
 	it('the sweep is not starved by more than 25 organizations that cannot progress', async () => {
 		const analyzer = createMockPhotoQualityAnalyzer({ score: 70 })
-		const old = new Date('2019-01-01')
+		const old = new Date('1990-01-01')
 		// 10 organizations over today's budget, 10 whose only photo another
 		// batch holds, and 10 flagged twice over (organization row off, system
 		// row on): all with older photos than the one that can progress.
@@ -697,9 +715,10 @@ describe('photo quality job', () => {
 				),
 			)
 		try {
-			// Older than anything other tests left waiting, younger than the stuck.
+			// Older than anything other test files leave waiting (they use the
+			// current time), younger than the stuck.
 			const ready = await setup()
-			await photo(ready.organization.id, { createdAt: new Date('2020-01-01') })
+			await photo(ready.organization.id, { createdAt: new Date('1995-01-01') })
 			const wake = vi.fn(async (_id: string) => true)
 			await sweepPhotoQuality({ wake, analyzer })
 			const woken = wake.mock.calls.map((call) => call[0])
@@ -729,7 +748,7 @@ describe('photo quality job', () => {
 				await photo(ctx.organization.id, {
 					width: null,
 					height: null,
-					createdAt: new Date('2018-01-01'),
+					createdAt: new Date('1990-01-01'),
 				})
 				stuck.push(ctx.organization.id)
 			}
@@ -737,7 +756,7 @@ describe('photo quality job', () => {
 			const small = await photo(ready.organization.id, {
 				width: 640,
 				height: 480,
-				createdAt: new Date('2018-06-01'),
+				createdAt: new Date('1995-01-01'),
 			})
 			const unreadable = vi.fn(async () => {
 				throw new Error('gone')
@@ -748,9 +767,18 @@ describe('photo quality job', () => {
 				await processPhotoQualityForOrganization(id, deps)
 				return true
 			})
+			// Two failed reads reach the cap. 26 organizations fill a window of
+			// 25, so the last one reaches it two sweeps later: four sweeps close
+			// every stuck photo, and the ready organization gets a slot in them.
 			for (let run = 0; run < 4; run += 1) {
 				await sweepPhotoQuality({ ...deps, wake })
-				if ((await reload(small.id)).analyzedAt) break
+			}
+			for (const id of stuck) {
+				const [row] = await db
+					.select({ analyzedAt: OrganizationMediaAsset.analyzedAt })
+					.from(OrganizationMediaAsset)
+					.where(eq(OrganizationMediaAsset.organizationId, id))
+				expect(row?.analyzedAt).not.toBeNull()
 			}
 			expect(wake.mock.calls.map((call) => call[0])).toContain(
 				ready.organization.id,
@@ -788,9 +816,13 @@ describe('photo quality job', () => {
 
 	it('without a model, the sweep leaves out organizations with only big photos', async () => {
 		const big = await setup()
-		await photo(big.organization.id, { createdAt: new Date('2020-01-01') })
+		await photo(big.organization.id, { createdAt: new Date('1990-01-01') })
 		const small = await setup()
-		await photo(small.organization.id, { width: 500, height: 400 })
+		await photo(small.organization.id, {
+			width: 500,
+			height: 400,
+			createdAt: new Date('1995-01-01'),
+		})
 		const wake = vi.fn(async (_id: string) => true)
 		await sweepPhotoQuality({ wake, analyzer: null })
 		const woken = wake.mock.calls.map((call) => call[0])
@@ -815,8 +847,10 @@ describe('photo quality job', () => {
 	it('the sweep wakes the workflow for flagged organizations with waiting images', async () => {
 		const flagged = await setup(true)
 		const unflagged = await setup(false)
-		await photo(flagged.organization.id)
-		await photo(unflagged.organization.id)
+		await photo(flagged.organization.id, { createdAt: new Date('1995-01-01') })
+		await photo(unflagged.organization.id, {
+			createdAt: new Date('1990-01-01'),
+		})
 		const wake = vi.fn(async () => true)
 		const result = await sweepPhotoQuality({
 			wake,
